@@ -737,6 +737,11 @@ func _finish(won: bool, text: String) -> void:
 	if main != null and main.args.has("missionchain") and won and String(m.get("next", "")) != "":
 		await get_tree().create_timer(1.0).timeout
 		_go(String(m["next"]))
+	elif main != null and main.args.has("missionauto") and main.args.has("missionplay"):
+		# Testlauf: nach dem Ende beenden (die Spielzeit steht dann still, --quit würde nie auslösen)
+		await get_tree().create_timer(3.0, true, false, true).timeout
+		print("MISSION %s: Testlauf beendet" % m["id"])
+		get_tree().quit()
 
 # ---------------------------------------------------------------- Oberfläche
 
