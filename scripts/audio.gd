@@ -114,3 +114,124 @@ func stop_line() -> void:
 func toggle() -> void:
 	enabled = not enabled
 	Game.notify("Ton %s." % ("an" if enabled else "aus"), Color(0.7, 0.9, 1.0))
+
+# ---------------------------------------------------------------- Fahrgeräusche
+## Sechs Klangquellen im Raum hängen sich an die nächsten fahrenden Fahrzeuge vor der Kamera (Land und Wasser).
+## Je Antriebsart eine Schleife aus tools/audio/make_engines.py; das Tempo hebt Tonhöhe und Lautstärke,
+## stehende Fahrzeuge laufen leise im Leerlauf. Große Fahrzeuge klingen tiefer.
+const ENGINE_SLOTS := 6
+const ENGINE_RANGE := 150.0
+const ENGINE_BASE := {"tank": 0.0, "car": -2.0, "bike": -3.0, "boat": -3.0}
+var _eng: Array = []      # je Platz: {"p": AudioStreamPlayer3D, "u": Einheit oder null, "kind": String}
+var _eng_t := 0.0
+
+func _engine_kind(u) -> String:
+	if u.naval:
+		return "boat"
+	if bool(u.def.get("bike", false)):
+		return "bike"
+	return "tank" if u.def["armor"] == "heavy" else "car"
+
+func _engine_stream(kind: String):
+	var s = _stream("res://audio/sfx/engine_%s.wav" % kind)
+	if s is AudioStreamWAV and s.loop_mode == AudioStreamWAV.LOOP_DISABLED:
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		s.loop_begin = 0
+		s.loop_end = int(round(s.get_length() * s.mix_rate))
+	return s
+
+func _engine_setup() -> void:
+	for i in ENGINE_SLOTS:
+		var p := AudioStreamPlayer3D.new()
+		p.bus = "Master"
+		p.unit_size = 16.0
+		p.max_distance = ENGINE_RANGE + 40.0
+		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		p.max_db = 3.0
+		p.panning_strength = 0.6
+		add_child(p)
+		_eng.append({"p": p, "u": null, "kind": ""})
+
+func _engine_quiet() -> void:
+	for s in _eng:
+		if s["p"].playing:
+			s["p"].stop()
+		s["u"] = null
+
+func _process(delta: float) -> void:
+	if _eng.is_empty():
+		_engine_setup()
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if not enabled or cam == null or not Game.running or get_tree().paused:
+		_engine_quiet()
+		return
+	_eng_t -= delta
+	if _eng_t <= 0.0:
+		_eng_t = 0.3
+		_engine_assign(cam.global_position)
+		if OS.get_cmdline_user_args().has("--enginelog") and Engine.get_process_frames() % 4 == 0:
+			# Testschalter: welche Fahrzeuge gerade klingen, mit Lautstärke und Tonhöhe
+			for e in _eng:
+				if e["u"] != null:
+					print("ENGINE %s %s db %.1f Tonhoehe %.2f Tempo %.1f" % [e["kind"], e["u"].def["model"], e["p"].volume_db, e["p"].pitch_scale, e["u"].speed_now])
+	for s in _eng:
+		var u = s["u"]
+		var p: AudioStreamPlayer3D = s["p"]
+		if u == null or not is_instance_valid(u) or not u.alive:
+			if p.playing:
+				p.stop()
+			s["u"] = null
+			continue
+		p.global_position = u.global_position + Vector3(0, 1.0, 0)
+		var top: float = maxf(float(u.def["speed"]), 1.0)
+		var m: float = clampf(float(u.speed_now) / top, 0.0, 1.0)
+		var size_pitch: float = clampf(1.0 / sqrt(maxf(float(u.def["scale"]), 0.5)), 0.6, 1.2)
+		var vary: float = 1.0 + float(u.get_instance_id() % 7) * 0.012
+		var want_db: float = sfx_db + float(ENGINE_BASE.get(s["kind"], 0.0)) + lerpf(-13.0, 0.0, m)
+		var want_pitch: float = lerpf(0.8, 1.28, m) * size_pitch * vary
+		var k := minf(1.0, delta * 4.0)
+		p.volume_db = lerpf(p.volume_db, want_db, k)
+		p.pitch_scale = lerpf(p.pitch_scale, want_pitch, k)
+
+## Die nächsten Fahrzeuge vor der Kamera bekommen eine Klangquelle; fahrende vor stehenden. Wer schon klingt, behält seinen Platz.
+func _engine_assign(from: Vector3) -> void:
+	var cand: Array = []
+	for u in Game.units:
+		if not is_instance_valid(u) or not u.alive or u.flying or not u.is_vehicle:
+			continue
+		var d: float = from.distance_to(u.global_position)
+		if d > ENGINE_RANGE:
+			continue
+		cand.append([d - (40.0 if float(u.speed_now) > 0.5 else 0.0), u])
+	cand.sort_custom(func(a, b): return a[0] < b[0])
+	var chosen: Array = []
+	for c in cand.slice(0, ENGINE_SLOTS):
+		chosen.append(c[1])
+	# Plätze freigeben, deren Fahrzeug nicht mehr dabei ist
+	for s in _eng:
+		if s["u"] != null and not chosen.has(s["u"]):
+			s["p"].stop()
+			s["u"] = null
+	for u in chosen:
+		var have := false
+		for s in _eng:
+			if s["u"] == u:
+				have = true
+				break
+		if have:
+			continue
+		for s in _eng:
+			if s["u"] == null:
+				var kind := _engine_kind(u)
+				var st = _engine_stream(kind)
+				if st == null:
+					break
+				s["u"] = u
+				s["kind"] = kind
+				var p: AudioStreamPlayer3D = s["p"]
+				p.stream = st
+				p.volume_db = -40.0
+				p.pitch_scale = 0.8
+				p.global_position = u.global_position
+				p.play(randf() * 1.9)
+				break
