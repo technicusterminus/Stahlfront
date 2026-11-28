@@ -8,6 +8,8 @@ static func fire(src, pid: int, w: Dictionary, from: Vector3, target, tpos: Vect
 	var dmg: float = w["dmg"] * mult
 	var tvalid: bool = target != null and is_instance_valid(target) and target.alive
 	var wt: String = w["type"]
+	if FX._seen(from):
+		Audio.shot(wt, from)
 	match wt:
 		"bullet", "flak", "gatling":
 			var hit = tpos + Vector3(randf_range(-0.4, 0.4), randf_range(-0.3, 0.3), randf_range(-0.4, 0.4))

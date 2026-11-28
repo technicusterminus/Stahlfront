@@ -318,6 +318,7 @@ static func _seen(pos: Vector3) -> bool:
 static func explosion(pos: Vector3, size := 1.0, toxic := false) -> void:
 	if not _seen(pos) and size < 3.0:
 		return
+	Audio.at("hit_big" if size >= 1.6 else "hit_small", pos, size)
 	var b = _bucket(size)
 	var s = b / 2.0
 	# Feuerball: große, sich überlappende Wolken, die kaum auseinanderfliegen, nach oben aufsteigen und dabei dunkler werden

@@ -235,3 +235,58 @@ func _engine_assign(from: Vector3) -> void:
 				p.global_position = u.global_position
 				p.play(randf() * 1.9)
 				break
+
+# ---------------------------------------------------------------- Schüsse und Einschläge
+## Einzelklänge im Raum (Waffen, Explosionen) aus tools/audio/make_weapons.py. Ein Vorrat von 16 Quellen;
+## jeder Klang kommt höchstens alle paar Hundertstel (MG-Feuer verschwimmt sonst zu Rauschen), ferne Klänge entfallen.
+const SHOT_RANGE := 170.0
+const SHOT_DB := {"shot_bullet": -7.0, "shot_gatling": -10.0, "shot_flak": -5.0, "shot_shell": -1.0, "shot_rocket": -5.0,
+	"shot_artillery": -2.0, "shot_laser": -6.0, "shot_flame": -7.0, "shot_toxin": -9.0, "shot_torpedo": -5.0,
+	"hit_small": -3.0, "hit_big": 0.0}
+const SHOT_GAP := {"shot_bullet": 0.045, "shot_gatling": 0.035, "hit_small": 0.06}
+const WEAPON_SOUND := {"bullet": "shot_bullet", "gatling": "shot_gatling", "flak": "shot_flak", "shell": "shot_shell",
+	"rocket": "shot_rocket", "artillery": "shot_artillery", "laser": "shot_laser", "flame": "shot_flame",
+	"toxin": "shot_toxin", "torpedo": "shot_torpedo"}
+var _pool3d: Array = []
+var _last_at := {}
+
+## Schussgeräusch einer Waffenart am Ort der Mündung.
+func shot(weapon_type: String, pos: Vector3) -> void:
+	if WEAPON_SOUND.has(weapon_type):
+		at(WEAPON_SOUND[weapon_type], pos)
+
+## Räumlicher Einzelklang; size > 1 macht ihn lauter und tiefer (Explosionen).
+func at(name: String, pos: Vector3, size := 1.0) -> void:
+	if not enabled or not Game.running:
+		return
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam == null or cam.global_position.distance_to(pos) > SHOT_RANGE:
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - float(_last_at.get(name, -10.0)) < float(SHOT_GAP.get(name, 0.07)):
+		return
+	var st = _stream("res://audio/sfx/%s.wav" % name)
+	if st == null:
+		return
+	if _pool3d.is_empty():
+		for i in 16:
+			var q := AudioStreamPlayer3D.new()
+			q.bus = "Master"
+			q.unit_size = 14.0
+			q.max_distance = SHOT_RANGE + 30.0
+			q.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+			q.max_db = 4.0
+			q.panning_strength = 0.7
+			add_child(q)
+			_pool3d.append(q)
+	for q in _pool3d:
+		if not q.playing:
+			_last_at[name] = now
+			q.stream = st
+			q.global_position = pos
+			q.volume_db = sfx_db + float(SHOT_DB.get(name, -4.0)) + clampf(log(maxf(size, 0.3)) * 4.0, -6.0, 5.0)
+			q.pitch_scale = randf_range(0.9, 1.1) / clampf(sqrt(maxf(size, 0.5)), 0.8, 1.5)
+			q.play()
+			if OS.get_cmdline_user_args().has("--enginelog"):
+				print("SOUND %s db %.1f Abstand %.0f" % [name, q.volume_db, cam.global_position.distance_to(pos)])
+			return
