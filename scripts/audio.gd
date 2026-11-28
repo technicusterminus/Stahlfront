@@ -116,16 +116,27 @@ func toggle() -> void:
 	Game.notify("Ton %s." % ("an" if enabled else "aus"), Color(0.7, 0.9, 1.0))
 
 # ---------------------------------------------------------------- Fahrgeräusche
-## Sechs Klangquellen im Raum hängen sich an die nächsten fahrenden Fahrzeuge vor der Kamera (Land und Wasser).
+## Acht Klangquellen im Raum hängen sich an die nächsten Fahrzeuge vor der Kamera (Land, Wasser, Luft; Segler bleiben still).
 ## Je Antriebsart eine Schleife aus tools/audio/make_engines.py; das Tempo hebt Tonhöhe und Lautstärke,
 ## stehende Fahrzeuge laufen leise im Leerlauf. Große Fahrzeuge klingen tiefer.
-const ENGINE_SLOTS := 6
+const ENGINE_SLOTS := 8
 const ENGINE_RANGE := 150.0
-const ENGINE_BASE := {"tank": 0.0, "car": -2.0, "bike": -3.0, "boat": -3.0}
+const ENGINE_BASE := {"tank": 0.0, "car": -2.0, "bike": -3.0, "boat": -3.0, "rotor": -1.0, "jet": -3.0, "prop": -2.0, "drone": -9.0}
 var _eng: Array = []      # je Platz: {"p": AudioStreamPlayer3D, "u": Einheit oder null, "kind": String}
 var _eng_t := 0.0
 
 func _engine_kind(u) -> String:
+	if u.flying:
+		var mdl: String = u.def["model"]
+		if mdl == "glider":
+			return ""
+		if mdl.contains("heli"):
+			return "rotor"
+		if mdl.contains("bomber"):
+			return "jet" if u.def["faction"] == "west" else "prop"   # Aegis ist ein Tarnkappenjet, der Bär-Bomber fliegt mit Propellern
+		if mdl.contains("drone"):
+			return "drone"
+		return "jet"
 	if u.naval:
 		return "boat"
 	if bool(u.def.get("bike", false)):
@@ -185,6 +196,8 @@ func _process(delta: float) -> void:
 		p.global_position = u.global_position + Vector3(0, 1.0, 0)
 		var top: float = maxf(float(u.def["speed"]), 1.0)
 		var m: float = clampf(float(u.speed_now) / top, 0.0, 1.0)
+		if u.flying:
+			m = maxf(m, 0.6)   # in der Luft läuft der Antrieb immer kräftig, auch im Schwebeflug
 		var size_pitch: float = clampf(1.0 / sqrt(maxf(float(u.def["scale"]), 0.5)), 0.6, 1.2)
 		var vary: float = 1.0 + float(u.get_instance_id() % 7) * 0.012
 		var want_db: float = sfx_db + float(ENGINE_BASE.get(s["kind"], 0.0)) + lerpf(-13.0, 0.0, m)
@@ -197,12 +210,12 @@ func _process(delta: float) -> void:
 func _engine_assign(from: Vector3) -> void:
 	var cand: Array = []
 	for u in Game.units:
-		if not is_instance_valid(u) or not u.alive or u.flying or not u.is_vehicle:
+		if not is_instance_valid(u) or not u.alive or not u.is_vehicle or _engine_kind(u) == "":
 			continue
 		var d: float = from.distance_to(u.global_position)
 		if d > ENGINE_RANGE:
 			continue
-		cand.append([d - (40.0 if float(u.speed_now) > 0.5 else 0.0), u])
+		cand.append([d - (40.0 if float(u.speed_now) > 0.5 or u.flying else 0.0), u])
 	cand.sort_custom(func(a, b): return a[0] < b[0])
 	var chosen: Array = []
 	for c in cand.slice(0, ENGINE_SLOTS):

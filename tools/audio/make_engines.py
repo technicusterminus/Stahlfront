@@ -144,3 +144,43 @@ boat = mix(
     sine(15.5, 0.3),
     wash)
 save("engine_boat", soft(boat, 1.3))
+
+# ---------------------------------------------------------------- Luftfahrzeuge
+# Hubschrauber: Rotorblattschlag 19 je Sekunde, darunter Turbinensingen
+slap = []
+for i in range(N):
+    t = i / RATE * 19.0
+    p = t - int(t)
+    slap.append(math.exp(-p * 9.0))
+mean = sum(slap) / len(slap)
+slap = lowpass([v - mean for v in slap], 500, 2)
+rotor = mix(
+    slap,
+    [v * 0.5 for v in loop_noise(700, 1.0)],
+    [v * (0.5 + 0.5 * s) for v, s in zip(loop_noise(1800, 0.25, 600), [x / (max(slap) or 1) for x in slap])],
+    sine(1150.0, 0.03),
+    sine(1725.0, 0.015))
+save("engine_rotor", soft(rotor, 1.5))
+
+# Düsenjet: breites Fauchen, darüber heulende Turbine
+jet = mix(
+    loop_noise(1400, 0.8),
+    loop_noise(5000, 0.25, 2000),
+    sine(2300.0, 0.05),
+    sine(3450.0, 0.025),
+    lowpass(loop_noise(160, 0.5), 200))
+save("engine_jet", soft(jet, 1.2))
+
+# Propeller (Bomber): tiefe, schwebende Kolbenmotoren, zwei leicht verstimmte Takte
+prop = mix(
+    lowpass(firing(36.0, 6.0, 0.8, 0.2), 450, 2),
+    lowpass(firing(37.5, 6.0, 0.6, 0.2), 450, 2),
+    sine(72.0, 0.15),
+    loop_noise(900, 0.18))
+save("engine_prop", soft(prop, 1.4))
+
+# Drohne: hohes, surrendes Summen kleiner Elektromotoren
+drone = mix(
+    sine(240.0, 0.5), sine(480.0, 0.25), sine(247.5, 0.35), sine(720.0, 0.1),
+    loop_noise(3000, 0.12, 900))
+save("engine_drone", soft(drone, 1.3))
