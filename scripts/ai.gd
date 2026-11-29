@@ -15,6 +15,7 @@ const NON_OFFENSIVE_POWERS := ["cash", "heal_all", "reveal"]
 var _t_start := 0.0
 var next_attack = 0.0
 var attackers: Array = []
+var event_squad: Array = []   # Trupp, der gerade ein Gefechtsereignis sichert
 var raiders: Array = []      # Plänkler auf Beutezug (Kradräuber, Sandviper)
 var next_raid = 0.0
 var rng = RandomNumberGenerator.new()
@@ -358,8 +359,23 @@ func _military() -> void:
 			for u in army:
 				if not attackers.has(u) and u.order == "idle" and Game.flat_dist(u.position, ap) < 70.0:
 					u.cmd_move(ap, true)
+	# Gefechtsereignis (scripts/skirmish_events.gd): ein Trupp von bis zu sechs Einheiten sichert den Ort
+	var marks: Array = Game.get_meta("event_marks", []) if Game.has_meta("event_marks") else []
+	event_squad = event_squad.filter(func(u): return is_instance_valid(u) and u.alive)
+	if marks.is_empty():
+		event_squad.clear()
+	else:
+		var ep: Vector3 = marks[0]
+		if event_squad.size() < 6:
+			var free: Array = army.filter(func(u): return not attackers.has(u) and not raiders.has(u) and not event_squad.has(u) and not u.def["hero"])
+			free.sort_custom(func(a, b): return Game.flat_dist(a.position, ep) < Game.flat_dist(b.position, ep))
+			for u in free.slice(0, 6 - event_squad.size()):
+				event_squad.append(u)
+		for u in event_squad:
+			if Game.flat_dist(u.position, ep) > 5.0 and (u.order == "idle" or Game.flat_dist(u.dest, ep) > 6.0):
+				u.cmd_move(ep + Vector3(Game.rng.randf_range(-2.5, 2.5), 0, Game.rng.randf_range(-2.5, 2.5)), true)
 	# Angriffswelle
-	var home: Array = army.filter(func(u): return not attackers.has(u) and not raiders.has(u))
+	var home: Array = army.filter(func(u): return not attackers.has(u) and not raiders.has(u) and not event_squad.has(u))
 	var need: int = [5, 7, 9][Game.difficulty] + min(wave * 2, 14)
 	if Game.time >= next_attack and home.size() >= need:
 		_repick_target()

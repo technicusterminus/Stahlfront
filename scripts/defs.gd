@@ -6,8 +6,8 @@ const DMG_MOD := {
 	"bullet":    {"inf": 1.0, "light": 0.55, "heavy": 0.2, "air": 0.5, "bldg": 0.12},
 	"gatling":   {"inf": 1.3, "light": 0.85, "heavy": 0.5, "air": 1.8, "bldg": 0.12},
 	"flak":      {"inf": 0.7, "light": 0.4, "heavy": 0.12, "air": 2.2, "bldg": 0.06},
-	"shell":     {"inf": 0.45, "light": 1.0, "heavy": 1.0, "air": 0.0, "bldg": 0.75},
-	"rocket":    {"inf": 0.35, "light": 1.0, "heavy": 1.25, "air": 1.3, "bldg": 0.7},
+	"shell":     {"inf": 0.38, "light": 1.0, "heavy": 1.0, "air": 0.0, "bldg": 0.75},
+	"rocket":    {"inf": 0.35, "light": 1.0, "heavy": 1.5, "air": 1.3, "bldg": 0.7},
 	"flame":     {"inf": 1.6, "light": 0.8, "heavy": 0.35, "air": 0.0, "bldg": 0.9},
 	"toxin":     {"inf": 1.9, "light": 0.35, "heavy": 0.12, "air": 0.0, "bldg": 0.1},
 	"laser":     {"inf": 1.0, "light": 1.0, "heavy": 1.05, "air": 0.9, "bldg": 0.7},
@@ -69,6 +69,7 @@ func _factions() -> void:
 			"Energieschilde: Fahrzeuge und Hubschrauber tragen einen Schild, der sich nach 4 s ohne Treffer auflädt.",
 			"Fliegende Baudrohnen: bauen über jedes Gelände hinweg, nur von Flugabwehr zu treffen.",
 			"Spähdrohne: billiger fliegender Aufklärer mit riesiger Sichtweite.",
+			"Logistiknetz: Westbund-Lkw laden 20 % mehr Nachschub je Fahrt.",
 		],
 		"powers": [
 			{"id": "reveal", "name": "Aufklärungsdrohne", "desc": "Deckt ein großes Gebiet 40 Sekunden lang auf.", "cooldown": 90.0, "radius": 34.0},
@@ -88,7 +89,7 @@ func _factions() -> void:
 		],
 		"powers": [
 			{"id": "barrage", "name": "Artilleriesperrfeuer", "desc": "20 Granaten schlagen im Zielgebiet ein.", "cooldown": 150.0, "radius": 13.0, "value": 160.0},
-			{"id": "cash", "name": "Staatsreserve", "desc": "Sofort 2000 Credits aus der Staatskasse.", "cooldown": 240.0, "value": 2000.0},
+			{"id": "cash", "name": "Staatsreserve", "desc": "Sofort 1500 Credits aus der Staatskasse.", "cooldown": 240.0, "value": 1500.0},
 			{"id": "paradrop", "name": "Volksmiliz", "desc": "Acht Grenadiere erscheinen am Zielort.", "cooldown": 150.0, "unit": "red_inf", "count": 8},
 		],
 		"super": {"name": "Atomsilo", "type": "nuke", "radius": 20.0, "dmg": 3600.0, "charge": 320.0},
@@ -113,11 +114,11 @@ func _factions() -> void:
 func _west() -> void:
 	U("west_dozer", {"name": "Baudrohne", "cost": 800, "time": 8.0, "hp": 260.0, "speed": 9.0, "role": "dozer", "model": "builddrone", "built_at": "hq", "sight": 16.0, "armor": "air", "flying": true, "desc": "Fliegende Baudrohne: baut und repariert über jedes Gelände hinweg."})
 	U("west_drone", {"name": "Spähdrohne", "cost": 300, "time": 5.0, "hp": 120.0, "speed": 15.0, "armor": "air", "flying": true, "model": "drone", "built_at": "factory", "sight": 34.0, "desc": "Unbewaffneter Aufklärer mit riesiger Sichtweite."})
-	U("west_harv", {"name": "Logistik-Lkw", "cost": 600, "time": 8.0, "hp": 380.0, "speed": 7.5, "role": "harvester", "model": "truck", "built_at": "supply", "cargo": 300, "desc": "Holt Nachschub aus Depots."})
+	U("west_harv", {"name": "Logistik-Lkw", "cost": 600, "time": 8.0, "hp": 380.0, "speed": 7.5, "role": "harvester", "model": "truck", "built_at": "supply", "cargo": 360, "desc": "Holt Nachschub aus Depots."})
 	U("west_inf", {"name": "Marinesoldat", "cost": 145, "time": 3.8, "hp": 128.0, "speed": 4.6, "armor": "inf", "model": "inf", "built_at": "barracks",
 		"weapon": W("bullet", 10.0, 14.0, 0.5), "desc": "Gut gegen Infanterie."})
 	U("west_at", {"name": "Panzerjäger", "cost": 300, "time": 6.0, "hp": 110.0, "speed": 4.3, "armor": "inf", "model": "inf_at", "built_at": "barracks",
-		"weapon": W("rocket", 42.0, 17.0, 2.2, {"air": true}), "desc": "Raketen gegen Fahrzeuge und Luft."})
+		"weapon": W("rocket", 42.0, 19.0, 2.2, {"air": true}), "desc": "Raketen gegen Fahrzeuge und Luft."})
 	# ---- Helden: einmalig, aus der Kaserne, mit aktiver Fähigkeit (scripts/heroes.gd)
 	U("west_hero", {"name": "Mira Tanaka", "cost": 1500, "time": 20.0, "hp": 420.0, "speed": 7.0, "armor": "inf", "model": "inf",
 		"built_at": "barracks", "scale": 1.2, "sight": 34.0, "stealth": true, "hero": true, "ability": "headshot", "prereq": ["supply"],
@@ -175,7 +176,7 @@ func _red() -> void:
 	U("red_inf", {"name": "Volksgrenadier", "cost": 170, "time": 4.0, "hp": 110.0, "speed": 4.5, "armor": "inf", "model": "inf", "built_at": "barracks", "horde": true,
 		"weapon": W("bullet", 8.0, 13.0, 0.55), "desc": "Kommt immer zu zweit. Hordenbonus ab vier Kameraden in der Nähe."})
 	U("red_at", {"name": "Panzerfaust-Trupp", "cost": 480, "time": 7.0, "hp": 120.0, "speed": 4.3, "armor": "inf", "model": "inf_at", "built_at": "barracks", "horde": true,
-		"weapon": W("rocket", 38.0, 16.0, 2.3, {"air": true}), "desc": "Raketen gegen Fahrzeuge und Luft."})
+		"weapon": W("rocket", 38.0, 19.0, 2.3, {"air": true}), "desc": "Raketen gegen Fahrzeuge und Luft."})
 	U("red_tank", {"name": "Bär-Kampfpanzer", "cost": 800, "time": 10.0, "hp": 600.0, "speed": 6.0, "armor": "heavy", "model": "tank", "built_at": "factory",
 		"weapon": W("shell", 56.0, 17.0, 2.0, {"splash": 1.5}), "desc": "Robuster Standardpanzer."})
 	U("red_flame", {"name": "Drache-Flammpanzer", "cost": 800, "time": 10.0, "hp": 460.0, "speed": 6.2, "armor": "heavy", "model": "flame_tank", "built_at": "factory",
@@ -215,11 +216,11 @@ func _red() -> void:
 
 func _shadow() -> void:
 	U("shadow_dozer", {"name": "Arbeiter", "cost": 250, "time": 4.0, "hp": 90.0, "speed": 5.0, "armor": "inf", "role": "dozer", "model": "worker", "built_at": "hq", "sight": 12.0, "desc": "Errichtet und repariert Gebäude."})
-	U("shadow_harv", {"name": "Sammler-Pickup", "cost": 500, "time": 7.0, "hp": 300.0, "speed": 8.5, "role": "harvester", "model": "truck", "built_at": "supply", "cargo": 250, "desc": "Holt Nachschub aus Depots."})
+	U("shadow_harv", {"name": "Sammler-Pickup", "cost": 500, "time": 7.0, "hp": 300.0, "speed": 8.5, "role": "harvester", "model": "truck", "built_at": "supply", "cargo": 280, "desc": "Holt Nachschub aus Depots."})
 	U("shadow_inf", {"name": "Rebell", "cost": 150, "time": 4.0, "hp": 110.0, "speed": 5.0, "armor": "inf", "model": "inf", "built_at": "barracks",
 		"weapon": W("bullet", 10.0, 14.0, 0.5), "desc": "Schnelle Infanterie."})
 	U("shadow_at", {"name": "RPG-Kämpfer", "cost": 300, "time": 6.0, "hp": 100.0, "speed": 4.8, "armor": "inf", "model": "inf_at", "built_at": "barracks",
-		"weapon": W("rocket", 40.0, 16.0, 2.2, {"air": true}), "desc": "Raketen gegen Fahrzeuge und Luft."})
+		"weapon": W("rocket", 45.0, 19.0, 2.2, {"air": true}), "desc": "Raketen gegen Fahrzeuge und Luft."})
 	U("shadow_tech", {"name": "Technical", "cost": 500, "time": 6.0, "hp": 280.0, "speed": 10.5, "model": "technical", "built_at": "factory",
 		"weapon": W("bullet", 13.0, 16.0, 0.3), "desc": "Pickup mit MG. Billig und schnell."})
 	U("shadow_bike", {"name": "Kradräuber", "cost": 350, "time": 4.5, "hp": 180.0, "speed": 15.0, "model": "bike", "built_at": "factory", "scale": 1.3, "sight": 24.0,

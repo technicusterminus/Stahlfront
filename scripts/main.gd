@@ -528,6 +528,16 @@ func start_match(cfg: Dictionary) -> void:
 		runner = load("res://scripts/mission_runner.gd").new()
 		add_child(runner)
 		runner.setup(load("res://scripts/missions.gd").by_id(String(cfg["mission"])), self)
+	# Gefechtsereignisse (Nachschubabwurf, Prisma-Echo, Söldnerlager) nur im freien Gefecht
+	var old_ev = get_node_or_null("SkirmishEvents")
+	if old_ev != null:
+		remove_child(old_ev)
+		old_ev.queue_free()
+	Game.set_meta("event_marks", [])
+	if runner == null and not args.has("duel") and not args.has("noevents") and net.is_empty():
+		var evn = load("res://scripts/skirmish_events.gd").new()
+		evn.name = "SkirmishEvents"
+		add_child(evn)
 	Game.lockstep.begin_match()
 	Game.running = true
 	if Game.rain_target > 0.0:

@@ -92,6 +92,12 @@ func _draw() -> void:
 		pts.append(w2m(gp))
 	for i in 4:
 		draw_line(pts[i], pts[(i + 1) % 4], Color(1, 1, 1, 0.8), 1.5)
+	# Gefechtsereignis: pulsierender goldener Kreis
+	if Game.has_meta("event_marks"):
+		var pulse: float = 0.5 + 0.5 * sin(Game.time * 5.0)
+		for ep in Game.get_meta("event_marks"):
+			draw_arc(w2m(ep), 6.0 + pulse * 4.0, 0, TAU, 24, Color(1.0, 0.85, 0.3, 0.6 + 0.4 * pulse), 2.0)
+			draw_circle(w2m(ep), 2.5, Color(1.0, 0.9, 0.4))
 	# Alarm
 	if Game.time - Game._alert_t < 4.0 and int(Game.time * 4) % 2 == 0:
 		draw_arc(w2m(Game.last_alert_pos), 9.0, 0, TAU, 20, Color(1, 0.3, 0.2), 2.0)
