@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cj6fe70scmn6f"
-path="res://.godot/imported/artillery_Hull_color.png-4e19c532c6f3d21ecd73d1bbcd8b3a59.ctex"
+path.s3tc="res://.godot/imported/artillery_Hull_color.png-4e19c532c6f3d21ecd73d1bbcd8b3a59.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "dd0b914666e3825c0db46d63a6fe39a4"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/artillery_Hull_color.png"
-dest_files=["res://.godot/imported/artillery_Hull_color.png-4e19c532c6f3d21ecd73d1bbcd8b3a59.ctex"]
+dest_files=["res://.godot/imported/artillery_Hull_color.png-4e19c532c6f3d21ecd73d1bbcd8b3a59.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

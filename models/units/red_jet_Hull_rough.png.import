@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://di87ke8mx1qtr"
-path="res://.godot/imported/red_jet_Hull_rough.png-59697248c2e0306437fdbc4a71e40738.ctex"
+path.s3tc="res://.godot/imported/red_jet_Hull_rough.png-59697248c2e0306437fdbc4a71e40738.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "49830757d25b513b0e1faa7b62bb44fa"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/red_jet_Hull_rough.png"
-dest_files=["res://.godot/imported/red_jet_Hull_rough.png-59697248c2e0306437fdbc4a71e40738.ctex"]
+dest_files=["res://.godot/imported/red_jet_Hull_rough.png-59697248c2e0306437fdbc4a71e40738.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://drl7uc3e7hpjj"
-path="res://.godot/imported/aa_Hull_normal.png-9cd13622870b555249b638878d6868f4.ctex"
+path.s3tc="res://.godot/imported/aa_Hull_normal.png-9cd13622870b555249b638878d6868f4.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8fa311889389fe77615822a5b739c02c"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/aa_Hull_normal.png"
-dest_files=["res://.godot/imported/aa_Hull_normal.png-9cd13622870b555249b638878d6868f4.ctex"]
+dest_files=["res://.godot/imported/aa_Hull_normal.png-9cd13622870b555249b638878d6868f4.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

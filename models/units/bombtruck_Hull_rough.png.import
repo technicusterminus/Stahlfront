@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dastljslnj0uk"
-path="res://.godot/imported/bombtruck_Hull_rough.png-4cead53b110dcecca27dd03a130c9bd9.ctex"
+path.s3tc="res://.godot/imported/bombtruck_Hull_rough.png-4cead53b110dcecca27dd03a130c9bd9.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "458ec2bfd43c5e0a77476a3ec3ce31e8"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/bombtruck_Hull_rough.png"
-dest_files=["res://.godot/imported/bombtruck_Hull_rough.png-4cead53b110dcecca27dd03a130c9bd9.ctex"]
+dest_files=["res://.godot/imported/bombtruck_Hull_rough.png-4cead53b110dcecca27dd03a130c9bd9.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

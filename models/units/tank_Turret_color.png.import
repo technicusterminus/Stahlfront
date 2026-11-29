@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ci3s3lcvmomy3"
-path="res://.godot/imported/tank_Turret_color.png-980b6a5eb5e040daf6a6b538e469fd2d.ctex"
+path.s3tc="res://.godot/imported/tank_Turret_color.png-980b6a5eb5e040daf6a6b538e469fd2d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "206909bd0c1cadd6b91a7c326b3cf62a"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/tank_Turret_color.png"
-dest_files=["res://.godot/imported/tank_Turret_color.png-980b6a5eb5e040daf6a6b538e469fd2d.ctex"]
+dest_files=["res://.godot/imported/tank_Turret_color.png-980b6a5eb5e040daf6a6b538e469fd2d.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

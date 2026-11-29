@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1f7cqxg07c5n"
-path="res://.godot/imported/red_bomber_Hull_color.png-8d0cc937ad4c1eb6c45e7eb54dda8583.ctex"
+path.s3tc="res://.godot/imported/red_bomber_Hull_color.png-8d0cc937ad4c1eb6c45e7eb54dda8583.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "331e33172f488d2b531c3a7500a39341"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/red_bomber_Hull_color.png"
-dest_files=["res://.godot/imported/red_bomber_Hull_color.png-8d0cc937ad4c1eb6c45e7eb54dda8583.ctex"]
+dest_files=["res://.godot/imported/red_bomber_Hull_color.png-8d0cc937ad4c1eb6c45e7eb54dda8583.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

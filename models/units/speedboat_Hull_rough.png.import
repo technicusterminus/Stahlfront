@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bnnee4dk51m45"
-path="res://.godot/imported/speedboat_Hull_rough.png-b38a396938e6096d47b31fbd0a56d820.ctex"
+path.s3tc="res://.godot/imported/speedboat_Hull_rough.png-b38a396938e6096d47b31fbd0a56d820.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "03951ab942401f9f05da7eb6be2cdb88"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/speedboat_Hull_rough.png"
-dest_files=["res://.godot/imported/speedboat_Hull_rough.png-b38a396938e6096d47b31fbd0a56d820.ctex"]
+dest_files=["res://.godot/imported/speedboat_Hull_rough.png-b38a396938e6096d47b31fbd0a56d820.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

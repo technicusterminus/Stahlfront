@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://di4uspo5quqy"
-path="res://.godot/imported/skiff_Hull_rough.png-291e294f7f256177ec9f897278f25922.ctex"
+path.s3tc="res://.godot/imported/skiff_Hull_rough.png-291e294f7f256177ec9f897278f25922.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9c77bb05c3846d70512a81e7cc4add7e"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/skiff_Hull_rough.png"
-dest_files=["res://.godot/imported/skiff_Hull_rough.png-291e294f7f256177ec9f897278f25922.ctex"]
+dest_files=["res://.godot/imported/skiff_Hull_rough.png-291e294f7f256177ec9f897278f25922.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

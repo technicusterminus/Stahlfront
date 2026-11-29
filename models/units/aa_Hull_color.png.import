@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bj7djqq3e56ma"
-path="res://.godot/imported/aa_Hull_color.png-cb2e6846031bab1ea2dfd3a1a3ddcc4f.ctex"
+path.s3tc="res://.godot/imported/aa_Hull_color.png-cb2e6846031bab1ea2dfd3a1a3ddcc4f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "bed0fc8e65f3868b9ff6dddd863f752b"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/aa_Hull_color.png"
-dest_files=["res://.godot/imported/aa_Hull_color.png-cb2e6846031bab1ea2dfd3a1a3ddcc4f.ctex"]
+dest_files=["res://.godot/imported/aa_Hull_color.png-cb2e6846031bab1ea2dfd3a1a3ddcc4f.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

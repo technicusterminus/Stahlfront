@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cernr131hfsui"
-path="res://.godot/imported/buggy_Hull_color.png-97ce4948bc0f3efb1a2bc91d90cfd46e.ctex"
+path.s3tc="res://.godot/imported/buggy_Hull_color.png-97ce4948bc0f3efb1a2bc91d90cfd46e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "10f240bcfba4a96733852683f48f2729"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/buggy_Hull_color.png"
-dest_files=["res://.godot/imported/buggy_Hull_color.png-97ce4948bc0f3efb1a2bc91d90cfd46e.ctex"]
+dest_files=["res://.godot/imported/buggy_Hull_color.png-97ce4948bc0f3efb1a2bc91d90cfd46e.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

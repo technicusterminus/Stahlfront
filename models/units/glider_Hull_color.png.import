@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4owu3mdlj0d1"
-path="res://.godot/imported/glider_Hull_color.png-5eb171934675b33450be06c84e7d39c5.ctex"
+path.s3tc="res://.godot/imported/glider_Hull_color.png-5eb171934675b33450be06c84e7d39c5.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "833ca91016f396a31c9a01da502140d5"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/glider_Hull_color.png"
-dest_files=["res://.godot/imported/glider_Hull_color.png-5eb171934675b33450be06c84e7d39c5.ctex"]
+dest_files=["res://.godot/imported/glider_Hull_color.png-5eb171934675b33450be06c84e7d39c5.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

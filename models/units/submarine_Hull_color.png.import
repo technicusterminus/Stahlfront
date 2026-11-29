@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0mxk6xt8e3ks"
-path="res://.godot/imported/submarine_Hull_color.png-1e138d8c03e666155dc78fdbcfae3435.ctex"
+path.s3tc="res://.godot/imported/submarine_Hull_color.png-1e138d8c03e666155dc78fdbcfae3435.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f908854fe43d862cea875bc41b281e0e"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/submarine_Hull_color.png"
-dest_files=["res://.godot/imported/submarine_Hull_color.png-1e138d8c03e666155dc78fdbcfae3435.ctex"]
+dest_files=["res://.godot/imported/submarine_Hull_color.png-1e138d8c03e666155dc78fdbcfae3435.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

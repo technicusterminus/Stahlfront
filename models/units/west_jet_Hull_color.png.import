@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d3p3mekkr7plx"
-path="res://.godot/imported/west_jet_Hull_color.png-637b2bab110fb6cd5938c373e3e6d54c.ctex"
+path.s3tc="res://.godot/imported/west_jet_Hull_color.png-637b2bab110fb6cd5938c373e3e6d54c.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "86fca67acf2eead096c548e15584e10c"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/west_jet_Hull_color.png"
-dest_files=["res://.godot/imported/west_jet_Hull_color.png-637b2bab110fb6cd5938c373e3e6d54c.ctex"]
+dest_files=["res://.godot/imported/west_jet_Hull_color.png-637b2bab110fb6cd5938c373e3e6d54c.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

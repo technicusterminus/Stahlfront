@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqgrbkp5p7jm4"
-path="res://.godot/imported/dunebuggy_Hull_rough.png-9cd2251668a75b4e6811e07645f116e2.ctex"
+path.s3tc="res://.godot/imported/dunebuggy_Hull_rough.png-9cd2251668a75b4e6811e07645f116e2.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d64068d85f2e7da631487b3f45f7520a"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/dunebuggy_Hull_rough.png"
-dest_files=["res://.godot/imported/dunebuggy_Hull_rough.png-9cd2251668a75b4e6811e07645f116e2.ctex"]
+dest_files=["res://.godot/imported/dunebuggy_Hull_rough.png-9cd2251668a75b4e6811e07645f116e2.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

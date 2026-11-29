@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5ceutqwc3qec"
-path="res://.godot/imported/bike_Hull_rough.png-e65f1429273b95d22d30bad5e7424d0b.ctex"
+path.s3tc="res://.godot/imported/bike_Hull_rough.png-e65f1429273b95d22d30bad5e7424d0b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1b5fe7dc51c7d3a88186fadec1dd2ef0"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/bike_Hull_rough.png"
-dest_files=["res://.godot/imported/bike_Hull_rough.png-e65f1429273b95d22d30bad5e7424d0b.ctex"]
+dest_files=["res://.godot/imported/bike_Hull_rough.png-e65f1429273b95d22d30bad5e7424d0b.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

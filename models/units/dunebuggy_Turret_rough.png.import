@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crknvjb470k5r"
-path="res://.godot/imported/dunebuggy_Turret_rough.png-3b748e931dad4d77ad8e44c2de6053ae.ctex"
+path.s3tc="res://.godot/imported/dunebuggy_Turret_rough.png-3b748e931dad4d77ad8e44c2de6053ae.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4a3aa1deb34818bde2094da995ee523b"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/dunebuggy_Turret_rough.png"
-dest_files=["res://.godot/imported/dunebuggy_Turret_rough.png-3b748e931dad4d77ad8e44c2de6053ae.ctex"]
+dest_files=["res://.godot/imported/dunebuggy_Turret_rough.png-3b748e931dad4d77ad8e44c2de6053ae.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

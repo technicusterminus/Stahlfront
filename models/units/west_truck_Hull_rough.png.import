@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bhu00fur5ol3s"
-path="res://.godot/imported/west_truck_Hull_rough.png-55a4a6d89513f0acb72252cf3afd7c9a.ctex"
+path.s3tc="res://.godot/imported/west_truck_Hull_rough.png-55a4a6d89513f0acb72252cf3afd7c9a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "45b973cb3216c9a697e537ea953a8208"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/west_truck_Hull_rough.png"
-dest_files=["res://.godot/imported/west_truck_Hull_rough.png-55a4a6d89513f0acb72252cf3afd7c9a.ctex"]
+dest_files=["res://.godot/imported/west_truck_Hull_rough.png-55a4a6d89513f0acb72252cf3afd7c9a.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

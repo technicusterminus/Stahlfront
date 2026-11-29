@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d4h74t7xshtok"
-path="res://.godot/imported/jetski_Hull_color.png-25df0bded263672cc7815aebd775ab8f.ctex"
+path.s3tc="res://.godot/imported/jetski_Hull_color.png-25df0bded263672cc7815aebd775ab8f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d4df2db7bfff80ac820548bb17622ec0"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/jetski_Hull_color.png"
-dest_files=["res://.godot/imported/jetski_Hull_color.png-25df0bded263672cc7815aebd775ab8f.ctex"]
+dest_files=["res://.godot/imported/jetski_Hull_color.png-25df0bded263672cc7815aebd775ab8f.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

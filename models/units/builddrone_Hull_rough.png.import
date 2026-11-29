@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://deysvi4wrx52c"
-path="res://.godot/imported/builddrone_Hull_rough.png-0a75a426f0284755dc3067f0f8256a9d.ctex"
+path.s3tc="res://.godot/imported/builddrone_Hull_rough.png-0a75a426f0284755dc3067f0f8256a9d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "85ed17a8506d97687fcfb573a5bc60ce"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/builddrone_Hull_rough.png"
-dest_files=["res://.godot/imported/builddrone_Hull_rough.png-0a75a426f0284755dc3067f0f8256a9d.ctex"]
+dest_files=["res://.godot/imported/builddrone_Hull_rough.png-0a75a426f0284755dc3067f0f8256a9d.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

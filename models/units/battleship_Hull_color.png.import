@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cb4le2igek2ph"
-path="res://.godot/imported/battleship_Hull_color.png-1dfdd52028de49513566551887a3229f.ctex"
+path.s3tc="res://.godot/imported/battleship_Hull_color.png-1dfdd52028de49513566551887a3229f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8eec06385d03196e35c5ac310b699340"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/battleship_Hull_color.png"
-dest_files=["res://.godot/imported/battleship_Hull_color.png-1dfdd52028de49513566551887a3229f.ctex"]
+dest_files=["res://.godot/imported/battleship_Hull_color.png-1dfdd52028de49513566551887a3229f.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

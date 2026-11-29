@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvtes16qai35y"
-path="res://.godot/imported/buggy_Hull_rough.png-87d34c6eb6c825c04382f9363db3111d.ctex"
+path.s3tc="res://.godot/imported/buggy_Hull_rough.png-87d34c6eb6c825c04382f9363db3111d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0303b31e582558a73dec296fd9425086"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/buggy_Hull_rough.png"
-dest_files=["res://.godot/imported/buggy_Hull_rough.png-87d34c6eb6c825c04382f9363db3111d.ctex"]
+dest_files=["res://.godot/imported/buggy_Hull_rough.png-87d34c6eb6c825c04382f9363db3111d.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

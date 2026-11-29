@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6o2ykcd2wbxr"
-path="res://.godot/imported/carrier_Hull_rough.png-14267956db3d8fb7cc0ca56933744f8e.ctex"
+path.s3tc="res://.godot/imported/carrier_Hull_rough.png-14267956db3d8fb7cc0ca56933744f8e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fecb6c9d1358de24450b814b61a2cd6d"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/carrier_Hull_rough.png"
-dest_files=["res://.godot/imported/carrier_Hull_rough.png-14267956db3d8fb7cc0ca56933744f8e.ctex"]
+dest_files=["res://.godot/imported/carrier_Hull_rough.png-14267956db3d8fb7cc0ca56933744f8e.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

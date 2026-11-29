@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://hr26cv5pw3xp"
-path="res://.godot/imported/heavy_tank_Hull_color.png-8aa99369970f27b05955c3cdce0af856.ctex"
+path.s3tc="res://.godot/imported/heavy_tank_Hull_color.png-8aa99369970f27b05955c3cdce0af856.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9f1cbcf55f631a4b19e32412385a2594"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/units/heavy_tank_Hull_color.png"
-dest_files=["res://.godot/imported/heavy_tank_Hull_color.png-8aa99369970f27b05955c3cdce0af856.ctex"]
+dest_files=["res://.godot/imported/heavy_tank_Hull_color.png-8aa99369970f27b05955c3cdce0af856.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
