@@ -544,6 +544,7 @@ func start_match(cfg: Dictionary) -> void:
 				ids.append(fac2 + "_" + String(r))
 		# freie, trockene, ebene Plätze rund um die Basis suchen (kein Wasser, Wald, Hang, Lager), dicht beieinander
 		var placed: Array = []
+		var placed_b: Array = []
 		var avg := Vector3.ZERO
 		var anchor: Vector3 = st
 		for bid in ids:
@@ -581,11 +582,16 @@ func start_match(cfg: Dictionary) -> void:
 			var bb = Game.spawn_building(bid, 0, Game.world_to_cell(best), true)
 			bb.finish(true)
 			placed.append(best)
+			placed_b.append(bb)
 			anchor = Vector3.ZERO
 			for q in placed:
 				anchor += q / float(placed.size())
 		for q in placed:
 			avg += q / float(maxi(1, placed.size()))
+		if args.has("bldfocus"):
+			for b in placed_b:
+				if String(b.def["role"]) == String(args["bldfocus"]):
+					avg = b.position
 		cam.look_at_pos(avg)
 		cam.dist_target = float(args.get("camdist", "60"))
 		if args.has("pitch"):
@@ -593,6 +599,16 @@ func start_match(cfg: Dictionary) -> void:
 		if args.has("yaw"):
 			cam.yaw = deg_to_rad(float(args["yaw"]))
 		Game.explore(avg, 90.0)
+		if args.has("bldhurt"):
+			# Schadensbild prüfen: nach SEK Sekunden reihum 60/40/15 % Leben oder Zerstörung (Einsturz, Trümmer)
+			var steps := [0.6, 0.4, 0.15, 0.0]
+			get_tree().create_timer(float(args["bldhurt"]), false).timeout.connect(func():
+				for i in placed_b.size():
+					var b = placed_b[i]
+					if is_instance_valid(b) and b.alive:
+						var keep: float = steps[i % steps.size()]
+						b.take_damage(b.hp - b.max_hp * keep + (1.0 if keep == 0.0 else 0.0), 1, null)
+						print("BLDHURT %s -> %d %% Russ %s" % [b.def["role"], int(keep * 100.0), (str(b.body.get_meta("soot", "-")) + " Teile " + str(b.body.find_children("*", "MeshInstance3D", true, false).size()) + " davon mit Ruß " + str(b.body.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.material_overlay != null).size())) if is_instance_valid(b.body) else "Ruine"]))
 	if args.has("seashow"):
 		# Testaufstellung: Werft und alle Schiffe in der Heimatbucht jedes Spielers
 		for pl in Game.players.size():

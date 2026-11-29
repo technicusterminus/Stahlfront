@@ -11,6 +11,7 @@
 - Der Westbund-Falke hat ein eigenes Modell mit geformter Wanne, niedrigerem Turm und einzeln bewegten Kettengliedern. Der Lack zeigt in der Nahsicht Abrieb und vertikale Laufspuren. Am Laufwerk setzt sich mehr Staub ab als am Turm. Räder und Ketten verwenden in Godot instanzierte Meshes. Andere Bodenfahrzeuge neigen ihre Aufbauten beim Beschleunigen und Bremsen.
 - Die neun Modellvarianten für Infanterie, Panzerabwehrtrupps und Arbeiter tragen verstärkte Handschuhe und Knieschoner. Der Westbund setzt auf segmentierte Schutzplatten, die Rotfront auf gepolsterte Gewebewesten und die Schattenfraktion auf gewickelten Staubschutz. Die GLB-Dateien enthalten die Animationen für Stehen, Gehen, Schießen und Fallen.
 - Bei Fahrzeugen, Luftfahrzeugen und Schiffen bleiben gebackene Texturen auf dem Originallack erhalten. Lackierte Oberflächen sind zurückhaltender eingefärbt, Kurvenbewegungen flüssiger und Heckwellen vom Tempo abhängig.
+- Beschädigte Gebäude verrußen stufenweise (ab 70, 50 und 25 % Leben), Reparatur entfernt den Ruß wieder. Zerstörte Gebäude sacken in einer Staubwolke zusammen und hinterlassen einen rauchenden Trümmerhaufen mit Brandfleck, der nach gut einer Minute einsinkt (`scripts/bld_wreck.gd`).
 - Gebäude erhalten differenzierte Oberflächen und Zugangsbereiche. In Fabriken und Werften schließt der Greifer an der Kiste, hebt sie, setzt sie an der zweiten Station ab und fährt leer zurück. Rollen, Winde und einzelne Kettenglieder bewegen sich mit. An Nachschubzentren fährt ein Lastschlitten, und am Flugfeld arbeiten Windsack und Lauflichter. Lüfter laufen bei Strommangel aus. Betriebsanzeigen und Fabrikschranken reagieren auf Produktion und Auslieferung.
 
 ### Rohstoffvorkommen
@@ -375,7 +376,7 @@ Schalter folgen auf `--` hinter dem Godot-Aufruf, z. B. `godot --path . -- --aut
 | `--shot=PFAD --shotdelay=SEK` | Screenshot nach SEK Sekunden |
 | `--battlecam` | Kamera folgt dem Kampfgeschehen |
 | `--basecam` | Baut eine Testbasis mit allen Gebäuden |
-| `--bldshow=west\|red\|shadow` | Stellt alle Gebäude einer Fraktion fertig gebaut auf freie, trockene, ebene Plätze rund um die Basis. `--bldroles=hq,power,…` wählt Rollen aus, `--camdist=`, `--pitch=GRAD` und `--yaw=GRAD` richten die Kamera aus |
+| `--bldshow=west\|red\|shadow` | Stellt alle Gebäude einer Fraktion fertig gebaut auf freie, trockene, ebene Plätze rund um die Basis. `--bldroles=hq,power,…` wählt Rollen aus, `--camdist=`, `--pitch=GRAD` und `--yaw=GRAD` richten die Kamera aus, `--bldfocus=ROLLE` zielt auf ein Gebäude. `--bldhurt=SEK` setzt die Gebäude nach SEK Sekunden reihum auf 60/40/15 % Leben oder zerstört sie (Ruß, Feuer, Einsturz, Trümmer) |
 | `--showcase=tank\|inf\|jet\|bomber…` | Stellt Einheiten zum Begutachten auf (`--camdist=` für den Abstand) |
 | `--firetest=GRÖSSE` | Einzelnes Feuer vor der Kamera |
 | `--animalcam` | Kamera auf eine Hirschherde |

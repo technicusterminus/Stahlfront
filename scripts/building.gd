@@ -4,6 +4,7 @@ extends Node3D
 const Models = preload("res://scripts/models.gd")
 const FX = preload("res://scripts/fx.gd")
 const Weapons = preload("res://scripts/weapons.gd")
+const Wreck = preload("res://scripts/bld_wreck.gd")
 
 var is_unit = false
 var is_building = true
@@ -141,6 +142,7 @@ func finish(instant: bool) -> void:
 
 func repair(delta: float) -> void:
 	hp = min(max_hp, hp + max_hp * 0.035 * delta)
+	Wreck.damage_look(body, hp / max_hp)
 
 ## Bau abbrechen (volle Rückerstattung) oder verkaufen (halbe).
 func sell() -> void:
@@ -203,6 +205,7 @@ func _remove(explode: bool) -> void:
 			var tw = get_tree().create_timer(0.25 * (i + 1), false)
 			var p = position + off
 			tw.timeout.connect(func(): FX.explosion(p, 1.2))
+		Wreck.collapse(self)
 	queue_free()
 
 # ---------------------------------------------------------------- Produktion
@@ -434,6 +437,8 @@ func take_damage(amount: float, attacker_pid: int, attacker) -> void:
 	last_hit_t = Game.time
 	Game.on_damaged(self, attacker_pid)
 	var frac = hp / max_hp
+	if complete:
+		Wreck.damage_look(body, frac)
 	if complete and frac < 0.5 and _dmg_fx == 0:
 		_dmg_fx = 1
 		FX.fire_burn(body, Vector3(randf_range(-half, half) * 0.5, height * 0.6, randf_range(-half, half) * 0.5))
