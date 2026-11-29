@@ -134,7 +134,7 @@ func setup(d: Dictionary, pid: int) -> void:
 	max_shield = d["shield"]
 	shield = max_shield
 	_make_ring()
-	_anim_t = randf() * 10.0
+	_anim_t = Game.rng.randf() * 10.0   # gemeinsamer Zufall: Wippen fließt in Mündungs- und Zielpunkt ein (Lockstep)
 
 func _make_ring() -> void:
 	var col := Color(0.4, 1.0, 0.5) if owner_id == Game.human else Color(1.0, 0.38, 0.32)
@@ -393,7 +393,7 @@ func _regen(delta: float) -> void:
 		var pl: Dictionary = Game.players[owner_id]
 		if _wings.size() < 4 and pl["credits"] >= 250.0:
 			pl["credits"] -= 250.0
-			var wg = Game.spawn_unit("west_wing", owner_id, position + Vector3(randf_range(-3.0, 3.0), 0.0, randf_range(-3.0, 3.0)))
+			var wg = Game.spawn_unit("west_wing", owner_id, position + Vector3(Game.rng.randf_range(-3.0, 3.0), 0.0, Game.rng.randf_range(-3.0, 3.0)))
 			_wings.append(wg)
 	# Rote Allianz: Propaganda-Aura
 	if Game.time > _aura_t:
@@ -467,7 +467,7 @@ func _scan_range() -> float:
 func _scan() -> void:
 	if scan_t > 0.0:
 		return
-	scan_t = 0.35 + randf() * 0.15
+	scan_t = 0.35 + Game.rng.randf() * 0.15
 	var t = Game.find_target(owner_id, position, _scan_range(), weapon["air"], weapon["ground"], weapon["min_range"])
 	if t != null:
 		target = t
@@ -596,7 +596,7 @@ func _do_burst(delta: float) -> void:
 	if t != null and is_instance_valid(t) and t.alive and weapon["type"] != "artillery":
 		tp = t.aim_point() if not t.is_building else t.position + Vector3(0, 1.5, 0)
 	elif weapon["type"] == "artillery":
-		tp = burst_pos + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2))
+		tp = burst_pos + Vector3(Game.rng.randf_range(-2, 2), 0, Game.rng.randf_range(-2, 2))
 	Weapons.fire(self, owner_id, weapon, muzzle_pos(), t, tp, dmg_mult())
 	_recoil()
 
@@ -754,7 +754,7 @@ func _integrate(delta: float) -> void:
 		var minsep: float = (radius + o.radius) * (1.2 if flying else (1.0 if is_vehicle and o.is_vehicle else 0.85))
 		if dist < minsep:
 			if dist < 0.01:
-				dv = Vector3(randf() - 0.5, 0, randf() - 0.5)
+				dv = Vector3(Game.rng.randf() - 0.5, 0, Game.rng.randf() - 0.5)
 				dist = 0.01
 			sep += dv / dist * (minsep - dist)
 	var v: Vector3
@@ -955,7 +955,7 @@ func _animate_chassis(delta: float) -> void:
 			want_lean = clampf(turn_rate * pace * 0.05, -0.09, 0.09)
 		_lean = lerpf(_lean, want_lean, minf(1.0, 5.0 * delta))
 		chassis.rotation.z = _lean
-		if visible:
+		if true:   # immer, auch im Nebel: der Turm sitzt darauf, die Mündung zählt für die Spiellogik
 			# Bodenwellen: leichtes Wippen bei Fahrt
 			var amp := 0.035 if def["offroad"] else 0.018
 			chassis.position.y = (sin(_anim_t * 11.0) * 0.6 + sin(_anim_t * 17.3 + 1.7) * 0.4) * amp * pace

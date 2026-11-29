@@ -160,7 +160,7 @@ static func _fire(u, t) -> void:
 			Game.notify_player(t.owner_id, "Sprengladung an %s!" % t.def["name"], Color(1, 0.5, 0.3))
 			u.ability_state = ""
 			var pid: int = u.owner_id
-			Game.get_tree().create_timer(5.0, false).timeout.connect(func():
+			Game.lockstep.after(5.0, func():
 				var p: Vector3 = at.position if is_instance_valid(at) and at.alive else pos
 				if is_instance_valid(at) and at.alive:
 					at.take_damage(1400.0, pid, null)

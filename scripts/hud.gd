@@ -305,12 +305,7 @@ func _build_pause() -> void:
 		if _surrender_armed:
 			_surrender_armed = false
 			toggle_pause()
-			for b in Game.buildings.duplicate():
-				if b.owner_id == Game.human:
-					b._remove(true)
-			for u in Game.units.duplicate():
-				if u.owner_id == Game.human:
-					u.die(-1, null)
+			Game.issue(["surrender"])
 		else:
 			_surrender_armed = true
 			sur.text = "Wirklich aufgeben? Nochmal klicken"
@@ -459,6 +454,7 @@ func show_menu() -> void:
 	bh.add_child(start)
 	bh.add_child(_button("KI gegen KI zuschauen", func(): _start(true), Vector2(190, 48)))
 	bh.add_child(_button("Kampagne und Tutorial …", func(): CampaignMenu.open(self), Vector2(220, 48)))
+	bh.add_child(_button("Mehrspieler …", func(): load("res://scripts/lobby.gd").open(self), Vector2(150, 48)))
 	bh.add_child(_button("Beenden", _quit, Vector2(110, 48)))
 	var foot = HBoxContainer.new()
 	v.add_child(foot)
@@ -757,7 +753,7 @@ func toggle_pause() -> void:
 	if end_layer != null or menu_layer != null:
 		return
 	pause_panel.visible = not pause_panel.visible
-	get_tree().paused = pause_panel.visible
+	get_tree().paused = pause_panel.visible and not Game.lockstep.online   # im Mehrspieler läuft die Partie weiter
 	_surrender_armed = false
 	var sur: Button = pause_panel.get_meta("sur")
 	sur.text = "Aufgeben"
@@ -1261,12 +1257,14 @@ func _on_cmd(kind: String, id: String) -> void:
 		"train":
 			var b = c.single_building()
 			if b != null:
-				var why: String = b.queue_unit(id)
+				var why: String = b.can_queue(id)
 				if why != "":
 					Game.notify(why, Color(1, 0.6, 0.4))
+				else:
+					Game.issue(["train", Game.nid(b), id])
 		"stop":
-			for u in c.selected_units():
-				u.cmd_stop()
+			if not c.selected_units().is_empty():
+				Game.issue(["stop", Game.nids(c.selected_units())])
 		"attackmove":
 			c.begin_attackmove()
 		"ability":
@@ -1276,8 +1274,8 @@ func _on_cmd(kind: String, id: String) -> void:
 			if not us.is_empty():
 				c.select_same_type_on_screen(us[0].def["id"])
 		"harvest":
-			for u in c.selected_units():
-				u.cmd_harvest(null, id)
+			if not c.selected_units().is_empty():
+				Game.issue(["harvest", Game.nids(c.selected_units()), 0, id])
 		"fire_super":
 			var b2 = c.single_building()
 			if b2 != null:
@@ -1286,7 +1284,7 @@ func _on_cmd(kind: String, id: String) -> void:
 			if _sell_armed > 0.0:
 				var b3 = c.single_building()
 				if b3 != null:
-					b3.sell()
+					Game.issue(["sell", Game.nid(b3)])
 				_sell_armed = 0.0
 			else:
 				_sell_armed = 3.0
@@ -1294,7 +1292,7 @@ func _on_cmd(kind: String, id: String) -> void:
 		"cancel_build":
 			var b4 = c.single_building()
 			if b4 != null:
-				b4.sell()
+				Game.issue(["sell", Game.nid(b4)])
 
 func _on_cmd_input(ev: InputEvent, kind: String, id: String) -> void:
 	if kind != "train":
@@ -1304,7 +1302,7 @@ func _on_cmd_input(ev: InputEvent, kind: String, id: String) -> void:
 		if b != null:
 			var i: int = b.queue.rfind(id)
 			if i >= 0:
-				b.cancel_unit(i)
+				Game.issue(["cancel", Game.nid(b), i])
 
 var _qsig = ""
 
@@ -1329,7 +1327,7 @@ func _update_queue() -> void:
 		qb.custom_minimum_size = Vector2(70, 26)
 		qb.add_theme_font_size_override("font_size", 11)
 		qb.focus_mode = Control.FOCUS_NONE
-		qb.pressed.connect(b.cancel_unit.bind(i))
+		qb.pressed.connect(func(): Game.issue(["cancel", Game.nid(b), i]))
 		queue_box.add_child(qb)
 
 # ---------------------------------------------------------------- Generalsfähigkeiten
@@ -1359,7 +1357,7 @@ func _refresh_powers() -> void:
 			b.text = "Freischalten: " + String(pw["name"])
 			b.disabled = p["points"] <= 0
 			b.pressed.connect(func():
-				Game.powers.unlock(Game.human, pw)
+				Game.issue(["unlock", String(pw["id"])])
 				_refresh_powers())
 		else:
 			b.text = pw["name"]
@@ -1381,7 +1379,7 @@ func _use_power(pw: Dictionary) -> void:
 		powers_panel.visible = false
 		Game.ctrl.begin_power(pw)
 	else:
-		Game.powers.use(Game.human, pw, Vector3.ZERO)
+		Game.issue(["power", String(pw["id"]), Vector3.ZERO])
 		_refresh_powers()
 
 # ---------------------------------------------------------------- Overlay

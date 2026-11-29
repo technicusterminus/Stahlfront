@@ -270,9 +270,9 @@ func _spawn_one(uid: String, offset: Vector3) -> void:
 	if ud["role"] == "harvester":
 		u.cmd_harvest()
 	elif has_rally:
-		u.cmd_move(rally + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)), u.weapon != null)
+		u.cmd_move(rally + Vector3(Game.rng.randf_range(-2, 2), 0, Game.rng.randf_range(-2, 2)), u.weapon != null)
 	else:
-		u.cmd_move(pos + Vector3(randf_range(-3, 3), 0, 4.0 + randf_range(0, 3)))
+		u.cmd_move(pos + Vector3(Game.rng.randf_range(-3, 3), 0, 4.0 + Game.rng.randf_range(0, 3)))
 
 func prod_progress() -> float:
 	if queue.is_empty():

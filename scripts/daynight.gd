@@ -46,6 +46,11 @@ func _process(_delta: float) -> void:
 		hour = start_hour if not Game.running else hour
 	apply(hour)
 
+## Sichtfaktor zur Spielzeit t – gleiche Formel wie apply(), aber nur aus der Spielzeit (Lockstep: je Takt gleich).
+func sight_at(t: float) -> float:
+	var h: float = fposmod(start_hour + t / (cycle_minutes * 60.0) * 24.0, 24.0) if cycle_minutes > 0.0 else start_hour
+	return (1.0 - 0.28 * night_amount(h)) * (1.0 - 0.18 * Game.rain)
+
 ## 0 = voller Tag, 1 = tiefe Nacht.
 func night_amount(h: float) -> float:
 	if h >= 7.0 and h <= 17.5:

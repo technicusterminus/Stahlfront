@@ -231,13 +231,9 @@ func _try_place(keep: bool) -> void:
 		Game.notify(place_ok if place_ok != "" else "Kein Bauplatz unter dem Mauszeiger.", Color(1, 0.6, 0.4))
 		return
 	var d: Dictionary = Defs.buildings[place_id]
-	var p: Dictionary = Game.players[Game.human]
-	Game.pay(Game.human, d)
-	var b = Game.spawn_building(place_id, Game.human, place_center, false)
 	var dozers = selection.filter(func(o): return own(o) and o.is_unit and o.def["role"] == "dozer")
-	for dz in dozers:
-		dz.cmd_build(b)
-	FX.marker(b.position, Color(0.4, 1, 0.5))
+	Game.issue(["place", place_id, place_center, Game.nids(dozers)])
+	FX.marker(Game.footprint_center(place_center, d["size"]), Color(0.4, 1, 0.5))
 	Audio.sfx("place")
 	_say(dozers, "build")
 	Game.notify("Bau von %s begonnen. Rechtsklick auf die Baustelle mit Bauarbeitern setzt fort; Abbrechen erstattet alles." % d["name"], Color(0.7, 0.9, 1.0))
@@ -320,22 +316,23 @@ func _mouse_button(mb: InputEventMouseButton) -> void:
 				"ability":
 					var h = selected_hero()
 					if h != null:
-						var why: String = Heroes.order(h, hover)
+						var why: String = Heroes.why_not(h, hover)
 						if why != "":
 							Game.notify(why, Color(1, 0.6, 0.4))
 						else:
+							Game.issue(["ability", Game.nid(h), Game.nid(hover)])
 							FX.marker(hover.position, Color(1.0, 0.82, 0.3))
 					cancel_mode()
 					return
 				"power":
 					if hover_ground != null:
-						Game.powers.use(Game.human, power_data, hover_ground)
+						Game.issue(["power", String(power_data["id"]), hover_ground])
 						FX.marker(hover_ground, Color(1, 0.85, 0.3))
 					cancel_mode()
 					return
 				"super":
 					if hover_ground != null:
-						Game.powers.fire_super(super_bld, hover_ground)
+						Game.issue(["super", Game.nid(super_bld), hover_ground])
 					cancel_mode()
 					return
 			dragging = true
@@ -418,32 +415,29 @@ func _box_select(shift: bool) -> void:
 
 func command_at(g: Vector3, obj, attack: bool) -> void:
 	var us = selected_units()
-	for u in us:
-		u.ability_state = ""   # ein neuer Befehl bricht den Anlauf zur Heldenfähigkeit ab
+	# ein neuer Befehl bricht den Anlauf zur Heldenfähigkeit ab (geschieht in Game.exec_cmd, auf allen Rechnern)
 	if us.is_empty():
 		var b = single_building()
 		if b != null and not b.def["produces"].is_empty():
-			b.rally = g
-			b.has_rally = true
+			Game.issue(["rally", Game.nid(b), g])
 			FX.marker(g, Color(0.4, 0.8, 1.0))
 			Game.notify("Sammelpunkt gesetzt.", Color(0.7, 0.9, 1.0))
 		return
 	if obj != null and is_instance_valid(obj) and not obj.is_depot and Game.enemies(Game.human, obj.owner_id):
-		for u in us:
-			if u.can_target(obj):
-				u.cmd_attack(obj)
-			else:
-				u.cmd_move(obj.position)
+		Game.issue(["attack", Game.nids(us), Game.nid(obj)])
 		FX.marker(obj.position, Color(1, 0.3, 0.25))
 		_say(us, "attack")
 		return
 	if obj != null and is_instance_valid(obj) and obj.is_depot:
 		var others: Array = []
+		var hv: Array = []
 		for u in us:
 			if u.def["role"] == "harvester":
-				u.cmd_harvest(obj)
+				hv.append(u)
 			else:
 				others.append(u)
+		if not hv.is_empty():
+			Game.issue(["harvest", Game.nids(hv), Game.nid(obj), ""])
 		FX.marker(obj.position, Color(1, 0.85, 0.3))
 		_say(us, "harvest")
 		if not others.is_empty():
@@ -451,14 +445,19 @@ func command_at(g: Vector3, obj, attack: bool) -> void:
 		return
 	if obj != null and own(obj) and obj.is_building:
 		var rest: Array = []
+		var bz: Array = []
+		var hh: Array = []
 		for u in us:
 			if u.def["role"] == "dozer" and (not obj.complete or obj.hp < obj.max_hp):
-				u.cmd_build(obj)
+				bz.append(u)
 			elif u.def["role"] == "harvester" and obj.def["role"] == "supply":
-				u.h_home = obj
-				u.cmd_harvest()
+				hh.append(u)
 			else:
 				rest.append(u)
+		if not bz.is_empty():
+			Game.issue(["build", Game.nids(bz), Game.nid(obj)])
+		if not hh.is_empty():
+			Game.issue(["home", Game.nids(hh), Game.nid(obj)])
 		FX.marker(obj.position, Color(0.4, 1, 0.5))
 		_say(us, "build" if rest.size() < us.size() else "move")
 		if not rest.is_empty():
@@ -471,7 +470,7 @@ func command_at(g: Vector3, obj, attack: bool) -> void:
 func _formation_move(us: Array, g: Vector3, attack: bool) -> void:
 	var n = us.size()
 	if n == 1:
-		us[0].cmd_move(g, attack)
+		Game.issue(["move", Game.nids(us), [g], attack])
 		return
 	var centroid = Vector3.ZERO
 	for u in us:
@@ -490,11 +489,13 @@ func _formation_move(us: Array, g: Vector3, attack: bool) -> void:
 	var spacing := maxf(2.6, biggest * 2.0 + 1.6)
 	# Sortieren: Einheiten links/rechts passend zu ihrem Platz
 	us.sort_custom(func(a, b): return (a.position - centroid).dot(right) < (b.position - centroid).dot(right))
+	var goals: Array = []
 	for i in n:
 		var row = i / cols
 		var col = i % cols
 		var off = right * (col - (cols - 1) * 0.5) * spacing - dir * row * spacing
-		us[i].cmd_move(g + off, attack)
+		goals.append(g + off)
+	Game.issue(["move", Game.nids(us), goals, attack])
 
 # ---------------------------------------------------------------- Tasten
 
@@ -531,8 +532,8 @@ func _key(k: InputEventKey) -> void:
 		return
 	match code:
 		KEY_S:
-			for u in selected_units():
-				u.cmd_stop()
+			if not selected_units().is_empty():
+				Game.issue(["stop", Game.nids(selected_units())])
 		KEY_D:
 			begin_ability()
 		KEY_A:

@@ -13,6 +13,12 @@ var sites := {}
 var rain := 0.0          # aktuelle Regenstaerke 0..1 (laeuft auf rain_target zu)
 var rain_target := 0.0
 
+# Lockstep/Mehrspieler: gemeinsamer Zufall der Spiellogik (geseedet je Partie), Objektnummern über alle Rechner
+var rng := RandomNumberGenerator.new()
+var lockstep: Node = null
+var _next_nid := 0
+var _by_nid := {}
+
 ## Faktor fuer die Bodengeschwindigkeit: bei Regen langsamer, ausser auf Strassen.
 func ground_speed_mult(pos: Vector3) -> float:
 	if rain < 0.03:
@@ -146,6 +152,9 @@ func _ready() -> void:
 	RenderingServer.global_shader_parameter_add("wetness", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	setup_world(240)
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	lockstep = load("res://scripts/lockstep.gd").new()
+	lockstep.name = "Lockstep"
+	add_child(lockstep)
 
 ## Weltgröße (Meter) festlegen: Raster, Nebel- und Belegungstexturen neu anlegen.
 func setup_world(size: int) -> void:
@@ -337,7 +346,8 @@ func can_place(def_id: String, center: Vector2i, pid: int) -> String:
 			return "Außerhalb der Karte"
 		if astar.is_point_solid(c):
 			return "Platz ist belegt oder unwegsam"
-		if pid == human and not spectator and fog_exp[c.y * GRID + c.x] == 0:
+		# Nebel nur für die Vorschau des Menschen; KI und Befehlsausführung prüfen ihn nicht (Lockstep: sonst je Rechner verschieden)
+		if pid == human and not spectator and pid < players.size() and not players[pid]["ai"] and fog_exp[c.y * GRID + c.x] == 0:
 			return "Gebiet ist noch unerforscht"
 		var p = cell_center(c)
 		mn = min(mn, p.y)
@@ -367,6 +377,9 @@ func reset_match() -> void:
 	game_over = false
 	running = false
 	time = 0.0
+	_next_nid = 0
+	_by_nid.clear()
+	rng.seed = 1
 	fog_vis.fill(0)
 	fog_exp.fill(0)
 
@@ -485,6 +498,7 @@ func spawn_unit(def_id: String, pid: int, pos: Vector3):
 	units_root.add_child(u)
 	u.place_at(pos)
 	units.append(u)
+	register(u)
 	return u
 
 func spawn_building(def_id: String, pid: int, center: Vector2i, complete: bool):
@@ -492,6 +506,7 @@ func spawn_building(def_id: String, pid: int, center: Vector2i, complete: bool):
 	var d: Dictionary = Defs.buildings[def_id]
 	b.setup(d, pid, center, footprint(center, d["size"]))
 	units_root.add_child(b)
+	register(b)
 	b.position = footprint_center(center, d["size"])
 	b.position.y = terrain.height_at(b.position.x, b.position.z)
 	buildings.append(b)
@@ -539,6 +554,7 @@ func spawn_depot(pos: Vector3, amount: float, kind := "supply"):
 	dp.position = Vector3(pos.x, terrain.height_at(pos.x, pos.z), pos.z)
 	dp.build()
 	depots.append(dp)
+	register(dp)
 	var c = world_to_cell(dp.position)
 	set_cells(footprint(c, 2), true)
 	set_occ(footprint(c, 3), true)
@@ -554,6 +570,8 @@ func _physics_process(delta: float) -> void:
 	if not running:
 		return
 	time += delta
+	if daynight != null and daynight.has_method("sight_at"):
+		sight_mult = daynight.sight_at(time)   # je Takt aus der Spielzeit, nicht je Bild (Lockstep)
 	buckets.clear()
 	for u in units:
 		var k = Vector2i(int(floor(u.position.x / BUCKET)), int(floor(u.position.z / BUCKET)))
@@ -882,3 +900,152 @@ func check_victory() -> void:
 	elif alive_ids.size() <= 1:
 		game_over = true
 		match_ended.emit(spectator or (alive_ids.size() == 1 and alive_ids[0] == human))
+
+# ---------------------------------------------------------------- Lockstep: Objektnummern und Befehle
+
+## Jedes Spielobjekt bekommt eine fortlaufende Nummer; die Reihenfolge des Entstehens ist auf allen Rechnern gleich.
+func register(o) -> void:
+	_next_nid += 1
+	o.set_meta("nid", _next_nid)
+	_by_nid[_next_nid] = o
+
+func nid(o) -> int:
+	return int(o.get_meta("nid", 0)) if o != null and is_instance_valid(o) else 0
+
+func obj(id: int):
+	var o = _by_nid.get(id)
+	if o == null or not is_instance_valid(o):
+		return null
+	return o
+
+func nids(arr: Array) -> Array:
+	var out: Array = []
+	for o in arr:
+		var i := nid(o)
+		if i > 0:
+			out.append(i)
+	return out
+
+## Spielerbefehl absetzen: Einzelspieler sofort, Mehrspieler über den Lockstep mit Vorlauf.
+func issue(cmd: Array) -> void:
+	lockstep.issue(cmd)
+
+func _own_units(pid: int, ids: Array) -> Array:
+	var out: Array = []
+	for i in ids:
+		var u = obj(int(i))
+		if u != null and u.is_unit and u.alive and u.owner_id == pid:
+			out.append(u)
+	return out
+
+func _own_building(pid: int, id: int):
+	var b = obj(id)
+	if b != null and b.is_building and b.alive and b.owner_id == pid:
+		return b
+	return null
+
+## Befehl ausführen – auf allen Rechnern im selben Takt. Prüft Besitz und Gültigkeit selbst.
+func exec_cmd(pid: int, cmd: Array) -> void:
+	if cmd.is_empty():
+		return
+	match String(cmd[0]):
+		"move":       # [move, ids, ziele, angriff]
+			var us := _own_units(pid, cmd[1])
+			var goals: Array = cmd[2]
+			for k in us.size():
+				var u = us[k]
+				u.ability_state = ""
+				var idx: int = (cmd[1] as Array).find(nid(u))
+				u.cmd_move(goals[idx] if idx >= 0 and idx < goals.size() else goals[0], bool(cmd[3]))
+		"attack":     # [attack, ids, ziel]
+			var t = obj(int(cmd[2]))
+			if t == null or not t.alive:
+				return
+			for u in _own_units(pid, cmd[1]):
+				u.ability_state = ""
+				if u.can_target(t):
+					u.cmd_attack(t)
+				else:
+					u.cmd_move(t.position)
+		"harvest":    # [harvest, ids, depot (0 = selbst suchen), art]
+			var dp = obj(int(cmd[2])) if int(cmd[2]) > 0 else null
+			for u in _own_units(pid, cmd[1]):
+				u.ability_state = ""
+				u.cmd_harvest(dp, String(cmd[3]))
+		"build":      # [build, ids, gebäude]
+			var b = _own_building(pid, int(cmd[2]))
+			if b == null:
+				return
+			for u in _own_units(pid, cmd[1]):
+				u.ability_state = ""
+				u.cmd_build(b)
+		"home":       # [home, ids, nachschubgebäude]
+			var hb = _own_building(pid, int(cmd[2]))
+			if hb == null:
+				return
+			for u in _own_units(pid, cmd[1]):
+				u.h_home = hb
+				u.cmd_harvest()
+		"stop":
+			for u in _own_units(pid, cmd[1]):
+				u.cmd_stop()
+		"place":      # [place, gebäude-id, zelle, bauarbeiter]
+			var did := String(cmd[1])
+			var d: Dictionary = Defs.buildings.get(did, {})
+			if d.is_empty() or faction_of(pid) != String(d["faction"]):
+				return
+			var c: Vector2i = cmd[2]
+			if afford_why(pid, d) != "" or can_place(did, c, -1) != "":
+				if pid == human:
+					notify("Bau nicht möglich: Platz belegt oder Mittel fehlen.", Color(1, 0.6, 0.4))
+				return
+			pay(pid, d)
+			var nb = spawn_building(did, pid, c, false)
+			for u in _own_units(pid, cmd[3]):
+				if u.def["role"] == "dozer":
+					u.cmd_build(nb)
+		"rally":
+			var rb = _own_building(pid, int(cmd[1]))
+			if rb != null:
+				rb.rally = cmd[2]
+				rb.has_rally = true
+		"train":
+			var tb = _own_building(pid, int(cmd[1]))
+			if tb != null:
+				var why: String = tb.queue_unit(String(cmd[2]))
+				if why != "" and pid == human:
+					notify(why, Color(1, 0.6, 0.4))
+		"cancel":
+			var cb = _own_building(pid, int(cmd[1]))
+			if cb != null:
+				cb.cancel_unit(int(cmd[2]))
+		"sell":
+			var sb = _own_building(pid, int(cmd[1]))
+			if sb != null:
+				sb.sell()
+		"power":      # [power, kraft-id, ort]
+			var pw: Dictionary = powers.by_id(pid, String(cmd[1]))
+			if not pw.is_empty() and powers.why_not(pid, pw) == "":
+				powers.use(pid, pw, cmd[2])
+		"unlock":
+			var pw2: Dictionary = powers.by_id(pid, String(cmd[1]))
+			if not pw2.is_empty():
+				powers.unlock(pid, pw2)
+		"super":      # [super, gebäude, ort]
+			var sw = _own_building(pid, int(cmd[1]))
+			if sw != null:
+				powers.fire_super(sw, cmd[2])
+		"ability":    # [ability, held, ziel]
+			var hs := _own_units(pid, [cmd[1]])
+			var ht = obj(int(cmd[2]))
+			if not hs.is_empty() and ht != null:
+				var why2: String = load("res://scripts/heroes.gd").order(hs[0], ht)
+				if why2 != "" and pid == human:
+					notify(why2, Color(1, 0.6, 0.4))
+		"surrender":
+			for o in buildings.duplicate():
+				if is_instance_valid(o) and o.owner_id == pid and o.alive:
+					o._remove(true)
+			for o in units.duplicate():
+				if is_instance_valid(o) and o.owner_id == pid and o.alive:
+					o.die(-1, null)

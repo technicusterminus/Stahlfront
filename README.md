@@ -2,7 +2,7 @@
 
 **Echtzeitstrategie in Godot 4.7** – drei grundverschiedene Fraktionen, Basisbau mit Nachschub-Wirtschaft, Generalsfähigkeiten, Superwaffen, Nebel des Krieges, Luftwaffe und ein Computergegner. Alle Grafik, Effekte und der Großteil der Modelle entstehen im Code oder in Blender-Skripten; es werden keine fremden Assets verwendet.
 
-> Stand: spielbarer Prototyp (Skirmish gegen KI oder Zuschauermodus). Vier Tutorials und drei Kampagnen (21 Kapitel), Ton (Stimmen und Geräusche), kein Mehrspieler. Siehe [Stand und bekannte Lücken](#stand-und-bekannte-lücken).
+> Stand: spielbarer Prototyp (Skirmish gegen KI oder Zuschauermodus). Vier Tutorials und drei Kampagnen (21 Kapitel), Ton (Stimmen und Geräusche), Mehrspieler im lokalen Netz (1 gegen 1). Siehe [Stand und bekannte Lücken](#stand-und-bekannte-lücken).
 
 ## Visuelle Testfassung
 
@@ -33,6 +33,7 @@ Die Entwurfsdaten (Prompts, Modell, die vier Materialvorlagen) liegen unter `too
 3. [Die Fraktionen](#die-fraktionen)
 4. [Einheiten und Gebäude](#einheiten-und-gebäude)
 5. [Steuerung](#steuerung)
+   - [Mehrspieler](#mehrspieler)
 6. [Story](#story)
 7. [Grafik und Technik](#grafik-und-technik)
 8. [Eigene Modelle und Blender-Werkzeuge](#eigene-modelle-und-blender-werkzeuge)
@@ -226,6 +227,25 @@ Beim Platzieren eines Gebäudes zeigt ein Phantom, ob der Platz gültig ist; Shi
 
 ---
 
+## Mehrspieler
+
+Im Hauptmenü öffnet **Mehrspieler …** die Lobby für das lokale Netz. Ein Rechner wählt **Spiel eröffnen** und zeigt seine IP-Adresse an. Der andere trägt diese Adresse ein und wählt **Beitreten**. Beide wählen Name und Fraktion, die Lobby hat einen Chat. Karte und Tageszeit übernimmt die Partie aus dem Hauptmenü des Eröffners. Der Eröffner startet, sobald ein Mitspieler da ist. Port: 24680 (UDP).
+
+**Technik wie in Generals: Lockstep.** Übers Netz gehen nur Befehle, jeder Rechner rechnet die Partie selbst (`scripts/lockstep.gd`).
+- Alle Spielerbefehle (Bauen, Ausbilden, Sammelpunkt, Bewegen, Angreifen, Ernten, Stoppen, Verkaufen, Generalsfähigkeiten, Superwaffe, Heldenfähigkeit, Aufgeben) laufen als Befehlsobjekte über `Game.issue` und werden in `Game.exec_cmd` auf allen Rechnern im selben Takt ausgeführt, mit 3 Takten Vorlauf (50 ms).
+- Die Spiellogik ist deterministisch: fester Physiktakt, ein gemeinsam geseedeter Zufall (`Game.rng`), Objektnummern in Entstehungsreihenfolge, Zeitgeber der Generalsfähigkeiten im Spieltakt statt nach Bildrate, Sichtweite bei Nacht je Takt aus der Spielzeit. Zufall, der nur der Darstellung dient, bleibt frei.
+- Alle 2 s vergleichen die Rechner eine Prüfsumme über Einheiten, Gebäude, Rohstoffe und den Zufallszustand. Weicht sie ab, meldet das Spiel den Takt. Fehlen Befehle des Mitspielers, hält die Simulation kurz an („Warte auf Mitspieler …“). Bricht die Verbindung ab, läuft die Partie allein weiter.
+- Das Pausemenü hält die Partie im Mehrspieler nicht an.
+
+**Testen auf einem Rechner** (zwei Instanzen, siehe Testschalter):
+
+```
+godot --path . -- --host --faction=west --seed=7 --netlog
+godot --path . -- --join=127.0.0.1 --faction=red --netlog
+```
+
+Geprüft: KI gegen KI über das Netz (`--netai`, beide Seiten rechnen auf beiden Rechnern) und ein Ablauf mit echten Spielerbefehlen (`--netscript`) laufen mit identischen Prüfsummen.
+
 ## Kampagne und Tutorial
 
 **Landschaft und Leben:** Die Kampagnenkarten sind 400 bis 576 m groß und haben benannte Orte (Dörfer, Lazarett, Kesselwerk, Ruinenstädte). In den Dörfern leben neutrale Völker (Talvolk, Bergvolk, Uferleute) mit Milizen, die vor Bewaffneten ins Haus fliehen (`scripts/villagers.gd`). Wasser hat Wellen, Brandung und Schaum; verkaufte Gebäude werden mit Gerüst und Funken zurückgebaut.
@@ -385,6 +405,8 @@ Schalter folgen auf `--` hinter dem Godot-Aufruf, z. B. `godot --path . -- --aut
 | `--uitest` | Automatisierter Bedientest mit simulierten Mausklicks (`--nowarp`: echte Maus bleibt unbewegt, prüft den Betrieb ohne Fensterfokus) |
 | `--verbose` | Meldet u.a. jede KI-Generalsfähigkeit und jeden Beutezug der Plänkler mit Zeit und Ziel |
 | `--duel="A*n/B*m,…"` | Gefechtsmessung ohne KI auf freiem Feld, z. B. `shadow_bike*6/shadow_tech*4`; mehrere Truppen je Seite mit `+`. Ausgabe je Paarung: Sieger, Dauer, Überlebende, verlorener Wert, Wirkungsgrad, FPS. `--duelcam=ABSTAND --duelyaw=GRAD` lässt die Kamera Seite A folgen, `--duelshot=NAME` speichert Bilder nach 1,5/4/7 s, `--duelselect` wählt dabei Seite A aus (Auswahlringe) |
+| `--host[=PORT]`, `--join=ADRESSE[:PORT]` | Mehrspieler ohne Lobby: Host wartet auf einen Gast, dann starten beide. `--netai` lässt die KIs beide Seiten spielen (Dauertest), `--netscript` setzt echte Spielerbefehle nach festem Ablauf ab, `--netlog` gibt die Prüfsummen aus, `--netdump` schreibt den Zustand jedes Objekts nach `user://netdump_*` |
+| `--lobby[=host\|join:ADRESSE]` | Öffnet die Mehrspieler-Lobby; `host` eröffnet und startet, sobald ein Gast da ist, `join:` tritt bei |
 | `--iconbake[=ID,ID]` | Rendert die Symbole des Baurasters aus den Spielmodellen neu (alle oder nur die genannten Kennungen) |
 
 **Balance-Messreihe:** `tools/balance_test.ps1` simuliert KI-Gefechte ohne Fenster, rotiert Fraktionen und Startpositionen über mehrere Karten und fasst Überlebensquote, Abschüsse, Verluste und Skriptfehler je Fraktion zusammen:
@@ -405,7 +427,7 @@ powershell -File tools/balance_test.ps1 -Godot <pfad\zu\godot_console.exe> -Seed
 - **Helden:** Die Story-Helden sind noch keine spielbaren Einheiten.
 - **Kampagne:** alle 21 Kapitel (Westbund, Rote Allianz, Schattenfront) sind spielbar. Die Kapitel r4–r7 und s1–s7 sind im Autoplay mit unverwundbaren Helden getestet, aber noch nicht von Hand durchgespielt und im Schwierigkeitsgrad nicht abgestimmt.
 - **Musik:** vorhanden, je Fraktion und Spiellage (siehe Abschnitt Ton). Sie ist vollständig synthetisch; Chor und Blechbläser klingen hörbar nach Synthesizer. Die Musik spielt noch nicht auf Ereignisse wie Superwaffen oder Missionswendepunkte an.
-- **Mehrspieler:** nicht vorhanden.
+- **Mehrspieler:** lokales Netz, 1 gegen 1, ohne KI-Mitspieler. Internetspiel (NAT, Vermittlungsserver), 2 gegen 2, Chat während der Partie und Wiederholungen fehlen noch. Gefechtsereignisse sind im Mehrspieler abgeschaltet.
 - **Plattformen:** nur unter Windows 11 getestet.
 
 ---

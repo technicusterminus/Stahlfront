@@ -15,6 +15,7 @@ var dur = 1.0
 var homing = false
 var arc = 0.0
 var toxic = false
+var aim_air = false   # beim Abschuss festgelegt: ob das Ziel in der Luft war (bildratenunabhängig)
 var trail: GPUParticles3D
 var mesh: MeshInstance3D
 
@@ -28,6 +29,7 @@ func launch(s, p: int, weapon: Dictionary, from: Vector3, tgt, to: Vector3, dama
 	pid = p
 	w = weapon
 	target = tgt
+	aim_air = tgt != null and is_instance_valid(tgt) and tgt.alive and tgt.flying
 	tpos = to
 	start = from
 	dmg = damage
@@ -124,7 +126,7 @@ func _physics_process(delta: float) -> void:
 func _impact() -> void:
 	var wt: String = w["type"]
 	var splash: float = w["splash"]
-	var hit_air: bool = target != null and is_instance_valid(target) and target.flying
+	var hit_air: bool = aim_air
 	if splash > 0.0:
 		Game.damage_area(tpos, splash, dmg, wt, pid, src, hit_air)
 	elif target != null and is_instance_valid(target) and target.alive:

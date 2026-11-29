@@ -25,7 +25,10 @@ func setup(p: int) -> void:
 	pid = p
 	_t_start = Game.time
 	faction = Game.faction_of(p)
-	rng.randomize()
+	if Game.lockstep.online:
+		rng.seed = Game.rng.seed * 7919 + pid * 104729   # Mehrspieler: alle Rechner würfeln gleich
+	else:
+		rng.randomize()
 	var base = ["supply", "power", "barracks", "power", "factory", "defense", "power", "airfield", "dock", "tech", "power", "defense", "supply", "power", "super", "defense", "power", "defense"]
 	for r in base:
 		var id: String = faction + "_" + r
@@ -504,7 +507,8 @@ func _power_locked_by_grace(pw: Dictionary) -> bool:
 	if Game.difficulty >= 2 or NON_OFFENSIVE_POWERS.has(pw["id"]):
 		return false
 	# Die Sperre schützt nur den Einstieg eines menschlichen Spielers; KI gegen KI (Zuschauermodus, Balance-Messungen) bleibt unverändert.
-	if Game.spectator or not Game.enemies(pid, Game.human):
+	# (über die Spielerliste statt Game.human, damit es im Mehrspieler auf allen Rechnern gleich ausfällt)
+	if Game.spectator or not Game.players.any(func(q): return not q["ai"] and Game.enemies(pid, q["id"])):
 		return false
 	return Game.time - _t_start < OFFENSIVE_POWER_GRACE_S
 

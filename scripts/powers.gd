@@ -7,6 +7,13 @@ const Models = preload("res://scripts/models.gd")
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 
+## Generalsfähigkeit einer Fraktion über ihre Kennung (für Befehle übers Netz).
+func by_id(pid: int, id: String) -> Dictionary:
+	for pw in Defs.factions[Game.faction_of(pid)]["powers"]:
+		if String(pw["id"]) == id:
+			return pw
+	return {}
+
 func needs_target(pw: Dictionary) -> bool:
 	return not (pw["id"] in ["cash", "heal_all"])
 
@@ -34,7 +41,7 @@ func unlock(pid: int, pw: Dictionary) -> bool:
 	return true
 
 func _later(t: float, cb: Callable) -> void:
-	get_tree().create_timer(t, false).timeout.connect(cb)
+	Game.lockstep.after(t, cb)   # im Spieltakt, nicht nach Bildrate (Lockstep)
 
 func use(pid: int, pw: Dictionary, pos: Vector3) -> void:
 	var p: Dictionary = Game.players[pid]
@@ -90,7 +97,7 @@ func _paradrop(at: Vector3, pid: int, pw: Dictionary) -> void:
 		u.cmd_move(u.position, true)
 
 func _barrage_shell(pid: int, pw: Dictionary, pos: Vector3) -> void:
-	var off = Vector2.from_angle(randf() * TAU) * sqrt(randf()) * float(pw["radius"])
+	var off = Vector2.from_angle(Game.rng.randf() * TAU) * sqrt(Game.rng.randf()) * float(pw["radius"])
 	_boom(Vector3(pos.x + off.x, 0, pos.z + off.y), 1.3, false, 3.5, float(pw["value"]), "artillery", pid)
 
 func _fly_plane(col: Color, at: Vector3, delay: float, on_over: Callable) -> void:
@@ -127,16 +134,16 @@ func fire_super(b, pos: Vector3) -> void:
 		"laser":
 			FX.orbital(pos, 3.0)
 			for i in 6:
-				var off = Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
+				var off = Vector3(Game.rng.randf_range(-4, 4), 0, Game.rng.randf_range(-4, 4))
 				_later(0.4 + i * 0.5, _laser_tick.bind(pos, off, sw, pid))
 		"nuke":
 			_missile(b.position + Vector3(0, 2, 0), pos, 4.0, false, _nuke_hit.bind(pos, sw, pid))
 		"toxin_salvo":
 			for i in 6:
-				var off = Vector2.from_angle(TAU * i / 6.0 + randf()) * float(sw["radius"]) * randf_range(0.2, 0.65)
+				var off = Vector2.from_angle(TAU * i / 6.0 + Game.rng.randf()) * float(sw["radius"]) * Game.rng.randf_range(0.2, 0.65)
 				var tp = Vector3(pos.x + off.x, 0, pos.z + off.y)
 				tp.y = Game.terrain.ground_y(tp.x, tp.z)
-				_missile(b.position + Vector3(randf_range(-2, 2), 3, randf_range(-2, 2)), tp, 3.5 + i * 0.2, true, _toxin_hit.bind(tp, sw, pid))
+				_missile(b.position + Vector3(Game.rng.randf_range(-2, 2), 3, Game.rng.randf_range(-2, 2)), tp, 3.5 + i * 0.2, true, _toxin_hit.bind(tp, sw, pid))
 
 func _laser_tick(pos: Vector3, off: Vector3, sw: Dictionary, pid: int) -> void:
 	FX.explosion(pos + off, 2.5)
@@ -170,8 +177,8 @@ func _missile(from: Vector3, to: Vector3, dur: float, toxic: bool, on_hit: Calla
 	var peak = (from + to) * 0.5 + Vector3(0, 70, 0)
 	var tw = m.create_tween()
 	tw.tween_method(_missile_step.bind(m, body, from, peak, to), 0.0, 1.0, dur).set_trans(Tween.TRANS_SINE)
-	tw.tween_callback(on_hit)
 	tw.tween_callback(m.queue_free)
+	_later(dur, on_hit)   # Einschlag im Spieltakt, der Flug ist nur Darstellung
 
 func _missile_step(k: float, m: Node3D, body: MeshInstance3D, from: Vector3, peak: Vector3, to: Vector3) -> void:
 	var a = from.lerp(peak, k)

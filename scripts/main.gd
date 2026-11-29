@@ -59,6 +59,8 @@ func reset_input(force: bool) -> void:
 
 func _ready() -> void:
 	_parse_args()
+	if Game.lockstep != null and Game.lockstep.online:
+		Game.lockstep.leave()   # neue Szene (z. B. „Neues Gefecht“): eine alte Mehrspieler-Verbindung schließen
 	if args.has("fxoff"):
 		Engine.set_meta("fxoff", String(args["fxoff"]))
 	if args.has("iconbake"):
@@ -89,7 +91,13 @@ func _ready() -> void:
 	hud.start_requested.connect(start_match)
 	if args.has("speed"):
 		Engine.time_scale = float(args["speed"])
-	if args.has("autostart") or args.has("demo"):
+	if args.has("host") or args.has("join"):
+		# Mehrspieler ohne Lobby (Test): Host wartet auf einen Gast, dann starten beide (scripts/net_match.gd)
+		var nm = load("res://scripts/net_match.gd").new()
+		nm.name = "NetMatch"
+		add_child(nm)
+		nm.setup(self, args)
+	elif args.has("autostart") or args.has("demo"):
 		start_match({"faction": args.get("faction", "west"), "enemies": int(args.get("enemies", "1")),
 			"difficulty": int(args.get("difficulty", "1")), "spectate": args.has("demo")})
 	else:
@@ -109,6 +117,10 @@ func _ready() -> void:
 		elif Game.pending_menu:
 			Game.pending_menu = false
 			hud.call_deferred("_open_campaign_menu")
+		if args.has("lobby"):
+			# Testschalter: Mehrspieler-Lobby öffnen; --lobby=host eröffnet und startet, sobald ein Gast da ist,
+			# --lobby=join:ADRESSE tritt bei (Lobby-Weg mit zwei Instanzen prüfen)
+			(func(): load("res://scripts/lobby.gd").open(hud, String(args["lobby"]))).call_deferred()
 		if args.has("campaignmenu"):
 			hud.call_deferred("_open_campaign_menu")
 			_delayed_png(3.0, "ui_campaign.png")
@@ -457,7 +469,11 @@ func start_match(cfg: Dictionary) -> void:
 		Game.rain_target = rain_cfg
 	Game.spectator = cfg["spectate"]
 	Game.difficulty = cfg["difficulty"]
-	Game.human = 0
+	# Mehrspieler: feste Fraktionen je Platz, eigene Spielernummer, gemeinsamer Zufall (scripts/lockstep.gd)
+	var net: Dictionary = cfg.get("net", {})
+	Game.human = int(net.get("me", 0))
+	if not net.is_empty():
+		Game.rng.seed = int(net["seed"])
 	var facs = ["west", "red", "shadow"]
 	var mine: String = cfg["faction"]
 	var n_enemies: int = clampi(cfg["enemies"], 1, 3)
@@ -472,7 +488,11 @@ func start_match(cfg: Dictionary) -> void:
 			f = String(ef[i - 1])
 		if Game.spectator and i > 0 and i == 1 and f == mine:
 			f = facs[(facs.find(mine) + 1) % 3]
-		var p = Game.add_player(f, i != 0 or Game.spectator, Vector3(s.x, 0, s.y))
+		var is_ai: bool = i != 0 or Game.spectator
+		if not net.is_empty():
+			f = String(net["factions"][i]) if i < net["factions"].size() else f
+			is_ai = bool(net.get("ai", false)) or i >= net["factions"].size()
+		var p = Game.add_player(f, is_ai, Vector3(s.x, 0, s.y))
 		var hq_id: String = f + "_hq"
 		var c = Game.world_to_cell(Vector3(s.x, 0, s.y))
 		var hq = Game.spawn_building(hq_id, p["id"], c, true)
@@ -491,7 +511,7 @@ func start_match(cfg: Dictionary) -> void:
 			ai.setup(p["id"])
 	var cam = Game.cam
 	cam.orbit = false
-	var st: Vector3 = Game.players[0]["start"]
+	var st: Vector3 = Game.players[Game.human]["start"]
 	cam.look_at_pos(st + Vector3(0, 0, 14))
 	cam.yaw = 0.0
 	cam.dist_target = 62.0
@@ -508,6 +528,7 @@ func start_match(cfg: Dictionary) -> void:
 		runner = load("res://scripts/mission_runner.gd").new()
 		add_child(runner)
 		runner.setup(load("res://scripts/missions.gd").by_id(String(cfg["mission"])), self)
+	Game.lockstep.begin_match()
 	Game.running = true
 	if Game.rain_target > 0.0:
 		Game.set_rain(Game.rain_target)
