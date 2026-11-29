@@ -52,6 +52,11 @@ var _cine_cb: Callable = Callable()
 var _cine_final: Dictionary = {}
 var _cine_tweens: Array = []
 var _cam_tw: Tween = null
+# Inszenierte Szenen in Filmen: Darsteller existieren nur im Film und verschwinden an seinem Ende (auch beim Überspringen)
+var _cine_actors: Array = []
+var _follow_tag := ""
+var _follow_dist := 0.0
+var _follow_until := 0.0
 var _bar_top: ColorRect
 var _bar_bot: ColorRect
 var _skip_hint: Label
@@ -319,6 +324,53 @@ func _do(a: Dictionary) -> void:
 			Game.cam.shake(float(a.get("n", 1.2)), ep)
 		"end":
 			_cine_end_pending = true
+		"actor":      # wie spawn, aber nur für den Film: unverwundbar wählbar, verschwindet am Filmende
+			var before: int = Game.units.size()
+			_spawn_units(a)
+			for k in range(before, Game.units.size()):
+				var au = Game.units[k]
+				au.set_meta("cine_actor", true)
+				if a.get("invulnerable", false):
+					au.max_hp *= 50.0
+					au.hp = au.max_hp
+				_cine_actors.append(au)
+			print("CINE Darsteller %s: %d" % [String(a.get("tag", "")), Game.units.size() - before])
+		"move":       # [tag] nach [to], mit "attack": true als Angriffsmarsch
+			var mv: Array = _alive(a["tag"])
+			var dst: Vector3 = _pos(a["to"])
+			for k in mv.size():
+				var off := Vector3((k % 4) * 3.0 - 4.5, 0, (k / 4) * 3.0)
+				mv[k].cmd_move(dst + off, bool(a.get("attack", false)))
+		"attack":     # [tag] greift [target] (Tag) an
+			var tgs: Array = _alive(a["target"])
+			if not tgs.is_empty():
+				for u in _alive(a["tag"]):
+					var tt = tgs[randi() % tgs.size()]
+					if u.can_target(tt):
+						u.cmd_attack(tt)
+					else:
+						u.cmd_move(tt.position, true)
+		"follow":     # Kamera folgt [tag] für [secs] Sekunden
+			_follow_tag = String(a["tag"])
+			_follow_dist = float(a.get("dist", Game.cam.dist_target))
+			_follow_until = _cine_t + float(a.get("secs", 4.0))
+			if _cam_tw != null and _cam_tw.is_valid():
+				_cam_tw.kill()
+			var fy: float = deg_to_rad(float(a.get("yaw", rad_to_deg(Game.cam.yaw))))
+			var fp: float = deg_to_rad(float(a.get("pitch", rad_to_deg(Game.cam.pitch))))
+			var ftw = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
+			ftw.tween_property(Game.cam, "yaw", fy, 1.2)
+			ftw.tween_property(Game.cam, "pitch", fp, 1.2)
+			ftw.tween_property(Game.cam, "dist_target", _follow_dist, 1.2)
+			_cine_tweens.append(ftw)
+		"orbit":      # Kamera kreist um ihren Blickpunkt: [deg] Grad in [secs] Sekunden
+			var otw = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			otw.tween_property(Game.cam, "yaw", Game.cam.yaw + deg_to_rad(float(a.get("deg", 60.0))), float(a.get("secs", 6.0)))
+			_cine_tweens.append(otw)
+		"fade":       # Abblende: "to": 1 = schwarz, 0 = Bild, über [secs]
+			var ftw2 = create_tween()
+			ftw2.tween_property(_flash, "color", Color(0, 0, 0, float(a.get("to", 1.0))), float(a.get("secs", 1.0)))
+			_cine_tweens.append(ftw2)
 		"heal":
 			for u in _alive(a["tag"]):
 				u.hp = u.max_hp
@@ -927,6 +979,9 @@ func _radio_tick(delta: float) -> void:
 			if not ca.has("time"):
 				ca["time"] = clampf(_radio_left * 0.9, 2.0, 9.0)
 			_cam_to(ca)
+		# Szene zur Zeile: Aktionen (Darsteller, Marsch, Explosion …) beginnen mit dem ersten Wort
+		for act in r.get("acts", []):
+			_do(act)
 		_radio_panel.position.y = 112.0 if _cine else 78.0
 		_radio_panel.visible = true
 		_radio_panel.reset_size()
@@ -1078,6 +1133,13 @@ func _cine_tick(delta: float) -> void:
 		_end_cine()
 		return
 	_cine_t += delta
+	if _follow_tag != "" and _cine_t < _follow_until:
+		var fu: Array = _alive(_follow_tag)
+		if not fu.is_empty():
+			var fpos: Vector3 = fu[0].position
+			Game.cam.position.x = lerpf(Game.cam.position.x, fpos.x, minf(1.0, 3.0 * delta))
+			Game.cam.position.z = lerpf(Game.cam.position.z, fpos.z, minf(1.0, 3.0 * delta))
+			_cine_final = {"pos": fpos, "yaw": Game.cam.yaw, "pitch": Game.cam.pitch, "dist": Game.cam.dist_target}
 	while _cine_i < _cine_steps.size() and float(_cine_steps[_cine_i]["t"]) <= _cine_t:
 		_do(_cine_steps[_cine_i])
 		_cine_i += 1
@@ -1092,6 +1154,9 @@ func _end_cine() -> void:
 		if tw != null and tw.is_valid():
 			tw.kill()
 	_cine_tweens.clear()
+	_follow_tag = ""
+	_flash.color = Color(_flash.color.r, _flash.color.g, _flash.color.b, 0.0)
+	_clear_actors()
 	if _cine_final.has("pos"):
 		Game.cam.look_at_pos(_cine_final["pos"])
 		Game.cam.yaw = _cine_final["yaw"]
@@ -1116,6 +1181,20 @@ func _end_cine() -> void:
 	if cb.is_valid():
 		cb.call()
 
+## Darsteller des Films still entfernen: kein Tod, keine Explosion, keine Abschusswertung.
+func _clear_actors() -> void:
+	for au in _cine_actors:
+		if is_instance_valid(au) and au.alive:
+			au.alive = false
+			au.set_selected(false)
+			Game.remove_object(au)
+			au.queue_free()
+	if not _cine_actors.is_empty():
+		print("CINE %d Darsteller entfernt" % _cine_actors.size())
+	_cine_actors.clear()
+	for k in tags.keys():
+		tags[k] = tags[k].filter(func(u): return is_instance_valid(u) and u.alive)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _cine and event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode in [KEY_SPACE, KEY_ESCAPE, KEY_ENTER]:
@@ -1125,8 +1204,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _target_pos(a: Dictionary) -> Vector3:
 	if a.has("tag"):
 		var us = _alive(a["tag"])
+		var off: Array = a.get("off", [0, 0])
 		if not us.is_empty():
-			return us[0].position
+			return us[0].position + Vector3(float(off[0]), 0, float(off[1]))
 		return Game.cam.position
 	return _pos(a["at"])
 

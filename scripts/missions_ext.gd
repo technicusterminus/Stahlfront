@@ -43,9 +43,15 @@ static func _intro(sid: String, cam: Array, d1: float, d2: float, yaw: float, ka
 ## Filmzeile: [Sprecher, Farbe, Text] oder [Sprecher, Farbe, Text, Kamera]; die Kamera fährt los, sobald die Zeile beginnt.
 static func _line(l: Array) -> Dictionary:
 	var r := radio(l[0], l[1], l[2])
-	if l.size() > 3:
+	if l.size() > 3 and not (l[3] as Dictionary).is_empty():
 		r["cam"] = l[3]
+	if l.size() > 4:
+		r["acts"] = l[4]   # Szene zur Zeile (Darsteller, Marsch, Explosion …)
 	return r
+
+## Filmdarsteller: erscheinen nur im Film und verschwinden an seinem Ende (auch beim Überspringen).
+static func _actor(side: String, def: String, n: int, spot: Array, tag: String, spread := 4.0, invulnerable := false) -> Dictionary:
+	return {"do": "actor", "side": side, "def": def, "n": n, "at": spot, "spread": spread, "tag": tag, "invulnerable": invulnerable}
 
 static func _outro(sid: String, cam: Array, dist: float, kap: String, sub: String, lines: Array) -> Array:
 	var a: Array = [
@@ -215,8 +221,10 @@ static func _r6(maps: Dictionary) -> Dictionary:
 			["Ilja Wolkow", C_WOLKOW, "Sag ihnen, dass wir nicht gekommen sind, um zu zerstören."],
 			["Nastja Petrowa", C_NASTJA, "Das glaubt Ihnen niemand, wenn die Panzer rollen."],
 			["Ilja Wolkow", C_WOLKOW, "Dann sag ihnen etwas, das sie glauben."],
-			["Nastja Petrowa", C_NASTJA, "Niemand geht allein. Das glaubt jeder, der es einmal gehört hat.", {"tag": "army", "dist": 60.0, "yaw": 150.0, "pitch": -30.0}],
-			["Dmitri Karpow", C_FUNKE, "Chef, die Kreuzungen sind frei, die Dächer sind es nicht. Und ich rieche Gas. Oder Angst. Bei mir ist das dasselbe.", {"at": ["mid", -30, 45], "dist": 70.0, "yaw": -140.0, "pitch": -26.0}],
+			["Nastja Petrowa", C_NASTJA, "Niemand geht allein. Das glaubt jeder, der es einmal gehört hat.", {"tag": "army", "dist": 60.0, "yaw": 150.0, "pitch": -30.0},
+				[_actor("me", "red_bomber", 3, ["me", -24, 4], "r6_bombers", 5.0, true), {"do": "move", "tag": "r6_bombers", "to": ["mid", -30, 45]}]],
+			["Dmitri Karpow", C_FUNKE, "Chef, die Kreuzungen sind frei, die Dächer sind es nicht. Und ich rieche Gas. Oder Angst. Bei mir ist das dasselbe.", {"at": ["mid", -30, 45], "dist": 70.0, "yaw": -140.0, "pitch": -26.0},
+				[{"do": "explode", "at": ["mid", -26, 49], "size": 2.6}, {"do": "explode", "at": ["mid", -37, 40], "size": 2.0, "n": 0.8}]],
 			["Ilja Wolkow", C_WOLKOW, "Dann los. Mutter Heimat, vorwärts.", {"tag": "ilja", "dist": 32.0, "yaw": 180.0, "pitch": -16.0}]], 22.5),
 		"outro": _outro("s_r6_outro", ["mid", 0, 45], 70.0, "DIE KUPPEL IST OFFEN", "Lasarew hat gesprochen", [
 			["Ilja Wolkow", C_WOLKOW, "Feuer einstellen an der Kuppel! Den Westbündlern sind die Schilde gefallen. Die Frau da drin kämpft gegen ihr eigenes Netz.", {"at": ["mid", 0, 45], "dist": 44.0, "yaw": 165.0, "pitch": -26.0}],
@@ -354,7 +362,9 @@ static func _s1(maps: Dictionary) -> Dictionary:
 		"intro": _intro("s_s1_intro", ["me", 0, 18], 80.0, 40.0, 0.0, "KAPITEL 1", "WAS ÜBRIG BLIEB  ·  Das Hochland", [
 			["Asha Karim", C_ASHA, "Pip sagt, ich laufe durch die Asche, ohne Spuren zu hinterlassen. Ich glaube, er meint, ich hinterlasse keine, weil ich nie lange bleibe.", {"tag": "asha", "dist": 26.0, "yaw": 10.0, "pitch": -18.0}],
 			["Mutter Karga", C_KARGA, "Du bleibst, wenn es zählt, Kind. Das habe ich gesehen, bevor du es wusstest."],
-			["Asha Karim", C_ASHA, "Der Westbund hat einen Trupp in unser Tal geschickt. Sie suchen uns, wie man einen Fleck sucht, den man wegwischen will.", {"at": ["en", 0, 20], "dist": 80.0, "yaw": 45.0, "pitch": -28.0}],
+			["Asha Karim", C_ASHA, "Der Westbund hat einen Trupp in unser Tal geschickt. Sie suchen uns, wie man einen Fleck sucht, den man wegwischen will.", {"at": ["en", 0, 20], "dist": 80.0, "yaw": 45.0, "pitch": -28.0},
+				[_actor("enemy", "west_inf", 5, ["en", -8, 26], "s1_patrol", 4.0), _actor("enemy", "west_dunebuggy", 1, ["en", -12, 30], "s1_patrol", 2.0),
+				 {"do": "move", "tag": "s1_patrol", "to": ["en", 12, 8]}]],
 			["Mutter Karga", C_KARGA, "Dann zeig ihnen, dass wir kein Fleck sind. Sprich mit den drei Feuern, bevor du mit den Waffen sprichst.", {"at": ["mid", 0, 0], "dist": 90.0, "yaw": 0.0, "pitch": -42.0}],
 			["Asha Karim", C_ASHA, "Drei Feuer. Drei Stimmen. Dann reden wir mit den Gästen."],
 			["Pip", C_PIP, "Asha! Ich komme mit! Ich bin leise! Fast so leise wie du!", {"tag": "asha", "dist": 22.0, "yaw": 70.0, "pitch": -16.0}]]),
@@ -446,7 +456,10 @@ static func _s3(maps: Dictionary) -> Dictionary:
 			_me("inf", 1, ["me", 0, 18], "asha", 1.0, 5.0, 0.95),
 			_me("inf", 6, ["me", 3, 24], "army", 4.0), _me("buggy", 2, ["me", -4, 26], "army", 4.0)],
 		"intro": _intro("s_s3_intro", ["me", 0, 18], 80.0, 40.0, 100.0, "KAPITEL 3", "DER PASS  ·  Die dritte Spur", [
-			["Asha Karim", C_ASHA, "Zwei Schläge. Raketen von einer stummen Drohne aus dem Westen. Und eine Ladung unten im Tunnel, gezündet per Funk.", {"at": ["mid", -49, 52], "dist": 60.0, "yaw": 75.0, "pitch": -30.0}],
+			["Asha Karim", C_ASHA, "Zwei Schläge. Raketen von einer stummen Drohne aus dem Westen. Und eine Ladung unten im Tunnel, gezündet per Funk.", {"at": ["mid", -49, 52], "dist": 60.0, "yaw": 75.0, "pitch": -30.0},
+				[{"do": "flash", "col": Color(1, 1, 1), "secs": 0.9}, _actor("enemy", "west_drone", 1, ["mid", -72, 66], "s3_drone", 2.0, true),
+				 {"do": "move", "tag": "s3_drone", "to": ["mid", -30, 40]}, {"do": "explode", "at": ["mid", -49, 52], "size": 3.2, "n": 1.6},
+				 {"do": "explode", "at": ["mid", -44, 47], "size": 2.4}]],
 			["Lena Voss", C_LENA, "Und beide Seiten sagen, wir waren es."],
 			["Asha Karim", C_ASHA, "Wir waren es nicht. Aber irgendwer hat es so aussehen lassen. Und dieser Irgendwer hat Stiefel getragen."],
 			["Lena Voss", C_LENA, "Stiefel aus zwei Lagern, nehme ich an.", {"tag": "asha", "dist": 26.0, "yaw": 40.0, "pitch": -20.0}],
@@ -589,7 +602,9 @@ static func _s6(maps: Dictionary) -> Dictionary:
 			["Mutter Karga", C_KARGA, "Ich habe Bitterrauch gekocht, Kind. Er nimmt ihnen den Atem und die Sicht. Das Morgen lässt er ihnen.", {"tag": "army", "dist": 30.0, "yaw": 85.0, "pitch": -20.0}],
 			["Asha Karim", C_ASHA, "Und die Mütter?"],
 			["Mutter Karga", C_KARGA, "Die bleiben im Berg. Wer sie einmal öffnet, hat nie wieder Frieden."],
-			["Pip", C_PIP, "Asha! Das Prisma ruft! Ich höre es! Es sagt: Kommt, aber leise!", {"at": ["mid", 0, 45], "dist": 130.0, "yaw": 25.0, "pitch": -38.0, "time": 7.0}]], 23.0),
+			["Pip", C_PIP, "Asha! Das Prisma ruft! Ich höre es! Es sagt: Kommt, aber leise!", {"at": ["mid", 0, 45], "dist": 130.0, "yaw": 25.0, "pitch": -38.0, "time": 7.0},
+				[{"do": "flash", "col": Color(0.5, 0.9, 1.0), "secs": 1.4}, _actor("enemy", "west_tank", 3, ["mid", 36, 30], "s6_armies", 5.0),
+				 _actor("enemy", "red_tank", 3, ["mid", 30, 70], "s6_armies", 5.0), {"do": "move", "tag": "s6_armies", "to": ["mid", 6, 46]}]]], 23.0),
 		"outro": _outro("s_s6_outro", ["mid", 0, 45], 70.0, "DIE KUPPEL", "Das Prisma ist keine Waffe", [
 			["Asha Karim", C_ASHA, "Elin Voss. Ich bin Asha. Lena hat mir von Ihnen erzählt.", {"at": ["mid", 0, 45], "dist": 40.0, "yaw": -10.0, "pitch": -24.0}],
 			["Elin Voss", C_ELIN, "Lena hat mir von Ihnen nie erzählt. Das nehme ich ihr übel, und ich bin froh, dass Sie hier sind."],

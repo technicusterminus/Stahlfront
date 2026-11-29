@@ -79,6 +79,16 @@ const C_PIP := Color(1.0, 0.95, 0.6)
 static func radio(who: String, col: Color, text: String, secs := 0.0) -> Dictionary:
 	return {"do": "radio", "who": who, "col": col, "text": text, "secs": secs}
 
+## Funkzeile mit Szene: die Aktionen (Darsteller, Marsch, Explosion …) starten, sobald die Zeile beginnt.
+static func act(r: Dictionary, acts: Array) -> Dictionary:
+	var d = r.duplicate()
+	d["acts"] = acts
+	return d
+
+## Filmdarsteller: erscheinen nur im Film und verschwinden an seinem Ende (auch beim Überspringen).
+static func actor(side: String, def: String, n: int, spot: Array, tag: String, spread := 4.0, invulnerable := false) -> Dictionary:
+	return {"do": "actor", "side": side, "def": def, "n": n, "at": spot, "spread": spread, "tag": tag, "invulnerable": invulnerable}
+
 ## Funkzeile mit Kameraeinstellung: der Schnitt fällt, sobald die Zeile beginnt.
 static func cam(r: Dictionary, c: Dictionary) -> Dictionary:
 	var d = r.duplicate()
@@ -263,10 +273,12 @@ static func _c1() -> Dictionary:
 			at(3.0, cam(radio("Elin Voss", C_ELIN, "Es fällt mir auf. Unten im Kinderhospital zählt Tilda die Ampullen schon wieder bei Kerzenlicht."), {"at": ["mid", -66, 4], "dist": 48.0, "yaw": 60.0, "pitch": -22.0})),
 			at(3.0, radio("ORAKEL", C_ORAKEL, "Seit Monaten höre ich einen Puls aus der Tiefe. Heute hat er einen Satz gebildet, den ich nicht berechnet habe. Darf ich ihn sagen?")),
 			at(3.0, radio("Elin Voss", C_ELIN, "Sprechen Sie.")),
-			at(3.0, cam(radio("ORAKEL", C_ORAKEL, "Das Prisma erwacht."), {"at": ["en", 0, 0], "dist": 140.0, "yaw": 200.0, "pitch": -18.0, "time": 6.0})),
+			at(3.0, act(cam(radio("ORAKEL", C_ORAKEL, "Das Prisma erwacht."), {"at": ["en", 0, 0], "dist": 140.0, "yaw": 200.0, "pitch": -18.0, "time": 6.0}), [{"do": "flash", "col": Color(0.5, 0.9, 1.0), "secs": 1.6}, {"do": "sfx", "name": "stinger", "db": -4.0}])),
 			at(3.0, radio("Elin Voss", C_ELIN, "Fünfzehn Jahre hat uns die Welt nichts mehr erzählt. Und jetzt redet ein Kristall unter einem Berg. Gut. Dann sorgen wir dafür, dass jemand zuhört.")),
 			at(3.0, cam(radio("Elin Voss", C_ELIN, "Kommandant, der Rat gibt uns drei Tage, aber entschieden wird in dieser ersten Nacht. Machen Sie aus Port Meridian, was die Expedition braucht: Nachschub, Strom, ein Dach über der Truppe."), {"at": ["me", 0, 14], "dist": 58.0, "yaw": -8.0, "pitch": -48.0})),
-			at(3.0, cam(radio("Elin Voss", C_ELIN, "Und schlafen Sie nicht zu tief. Ich habe Lichter auf dem Nordhang gesehen. Dort hat um diese Zeit niemand etwas verloren, der es gut mit uns meint."), {"at": ["en", 0, 34], "dist": 90.0, "yaw": 170.0, "pitch": -24.0})),
+			at(3.0, act(cam(radio("Elin Voss", C_ELIN, "Und schlafen Sie nicht zu tief. Ich habe Lichter auf dem Nordhang gesehen. Dort hat um diese Zeit niemand etwas verloren, der es gut mit uns meint."), {"at": ["en", 0, 34], "dist": 90.0, "yaw": 170.0, "pitch": -24.0}),
+				[actor("enemy", "shadow_buggy", 3, ["en", -16, 42], "c1_scouts", 5.0), actor("enemy", "shadow_bike", 2, ["en", -20, 46], "c1_scouts", 4.0),
+				 {"do": "move", "tag": "c1_scouts", "to": ["en", 14, 28]}])),
 			at(4.0, {"do": "end"})],
 		"outro": [
 			at(0.2, {"do": "still", "id": "s_c1_outro", "secs": 9.0}),
@@ -444,7 +456,9 @@ static func _c3() -> Dictionary:
 			at(3.0, radio("Dr. Brandt", C_BRANDT, "Ist das gut oder schlecht?")),
 			at(3.0, radio("Mira Tanaka", C_MIRA, "Man hört sie von weitem.")),
 			at(3.0, radio("Dr. Brandt", C_BRANDT, "Dann ist es schlecht.")),
-			at(3.0, cam(radio("Mira Tanaka", C_MIRA, "Zu still. Keine Vögel. Kein Funk."), {"tag": "convoy", "dist": 30.0, "yaw": 15.0, "pitch": -20.0})),
+			at(3.0, act(cam(radio("Mira Tanaka", C_MIRA, "Zu still. Keine Vögel. Kein Funk."), {"tag": "convoy", "dist": 30.0, "yaw": 15.0, "pitch": -20.0}),
+				[{"do": "explode", "tag": "convoy", "off": [0, -38], "size": 3.4, "n": 1.8}, {"do": "explode", "tag": "convoy", "off": [8, -44], "size": 2.6},
+				 {"do": "sfx", "name": "siren", "db": -3.0}])),
 			at(4.0, {"do": "end"})],
 		"outro": [
 			at(0.2, {"do": "still", "id": "s_c3_outro", "secs": 9.0}),
@@ -707,14 +721,19 @@ static func _c6() -> Dictionary:
 			at(0.0, {"do": "cam_to", "at": ["mid", 6, 45], "dist": 120.0, "yaw": 20.0, "pitch": -34.0, "time": 0.1}),
 			at(0.3, {"do": "cam_to", "at": ["mid", 6, 45], "dist": 72.0, "yaw": -30.0, "pitch": -26.0, "time": 8.0}),
 			at(0.5, {"do": "title", "text": "KAPITEL 6", "sub": "DIE NACHT VON AURELIA", "secs": 6.0}),
-			at(3.0, radio("Elin Voss", C_ELIN, "Aurelia. Fünfzehn Jahre Efeu und Glas, und noch immer die schönste Stadt, die ich kenne. Sehen Sie die Lichter? Rot von Osten, wie Glut auf den Brücken. Und aus den Tunneln das Violett.")),
+			at(3.0, act(cam(radio("Elin Voss", C_ELIN, "Aurelia. Fünfzehn Jahre Efeu und Glas, und noch immer die schönste Stadt, die ich kenne. Sehen Sie die Lichter? Rot von Osten, wie Glut auf den Brücken. Und aus den Tunneln das Violett."), {"at": ["mid", 18, 52], "dist": 95.0, "yaw": -10.0, "pitch": -30.0}),
+				[actor("enemy", "red_tank", 4, ["mid", 52, 34], "c6_red", 6.0), actor("enemy", "red_inf", 6, ["mid", 56, 30], "c6_red", 6.0),
+				 actor("enemy", "shadow_bike", 5, ["mid", -38, 70], "c6_shadow", 6.0), actor("enemy", "shadow_toxin", 1, ["mid", -42, 74], "c6_shadow", 3.0),
+				 {"do": "move", "tag": "c6_red", "to": ["mid", 22, 46]}, {"do": "move", "tag": "c6_shadow", "to": ["mid", -10, 52]}])),
 			at(3.0, radio("Falke", C_FALKE, "Alle drei Parteien, am selben Abend, am selben Ort. Wenn das Zufall ist, will ich ihn gern kennenlernen.")),
 			at(3.0, radio("Elin Voss", C_ELIN, "Es ist kein Zufall. Es ist der Ruf.")),
 			at(3.0, radio("Mira Tanaka", C_MIRA, "Brandt und ich nehmen die Dächer. Ihr haltet den Boden.")),
 			at(3.0, radio("Dr. Brandt", C_BRANDT, "Ich habe Höhenangst. Das erwähne ich nur der Vollständigkeit halber.")),
 			at(3.0, radio("Mira Tanaka", C_MIRA, "Ich trage Sie.")),
 			at(3.0, radio("Dr. Brandt", C_BRANDT, "Das ist ... sehr beruhigend und sehr beängstigend zugleich.")),
-			at(3.0, radio("Elin Voss", C_ELIN, "Wir treffen uns an der Kuppel. Alle.")),
+			at(3.0, act(radio("Elin Voss", C_ELIN, "Wir treffen uns an der Kuppel. Alle."),
+				[actor("me", "west_jet", 3, ["me", -10, 6], "c6_jets", 4.0, true), {"do": "move", "tag": "c6_jets", "to": ["mid", 6, 45]},
+				 {"do": "follow", "tag": "c6_jets", "secs": 5.0, "dist": 60.0, "yaw": 10.0, "pitch": -26.0}])),
 			at(4.0, {"do": "cam_to", "at": ["me", 0, 28], "dist": 56.0, "yaw": 0.0, "pitch": -44.0, "time": 3.0}),
 			at(7.0, {"do": "end"})],
 		"outro": [
@@ -932,7 +951,9 @@ static func _r1() -> Dictionary:
 			at(3.0, cam(radio("Ilja Wolkow", C_WOLKOW, "Berta war die Beste. Sie hat zwei Winter lang eine ganze Stadt geheizt."), {"at": ["mid", 0, -98], "dist": 26.0, "yaw": 160.0, "pitch": -16.0})),
 			at(3.0, radio("Dmitri Karpow", C_FUNKE, "Und jetzt will der Rat eine Armee. Chef, ehrlich: Ich bin Schlosser, kein Soldat.")),
 			at(3.0, cam(radio("Ilja Wolkow", C_WOLKOW, "Du bist Hände, Dmitri. Hände sind das Einzige, was die da oben nicht berechnen können. Zuerst kommt der Kessel. Dann der Rest."), {"at": ["me", 0, 14], "dist": 40.0, "yaw": 190.0, "pitch": -24.0})),
-			at(3.0, radio("Dmitri Karpow", C_FUNKE, "Mit dem Kessel. Wie immer.")),
+			at(3.0, act(radio("Dmitri Karpow", C_FUNKE, "Mit dem Kessel. Wie immer."),
+				[actor("me", "red_inf", 8, ["me", -10, 22], "r1_parade", 5.0, true), actor("me", "red_tank", 2, ["me", -14, 27], "r1_parade", 4.0, true),
+				 {"do": "move", "tag": "r1_parade", "to": ["me", 14, 30]}, {"do": "orbit", "deg": 55.0, "secs": 7.0}])),
 			at(4.0, {"do": "end"})],
 		"outro": [
 			at(0.2, {"do": "still", "id": "s_r1_outro", "secs": 9.0}),
@@ -1110,7 +1131,9 @@ static func _r3() -> Dictionary:
 			at(3.0, radio("Dmitri Karpow", C_FUNKE, "Und die da vorne, die Westbündler mit den feinen Lastwagen?")),
 			at(3.0, radio("Ilja Wolkow", C_WOLKOW, "Vertrag von Lysa, Dmitri. Wir fahren hinter ihnen und lächeln.")),
 			at(3.0, radio("Dmitri Karpow", C_FUNKE, "Lächeln kann ich. Ich frage mich nur, wie lange.")),
-			at(3.0, radio("Ilja Wolkow", C_WOLKOW, "Bring sie heil rüber. Das ist der ganze Auftrag.")),
+			at(3.0, act(cam(radio("Ilja Wolkow", C_WOLKOW, "Bring sie heil rüber. Das ist der ganze Auftrag."), {"tag": "convoy", "dist": 75.0, "yaw": 20.0, "pitch": -30.0}),
+				[{"do": "explode", "tag": "convoy", "off": [0, -42], "size": 3.4, "n": 1.6}, {"do": "explode", "tag": "convoy", "off": [-7, -48], "size": 2.8},
+				 {"do": "sfx", "name": "siren", "db": -3.0}])),
 			at(4.0, {"do": "end"})],
 		"outro": [
 			at(0.2, {"do": "still", "id": "s_r3_outro", "secs": 9.0}),
