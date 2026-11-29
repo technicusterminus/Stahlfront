@@ -306,6 +306,8 @@ Das Spiel lädt `.glb`-Dateien aus `models/units/` und `models/buildings/`, wenn
 | `tools/blender/make_trucks.py <fraktion>` | Nachschub-Lkw je Fraktion: Kofferlaster (West), Armeelaster mit Plane (Rot), Schrott-Pickup (Schatten) |
 | `tools/blender/sf_bld.py` | gemeinsame Bausteine der Gebäudeskripte (Materialien, Fenster, bewegliche Teile) |
 | `tools/blender/sf_common.py` | Gemeinsame Bausteine: Grundkörper mit Fasen, Booleans, UV, Verschleiß-Shader, Backen von Farbe, Rauheit und Normalen, Export |
+| `tools/blender/sf_patterns.py` | Materialmuster der Gebäude beim Backen, je nach Materialname: Backstein, Schalbeton mit Ankerlöchern, Stehfalzdach, Wellblech, Container, Bretter, Plane, Sandsäcke, Paneele mit Nieten, Bitumen, Dachbahn. Dazu Kontaktschatten, Sockelschmutz, Dachstaub und gerundete Kanten in der Normalkarte |
+| `tools/blender/sf_detail.py` | Automatischer Detail-Durchgang je Baukörper: Sockel, Attika, Fensterstürze mit Rahmen und Sprossen, Fallrohre, Steigleitern, Rohrleitungen, Lüftungsgitter, Schaltkästen, Leuchten und Dachaufbauten, je nach Fraktion verschieden |
 
 **Modelle neu erzeugen**
 
@@ -314,6 +316,8 @@ blender -b -P tools/blender/make_barracks.py -- <projektordner> west
 ```
 
 Die Quelldateien (`.blend`) und Texturen liegen in `models/source/`; der Ordner ist per `.gdignore` vom Godot-Import ausgenommen.
+
+**Gebäudeproben:** `SF_TEX` legt die Texturgröße fest, `SF_SAMPLES` die Backproben. Für schnelle Proben genügen `SF_TEX=1024 SF_SAMPLES=8`. Die Endfassung backt mit 2048 und 16. `SF_NODETAIL=1` schaltet den Detail-Durchgang ab. Die Gebäudetexturen in `models/buildings/` importiert Godot VRAM-komprimiert (S3TC/BC, Normalkarten als BC5). Das sind rund 2,7 statt 21 MB je 2048er Karte. Die automatische Erkennung greift nur im Editor, deshalb steht `compress/mode=2` fest in den `.import`-Dateien.
 
 Alle übrigen Gebäude, Fahrzeuge und Flugzeuge entstehen noch im Code (`scripts/models.gd`, `scripts/arch.gd`, `scripts/arch_detail.gd`).
 
@@ -367,6 +371,7 @@ Schalter folgen auf `--` hinter dem Godot-Aufruf, z. B. `godot --path . -- --aut
 | `--shot=PFAD --shotdelay=SEK` | Screenshot nach SEK Sekunden |
 | `--battlecam` | Kamera folgt dem Kampfgeschehen |
 | `--basecam` | Baut eine Testbasis mit allen Gebäuden |
+| `--bldshow=west\|red\|shadow` | Stellt alle Gebäude einer Fraktion fertig gebaut auf freie, trockene, ebene Plätze rund um die Basis. `--bldroles=hq,power,…` wählt Rollen aus, `--camdist=`, `--pitch=GRAD` und `--yaw=GRAD` richten die Kamera aus |
 | `--showcase=tank\|inf\|jet\|bomber…` | Stellt Einheiten zum Begutachten auf (`--camdist=` für den Abstand) |
 | `--firetest=GRÖSSE` | Einzelnes Feuer vor der Kamera |
 | `--animalcam` | Kamera auf eine Hirschherde |

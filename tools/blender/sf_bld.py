@@ -7,6 +7,8 @@ import bpy, math, os, random, sys
 from types import SimpleNamespace
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import sf_common as S
+import sf_patterns as PT
+import sf_detail as D
 
 root_dir = ""
 which = ""
@@ -93,19 +95,36 @@ def part(name, parts, pivot, parent=None, bake=0):
     bpy.context.scene.cursor.location = pivot
     bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
     if bake:
-        S.bake(o, bake, os.path.join(root_dir, "models", "source", "textures"))
+        S.bake(o, PT.tex_size(bake), os.path.join(root_dir, "models", "source", "textures"), **PT.bake_opts())
     if parent is not None:
         S.parent(o, parent)
     return o
 
+def tex_dir(tag):
+    """Eigener Backordner je Gebäude. Alle Skripte nennen ihre Bilder Hull_*.png; laufen zwei Backvorgänge
+    gleichzeitig in einen gemeinsamen Ordner, überschreiben sie sich, und der Export liest fremde Texturen ein."""
+    root = root_dir or (sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else os.getcwd())
+    return os.path.join(root, "models", "source", "textures", tag)
+
 def finish(role, name, cam, tgt, ground=(0.3, 0.32, 0.25), size=2048, extras=()):
+    detail(P, name, role)
     hull = P[0]
     S.join_into(hull, P[1:])
     hull.name = "Hull"
-    tex = os.path.join(root_dir, "models", "source", "textures")
-    S.bake(hull, size, tex)
+    tex = tex_dir("%s_%s" % (name, role))
+    S.bake(hull, PT.tex_size(size), tex, **PT.bake_opts())
     os.makedirs(os.path.join(root_dir, "models", "buildings"), exist_ok=True)
     S.export(os.path.join(root_dir, "models", "buildings", "%s_%s.glb" % (name, role)), [hull] + list(extras))
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(root_dir, "models", "source", "%s_%s.blend" % (name, role)))
     S.preview(os.path.join(root_dir, "shots", "%s_%s_preview.png" % (name, role)), target=tgt, cam_loc=cam, lens=42, ground=ground)
     print("BUILDING_OK", role, name)
+
+
+def detail(parts, faction, role):
+    """Automatischer Detail-Durchgang (sf_detail): Sockel, Attika, Fensterstürze, Fallrohre, Dach- und Wanddetails.
+    SF_NODETAIL=1 schaltet ihn für Vergleiche ab."""
+    if os.environ.get("SF_NODETAIL"):
+        return 0
+    n = D.detail_pass(parts, faction, seed="%s_%s" % (faction, role))
+    print("DETAIL %s_%s: %d neue Teile" % (faction, role, n))
+    return n

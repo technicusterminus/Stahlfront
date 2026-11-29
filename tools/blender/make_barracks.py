@@ -9,6 +9,8 @@ Ergebnis: models/buildings/<fraktion>_barracks.glb, shots/<fraktion>_barracks_pr
 import bpy, math, os, random, sys
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import sf_common as S
+import sf_patterns as PT
+import sf_bld as B
 
 root_dir = sys.argv[sys.argv.index("--") + 1]
 which = sys.argv[sys.argv.index("--") + 2]
@@ -56,11 +58,12 @@ def windows(body, c, s, face, n, z, w=0.5, h=0.7, skip=(), mat_sill=None):
         P.append(S.box("Sill", sill, spos, mat_sill or CO, 0.01))
 
 def finish(name, cam, tgt, ground=(0.3, 0.32, 0.25)):
+    B.detail(P, name, "barracks")
     hull = P[0]
     S.join_into(hull, P[1:])
     hull.name = "Hull"
-    tex = os.path.join(root_dir, "models", "source", "textures")
-    S.bake(hull, 2048, tex)
+    tex = B.tex_dir("%s_barracks" % name)
+    S.bake(hull, PT.tex_size(2048), tex, **PT.bake_opts())
     os.makedirs(os.path.join(root_dir, "models", "buildings"), exist_ok=True)
     S.export(os.path.join(root_dir, "models", "buildings", "%s_barracks.glb" % name), [hull])
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(root_dir, "models", "source", "%s_barracks.blend" % name))

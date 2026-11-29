@@ -9,6 +9,8 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import importlib
 import sf_common as S
 importlib.reload(S)
+import sf_patterns as PT
+import sf_bld as B
 
 root_dir = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else os.getcwd()
 S.reset()
@@ -170,6 +172,7 @@ radar_parts.append(dish)
 radar_parts.append(S.cyl("Horn", 0.03, 0.8, (2.3, 2.0, 4.85), ST, 6, rot=(math.radians(-55), 0, 0)))
 
 # ------------------------------------------------------------------ Zusammenführen, backen, exportieren
+B.detail(parts, "west", "hq")
 hull = parts[0]
 S.join_into(hull, parts[1:])
 hull.name = "Hull"
@@ -177,9 +180,9 @@ radar = radar_parts[0]
 S.join_into(radar, radar_parts[1:])
 radar.name = "Radar"
 S.parent(radar, spin)
-tex = os.path.join(root_dir, "models", "source", "textures")
-S.bake(hull, 2048, tex)
-S.bake(radar, 512, tex)
+tex = B.tex_dir("west_hq")
+S.bake(hull, PT.tex_size(2048), tex, **PT.bake_opts())
+S.bake(radar, PT.tex_size(512) if PT.tex_size(512) < 512 else 512, tex, **PT.bake_opts())
 os.makedirs(os.path.join(root_dir, "models", "buildings"), exist_ok=True)
 S.export(os.path.join(root_dir, "models", "buildings", "west_hq.glb"), [hull, radar, spin])
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(root_dir, "models", "source", "west_hq.blend"))

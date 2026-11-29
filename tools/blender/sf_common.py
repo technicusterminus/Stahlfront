@@ -221,7 +221,17 @@ def join_into(target, parts, smooth_angle=35):
 
 # ------------------------------------------------------------------ Verschleiß-Shader und Backen
 
-def _surface(mat, look, imgs):
+def _sock(node, name, out=False):
+    """Eingang/Ausgang nach Namen, bei gleichnamigen Anschlüssen (Mix-Knoten) den aktiven."""
+    socks = node.outputs if out else node.inputs
+    for sk in socks:
+        if sk.name == name and sk.enabled:
+            return sk
+    return socks[name]
+
+def _surface(mat, look, imgs, key=None, hook=None, ao_dist=0.4, bevel_normals=False):
+    """Prozeduraler Verschleiß-Shader. Optional (Gebäude): hook(key, node_tree, ctx) liefert Muster für Farbe,
+    Relief, Rauheit und Schmutz; ao_dist größer = tiefere Kontaktschatten; bevel_normals = gerundete Kanten in die Normalkarte."""
     col, metal, rough, wear, dirt, emit = look
     nt = mat.node_tree
     nt.nodes.clear()
@@ -252,7 +262,7 @@ def _surface(mat, look, imgs):
     L(mp.outputs["Vector"], streak.inputs["Vector"])
     sr = N("ShaderNodeMapRange"); sr.inputs["From Min"].default_value = 0.52; sr.inputs["From Max"].default_value = 0.7
     L(streak.outputs["Fac"], sr.inputs["Value"])
-    ao = N("ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = 0.4; ao.samples = 8
+    ao = N("ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = ao_dist; ao.samples = 8 if ao_dist <= 0.5 else 12
     aoi = N("ShaderNodeMath"); aoi.operation = "SUBTRACT"; aoi.inputs[0].default_value = 1.0; L(ao.outputs["AO"], aoi.inputs[1])
     ds = N("ShaderNodeMath"); ds.operation = "ADD"; L(sr.outputs["Result"], ds.inputs[0]); L(aoi.outputs["Value"], ds.inputs[1])
     dm = N("ShaderNodeMath"); dm.operation = "MULTIPLY"; dm.use_clamp = True; dm.inputs[1].default_value = dirt * 0.8
@@ -274,6 +284,21 @@ def _surface(mat, look, imgs):
     L(fine.outputs["Fac"], bump.inputs["Height"])
     bsdf = N("ShaderNodeBsdfPrincipled"); bsdf.inputs["Metallic"].default_value = metal
     L(dirty.outputs["Result"], bsdf.inputs["Base Color"]); L(r2.outputs["Result"], bsdf.inputs["Roughness"]); L(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    if bevel_normals:
+        L(bev.outputs["Normal"], bump.inputs["Normal"])
+    ext = hook(key or mat.name, nt, {"tc": tc, "geo": geo, "look": look, "ao": ao}) if (hook is not None and emit <= 0) else None
+    if ext:
+        if ext.get("color") is not None:
+            L(ext["color"], _sock(base, "A"))
+        if ext.get("dirt") is not None:
+            da = N("ShaderNodeMath"); da.operation = "ADD"
+            L(ds.outputs["Value"], da.inputs[0]); L(ext["dirt"], da.inputs[1]); L(da.outputs["Value"], dm.inputs[0])
+        if ext.get("rough") is not None:
+            ra = N("ShaderNodeMath"); ra.operation = "ADD"; ra.use_clamp = True
+            L(r1.outputs["Result"], ra.inputs[0]); L(ext["rough"], ra.inputs[1]); L(ra.outputs["Value"], _sock(r2, "A"))
+        if ext.get("height") is not None:
+            b2 = N("ShaderNodeBump"); b2.inputs["Strength"].default_value = ext.get("hstr", 0.6); b2.inputs["Distance"].default_value = ext.get("hdist", 0.01)
+            L(ext["height"], b2.inputs["Height"]); L(bump.outputs["Normal"], b2.inputs["Normal"]); L(b2.outputs["Normal"], bsdf.inputs["Normal"])
     emi = N("ShaderNodeEmission")
     for img in imgs.values():
         n = N("ShaderNodeTexImage"); n.image = img; n.name = "IMG_" + img.name
@@ -282,7 +307,7 @@ def _surface(mat, look, imgs):
         return {"bsdf": bsdf, "emit": emi, "out": out, "color": base.outputs["Result"], "rough": r1.outputs["Result"]}
     return {"bsdf": bsdf, "emit": emi, "out": out, "color": dirty.outputs["Result"], "rough": r2.outputs["Result"]}
 
-def bake(ob, size, tex_dir, samples=12):
+def bake(ob, size, tex_dir, samples=12, hook=None, ao_dist=0.4, bevel_normals=False):
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = samples
@@ -304,7 +329,7 @@ def bake(ob, size, tex_dir, samples=12):
         if m is None:
             continue
         key = m.name.rsplit("_", 1)[0]
-        trees.append((m, key, _surface(m, LOOK.get(key, ((0.5, 0.5, 0.5), 0.2, 0.6, 0.5, 0.5, 0.0)), imgs)))
+        trees.append((m, key, _surface(m, LOOK.get(key, ((0.5, 0.5, 0.5), 0.2, 0.6, 0.5, 0.5, 0.0)), imgs, key, hook, ao_dist, bevel_normals)))
     activate(ob)
 
     def target(k):

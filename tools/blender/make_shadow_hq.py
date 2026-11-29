@@ -7,6 +7,8 @@ Ergebnis: models/buildings/shadow_hq.glb, shots/shadow_hq_preview.png   (vorne =
 import bpy, math, os, random, sys
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import sf_common as S
+import sf_patterns as PT
+import sf_bld as B
 
 root_dir = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else os.getcwd()
 S.reset()
@@ -137,11 +139,12 @@ for i in range(3):
     P.append(S.cyl("Log", 0.06, 0.6, (-2.3, -3.1, 0.1), WD, 8, rot=(math.pi / 2, 0, i * 1.05)))
 
 # ------------------------------------------------------------------ Zusammenführen, backen, exportieren
+B.detail(P, "shadow", "hq")
 hull = P[0]
 S.join_into(hull, P[1:])
 hull.name = "Hull"
-tex = os.path.join(root_dir, "models", "source", "textures")
-S.bake(hull, 2048, tex)
+tex = B.tex_dir("shadow_hq")
+S.bake(hull, PT.tex_size(2048), tex, **PT.bake_opts())
 os.makedirs(os.path.join(root_dir, "models", "buildings"), exist_ok=True)
 S.export(os.path.join(root_dir, "models", "buildings", "shadow_hq.glb"), [hull])
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(root_dir, "models", "source", "shadow_hq.blend"))

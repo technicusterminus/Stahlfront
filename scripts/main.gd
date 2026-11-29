@@ -550,8 +550,8 @@ func start_match(cfg: Dictionary) -> void:
 			var sz: int = int(Defs.buildings[bid]["size"])
 			var best := Vector3.INF
 			var bd := INF
-			for gx in range(-24, 25):
-				for gz in range(-24, 25):
+			for gx in range(-36, 37):
+				for gz in range(-36, 37):
 					var p: Vector3 = st + Vector3(gx * 4.0, 0, gz * 4.0)
 					if Game.flat_dist(p, st) < 22.0:
 						continue
