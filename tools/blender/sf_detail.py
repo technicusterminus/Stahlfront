@@ -12,7 +12,7 @@ Die Schattenfront bekommt statt Sockel und Attika improvisierte Dinge (Fässer, 
 
 Aufruf:  import sf_detail as D;  D.detail_pass(P, "red", seed="red_power")
 """
-import bpy, math, random
+import bpy, math, os, random
 from mathutils import Vector
 import sf_common as S
 
@@ -122,6 +122,7 @@ class _Ctx:
         self.rng = random.Random(sum(ord(c) * (i + 1) for i, c in enumerate(seed or fac)))
         bpy.context.view_layer.update()
         self.boxes = [_bounds(o) for o in P if o.type == "MESH"]
+        self.orig = {o.ob for o in self.boxes}
         self.added = 0
 
     def free(self, b, pad=0.03, ignore=None):
@@ -150,12 +151,16 @@ def detail_pass(P, fac, seed=None, roof=True, walls=True, windows=True, pipes=Tr
     """Ergänzt Gliederung an allen erkannten Baukörpern. Gibt die Zahl neuer Teile zurück."""
     c = _Ctx(P, fac, seed)
     bodies = []
+    dbg = bool(os.environ.get("SF_DETAILDBG"))
     for b in list(c.boxes):
         ob = b.ob
         k = _key(ob)
+        w, d, h = b.mx.x - b.mn.x, b.mx.y - b.mn.y, b.mx.z - b.mn.z
+        if dbg and w * d > 2.0 and h > 0.8:
+            print("DBG %-14s mat=%-14s %.1fx%.1fx%.1f z0=%.2f box=%s" % (ob.name[:14], k[:14], w, d, h, b.mn.z,
+                                                                         _boxlike(ob)))
         if not k.startswith(WALL_KEYS) or ob.name.startswith(SKIP_NAMES):
             continue
-        w, d, h = b.mx.x - b.mn.x, b.mx.y - b.mn.y, b.mx.z - b.mn.z
         if w < 1.4 or d < 1.4 or h < 1.0 or b.mn.z > 0.8:
             continue
         if not _boxlike(ob):
@@ -183,6 +188,9 @@ def detail_pass(P, fac, seed=None, roof=True, walls=True, windows=True, pipes=Tr
             _roof_items(c, b)
         elif roof and slab is not None:
             _roof_items(c, b, slab)
+    if walls and not os.environ.get("SF_NORAY"):
+        import sf_raydetail as RD
+        RD.ray_pass(c, bodies)
     if walls:
         _yard_items(c)
     return c.added
@@ -685,7 +693,12 @@ def _yard_items(c):
         if a > 12.0 and (yard is None or a > (yard.mx.x - yard.mn.x) * (yard.mx.y - yard.mn.y)):
             yard = o
     if yard is None:
-        return
+        # keine Bodenplatte (Höhlenversteck, Zeltlager): Kleinkram auf dem Boden innerhalb des Gesamtumrisses
+        obs = [o for o in c.boxes if o.ob is not None and o.ob in getattr(c, "orig", set())]
+        if not obs:
+            return
+        yard = Box((min(o.mn.x for o in obs) + 0.3, min(o.mn.y for o in obs) + 0.3, -0.1),
+                   (max(o.mx.x for o in obs) - 0.3, max(o.mx.y for o in obs) - 0.3, 0.0))
     want = {"shadow": 7, "red": 3, "west": 3}[c.fac]
     kinds = {"shadow": ["tires", "jerry", "crate", "scrap", "bags", "barrel", "tires", "jerry"],
              "red": ["crates", "pallet", "barrel"],

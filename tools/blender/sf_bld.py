@@ -127,4 +127,6 @@ def detail(parts, faction, role):
         return 0
     n = D.detail_pass(parts, faction, seed="%s_%s" % (faction, role))
     print("DETAIL %s_%s: %d neue Teile" % (faction, role, n))
+    if os.environ.get("SF_DETAILONLY"):   # Diagnose: nach dem Detail-Durchgang aufhören, nichts schreiben
+        sys.exit(0)
     return n

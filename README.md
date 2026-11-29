@@ -311,6 +311,7 @@ Das Spiel lädt `.glb`-Dateien aus `models/units/` und `models/buildings/`, wenn
 | `tools/blender/sf_common.py` | Gemeinsame Bausteine: Grundkörper mit Fasen, Booleans, UV, Verschleiß-Shader, Backen von Farbe, Rauheit und Normalen, Export |
 | `tools/blender/sf_patterns.py` | Materialmuster der Gebäude beim Backen, je nach Materialname: Backstein, Schalbeton mit Ankerlöchern, Stehfalzdach, Wellblech, Container, Bretter, Plane, Sandsäcke, Paneele mit Nieten, Bitumen, Dachbahn. Dazu Kontaktschatten, Sockelschmutz, Dachstaub und gerundete Kanten in der Normalkarte |
 | `tools/blender/sf_detail.py` | Automatischer Detail-Durchgang je Baukörper: Sockel, Attika, Fensterstürze mit Rahmen und Sprossen, Fallrohre, Steigleitern, Rohrleitungen, Lüftungsgitter, Schaltkästen, Leuchten und Dachaufbauten, je nach Fraktion verschieden |
+| `tools/blender/sf_raydetail.py` | Detail-Durchgang für Rundbauten (Kapseln, Hangarbögen, Türme, Kuppeln): Strahlen tasten die Oberfläche ab, Gitter, Leuchten, Kameras, Leuchtbänder und Schaltkästen sitzen bündig auf gekrümmten Wänden, Dachgeräte auf Montagerahmen |
 
 **Modelle neu erzeugen**
 
