@@ -244,8 +244,10 @@ Im Hauptmenü öffnet **Kampagne und Tutorial …** die Missionsliste. Jede Miss
 
 - **Einheitenstimmen:** Beim Auswählen, Marschbefehl, Angriffsbefehl, Bauen und Nachschubholen spricht eine Einheit eine Funkzeile, je Fraktion mit eigener Stimme und eigenem Ton (Westbund kühl und präzise, Rote Allianz tief und streng mit Funkverzerrung, Schattenfront rau und lässig). Luft- und Seeeinheiten haben eigene Marschzeilen.
 - **Gebäudegeräusche:** Klick auf ein eigenes Gebäude spielt einen Klang je Rolle (Hauptquartier, Kraftwerk, Nachschub, Kaserne, Fabrik, Flugfeld, Werft, Abwehr, Forschung, Superwaffe). Dazu Platzieren und „Einheit fertig“.
-- **Bedienung:** F8 schaltet den Ton ein und aus.
-- **Erzeugung:** `tools/audio/make_voice.py` erzeugt die Sprachzeilen mit einem KI-Sprachmodell (Schlüssel aus einer Umgebungsvariable, siehe Kopfkommentar), `tools/audio/process_voice.py` schneidet zu und legt den Funkfilter darüber, `tools/audio/make_sfx.py` synthetisiert die Geräusche, `tools/audio/make_engines.py` die Fahrgeräusche (nahtlose Schleifen für Ketten, Räder, Krad, Boot, Rotor, Düse, Propeller und Drohne). `tools/audio/make_weapons.py` erzeugt Schuss- und Einschlagklänge je Waffenart (MG, Gatling, Flak, Kanone, Rakete, Geschütz, Laser, Flammen, Gift, Torpedo); sie erklingen räumlich, nur im Sichtbereich und gedrosselt, damit Dauerfeuer nicht zu Rauschen wird. Im Spiel klingen die acht nächsten Fahrzeuge vor der Kamera, Tonhöhe und Lautstärke folgen dem Tempo. Test: `--audiotest`, `--enginelog` zeigt, welche Fahrzeuge gerade klingen.
+- **Musik:** Jede Fraktion hat ihren eigenen Stil. Der Westbund klingt kühl, elektronisch und präzise (Synthesizerflächen, Arpeggios, Drumcomputer, FM-Glocke). Die Rote Allianz klingt schwer, mit Blechbläsern, Männerchor, Marschtrommel und Pauken. Die Schattenfront klingt rau und perkussiv, mit verzerrter Gitarre, Handtrommeln, Schrott und Bordun. Die Musik folgt der Spiellage: Hauptmenü (dort klingt die gerade gewählte Fraktion), ruhiger Aufbau, Gefecht, Sieg und Niederlage. Dazu kommen eigene Stücke für die Einsatzbesprechung und das Kampagnenmenü. Ein gemeinsames Leitmotiv („Das Licht“) zieht sich durch alle drei Fraktionen und die Kampagne, so wie die Geschichte.
+- **Gefechtsmusik:** Sobald in Sichtweite gekämpft wird (ein Treffer an einem eigenen Objekt oder zwei sichtbare Treffer), wechselt die Musik vom Aufbau ins Gefecht. 20 s nach dem letzten Treffer kehrt sie zum Aufbau zurück, frühestens nach 14 s Gefecht. Aufbau und Gefecht einer Fraktion haben dieselbe Tonart, dasselbe Tempo und dieselbe Länge. Deshalb überblendet der Wechsel in 2,5 s an derselben Taktstelle (`scripts/music.gd`).
+- **Bedienung:** F8 schaltet den Ton samt Musik ein und aus. **Optionen …** im Hauptmenü und im Pausenmenü regelt Musik und Gesamtlautstärke. Die Musik läuft über einen eigenen Bus „Musik“. Die Einstellung gilt sofort und bleibt in `user://settings.cfg` gespeichert.
+- **Erzeugung:** `tools/audio/make_voice.py` erzeugt die Sprachzeilen mit einem KI-Sprachmodell (Schlüssel aus einer Umgebungsvariable, siehe Kopfkommentar), `tools/audio/process_voice.py` schneidet zu und legt den Funkfilter darüber, `tools/audio/make_sfx.py` synthetisiert die Geräusche, `tools/audio/make_engines.py` die Fahrgeräusche (nahtlose Schleifen für Ketten, Räder, Krad, Boot, Rotor, Düse, Propeller und Drohne). `tools/audio/make_weapons.py` erzeugt Schuss- und Einschlagklänge je Waffenart (MG, Gatling, Flak, Kanone, Rakete, Geschütz, Laser, Flammen, Gift, Torpedo); sie erklingen räumlich, nur im Sichtbereich und gedrosselt, damit Dauerfeuer nicht zu Rauschen wird. Im Spiel klingen die acht nächsten Fahrzeuge vor der Kamera, Tonhöhe und Lautstärke folgen dem Tempo. `tools/audio/make_music.py` komponiert und synthetisiert die 19 Musikstücke: eigene Melodien, eigene Klangerzeugung, keine Samples. Die Stücke landen als OGG in `audio/music/`. Aufgerufen wird das Skript über Blender, das numpy und den OGG-Encoder mitbringt (siehe Kopfkommentar); Schleifen sind auf das Sample genau taktlang und laufen nahtlos. Test: `--audiotest`, `--enginelog` zeigt, welche Fahrzeuge gerade klingen, `--autostart --musictest` prüft die Musik.
 
 ## Story
 
@@ -341,10 +343,12 @@ scripts/
   powers.gd              Generalsfähigkeiten und Superwaffen
   ai.gd                  Computergegner
   controller.gd, camera_rts.gd, hud.gd, minimap.gd   Eingabe, Kamera, Oberfläche
+  audio.gd, music.gd, options_menu.gd   Stimmen und Geräusche, Musik je Spiellage, Optionen
   models.gd, arch.gd, arch_detail.gd   Modelle im Code, Fraktionsarchitektur, Detailstufe
 shaders/                 Gelände, Wasser, Material, Vegetation, Felsen, Nebel
 models/                  .glb-Modelle (units, buildings) und Quellen (source)
 tools/blender/           Blender-Skripte für die Modelle
+audio/, tools/audio/     Stimmen, Funksprüche, Geräusche, Musik (music/) und die Skripte, die sie erzeugen
 tools/balance_test.ps1   Balance-Messreihe
 docs/story/              Welt und drei Erzählungen
 ```
@@ -375,6 +379,7 @@ Schalter folgen auf `--` hinter dem Godot-Aufruf, z. B. `godot --path . -- --aut
 | `--showcase=tank\|inf\|jet\|bomber…` | Stellt Einheiten zum Begutachten auf (`--camdist=` für den Abstand) |
 | `--firetest=GRÖSSE` | Einzelnes Feuer vor der Kamera |
 | `--animalcam` | Kamera auf eine Hirschherde |
+| `--musictest` | Mit `--autostart`: prüft alle 19 Musikstücke, setzt Angreifer neben die eigene Basis und meldet in der Konsole den Wechsel Aufbau → Gefecht → Aufbau samt Pegel des Musik-Busses. Endet mit „MUSIKTEST bestanden“ (Rückgabewert 0) |
 | `--uitest` | Automatisierter Bedientest mit simulierten Mausklicks (`--nowarp`: echte Maus bleibt unbewegt, prüft den Betrieb ohne Fensterfokus) |
 | `--verbose` | Meldet u.a. jede KI-Generalsfähigkeit und jeden Beutezug der Plänkler mit Zeit und Ziel |
 | `--duel="A*n/B*m,…"` | Gefechtsmessung ohne KI auf freiem Feld, z. B. `shadow_bike*6/shadow_tech*4`; mehrere Truppen je Seite mit `+`. Ausgabe je Paarung: Sieger, Dauer, Überlebende, verlorener Wert, Wirkungsgrad, FPS. `--duelcam=ABSTAND --duelyaw=GRAD` lässt die Kamera Seite A folgen, `--duelshot=NAME` speichert Bilder nach 1,5/4/7 s, `--duelselect` wählt dabei Seite A aus (Auswahlringe) |
@@ -397,7 +402,7 @@ powershell -File tools/balance_test.ps1 -Godot <pfad\zu\godot_console.exe> -Seed
 - **Balance:** In KI-Messungen war die Schattenfront auffällig oft früh unterlegen; wird untersucht.
 - **Helden:** Die Story-Helden sind noch keine spielbaren Einheiten.
 - **Kampagne:** alle 21 Kapitel (Westbund, Rote Allianz, Schattenfront) sind spielbar. Die Kapitel r4–r7 und s1–s7 sind im Autoplay mit unverwundbaren Helden getestet, aber noch nicht von Hand durchgespielt und im Schwierigkeitsgrad nicht abgestimmt.
-- **Musik:** nicht vorhanden. Stimmen und Geräusche gibt es (siehe Abschnitt Ton).
+- **Musik:** vorhanden, je Fraktion und Spiellage (siehe Abschnitt Ton). Sie ist vollständig synthetisch; Chor und Blechbläser klingen hörbar nach Synthesizer. Die Musik spielt noch nicht auf Ereignisse wie Superwaffen oder Missionswendepunkte an.
 - **Mehrspieler:** nicht vorhanden.
 - **Plattformen:** nur unter Windows 11 getestet.
 

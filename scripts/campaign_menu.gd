@@ -12,6 +12,7 @@ const CAMPAIGN_TITLES := {
 static func open(hud) -> void:
 	var layer = hud._dim_layer()
 	layer.color = Color(0.02, 0.04, 0.08, 0.97)
+	layer.set_meta("music", "campaign")
 	var p = hud._center_panel(layer, 760)
 	var v: VBoxContainer = p.get_child(0)
 	v.add_child(hud._label("KAMPAGNE UND TUTORIAL", 30, Color(1, 1, 1)))

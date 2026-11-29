@@ -299,6 +299,7 @@ func _build_pause() -> void:
 	v.add_child(_label("Pause", 26, Color(1, 1, 1)))
 	v.add_child(_button("Weiterspielen", toggle_pause, Vector2(0, 40)))
 	v.add_child(_button("Steuerung anzeigen", _help_from_pause, Vector2(0, 40)))
+	v.add_child(_button("Optionen …", func(): load("res://scripts/options_menu.gd").open(self), Vector2(0, 40)))
 	var sur = _button("Aufgeben", Callable(), Vector2(0, 40))
 	sur.pressed.connect(func():
 		if _surrender_armed:
@@ -459,7 +460,12 @@ func show_menu() -> void:
 	bh.add_child(_button("KI gegen KI zuschauen", func(): _start(true), Vector2(190, 48)))
 	bh.add_child(_button("Kampagne und Tutorial …", func(): CampaignMenu.open(self), Vector2(220, 48)))
 	bh.add_child(_button("Beenden", _quit, Vector2(110, 48)))
-	v.add_child(_label("F1 im Spiel zeigt die Steuerung.", 13, Color(0.55, 0.62, 0.7)))
+	var foot = HBoxContainer.new()
+	v.add_child(foot)
+	var f1 = _label("F1 im Spiel zeigt die Steuerung.", 13, Color(0.55, 0.62, 0.7))
+	f1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(f1)
+	foot.add_child(_button("Optionen …", func(): load("res://scripts/options_menu.gd").open(self), Vector2(130, 34)))
 
 func _open_campaign_menu() -> void:
 	CampaignMenu.open(self)

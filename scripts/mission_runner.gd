@@ -9,6 +9,7 @@ var m: Dictionary = {}
 var main = null
 var started := false
 var finished := false
+var result_won := false   # Ausgang der Mission, sobald finished (für die Musik)
 var t0 := 0.0
 var kills0 := 0
 var flags := {}
@@ -726,6 +727,7 @@ func _finish(won: bool, text: String) -> void:
 	if finished:
 		return
 	finished = true
+	result_won = won
 	print("MISSION %s: %s %s" % [m["id"], "SIEG" if won else "NIEDERLAGE", text])
 	if won:
 		Missions.mark_done(m["id"])
