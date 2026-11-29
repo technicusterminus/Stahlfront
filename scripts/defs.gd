@@ -49,7 +49,8 @@ func U(id: String, d: Dictionary) -> void:
 		"scale": 1.0, "weapon": null, "prereq": [], "desc": "", "horde": false, "cargo": 0,
 		"shield": 0.0, "stealth": false, "pair": false, "salvage": false, "built_at": "",
 		"fixed_wing": false, "turn": 1.3, "naval": false, "submerged": false, "carrier": false,
-		"steer": 0.0, "radius": 0.0, "bike": false, "offroad": false, "raider": false}, false)
+		"steer": 0.0, "radius": 0.0, "bike": false, "offroad": false, "raider": false,
+		"hero": false, "ability": ""}, false)
 	units[id] = d
 
 func B(id: String, d: Dictionary) -> void:
@@ -117,6 +118,19 @@ func _west() -> void:
 		"weapon": W("bullet", 10.0, 14.0, 0.5), "desc": "Gut gegen Infanterie."})
 	U("west_at", {"name": "Panzerjäger", "cost": 300, "time": 6.0, "hp": 110.0, "speed": 4.3, "armor": "inf", "model": "inf_at", "built_at": "barracks",
 		"weapon": W("rocket", 42.0, 17.0, 2.2, {"air": true}), "desc": "Raketen gegen Fahrzeuge und Luft."})
+	# ---- Helden: einmalig, aus der Kaserne, mit aktiver Fähigkeit (scripts/heroes.gd)
+	U("west_hero", {"name": "Mira Tanaka", "cost": 1500, "time": 20.0, "hp": 420.0, "speed": 7.0, "armor": "inf", "model": "inf",
+		"built_at": "barracks", "scale": 1.2, "sight": 34.0, "stealth": true, "hero": true, "ability": "headshot", "prereq": ["supply"],
+		"weapon": W("bullet", 55.0, 30.0, 1.8),
+		"desc": "Heldin: Scharfschützin mit 30 m Reichweite, getarnt im Stand. Fähigkeit Kopfschuss (D)."})
+	U("red_hero", {"name": "Dmitri „Funke“ Karpow", "cost": 1500, "time": 20.0, "hp": 650.0, "speed": 6.8, "armor": "inf", "model": "inf",
+		"built_at": "barracks", "scale": 1.2, "sight": 24.0, "hero": true, "ability": "charge", "prereq": ["supply"],
+		"weapon": W("flame", 24.0, 9.0, 0.45, {"splash": 2.5}),
+		"desc": "Held: Pionier mit Flammenwerfer, repariert Fahrzeuge in der Nähe. Fähigkeit Sprengladung (D)."})
+	U("shadow_hero", {"name": "Asha Karim", "cost": 1400, "time": 20.0, "hp": 460.0, "speed": 7.4, "armor": "inf", "model": "inf",
+		"built_at": "barracks", "scale": 1.2, "sight": 28.0, "stealth": true, "hero": true, "ability": "persuade", "prereq": ["supply"],
+		"weapon": W("bullet", 16.0, 20.0, 0.5),
+		"desc": "Heldin: getarnt im Stand, zieht feindliche Fahrzeuge auf ihre Seite. Fähigkeit Überzeugen (D)."})
 	U("west_dunebuggy", {"name": "Sandviper-Buggy", "cost": 600, "time": 6.0, "hp": 300.0, "speed": 13.0, "model": "dunebuggy", "built_at": "factory", "scale": 1.3, "sight": 30.0,
 		"radius": 1.5, "steer": 3.6, "offroad": true, "raider": true,
 		"weapon": W("bullet", 12.0, 16.0, 0.25), "desc": "Dünenbuggy mit Überrollkäfig und schwerem MG im Drehring. Schnell, weitsichtig, mit Schild: Aufklärer und Jäger von Nachschub, Bautrupps und Infanterie."})
@@ -147,7 +161,7 @@ func _west() -> void:
 	B("west_hq", {"name": "Kommandozentrale", "cost": 2500, "time": 40.0, "hp": 3200.0, "size": 5, "power": 5, "produces": ["west_dozer"], "sight": 24.0, "desc": "Herz der Basis. Baut Baudrohnen."})
 	B("west_power", {"name": "Fusionsreaktor", "cost": 800, "time": 12.0, "hp": 900.0, "power": 10, "desc": "Liefert 10 Strom."})
 	B("west_supply", {"name": "Nachschubzentrum", "cost": 1500, "time": 15.0, "hp": 1500.0, "power": -1, "produces": ["west_harv"], "desc": "Lager für Nachschub. Liefert einen Lkw mit."})
-	B("west_barracks", {"name": "Kaserne", "cost": 500, "time": 10.0, "hp": 1100.0, "power": -1, "produces": ["west_inf", "west_at"], "prereq": ["power"], "desc": "Bildet Infanterie aus."})
+	B("west_barracks", {"name": "Kaserne", "cost": 500, "time": 10.0, "hp": 1100.0, "power": -1, "produces": ["west_inf", "west_at", "west_hero"], "prereq": ["power"], "desc": "Bildet Infanterie aus."})
 	B("west_factory", {"name": "Waffenfabrik", "cost": 2000, "time": 20.0, "hp": 2000.0, "size": 5, "power": -2, "produces": ["west_drone", "west_dunebuggy", "west_tank", "west_aa", "west_arty", "west_laser"], "prereq": ["supply", "barracks"], "desc": "Produziert Fahrzeuge."})
 	B("west_airfield", {"name": "Flugfeld", "cost": 1000, "time": 16.0, "hp": 1500.0, "size": 5, "power": -2, "produces": ["west_heli", "west_jet", "west_bomber"], "prereq": ["factory"], "desc": "Startplatz für Kampfhubschrauber."})
 	B("west_defense", {"name": "Patriot-Batterie", "cost": 1000, "time": 12.0, "hp": 1300.0, "power": -2, "prereq": ["barracks"], "sight": 26.0,
@@ -191,7 +205,7 @@ func _red() -> void:
 	B("red_hq", {"name": "Hauptquartier", "cost": 2500, "time": 40.0, "hp": 3600.0, "size": 5, "power": 5, "produces": ["red_dozer"], "sight": 24.0, "desc": "Herz der Basis. Baut Bautraktoren."})
 	B("red_power", {"name": "Kohlekraftwerk", "cost": 800, "time": 12.0, "hp": 1000.0, "power": 10, "desc": "Liefert 10 Strom."})
 	B("red_supply", {"name": "Versorgungsdepot", "cost": 1500, "time": 15.0, "hp": 1600.0, "power": -1, "produces": ["red_harv"], "desc": "Lager für Nachschub. Liefert einen Lkw mit."})
-	B("red_barracks", {"name": "Kaserne", "cost": 500, "time": 10.0, "hp": 1200.0, "power": -1, "produces": ["red_inf", "red_at"], "prereq": ["power"], "desc": "Bildet Infanterie aus."})
+	B("red_barracks", {"name": "Kaserne", "cost": 500, "time": 10.0, "hp": 1200.0, "power": -1, "produces": ["red_inf", "red_at", "red_hero"], "prereq": ["power"], "desc": "Bildet Infanterie aus."})
 	B("red_factory", {"name": "Panzerwerk", "cost": 2000, "time": 20.0, "hp": 2200.0, "size": 5, "power": -2, "produces": ["red_tank", "red_flame", "red_aa", "red_arty", "red_heavy"], "prereq": ["supply", "barracks"], "desc": "Produziert Fahrzeuge."})
 	B("red_airfield", {"name": "Hubschrauberbasis", "cost": 1000, "time": 16.0, "hp": 1500.0, "size": 5, "power": -2, "produces": ["red_heli", "red_jet", "red_bomber"], "prereq": ["factory"], "desc": "Startplatz für Kampfhubschrauber."})
 	B("red_defense", {"name": "Gatling-Bunker", "cost": 1000, "time": 12.0, "hp": 1600.0, "power": -2, "prereq": ["barracks"], "sight": 24.0,
@@ -237,7 +251,7 @@ func _shadow() -> void:
 	B("shadow_dock", {"name": "Schmugglerhafen", "cost": 1200, "time": 16.0, "hp": 1300.0, "size": 4, "produces": ["shadow_skiff", "shadow_jetski", "shadow_minisub", "shadow_frigate"], "prereq": ["factory"], "desc": "Muss am Ufer stehen. Baut Schiffe aus Schrott und Beutegut."})
 	B("shadow_hq", {"name": "Versteck", "cost": 2000, "time": 35.0, "hp": 3000.0, "size": 5, "produces": ["shadow_dozer"], "sight": 24.0, "desc": "Herz der Basis. Bildet Arbeiter aus."})
 	B("shadow_supply", {"name": "Umschlagplatz", "cost": 1500, "time": 15.0, "hp": 1300.0, "produces": ["shadow_harv"], "desc": "Lager für Nachschub. Liefert einen Pickup mit."})
-	B("shadow_barracks", {"name": "Ausbildungslager", "cost": 500, "time": 10.0, "hp": 1000.0, "produces": ["shadow_inf", "shadow_at"], "desc": "Bildet Kämpfer aus."})
+	B("shadow_barracks", {"name": "Ausbildungslager", "cost": 500, "time": 10.0, "hp": 1000.0, "produces": ["shadow_inf", "shadow_at", "shadow_hero"], "desc": "Bildet Kämpfer aus."})
 	B("shadow_factory", {"name": "Schrottwerkstatt", "cost": 2000, "time": 20.0, "hp": 1800.0, "size": 5, "produces": ["shadow_bike", "shadow_tech", "shadow_buggy", "shadow_tank", "shadow_toxin", "shadow_bomb", "shadow_aa", "shadow_arty"], "prereq": ["supply", "barracks"], "desc": "Schweißt Fahrzeuge zusammen."})
 	B("shadow_airfield", {"name": "Schotterpiste", "cost": 1200, "time": 14.0, "hp": 1100.0, "size": 5, "produces": ["shadow_glider", "shadow_sprayer"], "prereq": ["factory"], "desc": "Provisorische Startbahn für Ultraleichtflieger und Sprühflugzeuge."})
 	B("shadow_defense", {"name": "Stinger-Stellung", "cost": 900, "time": 12.0, "hp": 1100.0, "prereq": ["barracks"], "sight": 24.0,

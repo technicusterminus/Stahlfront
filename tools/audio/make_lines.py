@@ -343,6 +343,8 @@ LIST_RE = re.compile(r'\["([^"]+)", C_\w+, "([^"]+)"[\],]')
 def collect():
     src = open(MISSIONS, encoding="utf-8").read()
     ext = open(os.path.join(ROOT, "scripts", "missions_ext.gd"), encoding="utf-8").read()
+    # Heldenzeilen (Auswahl, Befehle, Fähigkeit) stehen im selben Format in heroes.gd
+    ext += open(os.path.join(ROOT, "scripts", "heroes.gd"), encoding="utf-8").read()
     seen, out = set(), []
     for who, text in RADIO_RE.findall(src) + RADIO_RE.findall(ext) + LIST_RE.findall(ext):
         if (who, text) in seen:

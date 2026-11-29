@@ -459,8 +459,20 @@ func missing_prereq(def: Dictionary, pid: int) -> String:
 			var bid: String = faction_of(pid) + "_" + pre
 			miss.append(Defs.buildings[bid]["name"] if Defs.buildings.has(bid) else pre)
 	if miss.is_empty():
-		return ""
+		return hero_taken(def, pid)
 	return "Benötigt: " + ", ".join(miss)
+
+## Helden gibt es je Spieler nur einmal: im Feld oder in einer Bauschlange.
+func hero_taken(def: Dictionary, pid: int) -> String:
+	if not bool(def.get("hero", false)):
+		return ""
+	for u in units:
+		if is_instance_valid(u) and u.alive and u.owner_id == pid and u.def["id"] == def["id"]:
+			return "Ist bereits im Einsatz"
+	for b in buildings:
+		if is_instance_valid(b) and b.alive and b.owner_id == pid and b.queue.has(def["id"]):
+			return "Wird bereits ausgebildet"
+	return ""
 
 func enemies(a: int, b: int) -> bool:
 	return a != b and a >= 0 and b >= 0
@@ -852,6 +864,7 @@ func check_victory() -> void:
 	for p in players:
 		if p["alive"] and player_strength(p["id"]) == 0:
 			p["alive"] = false
+			print("BESIEGT P%d %s nach %d s" % [p["id"], p["faction"], int(time)])
 			notify("%s (Spieler %d) wurde besiegt." % [p["name"], p["id"] + 1], Color(1, 0.8, 0.4))
 	var alive_ids: Array = []
 	for p in players:

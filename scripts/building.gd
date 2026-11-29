@@ -256,6 +256,10 @@ func _spawn_one(uid: String, offset: Vector3) -> void:
 		pos = Game.cell_center(Game.nearest_free(Game.world_to_cell(position), 12, true)) + offset
 	var u = Game.spawn_unit(uid, owner_id, pos)
 	u.heading = 0.0
+	if ud["hero"]:
+		load("res://scripts/heroes.gd")._say(u, "ready")
+		if owner_id != Game.human and not Game.spectator:
+			Game.notify("Feindlicher Held im Feld: %s." % ud["name"], Color(1.0, 0.7, 0.35))
 	if owner_id == Game.human and not Game.spectator:
 		Audio.sfx("ready", -2.0)
 	if ud["naval"] and OS.get_cmdline_user_args().has("--verbose"):

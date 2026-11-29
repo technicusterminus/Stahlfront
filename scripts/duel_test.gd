@@ -1,4 +1,5 @@
 extends Node
+const Heroes = preload("res://scripts/heroes.gd")
 ## Gefechtstest: zwei Gruppen treten auf freiem Feld gegeneinander an, ohne KI und fern aller Gebäude.
 ## Aufruf:  godot --path . -- --autostart --duel="shadow_bike*6/west_inf*14,west_dunebuggy*4/red_inf*16" [--speed=4]
 ## Eine Paarung ist "A/B", jede Seite "kennung*anzahl", mehrere Truppenarten mit "+" (west_inf*6+west_at*2).
@@ -83,6 +84,10 @@ func _process(delta: float) -> void:
 				Game.cam.look_at_pos(c)
 				Game.cam.dist_target = cam_dist
 				Game.cam.yaw = cam_yaw
+			# Helden setzen ihre Fähigkeit ein wie die KI
+			for u in side_a + side_b:
+				if u.def["hero"]:
+					Heroes.ai_use(u)
 			# wer nichts mehr zu tun hat, rückt auf den Rest der Gegenseite vor
 			for pair in [[side_a, side_b], [side_b, side_a]]:
 				if pair[1].is_empty():

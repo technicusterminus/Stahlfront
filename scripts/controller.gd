@@ -1,4 +1,5 @@
 extends Node
+const Heroes = preload("res://scripts/heroes.gd")
 ## Spielereingaben: Auswahl, Befehle, Bauplatzierung, Zielmodi, Kontrollgruppen.
 
 const FX = preload("res://scripts/fx.gd")
@@ -262,6 +263,25 @@ func begin_super(b) -> void:
 	mode = "super"
 	super_bld = b
 
+## Erster ausgewählter eigener Held (für Fähigkeitsknopf und Taste D), sonst null.
+func selected_hero():
+	for u in selected_units():
+		if Heroes.is_hero(u):
+			return u
+	return null
+
+func begin_ability() -> void:
+	var h = selected_hero()
+	if h == null:
+		return
+	var left: float = Heroes.cooldown_left(h)
+	if left > 0.0:
+		Game.notify("%s: noch %d s bis zum nächsten Einsatz." % [Heroes.ability_of(h)["name"], int(ceil(left))], Color(1, 0.75, 0.4))
+		return
+	cancel_mode()
+	mode = "ability"
+	Game.notify("%s: Ziel anklicken (Rechtsklick bricht ab)." % Heroes.ability_of(h)["name"], Color(1.0, 0.85, 0.4))
+
 func begin_attackmove() -> void:
 	if selected_units().is_empty():
 		return
@@ -295,6 +315,16 @@ func _mouse_button(mb: InputEventMouseButton) -> void:
 				"attackmove":
 					if hover_ground != null:
 						command_at(hover_ground, hover, true)
+					cancel_mode()
+					return
+				"ability":
+					var h = selected_hero()
+					if h != null:
+						var why: String = Heroes.order(h, hover)
+						if why != "":
+							Game.notify(why, Color(1, 0.6, 0.4))
+						else:
+							FX.marker(hover.position, Color(1.0, 0.82, 0.3))
 					cancel_mode()
 					return
 				"power":
@@ -388,6 +418,8 @@ func _box_select(shift: bool) -> void:
 
 func command_at(g: Vector3, obj, attack: bool) -> void:
 	var us = selected_units()
+	for u in us:
+		u.ability_state = ""   # ein neuer Befehl bricht den Anlauf zur Heldenfähigkeit ab
 	if us.is_empty():
 		var b = single_building()
 		if b != null and not b.def["produces"].is_empty():
@@ -501,6 +533,8 @@ func _key(k: InputEventKey) -> void:
 		KEY_S:
 			for u in selected_units():
 				u.cmd_stop()
+		KEY_D:
+			begin_ability()
 		KEY_A:
 			if k.ctrl_pressed:
 				var arr: Array = Game.units.filter(func(u): return own(u) and u.def["role"] == "combat")

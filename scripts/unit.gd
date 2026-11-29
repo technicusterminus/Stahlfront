@@ -14,6 +14,7 @@ var hp = 100.0
 var max_hp = 100.0
 var alive = true
 var selected = false
+const Heroes = preload("res://scripts/heroes.gd")
 var radius = 0.8
 var ring_r := 0.8         # Halbmesser des Auswahlrings quer (umschließt bei Fahrzeugen den Rumpf)
 var ring_rz := -1.0       # längs, nur bei Fahrzeugen (ovaler Ring)
@@ -39,6 +40,10 @@ var burst_t = 0.0
 var burst_target = null
 var burst_pos = Vector3.ZERO
 var xp = 0.0
+var ability_ready_t := 0.0   # Helden: ab wann die Fähigkeit wieder bereit ist
+var ability_target = null
+var ability_state := ""      # "", "approach" (läuft hin), "channel" (Asha redet)
+var ability_t := 0.0
 var rank = 0
 var last_hit_t = -99.0
 var stuck_t = 0.0
@@ -133,8 +138,33 @@ func setup(d: Dictionary, pid: int) -> void:
 
 func _make_ring() -> void:
 	var col := Color(0.4, 1.0, 0.5) if owner_id == Game.human else Color(1.0, 0.38, 0.32)
+	if def["hero"]:
+		col = Color(1.0, 0.82, 0.3)
+		ring_r *= 1.25
 	ring = SelRing.make(ring_r, col, false, ring_rz)
 	add_child(ring)
+	if def["hero"]:
+		_hero_mark()
+
+## Helden: goldene Raute über dem Kopf, damit man sie aus RTS-Höhe sofort findet.
+func _hero_mark() -> void:
+	var mk := MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(0.7, 0.55, 0.12)
+	mk.mesh = pm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1.0, 0.82, 0.3)
+	m.emission_enabled = true
+	m.emission = Color(1.0, 0.75, 0.25)
+	mk.material_override = m
+	mk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mk.rotation.z = PI
+	mk.position.y = float(model["height"]) * float(def["scale"]) + 0.6
+	mk.name = "HeroMark"
+	add_child(mk)
+	var tw := mk.create_tween().set_loops()
+	tw.tween_property(mk, "rotation:y", TAU, 2.6).from(0.0)
 
 func place_at(p: Vector3) -> void:
 	position = Vector3(p.x, Game.terrain.ground_y(p.x, p.z), p.z)
@@ -321,6 +351,8 @@ func _physics_process(delta: float) -> void:
 	repath_t -= delta
 	want = Vector3.ZERO
 	_regen(delta)
+	if def["hero"]:
+		Heroes.tick(self, delta)
 	_do_burst(delta)
 	match order:
 		"idle":
@@ -1005,6 +1037,10 @@ func die(killer_pid: int, killer) -> void:
 	set_selected(false)
 	Game.remove_object(self)
 	Game.on_killed(self, killer_pid, killer)
+	if def["hero"] and not Game.spectator:
+		var own_h: bool = owner_id == Game.human
+		Game.notify(("%s ist gefallen. In der Kaserne lässt sich ein neuer Einsatz vorbereiten." if own_h else "Feindlicher Held %s ist gefallen!") % def["name"],
+			Color(1, 0.45, 0.35) if own_h else Color(0.7, 1.0, 0.6))
 	var ap = aim_point()
 	if is_vehicle:
 		var size: float = (1.3 if not flying else 1.5) * float(def["scale"])

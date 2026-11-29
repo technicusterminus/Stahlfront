@@ -1,4 +1,5 @@
 extends Node
+const Heroes = preload("res://scripts/heroes.gd")
 ## Computergegner: Basisbau, Wirtschaft, Produktion, Angriffswellen, Fähigkeiten, Superwaffe.
 
 var pid = 0
@@ -53,6 +54,9 @@ func _physics_process(delta: float) -> void:
 	_construction()
 	_production()
 	_military()
+	for u in _army():
+		if u.def["hero"]:
+			Heroes.ai_use(u)
 	_raids()
 	_naval()
 	_powers()
@@ -269,6 +273,11 @@ func _production() -> void:
 				wgt = 1.2
 			if ud["cost"] >= 1500:
 				wgt = 1.5
+			if ud["hero"]:
+				# Held: sobald die Kasse es erlaubt, einer (Einmaligkeit prüft missing_prereq)
+				if _credits() < 2200.0:
+					continue
+				wgt = 4.0
 			if ud["raider"]:
 				# Plänkler: eine Rotte genügt, sonst fehlt der Armee die Wucht
 				if _mine_units().filter(func(u): return u.def["raider"]).size() >= 6:

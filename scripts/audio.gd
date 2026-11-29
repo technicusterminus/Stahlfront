@@ -74,6 +74,14 @@ func building_click(b) -> void:
 func voice(u, kind: String) -> void:
 	if u == null or not is_instance_valid(u) or not enabled:
 		return
+	if bool(u.def.get("hero", false)):
+		# Helden sprechen mit eigener Stimme (Zeilen in scripts/heroes.gd, vertont von make_lines.py)
+		var hl: Dictionary = load("res://scripts/heroes.gd").lines().get(u.def["id"], {})
+		var k2 := kind if hl.has(kind) else "select"
+		if hl.has(k2):
+			var pick: Array = hl[k2][randi() % hl[k2].size()]
+			hero_line(String(pick[1]), u.position)
+		return
 	var now = Time.get_ticks_msec() / 1000.0
 	if now - _last_voice < 1.1:
 		return
@@ -94,6 +102,14 @@ func voice(u, kind: String) -> void:
 	_last_pick[key] = i
 	_last_voice = now
 	_play(_stream("res://audio/voice/%s/%s_%d.wav" % [fac, k, i]), voice_db)
+
+## Heldenzeile (Datei nach dem Hash des Textes wie bei Funkzeilen), höchstens alle 1,1 s.
+func hero_line(text: String, _pos: Vector3) -> void:
+	var now = Time.get_ticks_msec() / 1000.0
+	if not enabled or now - _last_voice < 1.1:
+		return
+	_last_voice = now
+	_play(_stream("res://audio/lines/%s.wav" % text.md5_text().substr(0, 10)), voice_db + 1.0)
 
 ## Gesprochene Funkzeile einer Mission (Datei nach dem Hash des Textes); liefert die Länge in Sekunden, 0 wenn keine Aufnahme existiert.
 func line(text: String) -> float:

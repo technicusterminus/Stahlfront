@@ -1,4 +1,5 @@
 extends CanvasLayer
+const Heroes = preload("res://scripts/heroes.gd")
 ## Benutzeroberfläche: Kopfleiste, Kommandoleiste, Minikarte, Meldungen, Menüs.
 
 const MinimapScript = preload("res://scripts/minimap.gd")
@@ -1060,6 +1061,10 @@ func _glyph(kind: String, id: String) -> Image:
 					d = min(fan, q.length() - 6.0)
 				"harvest":
 					d = q.length() - 24.0
+				"ability":
+					# fünfzackiger Stern
+					var ang2: float = atan2(q.y, q.x) + PI / 2.0
+					d = q.length() - (24.0 + 7.0 * cos(5.0 * ang2))
 				_:
 					d = q.length() - 20.0
 			var a_in: float = clampf(0.5 - d, 0.0, 1.0)
@@ -1117,7 +1122,7 @@ func _add_cmd(text: String, kind: String, id: String, ref = null) -> Button:
 	badge.offset_right = -6
 	b.add_child(badge)
 	# Kurztaste oben links
-	var hk := {"stop": "S", "attackmove": "A"}
+	var hk := {"stop": "S", "attackmove": "A", "ability": "D"}
 	if hk.has(kind):
 		var k := Label.new()
 		k.text = hk[kind]
@@ -1161,6 +1166,9 @@ func _rebuild_grid() -> void:
 		_add_cmd("Stopp\n(S)", "stop", "")
 		_add_cmd("Angriffs-\nbewegung (A)", "attackmove", "")
 		_add_cmd("Alle dieses\nTyps", "same", "")
+		var hero = c.selected_hero()
+		if hero != null:
+			_add_cmd(String(Heroes.ability_of(hero)["name"]) + "\n(D)", "ability", "")
 		var has_h = false
 		for u in c.selected_units():
 			if u.def["role"] == "harvester":
@@ -1224,6 +1232,16 @@ func _refresh_grid() -> void:
 				btn.tooltip_text = "Gebäude abreißen und die Hälfte der Kosten zurückerhalten. Zweimal klicken zum Bestätigen."
 			"cancel_build":
 				btn.tooltip_text = "Baustelle aufgeben. Du bekommst die vollen Kosten zurück."
+			"ability":
+				var h = Game.ctrl.selected_hero()
+				if h == null:
+					continue
+				var ab: Dictionary = Heroes.ability_of(h)
+				var left: float = Heroes.cooldown_left(h)
+				btn.disabled = left > 0.0
+				(e["badge"] as Label).text = ("%d" % int(ceil(left))) if left > 0.0 else ""
+				(e["cost"] as Label).text = "bereit" if left <= 0.0 else ""
+				btn.tooltip_text = "%s (Taste D) – Abklingzeit %d s\n%s\n\nKnopf oder D drücken, dann das Ziel anklicken." % [ab["name"], int(ab["cooldown"]), ab["desc"]]
 		# nicht verfügbar: Symbol abgedunkelt und entsättigt, Kosten rot
 		var dis: bool = btn.disabled
 		(e["icon"] as TextureRect).modulate = Color(0.42, 0.42, 0.46, 0.8) if dis else Color(1, 1, 1)
@@ -1245,6 +1263,8 @@ func _on_cmd(kind: String, id: String) -> void:
 				u.cmd_stop()
 		"attackmove":
 			c.begin_attackmove()
+		"ability":
+			c.begin_ability()
 		"same":
 			var us: Array = c.selected_units()
 			if not us.is_empty():
