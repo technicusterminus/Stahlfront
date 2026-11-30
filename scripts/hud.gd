@@ -1,4 +1,5 @@
 extends CanvasLayer
+const CommandTile = preload("res://scripts/command_tile.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 ## Benutzeroberfläche: Kopfleiste, Kommandoleiste, Minikarte, Meldungen, Menüs.
 
@@ -29,9 +30,13 @@ var info_hp: ProgressBar
 var info_hp_lbl: Label
 var info_status: Label
 var opening_hint: Label
+var coastal_status: Label
+var idle_harvester_button: Button
+var _opening_supply_site = null
 var queue_box: HBoxContainer
 var prod_bar: ProgressBar
 var grid: GridContainer
+var action_grid: GridContainer
 var msg_box: VBoxContainer
 var powers_panel: PanelContainer
 var powers_list: VBoxContainer
@@ -151,6 +156,7 @@ func _build_top() -> void:
 	lbl_credits = _label("Credits 0", 16, Color(1.0, 0.86, 0.4))
 	lbl_credits.tooltip_text = "Credits: Sammler holen Nachschub aus Depots und liefern ihn am Nachschubzentrum ab."
 	lbl_credits.mouse_filter = Control.MOUSE_FILTER_PASS
+	lbl_credits.gui_input.connect(_on_resource_input.bind("supply"))
 	h.add_child(lbl_credits)
 	res_box = HBoxContainer.new()
 	res_box.add_theme_constant_override("separation", 12)
@@ -159,6 +165,8 @@ func _build_top() -> void:
 		var rl = _label("", 14, Defs.RES_COLORS[k].lightened(0.35))
 		rl.mouse_filter = Control.MOUSE_FILTER_PASS
 		rl.tooltip_text = _res_tip(k)
+		if k != "steel":
+			rl.gui_input.connect(_on_resource_input.bind(k))
 		res_box.add_child(rl)
 		res_lbls[k] = rl
 	var pv = HBoxContainer.new()
@@ -241,11 +249,31 @@ func _build_bottom() -> void:
 	opening_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	opening_hint.hide()
 	info.add_child(opening_hint)
+	coastal_status = _label("", 14, Color(0.85, 0.93, 1.0))
+	coastal_status.hide()
+	info.add_child(coastal_status)
+	idle_harvester_button = _button("Leerlauf-Sammler (I)", func(): Game.ctrl.focus_idle_harvester())
+	idle_harvester_button.tooltip_text = "Wählt den nächsten untätigen Sammler aus. Rechtsklick auf ein Vorkommen gibt ihm einen Auftrag."
+	idle_harvester_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	idle_harvester_button.hide()
+	info.add_child(idle_harvester_button)
+	var commands := HBoxContainer.new()
+	commands.add_theme_constant_override("separation", 10)
+	h.add_child(commands)
 	grid = GridContainer.new()
 	grid.columns = 5
 	grid.add_theme_constant_override("h_separation", 5)
 	grid.add_theme_constant_override("v_separation", 5)
-	h.add_child(grid)
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_END
+	grid.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	commands.add_child(grid)
+	action_grid = GridContainer.new()
+	action_grid.columns = 3
+	action_grid.size_flags_horizontal = Control.SIZE_SHRINK_END
+	action_grid.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	action_grid.add_theme_constant_override("h_separation", 8)
+	action_grid.add_theme_constant_override("v_separation", 8)
+	commands.add_child(action_grid)
 
 func _build_messages() -> void:
 	msg_box = VBoxContainer.new()
@@ -279,7 +307,7 @@ Rechtsklick mit Fabrik ausgewählt – Sammelpunkt setzen
 A – Angriffsbewegung · S – Stopp · Strg+A – alle Kampfeinheiten
 Strg+1…9 – Gruppe speichern · 1…9 – Gruppe wählen (2× = Kamera hin)
 Pfeiltasten / Bildschirmrand / mittlere Maustaste – Kamera · Mausrad – Zoom · Q/E – drehen
-Leertaste – zur letzten Meldung · H – Hauptquartier · G – Generalsfähigkeiten · Esc – abbrechen / Menü
+Leertaste – zur letzten Meldung · H – Hauptquartier · I – Leerlauf-Sammler · G – Generalsfähigkeiten · Esc – abbrechen / Menü
 
 Tipps: Bauarbeiter auswählen und unten ein Gebäude wählen. Ohne Nachschubzentrum kein Einkommen.
 Abschüsse befördern dich zum General – jeder Rang bringt einen Punkt für Fähigkeiten."""
@@ -422,8 +450,34 @@ func show_menu() -> void:
 	ob.focus_mode = Control.FOCUS_NONE
 	ob.custom_minimum_size = Vector2(340, 36)
 	ob.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	ob.item_selected.connect(func(i): _cfg["enemies"] = i + 1)
 	grid2.add_child(ob)
+	grid2.add_child(_label("Gegnerische Fraktion", 15))
+	var opponent := OptionButton.new()
+	var opponent_factions := ["", "west", "red", "shadow"]
+	opponent.add_item("Automatisch")
+	for id in opponent_factions.slice(1):
+		opponent.add_item(Defs.factions[id]["name"])
+	opponent.focus_mode = Control.FOCUS_NONE
+	opponent.custom_minimum_size = Vector2(340, 36)
+	opponent.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	grid2.add_child(opponent)
+	var coastal := CheckButton.new()
+	coastal.text = "Küstenkontrolle"
+	coastal.tooltip_text = "Ein Punkt pro Sekunde, wenn dieselbe Seite beide Zonen eines Küstenpostens hält. 90 Punkte zum Sieg. Benötigt verbundene Gewässer."
+	coastal.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var sync_opponent := func():
+		opponent.disabled = int(_cfg["enemies"]) != 1
+		coastal.disabled = opponent.disabled
+		if coastal.disabled:
+			coastal.button_pressed = false
+		if not opponent.disabled and opponent.selected > 0:
+			_cfg["enemy_factions"] = [opponent_factions[opponent.selected]]
+		else:
+			_cfg.erase("enemy_factions")
+	ob.item_selected.connect(func(i):
+		_cfg["enemies"] = i + 1
+		sync_opponent.call())
+	opponent.item_selected.connect(func(_i): sync_opponent.call())
 	grid2.add_child(_label("Schwierigkeit", 15))
 	var od = OptionButton.new()
 	for t in ["Leicht – KI baut langsamer", "Mittel – fairer Gegner", "Schwer – KI mit Wirtschaftsbonus"]:
@@ -445,6 +499,9 @@ func show_menu() -> void:
 	mrow.add_child(msum)
 	mrow.add_child(_button("Karte und Tageszeit …", func(): _open_map_dialog(msum), Vector2(210, 34)))
 	grid2.add_child(mrow)
+	grid2.add_child(_label("Siegmodus", 15))
+	grid2.add_child(coastal)
+	coastal.toggled.connect(func(on): _cfg["coastal_control"] = on)
 	v.add_child(HSeparator.new())
 	var bh = HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 10)
@@ -556,6 +613,7 @@ func _open_map_dialog(summary: Label) -> void:
 		if guard[0]:
 			return
 		_cfg["map"]["name"] = "Eigene Karte"
+		_cfg["map"].erase("shore_duel")
 		pre.select(0)
 		timer.start()
 	var add_slider = func(key: String, text: String, lo: float, hi: float, step: float, fmt: String):
@@ -710,6 +768,13 @@ func _open_map_dialog(summary: Label) -> void:
 func on_match_started() -> void:
 	set_game_ui(true)
 	_opening_complete = false
+	coastal_status.visible = Game.coastal_control != null
+	_opening_supply_site = null
+	if not Game.spectator and Game.mission == null:
+		var depot = Game.nearest_supply_depot(Game.players[Game.human]["start"])
+		if depot != null:
+			var id: String = Game.players[Game.human]["faction"] + "_supply"
+			_opening_supply_site = Game.suggest_supply_site(id, Game.human, depot)
 	opening_hint.hide()
 	var p: Dictionary = Game.players[Game.human]
 	accent = p["color"]
@@ -794,6 +859,10 @@ func _process(delta: float) -> void:
 			break
 	lbl_super.text = st
 	lbl_time.text = _clock(Game.time)
+	if Game.coastal_control != null:
+		var control = Game.coastal_control
+		coastal_status.text = "Küstenkontrolle · P1 %d : %d P2 · %d Punkte zum Sieg" % [
+			control.scores[0], control.scores[1], control.GOAL]
 	if Game.daynight != null:
 		lbl_daytime.text = Game.daynight.clock_text(Game.hour)
 		var nightly = Game.daynight.night_amount(Game.hour)
@@ -809,6 +878,8 @@ func _process(delta: float) -> void:
 		_refresh_t = 0.2
 		_refresh_grid()
 		_update_queue()
+		if not Game.spectator:
+			_refresh_logistics()
 		if not Game.spectator and not _opening_complete:
 			opening_hint.text = _opening_hint(p["faction"])
 			opening_hint.visible = not opening_hint.text.is_empty()
@@ -922,22 +993,44 @@ func _idle_hint() -> String:
 
 func _opening_hint(faction: String) -> String:
 	var roles := Game.roles(Game.human)
-	if roles.has("factory"):
-		_opening_complete = true
-		return ""
 	var role := "factory"
-	if not roles.has("supply"):
+	if Game.faction_openings and faction == "red" and not roles.has("barracks"):
+		role = "barracks"
+	elif not roles.has("supply"):
 		role = "supply"
 	elif Defs.factions[faction]["uses_power"] and not roles.has("power") and not roles.has("barracks"):
 		role = "power"
-	elif not roles.has("barracks"):
+	elif not roles.has("barracks") and not Game.faction_openings:
 		role = "barracks"
+	if Game.faction_openings and faction == "red" and roles.has("barracks") and roles.has("supply"):
+		var line := Game.units.filter(func(u): return u.owner_id == Game.human and u.alive and u.def.get("horde", false)).size()
+		if line < 6:
+			return "Drei Trupps ausbilden und eng zusammenhalten. Für den Hordenbonus braucht jede Einheit vier Kameraden in der Nähe."
+	if roles.has("factory") and role == "factory":
+		if Game.faction_openings and faction != "red":
+			var first_unit := "west_dunebuggy" if faction == "west" else "shadow_bike"
+			if not Game.units.any(func(u): return u.owner_id == Game.human and u.alive and u.def["id"] == first_unit):
+				if faction == "west":
+					return "In der Waffenfabrik eine Sandviper bauen. Zusammen mit der Spähdrohne kannst du das nächste Depot sichern."
+				return "In der Schrottwerkstatt zwei Kradräuber bauen. Das Ausbildungslager schaltet die übrigen Fahrzeuge frei."
+		_opening_complete = true
+		return ""
 	var id := faction + "_" + role
 	var name_of_building: String = Defs.buildings[id]["name"]
 	if Game.ctrl.mode == "place" and Game.ctrl.place_id == id:
 		if role == "supply":
-			return "Nahe einem Nachschubdepot platzieren. Grün zeigt einen gültigen Bauplatz."
+			return "Am markierten Bauplatz oder an einem anderen grünen Platz nahe dem Depot bauen."
 		return "Linksklick platziert das Gebäude, wenn das Bauphantom grün ist. Esc bricht ab."
+	if role == "factory":
+		var stock: Dictionary = Game.players[Game.human]["res"]
+		var steel: int = int(Defs.buildings[id]["res"].get("steel", 0))
+		if stock["steel"] < steel:
+			var advice := "Im Nachschubzentrum entsteht Stahl aus Eisen und Öl."
+			if stock["iron"] < 2.0:
+				advice = "Schicke einen Sammler per Rechtsklick zum Erzfelsen."
+			elif stock["oil"] < 1.0:
+				advice = "Schicke einen Sammler per Rechtsklick zur Ölquelle."
+			return "Für %s fehlen %d Stahl. %s" % [name_of_building, ceili(steel - stock["steel"]), advice]
 	var builder_name: String = Defs.units[Defs.dozer_of(faction)]["name"]
 	var site = null
 	for b in Game.buildings:
@@ -959,7 +1052,7 @@ func _opening_hint(faction: String) -> String:
 		return "%s auswählen und mit Rechtsklick auf die Baustelle den Bau fortsetzen." % builder_name
 	if Game.ctrl.selected_dozer() != null:
 		return "Unten „%s“ wählen%s." % [name_of_building, " und nahe einem Nachschubdepot bauen" if role == "supply" else ""]
-	return "%s auswählen (gelb markiert) und unten „%s“ wählen%s." % [builder_name, name_of_building, " (Bauplatz am blau markierten Nachschubdepot)" if role == "supply" else ""]
+	return "%s auswählen und unten „%s“ wählen%s." % [builder_name, name_of_building, " (Bauplatz am blau markierten Nachschubdepot)" if role == "supply" else ""]
 
 var _hp_tier := -1
 
@@ -998,105 +1091,50 @@ func _good_vs(w: Dictionary) -> String:
 
 # ---------------------------------------------------------------- Befehlsraster
 
-## Befehlsraster wie in klassischen Echtzeitstrategiespielen: quadratische Knöpfe mit Symbol (aus den Spielmodellen
-## gerendert, models/icons/<id>.png, oder gezeichnete Zeichen für Befehle), Kostenstreifen unten, Zähler oben rechts,
-## Kurztaste oben links. Name und Beschreibung stehen im Tooltip.
+## Bau- und Produktionsplätze behalten die gerenderten Einheiten- und Gebäudebilder.
 const SLOT := 76.0
 var _icon_cache := {}
 
-func _icon(kind: String, id: String) -> Texture2D:
-	var key := kind + ":" + id
-	if _icon_cache.has(key):
-		return _icon_cache[key]
-	var tex: Texture2D = null
+func _icon(id: String) -> Texture2D:
+	if _icon_cache.has(id):
+		return _icon_cache[id]
 	var path := "res://models/icons/%s.png" % id
-	if (kind == "build" or kind == "train") and ResourceLoader.exists(path):
+	var tex: Texture2D
+	if ResourceLoader.exists(path):
 		tex = load(path)
 	else:
-		tex = ImageTexture.create_from_image(_glyph(kind, id))
-	_icon_cache[key] = tex
+		var fallback := Image.create(96, 96, false, Image.FORMAT_RGBA8)
+		fallback.fill_rect(Rect2i(27, 27, 42, 42), Color(0.76, 0.85, 0.92))
+		tex = ImageTexture.create_from_image(fallback)
+	_icon_cache[id] = tex
 	return tex
 
-## Gezeichnete Befehlszeichen (weiß mit dunkler Kontur), 96 px.
-func _glyph(kind: String, id: String) -> Image:
-	var n := 96
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var col := Color(0.93, 0.95, 0.98)
-	match kind:
-		"sell", "cancel_build":
-			col = Color(1.0, 0.82, 0.35)
-		"fire_super":
-			col = Color(1.0, 0.45, 0.3)
-		"harvest":
-			col = Defs.RES_COLORS.get(id, Color(0.9, 0.9, 0.9)).lightened(0.25)
-	var c := Vector2(n * 0.5, n * 0.5)
-	for y in n:
-		for x in n:
-			var p := Vector2(x + 0.5, y + 0.5)
-			var d := 99.0   # Abstand zur Form (<0 innen)
-			var q := p - c
-			match kind:
-				"stop":
-					d = max(abs(q.x), abs(q.y)) - 22.0
-				"attackmove":
-					var ring: float = abs(q.length() - 24.0) - 4.0
-					var cross: float = min(max(abs(q.x) - 3.0, abs(q.y) - 34.0), max(abs(q.y) - 3.0, abs(q.x) - 34.0))
-					d = min(ring, cross)
-				"same":
-					var a: float = (p - Vector2(34, 40)).length() - 11.0
-					var b2: float = (p - Vector2(62, 40)).length() - 11.0
-					var ba: float = max(abs(p.x - 34) - 13.0, abs(p.y - 66) - 12.0)
-					var bb: float = max(abs(p.x - 62) - 13.0, abs(p.y - 66) - 12.0)
-					d = min(min(a, b2), min(ba, bb))
-				"sell":
-					var coin: float = q.length() - 28.0
-					var hole: float = max(abs(q.x) - 5.0, abs(q.y) - 15.0)
-					d = max(coin, -hole)
-				"cancel_build":
-					var r1: float = abs((q.x + q.y) * 0.7071) - 5.0
-					var r2: float = abs((q.x - q.y) * 0.7071) - 5.0
-					d = max(min(r1, r2), q.length() - 32.0)
-				"fire_super":
-					var ang: float = atan2(q.y, q.x)
-					var blade: float = abs(fposmod(ang + PI / 6.0, TAU / 3.0) - TAU / 6.0)
-					var fan: float = max(q.length() - 32.0, max(10.0 - q.length(), blade * 30.0 - 12.0))
-					d = min(fan, q.length() - 6.0)
-				"harvest":
-					d = q.length() - 24.0
-				"ability":
-					# fünfzackiger Stern
-					var ang2: float = atan2(q.y, q.x) + PI / 2.0
-					d = q.length() - (24.0 + 7.0 * cos(5.0 * ang2))
-				_:
-					d = q.length() - 20.0
-			var a_in: float = clampf(0.5 - d, 0.0, 1.0)
-			var a_out: float = clampf(0.5 - (d - 3.0), 0.0, 1.0)
-			if a_in > 0.0:
-				img.set_pixel(x, y, Color(col.r, col.g, col.b, a_in))
-			elif a_out > 0.0:
-				img.set_pixel(x, y, Color(0, 0, 0, a_out * 0.85))
-	if kind == "harvest":
-		pass
-	return img
-
-func _add_cmd(text: String, kind: String, id: String, ref = null) -> Button:
-	var b = Button.new()
-	b.custom_minimum_size = Vector2(SLOT, SLOT)
+func _add_cmd(text: String, kind: String, id: String) -> Button:
+	var b := Button.new()
+	var model_slot := kind in ["build", "train"]
+	var faction: String = Game.players[Game.human]["faction"]
+	b.custom_minimum_size = Vector2(SLOT, SLOT) if model_slot else Vector2(124, 78)
+	CommandTile.apply_frames(b, faction, accent)
 	b.focus_mode = Control.FOCUS_NONE
 	b.tooltip_text = text.replace("\n", " ")
 	b.pressed.connect(_on_cmd.bind(kind, id))
 	b.gui_input.connect(_on_cmd_input.bind(kind, id))
-	var ic := TextureRect.new()
-	ic.texture = _icon(kind, id)
-	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ic.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ic.offset_left = 5
-	ic.offset_top = 4
-	ic.offset_right = -5
-	ic.offset_bottom = -6
-	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(ic)
+	var ic: TextureRect
+	var action: Control
+	if model_slot:
+		ic = TextureRect.new()
+		ic.texture = _icon(id)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ic.offset_left = 5
+		ic.offset_top = 4
+		ic.offset_right = -5
+		ic.offset_bottom = -6
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(ic)
+	else:
+		action = _style_action(b, text, kind, id, faction)
 	# Kostenstreifen
 	var cost := Label.new()
 	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1105,12 +1143,17 @@ func _add_cmd(text: String, kind: String, id: String, ref = null) -> Button:
 	cost.add_theme_color_override("font_color", Color("ffd166"))
 	cost.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 	cost.add_theme_constant_override("outline_size", 4)
-	cost.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	cost.offset_top = -19
-	cost.offset_bottom = -3
-	cost.offset_right = -6
-	cost.offset_left = 4
 	b.add_child(cost)
+	if model_slot:
+		cost.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		cost.offset_top = -22
+		cost.offset_bottom = -6
+		cost.offset_right = -8
+		cost.offset_left = 4
+	else:
+		cost.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		cost.offset_top = 10
+		cost.offset_left = 10
 	# Zähler oben rechts (Aufträge in der Warteschlange, Rückfrage beim Verkaufen)
 	var badge := Label.new()
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1120,29 +1163,70 @@ func _add_cmd(text: String, kind: String, id: String, ref = null) -> Button:
 	badge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 	badge.add_theme_constant_override("outline_size", 4)
 	badge.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	badge.offset_top = 2
-	badge.offset_right = -6
+	badge.offset_top = 8
+	badge.offset_right = -9
 	b.add_child(badge)
-	# Kurztaste oben links
-	var hk := {"stop": "S", "attackmove": "A", "ability": "D"}
-	if hk.has(kind):
-		var k := Label.new()
-		k.text = hk[kind]
-		k.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		k.add_theme_font_size_override("font_size", 12)
-		k.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
-		k.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
-		k.add_theme_constant_override("outline_size", 4)
-		k.position = Vector2(7, 3)
-		b.add_child(k)
-	grid.add_child(b)
-	_btns.append({"btn": b, "kind": kind, "id": id, "ref": ref, "cost": cost, "badge": badge, "icon": ic})
+	var target := grid if model_slot else action_grid
+	target.add_child(b)
+	target.show()
+	_btns.append({"btn": b, "kind": kind, "id": id, "cost": cost, "badge": badge, "icon": ic, "action": action})
 	return b
 
+func _style_action(button: Button, text: String, kind: String, id: String, faction: String) -> Control:
+	button.text = text
+	button.clip_text = true
+	for property in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color", "font_focus_color"]:
+		button.add_theme_color_override(property, Color.TRANSPARENT)
+	var content := Control.new()
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(content)
+	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var art := CommandTile.new()
+	art.command = kind
+	art.resource_kind = id
+	art.faction = faction
+	art.signal_color = Defs.RES_COLORS[id] if kind == "harvest" else accent
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(art)
+	art.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	art.offset_left = -27
+	art.offset_right = 27
+	art.offset_top = 10
+	art.offset_bottom = 53
+	var caption := _label(Defs.RES_NAMES[id] if kind == "harvest" else text, 14, CommandTile.MATERIALS[faction][4])
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(caption)
+	caption.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	caption.offset_left = 7
+	caption.offset_right = -7
+	caption.offset_top = -27
+	caption.offset_bottom = -5
+	var key: String = {"stop": "S", "attackmove": "A", "ability": "D"}.get(kind, "")
+	if not key.is_empty():
+		var cap := _label(key, 12, Color("#ede3ce"))
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cap.add_theme_stylebox_override("normal", _sb(Color("#1b242a"), Color("#74664f"), 3, 1, 0))
+		content.add_child(cap)
+		cap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		cap.offset_left = -31.0
+		cap.offset_right = -11.0
+		cap.offset_top = 12.0
+		cap.offset_bottom = 30.0
+	return content
+
 func _rebuild_grid() -> void:
-	for c in grid.get_children():
-		c.queue_free()
+	for target in [grid, action_grid]:
+		for child in target.get_children():
+			target.remove_child(child)
+			child.queue_free()
+		target.hide()
 	_btns.clear()
+	action_grid.columns = 3
 	if Game.spectator:
 		return
 	var c = Game.ctrl
@@ -1153,36 +1237,69 @@ func _rebuild_grid() -> void:
 		for id in Defs.build_list(fac):
 			var d: Dictionary = Defs.buildings[id]
 			_add_cmd(d["name"], "build", id)
-		_add_cmd("Stopp (S)", "stop", "")
+		_add_cmd("Stopp", "stop", "")
 	elif b != null:
 		if not b.complete:
-			_add_cmd("Bau abbrechen\n(volle Erstattung)", "cancel_build", "")
+			_add_cmd("Bau abbrechen", "cancel_build", "")
 		else:
-			for uid in b.def["produces"]:
+			for uid in Game.production_options(b.def):
 				var ud: Dictionary = Defs.units[uid]
 				_add_cmd(ud["name"], "train", uid)
 			if b.def["role"] == "super":
-				_add_cmd("ABFEUERN", "fire_super", "")
-			_add_cmd("Verkaufen\n(+50 %)", "sell", "")
+				_add_cmd("Superwaffe", "fire_super", "")
+			_add_cmd("Verkaufen", "sell", "")
 	elif not c.selected_units().is_empty():
-		_add_cmd("Stopp\n(S)", "stop", "")
-		_add_cmd("Angriffs-\nbewegung (A)", "attackmove", "")
-		_add_cmd("Alle dieses\nTyps", "same", "")
+		_add_cmd("Stopp", "stop", "")
+		_add_cmd("Angriffsmarsch", "attackmove", "")
+		_add_cmd("Gleicher Typ", "same", "").tooltip_text = "Alle sichtbaren eigenen Einheiten dieses Typs auswählen."
 		var hero = c.selected_hero()
 		if hero != null:
-			_add_cmd(String(Heroes.ability_of(hero)["name"]) + "\n(D)", "ability", "")
+			_add_cmd(String(Heroes.ability_of(hero)["name"]), "ability", "")
 		var has_h = false
 		for u in c.selected_units():
 			if u.def["role"] == "harvester":
 				has_h = true
 		if has_h:
+			action_grid.columns = 5
 			for k in ["supply", "wood", "iron", "oil", "gold"]:
-				var hb := _add_cmd("%s sammeln" % Defs.RES_NAMES[k], "harvest", k)
-				(_btns[-1]["badge"] as Label).text = String(Defs.RES_NAMES[k]).substr(0, 1)
+				_add_cmd("%s sammeln" % Defs.RES_NAMES[k], "harvest", k)
 	_refresh_grid()
+
+func _on_resource_input(event: InputEvent, kind: String) -> void:
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed):
+		return
+	if not Game.running or Game.game_over or Game.spectator:
+		return
+	get_viewport().set_input_as_handled()
+	var collectors: Array = Game.ctrl.selected_units().filter(func(u): return u.def["role"] == "harvester")
+	if collectors.is_empty():
+		var idle: Array = Game.ctrl.idle_harvesters()
+		if idle.is_empty():
+			Game.notify("Wähle einen Sammler aus, um seinen Auftrag zu ändern.", Color(0.75, 0.88, 1.0))
+			return
+		collectors = [idle[0]]
+	Game.issue(["harvest", Game.nids(collectors), 0, kind])
+
+func _refresh_logistics() -> void:
+	var assigned := {}
+	var idle_count := 0
+	for u in Game.units:
+		if not u.alive or u.owner_id != Game.human or u.def["role"] != "harvester":
+			continue
+		if u.order == "idle":
+			idle_count += 1
+		elif u.order == "harvest":
+			assigned[u.h_kind] = assigned.get(u.h_kind, 0) + 1
+	idle_harvester_button.visible = idle_count > 0
+	idle_harvester_button.text = "Leerlauf-Sammler (I) · %d" % idle_count
+	var tip := "\nSammler mit diesem Auftrag: %d · Rechtsklick weist einen Sammler zu."
+	lbl_credits.tooltip_text = _res_tip("supply") + (tip % assigned.get("supply", 0))
+	for kind in ["wood", "iron", "oil", "gold"]:
+		res_lbls[kind].tooltip_text = _res_tip(kind) + (tip % assigned.get(kind, 0))
 
 func _res_tip(k: String) -> String:
 	match k:
+		"supply": return "Nachschub: Sammler bringen die Ladung vom Depot ins Nachschubzentrum. Das bringt Credits."
 		"wood": return "Holz: wird für fast alle Gebäude gebraucht. Sammler fahren zu Wäldchen (Rechtsklick)."
 		"iron": return "Eisen: wird im Nachschubgebäude zu Stahl geschmolzen (2 Eisen + 1 Öl = 1 Stahl)."
 		"oil": return "Öl: Brennstoff für Stahlwerk und alle Flugzeuge. Ölquellen liegen am Rand jeder Basis."
@@ -1246,7 +1363,10 @@ func _refresh_grid() -> void:
 				btn.tooltip_text = "%s (Taste D) – Abklingzeit %d s\n%s\n\nKnopf oder D drücken, dann das Ziel anklicken." % [ab["name"], int(ab["cooldown"]), ab["desc"]]
 		# nicht verfügbar: Symbol abgedunkelt und entsättigt, Kosten rot
 		var dis: bool = btn.disabled
-		(e["icon"] as TextureRect).modulate = Color(0.42, 0.42, 0.46, 0.8) if dis else Color(1, 1, 1)
+		if e["icon"] != null:
+			(e["icon"] as TextureRect).modulate = Color(0.42, 0.42, 0.46, 0.8) if dis else Color(1, 1, 1)
+		if e["action"] != null:
+			(e["action"] as Control).modulate = Color(0.55, 0.55, 0.57) if dis else Color.WHITE
 		(e["cost"] as Label).add_theme_color_override("font_color", Color("f87171") if dis else Color("ffd166"))
 
 func _on_cmd(kind: String, id: String) -> void:
@@ -1432,6 +1552,7 @@ func _draw_overlay() -> void:
 			var a = cam.unproject_position(o.position)
 			var b = cam.unproject_position(o.path[o.path.size() - 1])
 			overlay.draw_dashed_line(a, b, Color(0.4, 1.0, 0.5, 0.35) if o.order == "move" else Color(1, 0.45, 0.35, 0.4), 1.2, 5.0)
+	_draw_coastal_control(cam)
 	_draw_opening_marks(cam)
 	if c.hint != "":
 		var mp = c.mouse_pos()
@@ -1439,7 +1560,27 @@ func _draw_overlay() -> void:
 		overlay.draw_string_outline(font, mp + Vector2(18, 30), c.hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0, 0.9))
 		overlay.draw_string(font, mp + Vector2(18, 30), c.hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.85, 0.5))
 
-# ---------------------------------------------------------------- Ende
+func _draw_coastal_control(cam: Camera3D) -> void:
+	var control = Game.coastal_control
+	if control == null:
+		return
+	var viewport: Rect2 = overlay.get_viewport_rect()
+	var font = overlay.get_theme_default_font()
+	for site in control.sites:
+		for zone in ["land", "sea"]:
+			var center: Vector3 = site[zone]
+			if cam.is_position_behind(center):
+				continue
+			var at := cam.unproject_position(center)
+			if not viewport.grow(180.0).has_point(at):
+				continue
+			var on_sea: bool = zone == "sea"
+			var col: Color = control.color_of(site[zone + "_owner"], Color(0.42, 0.86, 1.0) if on_sea else Color(1.0, 0.82, 0.35))
+			_ground_ring(cam, center, control.SEA_RADIUS if on_sea else control.LAND_RADIUS, col, on_sea)
+			var label := "%s · %s" % [site["name"], "See" if on_sea else "Land"]
+			if site[zone + "_owner"] == control.CONTESTED:
+				label += " · umkämpft"
+			_mark_text(font, at + Vector2(14, 35 if on_sea else -20), label, col)
 
 # ---------------------------------------------------------------- Einstiegsmarkierungen
 
@@ -1470,13 +1611,10 @@ func _draw_opening_marks(cam: Camera3D) -> void:
 		overlay.draw_line(sp + Vector2(18, -15), lp + Vector2(-6, 6), col, 1.5)
 		var bn: String = String(dz.def["name"])
 		_mark_text(font, lp, (bn + " ✓ ausgewählt") if picked else ("1  " + bn + " anklicken"), col)
-	var dep = null
+	if Game.faction_openings and fac == "red" and not Game.roles(Game.human).has("barracks") and Game.ctrl.place_id != sid:
+		return
 	var home: Vector3 = Game.players[Game.human]["start"]
-	var bd = 1e9
-	for dp in Game.depots:
-		if dp.kind == "supply" and Game.flat_dist(dp.position, home) < bd:
-			bd = Game.flat_dist(dp.position, home)
-			dep = dp
+	var dep = Game.nearest_supply_depot(home)
 	if dep == null:
 		return
 	var dpos: Vector3 = Vector3(dep.position.x, Game.terrain.height_at(dep.position.x, dep.position.z) + 0.3, dep.position.z)
@@ -1484,6 +1622,8 @@ func _draw_opening_marks(cam: Camera3D) -> void:
 		var sp2 = cam.unproject_position(dpos)
 		var col2 = Color(0.55, 0.85, 1.0)
 		var vs2 = overlay.get_viewport_rect().size
+		if vs2.x <= 120 or vs2.y <= 290:
+			return
 		var safe = Rect2(60, 110, vs2.x - 120, vs2.y - 290)   # frei von oberer Leiste und unterer Befehlsleiste
 		if safe.has_point(sp2):
 			overlay.draw_arc(sp2, 22.0 + pulse * 4.0, 0.0, TAU, 40, col2, 2.5)
@@ -1506,6 +1646,13 @@ func _draw_opening_marks(cam: Camera3D) -> void:
 		var size: int = int(Defs.buildings[sid]["size"])
 		_ground_ring(cam, dpos, 5.0 + size, Color(1.0, 0.4, 0.35, 0.9), false)
 		_ground_ring(cam, dpos, 24.0, Color(0.5, 1.0, 0.6, 0.8), true)
+		if _opening_supply_site != null and Game.can_place(sid, _opening_supply_site, Game.human).is_empty():
+			var site := Game.footprint_center(_opening_supply_site, size)
+			site.y = Game.terrain.height_at(site.x, site.z) + 0.15
+			if not cam.is_position_behind(site):
+				var label_at := cam.unproject_position(site) + Vector2(15, 12)
+				_ground_ring(cam, site, size * 1.45, Color(0.5, 1.0, 0.6, 0.95), false)
+				_mark_text(font, label_at, "Empfohlener Bauplatz", Color(0.5, 1.0, 0.6))
 
 func _mark_text(font, pos: Vector2, text: String, col: Color) -> void:
 	# dunkle Plakette mit farbigem Rand hinter dem Text: auf jedem Gelände lesbar
@@ -1521,7 +1668,7 @@ func _ground_ring(cam: Camera3D, center: Vector3, radius: float, col: Color, das
 	for i in 49:
 		var a = TAU * i / 48.0
 		var wp = center + Vector3(cos(a), 0, sin(a)) * radius
-		wp.y = Game.terrain.height_at(wp.x, wp.z) + 0.2
+		wp.y = Game.terrain.ground_y(wp.x, wp.z) + 0.2
 		if cam.is_position_behind(wp):
 			return
 		pts.append(cam.unproject_position(wp))
@@ -1544,6 +1691,9 @@ func _on_match_end(won: bool) -> void:
 	if Game.spectator:
 		title = "GEFECHT BEENDET"
 	v.add_child(_label(title, 40, Color(0.5, 1.0, 0.6) if won else Color(1.0, 0.4, 0.35)))
+	if Game.coastal_control != null and Game.coastal_control.winner >= 0:
+		var winner: int = Game.coastal_control.winner
+		v.add_child(_label("Küstenkontrolle · %s (Spieler %d)" % [Game.players[winner]["name"], winner + 1], 16))
 	v.add_child(_label("Spieldauer %s" % _clock(Game.time), 15, Color(0.7, 0.8, 0.9)))
 	var g = GridContainer.new()
 	g.columns = 5

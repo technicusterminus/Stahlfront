@@ -36,7 +36,7 @@ const ARCH := [
 const SIZES := [320, 400, 480, 560]
 static var _presets: Array = []
 
-## Die 40 Standardkarten: zehn Landschaftstypen in je vier Größen und Abwandlungen.
+## Die Standardkarten und das Küstengefecht für zwei Spieler.
 static func presets() -> Array:
 	if not _presets.is_empty():
 		return _presets
@@ -52,6 +52,11 @@ static func presets() -> Array:
 				"seed": 1000 + a * 37 + v * 211,
 			}
 			_presets.append(clean(sp))
+	_presets.append(clean({
+		"name": "Goldbucht (1 gegen 1)", "size": 256, "water": 0.7, "islands": 0.0,
+		"resources": 0.5, "hills": 0.22, "forest": 0.22, "layout": 0, "seed": 41,
+		"shore_duel": true,
+	}))
 	return _presets
 
 static func preset(i: int) -> Dictionary:
@@ -159,17 +164,23 @@ static func layout(sp: Dictionary) -> Dictionary:
 		depots.append([dd + perp * 21.0 * (0.8 + 0.2 * k), "wood", 20000.0 * rf])
 		depots.append([dd - perp * 21.0 * (0.8 + 0.2 * k), "iron", 20000.0 * rf])
 		depots.append([dd * 1.18, "oil", 16000.0 * rf])
-	var m = H * 0.65
-	for p in [Vector2(0, -m), Vector2(0, m), Vector2(-m, 0), Vector2(m, 0)]:
-		depots.append([p, "supply", 50000.0 * rf])
-	depots.append([Vector2(0, R + 10.0 * k), "supply", 80000.0 * rf])
-	var gd = min(R + 24.0 * k, H * 0.62) if int(sp.get("layout", 0)) != 3 else R + 14.0 * k
-	for g in [Vector2(gd, 0), Vector2(-gd, 0), Vector2(0, gd), Vector2(0, -gd)]:
-		depots.append([g, "gold", 9000.0 * rf])
+	var shore_duel: bool = sp.get("shore_duel", false)
+	if shore_duel:
+		for sign in [-1.0, 1.0]:
+			depots.append([Vector2(sign * (R + 12.0), 0), "gold", 9000.0 * rf])
+			depots.append([Vector2(0, sign * (R + 19.0)), "supply", 50000.0 * rf])
+	else:
+		var m = H * 0.65
+		for p in [Vector2(0, -m), Vector2(0, m), Vector2(-m, 0), Vector2(m, 0)]:
+			depots.append([p, "supply", 50000.0 * rf])
+		depots.append([Vector2(0, R + 10.0 * k), "supply", 80000.0 * rf])
+		var gd = min(R + 24.0 * k, H * 0.62) if int(sp.get("layout", 0)) != 3 else R + 14.0 * k
+		for g in [Vector2(gd, 0), Vector2(-gd, 0), Vector2(0, gd), Vector2(0, -gd)]:
+			depots.append([g, "gold", 9000.0 * rf])
 	# zusätzliche Vorkommen auf einem Ring zwischen Basen und Mitte, abseits der Kanäle
 	var rng = RandomNumberGenerator.new()
 	rng.seed = int(sp["seed"]) + 991
-	var extra = int(round(float(sp["resources"]) * 8.0))
+	var extra = 0 if shore_duel else int(round(float(sp["resources"]) * 8.0))
 	var kinds = ["iron", "wood", "oil", "gold", "supply", "iron", "wood", "oil"]
 	var tries = 0
 	var placed = 0
@@ -200,7 +211,8 @@ static func layout(sp: Dictionary) -> Dictionary:
 	for d in depots:
 		var q: Vector2 = d[0]
 		var guard = 0
-		while sea_dist(q, ctx) < 15.0 and guard < 14:
+		var shore_clearance := 11.0 if shore_duel and d[1] == "gold" else 15.0
+		while sea_dist(q, ctx) < shore_clearance and guard < 14:
 			q += (q.normalized() if q.length() > 1.0 else Vector2(1, 0)) * 3.0
 			guard += 1
 		d[0] = q

@@ -97,9 +97,17 @@ func _ready() -> void:
 		nm.name = "NetMatch"
 		add_child(nm)
 		nm.setup(self, args)
-	elif args.has("autostart") or args.has("demo"):
-		start_match({"faction": args.get("faction", "west"), "enemies": int(args.get("enemies", "1")),
-			"difficulty": int(args.get("difficulty", "1")), "spectate": args.has("demo")})
+	elif args.has("autostart") or args.has("demo") or args.has("uitest"):
+		var cfg := {"faction": args.get("faction", "west"), "enemies": int(args.get("enemies", "1")),
+			"difficulty": int(args.get("difficulty", "1")), "spectate": args.has("demo"),
+			"swap_starts": args.has("swap-starts")}
+		if args.has("opponent") and cfg["enemies"] == 1:
+			cfg["enemy_factions"] = [args["opponent"]]
+		if args.has("aiseed"):
+			cfg["ai_seed"] = int(args["aiseed"])
+		cfg["coastal_control"] = args.has("coastal-control")
+		cfg["classic_opening"] = args.has("classic-opening")
+		start_match(cfg)
 	else:
 		cam.orbit = true
 		cam.look_at_pos(Vector3.ZERO)
@@ -471,23 +479,27 @@ func start_match(cfg: Dictionary) -> void:
 	Game.difficulty = cfg["difficulty"]
 	# Mehrspieler: feste Fraktionen je Platz, eigene Spielernummer, gemeinsamer Zufall (scripts/lockstep.gd)
 	var net: Dictionary = cfg.get("net", {})
+	Game.faction_openings = not cfg.has("mission") and (not net.is_empty() or not cfg.get("classic_opening", false))
 	Game.human = int(net.get("me", 0))
 	if not net.is_empty():
 		Game.rng.seed = int(net["seed"])
+	elif cfg.has("ai_seed"):
+		Game.rng.seed = int(cfg["ai_seed"])
 	var facs = ["west", "red", "shadow"]
 	var mine: String = cfg["faction"]
 	var n_enemies: int = clampi(cfg["enemies"], 1, 3)
 	Game.fog_vis.fill(0)
 	Game.fog_exp.fill(0)
 	var starts_used = [starts_all[0], starts_all[1]] if n_enemies == 1 else starts_all.slice(0, n_enemies + 1)
+	if n_enemies == 1 and net.is_empty() and cfg.get("swap_starts", false):
+		starts_used.reverse()
+	var builder_pos := Vector3.ZERO
+	var ef: Array = cfg.get("enemy_factions", [])
 	for i in starts_used.size():
 		var s: Vector2 = starts_used[i]
 		var f: String = mine if i == 0 else facs[(facs.find(mine) + i) % 3]
-		var ef: Array = cfg.get("enemy_factions", [])
-		if i > 0 and i - 1 < ef.size():
+		if i > 0 and i - 1 < ef.size() and facs.has(ef[i - 1]):
 			f = String(ef[i - 1])
-		if Game.spectator and i > 0 and i == 1 and f == mine:
-			f = facs[(facs.find(mine) + 1) % 3]
 		var is_ai: bool = i != 0 or Game.spectator
 		if not net.is_empty():
 			f = String(net["factions"][i]) if i < net["factions"].size() else f
@@ -499,24 +511,34 @@ func start_match(cfg: Dictionary) -> void:
 		var exit: Vector3 = hq.position + Vector3(0, 0, 8)
 		var dz = Game.spawn_unit(Defs.dozer_of(f), p["id"], Game.cell_center(Game.nearest_free(Game.world_to_cell(exit))))
 		dz.heading = 0.0
+		if i == Game.human:
+			builder_pos = dz.position
 		if f == "shadow":
 			var dz2 = Game.spawn_unit(Defs.dozer_of(f), p["id"], Game.cell_center(Game.nearest_free(Game.world_to_cell(exit + Vector3(3, 0, 0)))))
 			dz2.heading = 0.0
 		Game.recalc_power(p["id"])
-	for p in Game.players:
-		if p["ai"]:
-			var ai = AIScript.new()
-			ai.name = "AI_%d" % p["id"]
-			add_child(ai)
-			ai.setup(p["id"])
 	var cam = Game.cam
 	cam.orbit = false
 	var st: Vector3 = Game.players[Game.human]["start"]
 	cam.look_at_pos(st + Vector3(0, 0, 14))
 	cam.yaw = 0.0
 	cam.dist_target = 62.0
+	if not Game.spectator and not cfg.has("mission"):
+		var depot = Game.nearest_supply_depot(st)
+		if depot != null:
+			var across: Vector3 = depot.position - builder_pos
+			if across.x < 0.0:
+				across = -across
+			cam.yaw = atan2(-across.z, across.x)
+			var behind := Vector3(sin(cam.yaw), 0.0, cos(cam.yaw))
+			cam.look_at_pos(builder_pos.lerp(depot.position, 0.5) + behind * 5.0)
+			cam.dist_target = clampf(38.0 + Game.flat_dist(builder_pos, depot.position), 62.0, 94.0)
+			cam.dist = cam.dist_target
 	if args.has("camat"):
 		var xz: PackedStringArray = String(args["camat"]).split(",")
+		cam.yaw = 0.0
+		cam.dist_target = 62.0
+		cam.dist = cam.dist_target
 		cam.look_at_pos(Vector3(float(xz[0]), 0, float(xz[1])))
 	Game.last_alert_pos = st
 	Game.explore(st, 48.0)
@@ -534,7 +556,27 @@ func start_match(cfg: Dictionary) -> void:
 		remove_child(old_ev)
 		old_ev.queue_free()
 	Game.set_meta("event_marks", [])
-	if runner == null and not args.has("duel") and not args.has("noevents") and net.is_empty():
+	var previous_control = get_node_or_null("CoastalControl")
+	if previous_control != null:
+		remove_child(previous_control)
+		previous_control.queue_free()
+	Game.coastal_control = null
+	if runner == null and net.is_empty() and Game.players.size() == 2 and cfg.get("coastal_control", false):
+		var control = load("res://scripts/coastal_control.gd").new()
+		control.name = "CoastalControl"
+		if control.setup():
+			add_child(control)
+			Game.coastal_control = control
+		else:
+			control.free()
+			Game.notify("Diese Karte hat keine zwei gemeinsam erreichbaren Küstenposten. Sieg durch Eroberung der gegnerischen Basis.", Color(1.0, 0.78, 0.4))
+	for p in Game.players:
+		if p["ai"]:
+			var ai = AIScript.new()
+			ai.name = "AI_%d" % p["id"]
+			add_child(ai)
+			ai.setup(p["id"], cfg.get("ai_seed"), runner == null)
+	if runner == null and Game.coastal_control == null and not args.has("duel") and not args.has("noevents") and net.is_empty():
 		var evn = load("res://scripts/skirmish_events.gd").new()
 		evn.name = "SkirmishEvents"
 		add_child(evn)
@@ -817,7 +859,16 @@ func start_match(cfg: Dictionary) -> void:
 				Game.ctrl.set_selection([u])
 				break
 	if not Game.spectator:
-		Game.notify("Willkommen, General. Wähle den Bauarbeiter und errichte ein Nachschubzentrum am Depot.", Color(0.8, 0.9, 1.0))
+		var opening_hint := "Wähle den Bautrupp und errichte ein Nachschubzentrum am Depot."
+		if Game.faction_openings:
+			match Game.faction_of(Game.human):
+				"west":
+					opening_hint = "Westbund · Die Kommandozentrale kann sofort eine Spähdrohne ausbilden."
+				"red":
+					opening_hint = "Rote Allianz · Die Kaserne ist sofort verfügbar. Drei Trupps können gemeinsam den Hordenbonus nutzen."
+				"shadow":
+					opening_hint = "Schattenfront · Baue den Umschlagplatz und dann die Schrottwerkstatt für frühe Kradräuber."
+		Game.notify(opening_hint, Color(0.8, 0.9, 1.0))
 
 # ---------------------------------------------------------------- Bedientest (nur mit --uitest)
 
@@ -848,15 +899,16 @@ func _check(ok: bool, what: String) -> void:
 	print(("UITEST OK   " if ok else "UITEST FAIL ") + what)
 
 func _ui_test() -> void:
-	if args.has("nowarp"):
-		# Echte Maus bleibt unbewegt und liegt über der unteren Leiste (wie bei fehlendem Fensterfokus)
-		Input.warp_mouse(Vector2(300, get_viewport().get_visible_rect().size.y - 40))
-	await _wait(1.5)
 	var cam = Game.cam
+	cam.edge_scroll = false
+	await _wait(1.5)
 	var dozer = null
 	for u in Game.units:
 		if u.owner_id == 0 and u.def["role"] == "dozer":
 			dozer = u
+	if dozer == null or DisplayServer.get_name() == "headless":
+		_check(false, "Bedientest braucht ein Spielfenster und einen eigenen Bautrupp")
+		return
 	# 1) Bauarbeiter per Klick auswaehlen
 	cam.look_at_pos(dozer.position)
 	await _wait(0.8)
@@ -871,24 +923,12 @@ func _ui_test() -> void:
 	# 2) Nachschubzentrum platzieren
 	var fac: String = Game.players[0]["faction"]
 	var sid: String = fac + "_supply"
-	var depot = null
-	var bd = 1e9
-	for dp in Game.depots.filter(func(x): return x.kind == "supply"):
-		var d = Game.flat_dist(dp.position, dozer.position)
-		if d < bd:
-			bd = d
-			depot = dp
-	var site = null
-	for r in range(6, 12):
-		for k in 16:
-			var a = TAU * k / 16.0
-			var p = depot.position + Vector3(cos(a), 0, sin(a)) * r * 1.2
-			if Game.can_place(sid, Game.world_to_cell(p), 0) == "":
-				site = p
-				break
-		if site != null:
-			break
-	_check(site != null, "freier Bauplatz am Depot gefunden")
+	var depot = Game.nearest_supply_depot(Game.players[0]["start"])
+	var site_cell = Game.suggest_supply_site(sid, 0, depot) if depot != null else null
+	_check(site_cell != null, "freier Bauplatz am Depot empfohlen")
+	if site_cell == null:
+		return
+	var site := Game.cell_center(site_cell)
 	cam.look_at_pos(site)
 	await _wait(0.8)
 	Game.hud._on_cmd("build", sid)
@@ -918,28 +958,41 @@ func _ui_test() -> void:
 	_check(site_b != null and site_b.complete, "Nachschubzentrum fertig gebaut")
 	var harv = Game.units.filter(func(u): return u.owner_id == 0 and u.def["role"] == "harvester")
 	_check(harv.size() == 1, "Gratis-Sammler erhalten")
+	if harv.size() == 1:
+		Game.issue(["stop", Game.nids(harv)])
+		await _wait(0.15)
+		var idle_key := InputEventKey.new()
+		idle_key.keycode = KEY_I
+		idle_key.pressed = true
+		Input.parse_input_event(idle_key)
+		await _wait(0.2)
+		_check(Game.ctrl.selection == harv, "Taste I findet den untätigen Sammler")
+		Game.ctrl.set_selection([])
+		var oil_label: Label = Game.hud.res_lbls["oil"]
+		await _click(oil_label.get_global_rect().get_center(), MOUSE_BUTTON_RIGHT)
+		await _wait(0.2)
+		_check(harv[0].order == "harvest" and harv[0].h_kind == "oil", "Rohstoffleiste weist einem freien Sammler Öl zu")
 	# 3) Kaserne/Kraftwerk ueberspringen: Einheiten direkt erzeugen und per Rahmen + Rechtsklick bewegen
 	var squad: Array = []
 	for i in 5:
 		squad.append(Game.spawn_unit(fac + "_inf", 0, site + Vector3(4 + i * 1.5, 0, 6)))
 	cam.look_at_pos(site + Vector3(7, 0, 6))
 	await _wait(0.8)
-	var a2 = cam.cam.unproject_position(site + Vector3(1, 0, 3))
-	var b2 = cam.cam.unproject_position(site + Vector3(13, 0, 9))
-	Input.warp_mouse(a2)
+	var bounds := Rect2(cam.cam.unproject_position(squad[0].position), Vector2.ZERO)
+	for soldier in squad:
+		bounds = bounds.expand(cam.cam.unproject_position(soldier.position))
+	bounds = bounds.grow(8.0)
 	var ev = InputEventMouseButton.new()
-	ev.position = a2
+	ev.position = bounds.position
+	ev.global_position = ev.position
 	ev.button_index = MOUSE_BUTTON_LEFT
 	ev.pressed = true
 	Input.parse_input_event(ev)
-	await _wait(0.1)
-	var mm = InputEventMouseMotion.new()
-	mm.position = b2
-	Input.warp_mouse(b2)
-	Input.parse_input_event(mm)
+	# Ein schneller Rahmen darf auch funktionieren, wenn oben nur Start und Ende ankommen.
 	await _wait(0.1)
 	var ev2 = InputEventMouseButton.new()
-	ev2.position = b2
+	ev2.position = bounds.end
+	ev2.global_position = ev2.position
 	ev2.button_index = MOUSE_BUTTON_LEFT
 	ev2.pressed = false
 	Input.parse_input_event(ev2)

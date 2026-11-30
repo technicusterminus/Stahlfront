@@ -12,6 +12,14 @@ var wave = 0
 ## + Puffer = 180 s. Auf Schwer (Stufe 2) gilt keine Sperre. Aufklärung und wirtschaftliche Fähigkeiten sind nie gesperrt.
 const OFFENSIVE_POWER_GRACE_S := 180.0
 const NON_OFFENSIVE_POWERS := ["cash", "heal_all", "reveal"]
+const COASTAL_PATROL_SIZE := 3
+const OPENING_TRAINING := {
+	"west_hq": ["west_drone"],
+	"west_factory": ["west_dunebuggy", "west_tank"],
+	"red_barracks": ["red_inf", "red_inf", "red_at"],
+	"shadow_factory": ["shadow_bike", "shadow_bike"],
+}
+const WEST_ANTI_INFANTRY_OPENING := ["west_dunebuggy", "west_dunebuggy", "west_tank"]
 var _t_start := 0.0
 var next_attack = 0.0
 var attackers: Array = []
@@ -21,16 +29,36 @@ var next_raid = 0.0
 var rng = RandomNumberGenerator.new()
 var hq_pos = Vector3.ZERO
 var target_pid = -1
+var shore_duel := false
+var free_match := true
+var opening_training := {}
+var opening_rally = null
+var west_facing_red := false
 
-func setup(p: int) -> void:
+func setup(p: int, test_seed = null, skirmish := true) -> void:
 	pid = p
 	_t_start = Game.time
 	faction = Game.faction_of(p)
 	if Game.lockstep.online:
 		rng.seed = Game.rng.seed * 7919 + pid * 104729   # Mehrspieler: alle Rechner würfeln gleich
+	elif test_seed != null:
+		rng.seed = int(test_seed) * 7919 + ["west", "red", "shadow"].find(faction) * 104729 + pid
 	else:
 		rng.randomize()
 	var base = ["supply", "power", "barracks", "power", "factory", "defense", "power", "airfield", "dock", "tech", "power", "defense", "supply", "power", "super", "defense", "power", "defense"]
+	if Game.faction_openings:
+		match faction:
+			"west":
+				base = ["supply", "power", "factory", "barracks", "power"] + base.slice(5)
+			"red":
+				base = ["barracks", "supply", "power", "factory", "power"] + base.slice(5)
+			"shadow":
+				base = ["supply", "factory", "barracks"] + base.slice(5)
+	free_match = skirmish
+	shore_duel = (Game.map_spec.get("shore_duel", false) or Game.coastal_control != null) and Game.players.size() == 2
+	if shore_duel:
+		base.erase("dock")
+		base.insert(base.find("factory") + 1, "dock")
 	for r in base:
 		var id: String = faction + "_" + r
 		if Defs.buildings.has(id):
@@ -40,6 +68,11 @@ func setup(p: int) -> void:
 	next_attack = [420.0, 300.0, 220.0][Game.difficulty]
 	next_raid = [360.0, 260.0, 180.0][Game.difficulty]
 	hq_pos = Game.players[p]["start"]
+	if Game.faction_openings:
+		opening_rally = _find_opening_rally()
+		west_facing_red = faction == "west" and Game.players.any(func(other): return other["faction"] == "red")
+		if faction == "shadow":
+			next_raid = [240.0, 155.0, 115.0][Game.difficulty]
 
 func _physics_process(delta: float) -> void:
 	if not Game.running or Game.game_over:
@@ -58,6 +91,10 @@ func _physics_process(delta: float) -> void:
 	_construction()
 	_production()
 	_military()
+	if Game.faction_openings and faction == "west" and opening_rally != null:
+		for scout in _mine_units():
+			if scout.def["id"] == "west_drone" and scout.order == "idle" and Game.flat_dist(scout.position, opening_rally) > 10.0:
+				scout.cmd_move(opening_rally)
 	for u in _army():
 		if u.def["hero"]:
 			Heroes.ai_use(u)
@@ -90,6 +127,21 @@ func _count_role(role: String, include_incomplete := true) -> int:
 func _credits() -> float:
 	return Game.players[pid]["credits"]
 
+func _find_opening_rally():
+	var best = null
+	var distance := INF
+	for depot in Game.depots:
+		if depot.kind != "supply" or Game.players.any(func(p): return Game.flat_dist(p["start"], depot.position) < 50.0):
+			continue
+		var d := Game.flat_dist(hq_pos, depot.position)
+		if d < distance:
+			var outside: Vector3 = depot.position.lerp(hq_pos, minf(8.0 / d, 1.0))
+			var cell := Game.nearest_free(Game.world_to_cell(outside))
+			if Game.is_free(cell):
+				best = Game.cell_center(cell)
+				distance = d
+	return best
+
 # ---------------------------------------------------------------- Wirtschaft
 
 func _economy() -> void:
@@ -103,7 +155,8 @@ func _economy() -> void:
 			elif u.cargo == 0.0 and u.h_state == "to_depot" and u.h_kind != kind:
 				u.cmd_harvest(null, kind)
 	var supplies = _count_role("supply", false)
-	var want: int = min(supplies * (3 if Game.difficulty < 2 else 4), 8)
+	var per_supply := 4 if free_match or Game.difficulty == 2 else 3
+	var want: int = mini(supplies * per_supply, 8)
 	if harv < want:
 		var s = _first_building("supply")
 		if s != null and s.queue.is_empty():
@@ -111,7 +164,10 @@ func _economy() -> void:
 
 ## Welcher Rohstoff als Nächstes geholt wird: reihum, aber nie einer, von dem schon reichlich da ist.
 func _harvest_kind(i: int) -> String:
-	var cycle = ["supply", "iron", "supply", "wood", "supply", "oil", "supply", "supply", "gold"]
+	var cycle := ["supply", "iron", "supply", "wood", "supply", "oil", "supply", "supply", "gold"]
+	if free_match:
+		# Die ersten vier Sammler decken Nachschub, Stahlproduktion und Bauten ab.
+		cycle = ["supply", "iron", "oil", "wood", "supply", "gold", "supply", "oil"]
 	var p: Dictionary = Game.players[pid]
 	for k in cycle.size():
 		var kind: String = cycle[(i + k) % cycle.size()]
@@ -167,6 +223,11 @@ func _construction() -> void:
 		return
 	if Game.afford_why(pid, d) != "":
 		return
+	var patrol_dock = _coastal_patrol_dock()
+	if patrol_dock != null:
+		var building_steel := float(d["res"].get("steel", 0.0))
+		if building_steel > 0.0 and Game.players[pid]["res"]["steel"] - building_steel < _patrol_steel(patrol_dock):
+			return
 	var site = _find_site(id, role)
 	if site == null:
 		if role == "dock":
@@ -234,18 +295,61 @@ func _find_site(id: String, role: String):
 
 # ---------------------------------------------------------------- Produktion
 
+func _coastal_patrol_dock():
+	if not shore_duel:
+		return null
+	var dock = _first_building("dock")
+	if dock != null and _fleet().size() + dock.queue.size() < COASTAL_PATROL_SIZE:
+		return dock
+	return null
+
+func _patrol_steel(dock) -> float:
+	return float(Defs.units[dock.def["produces"][0]]["res"].get("steel", 0.0))
+
+func _queue_opening_unit(b, naval_steel: float) -> bool:
+	if not Game.faction_openings or Game.time >= 180.0 or not b.queue.is_empty():
+		return false
+	var id: String = b.def["id"]
+	var plan: Array = OPENING_TRAINING.get(id, [])
+	if id == "west_factory" and west_facing_red:
+		plan = WEST_ANTI_INFANTRY_OPENING
+	var step: int = opening_training.get(id, 0)
+	if step >= plan.size():
+		return false
+	var ud: Dictionary = Defs.units[plan[step]]
+	var steel := float(ud["res"].get("steel", 0.0))
+	if steel > 0.0 and Game.players[pid]["res"]["steel"] - steel < naval_steel:
+		return false
+	if not b.queue_unit(plan[step]).is_empty():
+		return false
+	opening_training[id] = step + 1
+	return true
+
 func _production() -> void:
 	var next = _next_role()
 	var reserve = 0.0
 	if next != "":
 		reserve = float(Defs.buildings[faction + "_" + next]["cost"]) * 0.6
+	var naval_steel := 0.0
+	var patrol_dock = _coastal_patrol_dock()
+	if shore_duel and next == "dock":
+		naval_steel = float(Defs.buildings[faction + "_dock"]["res"].get("steel", 0.0))
+	elif patrol_dock != null:
+		if patrol_dock.queue.size() < 2:
+			patrol_dock.queue_unit(patrol_dock.def["produces"][0])
+		if _fleet().size() + patrol_dock.queue.size() < COASTAL_PATROL_SIZE:
+			naval_steel = _patrol_steel(patrol_dock)
 	var enemy_air = false
 	for u in Game.units:
 		if u.flying and Game.enemies(pid, u.owner_id):
 			enemy_air = true
 			break
 	for b in _mine_buildings():
-		if not b.complete or b.def["role"] in ["hq", "supply"]:
+		if not b.complete or b.def["role"] == "supply":
+			continue
+		if _queue_opening_unit(b, naval_steel) or b.def["role"] == "hq":
+			continue
+		if b == patrol_dock:
 			continue
 		if b.def["produces"].is_empty() or b.queue.size() >= 2:
 			continue
@@ -254,12 +358,20 @@ func _production() -> void:
 			var ud: Dictionary = Defs.units[uid]
 			if Game.missing_prereq(ud, pid) != "":
 				continue
+			if (shore_duel or (Game.faction_openings and faction == "west")) and not Game.afford_why(pid, ud).is_empty():
+				continue
+			if Game.faction_openings and faction == "west" and _credits() - float(ud["cost"]) < reserve:
+				continue
+			if shore_duel and not ud["naval"]:
+				var steel := float(ud["res"].get("steel", 0.0))
+				if steel > 0.0 and Game.players[pid]["res"]["steel"] - steel < naval_steel:
+					continue
 			var wgt = 3.0
 			if ud["carrier"] and _credits() < 5000.0:
 				continue   # der Träger frisst Wirtschaft: nur mit gut gefüllter Kasse
 			if ud["naval"]:
 				# Flotte begrenzen: teure Schiffe zählen doppelt, höchstens sechs Schiffe
-				if _fleet().size() >= 6:
+				if _fleet().size() + b.queue.size() >= 6:
 					continue
 				wgt = 1.2 if ud["cost"] < 1000 else 0.8
 			var w = ud["weapon"]
@@ -306,7 +418,7 @@ func _production() -> void:
 # ---------------------------------------------------------------- Militär
 
 func _army() -> Array:
-	return _mine_units().filter(func(u): return u.def["role"] == "combat" and not u.naval)
+	return _mine_units().filter(func(u): return u.def["role"] == "combat" and not u.naval and (not Game.faction_openings or u.def["id"] != "west_drone"))
 
 func _fleet() -> Array:
 	return _mine_units().filter(func(u): return u.naval and u.def["role"] == "combat")
@@ -361,13 +473,17 @@ func _military() -> void:
 					u.cmd_move(ap, true)
 	# Gefechtsereignis (scripts/skirmish_events.gd): ein Trupp von bis zu sechs Einheiten sichert den Ort
 	var marks: Array = Game.get_meta("event_marks", []) if Game.has_meta("event_marks") else []
+	if Game.coastal_control != null:
+		marks = [Game.coastal_control.target_for(pid)["rally"]]
+	elif marks.is_empty() and Game.faction_openings and faction == "red" and Game.time < 180.0 and opening_rally != null:
+		marks = [opening_rally]
 	event_squad = event_squad.filter(func(u): return is_instance_valid(u) and u.alive)
 	if marks.is_empty():
 		event_squad.clear()
 	else:
 		var ep: Vector3 = marks[0]
 		if event_squad.size() < 6:
-			var free: Array = army.filter(func(u): return not attackers.has(u) and not raiders.has(u) and not event_squad.has(u) and not u.def["hero"])
+			var free: Array = army.filter(func(u): return not attackers.has(u) and not raiders.has(u) and not event_squad.has(u) and not u.def["hero"] and (Game.coastal_control == null or not u.flying))
 			free.sort_custom(func(a, b): return Game.flat_dist(a.position, ep) < Game.flat_dist(b.position, ep))
 			for u in free.slice(0, 6 - event_squad.size()):
 				event_squad.append(u)
@@ -428,7 +544,7 @@ func _raids() -> void:
 				raiders.erase(u)
 	if Game.time < next_raid:
 		return
-	var ready: Array = _army().filter(func(u): return u.def["raider"] and not raiders.has(u) and not attackers.has(u) and u.hp > u.max_hp * 0.7)
+	var ready: Array = _army().filter(func(u): return u.def["raider"] and not raiders.has(u) and not attackers.has(u) and not event_squad.has(u) and u.hp > u.max_hp * 0.7)
 	if ready.size() < 2:
 		return
 	var center := Vector3.ZERO
@@ -438,11 +554,12 @@ func _raids() -> void:
 	if t == null:
 		return
 	next_raid = Game.time + [110.0, 80.0, 55.0][Game.difficulty]
-	for u in ready.slice(0, 5):
+	var raid_size := 2 if Game.faction_openings and faction == "shadow" and Game.time < 180.0 else 5
+	for u in ready.slice(0, raid_size):
 		raiders.append(u)
 		u.cmd_attack(t)
 	if OS.get_cmdline_user_args().has("--verbose"):
-		print("KI %d: Beutezug mit %d Plaenklern auf %s (Spieler %d) bei %.0f s" % [pid, mini(ready.size(), 5), t.def["id"], t.owner_id, Game.time])
+		print("KI %d: Beutezug mit %d Plaenklern auf %s (Spieler %d) bei %.0f s" % [pid, mini(ready.size(), raid_size), t.def["id"], t.owner_id, Game.time])
 
 ## Beute für Plänkler: gegnerische Nachschubfahrzeuge und Bautrupps am Boden, nah und möglichst fern von Abwehrstellungen.
 func _raid_target(from: Vector3):
@@ -464,11 +581,20 @@ func _raid_target(from: Vector3):
 
 ## Flotte: sammelt sich in der Heimatbucht und greift ab drei Schiffen die Bucht oder Küste des Gegners an.
 var next_fleet = 240.0
+var next_coastal_patrol := 100.0
 var dock_fail = 0
 
 func _naval() -> void:
 	var ships = _fleet()
-	if ships.size() < 3 or Game.time < next_fleet:
+	if Game.coastal_control != null:
+		if ships.size() >= 2 and Game.time >= next_coastal_patrol:
+			next_coastal_patrol = Game.time + 15.0
+			var goal: Vector3 = Game.coastal_control.target_for(pid)["sea"]
+			for ship in ships:
+				if Game.flat_dist(ship.position, goal) > 6.0 and (ship.order == "idle" or Game.flat_dist(ship.dest, goal) > 6.0):
+					ship.cmd_move(goal, true)
+		return
+	if ships.size() < COASTAL_PATROL_SIZE or Game.time < next_fleet:
 		return
 	var t = _enemy_target()
 	if t == null:
@@ -476,9 +602,19 @@ func _naval() -> void:
 	next_fleet = Game.time + [140.0, 100.0, 70.0][Game.difficulty]
 	var tp = t.owner_id
 	var goal: Vector3 = t.position
+	if shore_duel:
+		var best := INF
+		for depot in Game.depots:
+			if depot.kind == "gold":
+				var distance := Game.flat_dist(depot.position, t.position)
+				if distance < best:
+					goal = depot.position
+					best = distance
 	for b in Game.buildings:
 		if b.alive and b.owner_id == tp and b.def["role"] == "dock":
 			goal = b.position
+	if shore_duel:
+		goal = Game.cell_center(Game.nearest_free(Game.world_to_cell(goal), 10, true))
 	for u in ships:
 		u.cmd_move(goal, true)
 

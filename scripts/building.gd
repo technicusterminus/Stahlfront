@@ -213,6 +213,8 @@ func _remove(explode: bool) -> void:
 func can_queue(uid: String) -> String:
 	if not complete:
 		return "Gebäude ist noch im Bau"
+	if not Game.production_options(def).has(uid):
+		return "Diese Einheit wird hier nicht ausgebildet."
 	var ud: Dictionary = Defs.units[uid]
 	var miss = Game.missing_prereq(ud, owner_id)
 	if miss != "":

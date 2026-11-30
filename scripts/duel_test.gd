@@ -169,7 +169,8 @@ func _spawn(group: Array, pid: int, center: Vector3, heading: float) -> Array:
 func _value(units: Array) -> float:
 	var v := 0.0
 	for u in units:
-		v += float(u.def["cost"])
+		# Paarweise ausgebildete Infanterie teilt sich den Preis eines Produktionsauftrags.
+		v += float(u.def["cost"]) * (0.5 if u.def["pair"] else 1.0)
 	return v
 
 func _desc(group: Array) -> String:

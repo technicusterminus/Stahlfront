@@ -74,6 +74,8 @@ var human = 0
 var spectator = false
 var running = false
 var game_over = false
+var coastal_control = null
+var faction_openings := false
 var time = 0.0
 var difficulty = 1
 var hour = 9.0           # Uhrzeit (0..24), vom Tag-Nacht-Wechsel gesetzt
@@ -375,6 +377,8 @@ func reset_match() -> void:
 	players.clear()
 	reveals.clear()
 	game_over = false
+	coastal_control = null
+	faction_openings = false
 	running = false
 	time = 0.0
 	_next_nid = 0
@@ -423,6 +427,33 @@ func afford_why(pid: int, d: Dictionary) -> String:
 			return "Nicht genug %s (%d fehlen)" % [Defs.RES_NAMES[k], int(res[k] - p["res"][k])]
 	return ""
 
+func nearest_supply_depot(origin: Vector3):
+	var depot = null
+	var best := INF
+	for dp in depots:
+		if not dp.alive or dp.kind != "supply" or dp.supply <= 0.0:
+			continue
+		var distance := flat_dist(origin, dp.position)
+		if distance < best:
+			depot = dp
+			best = distance
+	return depot
+
+## Empfiehlt einen gültigen, kurzen Sammlerweg auf der eigenen Seite des Depots.
+func suggest_supply_site(def_id: String, pid: int, depot):
+	var home: Vector3 = players[pid]["start"]
+	var toward_home: Vector3 = home - depot.position
+	var angle := atan2(toward_home.z, toward_home.x)
+	var size: int = Defs.buildings[def_id]["size"]
+	for distance in [7.0 + size, 10.0 + size, 13.0 + size, 16.0 + size]:
+		for offset in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6]:
+			var a: float = angle + offset * TAU / 12.0
+			var target: Vector3 = depot.position + Vector3(cos(a), 0.0, sin(a)) * distance
+			var cell := world_to_cell(target)
+			if can_place(def_id, cell, pid).is_empty():
+				return cell
+	return null
+
 func pay(pid: int, d: Dictionary) -> void:
 	players[pid]["credits"] -= d["cost"]
 	var res: Dictionary = d.get("res", {})
@@ -464,10 +495,27 @@ func roles(pid: int) -> Dictionary:
 			r[b.def["role"]] = r.get(b.def["role"], 0) + 1
 	return r
 
+func production_options(building_def: Dictionary) -> Array:
+	var options: Array = building_def["produces"]
+	if faction_openings and building_def["id"] == "west_hq":
+		return options + ["west_drone"]
+	return options
+
 func missing_prereq(def: Dictionary, pid: int) -> String:
 	var r = roles(pid)
+	var requirements: Array = def["prereq"]
+	if faction_openings:
+		match def["id"]:
+			"west_factory":
+				requirements = ["supply", "power"]
+			"red_barracks":
+				requirements = []
+			"shadow_factory":
+				requirements = ["supply"]
+		if def["faction"] == "shadow" and def.get("built_at", "") == "factory" and def["id"] != "shadow_bike":
+			requirements = requirements + ["barracks"]
 	var miss: Array = []
-	for pre in def["prereq"]:
+	for pre in requirements:
 		if not r.has(pre):
 			var bid: String = faction_of(pid) + "_" + pre
 			miss.append(Defs.buildings[bid]["name"] if Defs.buildings.has(bid) else pre)

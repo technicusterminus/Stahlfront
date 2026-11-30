@@ -61,12 +61,15 @@ oder das Projekt im Godot-Editor öffnen und F5 drücken. Das Startmenü bietet:
 
 - **Fraktion** wählen (Westbund, Rote Allianz, Schattenfront)
 - **Gegner:** 1 bis 3 KI-Gegner (jeder gegen jeden)
+- **Gegnerische Fraktion:** Im Duell frei wählbar, auch dieselbe Fraktion auf beiden Seiten
 - **Schwierigkeit:** Leicht, Mittel, Schwer
 - **KI gegen KI zuschauen:** Zuschauermodus ohne eigene Einheiten
 
 ---
 
 ## Spielprinzip
+
+Im freien Gefecht haben die drei Fraktionen unterschiedliche Eröffnungen. Der Westbund kann sofort eine Spähdrohne in der Kommandozentrale ausbilden und nach Nachschubzentrum und Reaktor direkt in die Waffenfabrik investieren. Die Sandviper trägt dabei einen Schild von 150 Punkten für frühe Gefechte gegen Infanterie. Die Rote Allianz kann mit einer Kaserne vor dem Kraftwerk beginnen und früh drei Trupps für den Hordenbonus zusammenziehen. Die Schattenfront kann nach dem Umschlagplatz eine Schrottwerkstatt für Kradräuber errichten. Für deren übrige Fahrzeuge braucht sie zusätzlich ein Ausbildungslager.
 
 Gegen einen menschlichen Spieler setzt die KI auf Leicht und Mittel offensive Generalsfähigkeiten (Sperrfeuer, Luftschlag, Gift, Fallschirmjäger) erst 180 Sekunden nach Gefechtsbeginn ein, damit der erste Wirtschaftsaufbau nicht sofort beschossen wird; auf Schwer sowie in KI gegen KI (Zuschauermodus, Balance-Messungen) gilt keine Sperre. Beim ersten Bauschritt markiert das Spiel Baudrohne und Nachschubdepot über der Szene.
 
@@ -103,7 +106,7 @@ Die Karte hat einen **Mittelsee**, vier **Kanäle** zu den Ecken und je eine **B
 | **Rote Allianz** | Schiffswerft mit Sägedach, Schlot, Drehkran | Sturm-Kanonenboot: billig und robust | Oktober-Schlachtkreuzer: drei Doppelgeschütze, zerlegt Gebäude |
 | **Schattenfront** | Schmugglerhafen aus Holz, Zeltplane, Ausguck | Schmuggler-Kutter: schnell, MG | Piraten-Fregatte: Raketensalven, Containerstapel, Totenkopfflagge |
 
-Alle Schiffe haben Reling, Bullaugen, Rettungsboote, Besatzung, drehendes Radar, wehende Flaggen und Rauch. Die KI baut eine Werft und eine Flotte von höchstens sechs Schiffen, die ab drei Schiffen die Werft oder Küste des Gegners angreift. Test: `--seashow` stellt Werft und alle Schiffe in die Heimatbucht. Test der Abwehrbauten: `--defensetest` (Drehung, Ausrichtung, Schaden je Fraktion). Karten: `--map=1..40`, `--size= --water= --islands= --resources= --hills= --forest= --seed=` und `--mapimg=datei.png` (Kartenbild in `shots/`); Tageszeit: `--hour=` und `--daycycle=` (Minuten pro Tag); Explosionen: `--boomtest`; Menü: `--mapdialog`, `--menupick=N`. Schnellboot (Rote Allianz) und Jetski (Schattenfront) sind schnelle, zerbrechliche Ergänzungen der Werft; der Westbund hat mit der Korvette sein Schnellschiff. Nahaufnahme der Arbeiterfiguren: `--workershow`. U-Boote (Rote Allianz, Schattenfront) sind getaucht unsichtbar, solange kein Gegner näher als 10 m ist, und tauchen nur nach einem Torpedoschuss kurz auf. Der Atlas-Flugzeugträger (Westbund) baut selbstständig bis zu vier Falken-Kampfdrohnen (je 250 Credits).
+Alle Schiffe haben Reling, Bullaugen, Rettungsboote, Besatzung, drehendes Radar, wehende Flaggen und Rauch. Die KI baut eine Werft und eine Flotte von höchstens sechs Schiffen, die ab drei Schiffen die Werft oder Küste des Gegners angreift. Test: `--seashow` stellt Werft und alle Schiffe in die Heimatbucht. Test der Abwehrbauten: `--defensetest` (Drehung, Ausrichtung, Schaden je Fraktion). Karten: `--map=1..41`, `--size= --water= --islands= --resources= --hills= --forest= --seed=` und `--mapimg=datei.png` (Kartenbild in `shots/`); Tageszeit: `--hour=` und `--daycycle=` (Minuten pro Tag); Explosionen: `--boomtest`; Menü: `--mapdialog`, `--menupick=N`. Schnellboot (Rote Allianz) und Jetski (Schattenfront) sind schnelle, zerbrechliche Ergänzungen der Werft; der Westbund hat mit der Korvette sein Schnellschiff. Nahaufnahme der Arbeiterfiguren: `--workershow`. U-Boote (Rote Allianz, Schattenfront) sind getaucht unsichtbar, solange kein Gegner näher als 10 m ist, und tauchen nur nach einem Torpedoschuss kurz auf. Der Atlas-Flugzeugträger (Westbund) baut selbstständig bis zu vier Falken-Kampfdrohnen (je 250 Credits).
 
 Der **Nebel des Krieges** verdeckt Gelände, das du noch nicht erkundet hast. Bauplätze müssen erkundet sein.
 
@@ -114,6 +117,8 @@ Der **Nebel des Krieges** verdeckt Gelände, das du noch nicht erkundet hast. Ba
 Im Startmenü öffnet **Karte und Tageszeit …** einen Dialog mit Vorschau:
 
 - **40 Standardkarten:** zehn Landschaftstypen (Kreuzsee, Windungen, Seenplatte, Uferkanal, Hochland, Inselmeer, Waldwelt, Steppe, Schären, Klamm) in je vier Größen und Abwandlungen.
+- **Goldbucht (Karte 41):** kompakte Karte für ein Duell mit zwei Goldadern am Seeufer und zwei weiteren Nachschubdepots. Die Landwege führen um den See, während Werften in den Buchten Zugang zum selben Gewässer bieten. Die KI zieht hier im Duell den Werftbau vor und schickt ihre erste Flotte zur feindlichen Werft oder in Richtung Goldader.
+- **Küstenkontrolle:** Optionaler Siegmodus für freie Duelle auf Karten mit verbundenen Gewässern und zwei erreichbaren Küstenposten. Halte am selben Posten die Landzone mit Landkampfeinheiten und die Seezone mit Schiffen. Jede so gehaltene Küste bringt einen Punkt pro Sekunde. Ab 90 Punkten gewinnt die führende Seite. Wer den Gegner vollständig ausschaltet, gewinnt ebenfalls. Fehlen geeignete Küstenposten, startet ein reguläres Gefecht.
 - **Regler für eigene Karten:** Größe (160 bis 336 m), Wasseranteil, Inseln, Rohstoffe, Hügel, Wald, dazu Gewässerform und Zufallszahl. Die Vorschau zeigt Gewässer, Höhen, Startpunkte und Vorkommen. „Zufällige Karte" würfelt alles.
 - **Gewässerformen:** *Kreuzsee* (Mittelsee mit vier Kanälen zu den Buchten), *Windungen* (geschwungene Kanäle), *Getrennte Seen* (eigene See je Basis, keine Seeverbindung), *Uferkanal* (Kanal entlang dreier Ränder). Landbrücken sichern, dass alle Basen und Vorkommen zu Fuß erreichbar bleiben.
 - **Tag und Nacht:** Startzeit und Tagesdauer (fest, 6, 14 oder 30 Minuten pro Tag). Sonne und Mond wandern, Himmel, Nebel und Belichtung wechseln, die Uhr steht in der Kopfleiste. Nachts sehen Einheiten und Gebäude etwa ein Viertel weniger weit.
@@ -220,10 +225,15 @@ Jede Waffe hat gegen jede Panzerungsklasse (Infanterie, leicht, schwer, Luft, Ge
 | Zoom / Drehen | Mausrad / **Q** und **E** |
 | Zur letzten Meldung | Leertaste |
 | Zum Hauptquartier | **H** |
+| Zum nächsten untätigen Sammler springen und ihn auswählen | **I** |
 | Generalsfähigkeiten | **G** |
 | Hilfe / Menü | **F1** / **Esc** |
 
 Beim Platzieren eines Gebäudes zeigt ein Phantom, ob der Platz gültig ist; Shift hält den Modus für mehrere Bauten.
+
+Ein Rechtsklick auf einen sammelbaren Rohstoff in der oberen Leiste gibt den ausgewählten Sammlern den Auftrag. Ohne Auswahl erhält ihn ein untätiger Sammler. Die Rohstoff-Tooltips zeigen, wie viele Sammler bereits damit beschäftigt sind.
+
+Im freien Gefecht beginnt die Kamera zwischen Startbasis und nächstem Nachschubdepot. Beim Platzieren des ersten Nachschubzentrums markiert das Spiel einen gültigen Bauplatz auf der eigenen Seite des Depots, wenn es dort einen findet.
 
 ---
 
@@ -391,6 +401,10 @@ Schalter folgen auf `--` hinter dem Godot-Aufruf, z. B. `godot --path . -- --aut
 | `--nossr` `--nossil` `--nossao` `--novolfog` | Schalten einzelne Bildeffekte ab (Messung) |
 | `--fullfx` | Keine automatische Absenkung: sonst fallen bei unter 40 FPS nach 6 s zuerst die Spiegelungen, dann das indirekte Licht weg |
 | `--demo` | KI gegen KI (Zuschauer) |
+| `--coastal-control` | Küstenkontrolle im lokalen Duell, z. B. `--demo --map=41 --coastal-control` |
+| `--opponent=west\|red\|shadow` | Fraktion des zweiten Spielers bei einem Gegner, mit `--autostart` oder `--demo` |
+| `--swap-starts --aiseed=N` | Im lokalen Duell die Startseiten tauschen und den Zufall für Messläufe festsetzen |
+| `--classic-opening` | Verwendet im lokalen freien Gefecht die frühere Baureihenfolge und die früheren Produktionsvoraussetzungen für Vergleichsläufe |
 | `--enemies=1..3`, `--difficulty=0..2` | Gegneranzahl und Stufe |
 | `--seed=N` | Kartenseed |
 | `--speed=N` | Zeitraffer |
@@ -403,7 +417,7 @@ Schalter folgen auf `--` hinter dem Godot-Aufruf, z. B. `godot --path . -- --aut
 | `--firetest=GRÖSSE` | Einzelnes Feuer vor der Kamera |
 | `--animalcam` | Kamera auf eine Hirschherde |
 | `--musictest` | Mit `--autostart`: prüft alle 19 Musikstücke, setzt Angreifer neben die eigene Basis und meldet in der Konsole den Wechsel Aufbau → Gefecht → Aufbau samt Pegel des Musik-Busses. Endet mit „MUSIKTEST bestanden“ (Rückgabewert 0) |
-| `--uitest` | Automatisierter Bedientest mit simulierten Mausklicks (`--nowarp`: echte Maus bleibt unbewegt, prüft den Betrieb ohne Fensterfokus) |
+| `--uitest` | Startet ein Gefecht mit Spielfenster und prüft den Basisbau und die Truppensteuerung über simulierte Mausklicks (`--nowarp`: lässt den Mauszeiger unbewegt) |
 | `--verbose` | Meldet u.a. jede KI-Generalsfähigkeit und jeden Beutezug der Plänkler mit Zeit und Ziel |
 | `--duel="A*n/B*m,…"` | Gefechtsmessung ohne KI auf freiem Feld, z. B. `shadow_bike*6/shadow_tech*4`; mehrere Truppen je Seite mit `+`. Ausgabe je Paarung: Sieger, Dauer, Überlebende, verlorener Wert, Wirkungsgrad, FPS. `--duelcam=ABSTAND --duelyaw=GRAD` lässt die Kamera Seite A folgen, `--duelshot=NAME` speichert Bilder nach 1,5/4/7 s, `--duelselect` wählt dabei Seite A aus (Auswahlringe) |
 | `--host[=PORT]`, `--join=ADRESSE[:PORT]` | Mehrspieler ohne Lobby: Host wartet auf einen Gast, dann starten beide. `--netai` lässt die KIs beide Seiten spielen (Dauertest), `--netscript` setzt echte Spielerbefehle nach festem Ablauf ab, `--netlog` gibt die Prüfsummen aus, `--netdump` schreibt den Zustand jedes Objekts nach `user://netdump_*` |

@@ -143,15 +143,21 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		_mouse = (event as InputEventMouse).position
 		_mouse_seen = true
+	if event is InputEventMouseButton and Game.running and dragging:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed and Game.hud != null and Game.hud.mouse_over_ui(mb.position):
+			_finish_drag(mb, false)
+
+func _update_hover(mp: Vector2) -> void:
+	var over_ui: bool = Game.hud != null and Game.hud.mouse_over_ui(mp)
+	hover = null if over_ui else pick(mp)
+	hover_ground = null if over_ui else ground_at(mp)
 
 func _process(_delta: float) -> void:
 	if not Game.running or Game.cam == null:
 		return
 	clean_selection()
-	var mp = mouse_pos()
-	var over_ui: bool = Game.hud != null and Game.hud.mouse_over_ui(mp)
-	hover = null if over_ui else pick(mp)
-	hover_ground = null if over_ui else ground_at(mp)
+	_update_hover(mouse_pos())
 	hint = ""
 	_update_ghost()
 	_update_cursor()
@@ -302,10 +308,12 @@ func box_rect() -> Rect2:
 	return Rect2(drag_start, mp - drag_start).abs()
 
 func _mouse_button(mb: InputEventMouseButton) -> void:
+	_update_hover(mb.position)
 	if mb.button_index == MOUSE_BUTTON_LEFT:
 		if mb.pressed:
 			match mode:
 				"place":
+					_update_ghost()
 					_try_place(mb.shift_pressed)
 					return
 				"attackmove":
@@ -339,20 +347,23 @@ func _mouse_button(mb: InputEventMouseButton) -> void:
 			box_active = false
 			drag_start = mb.position
 		else:
-			if not dragging:
-				return
-			dragging = false
-			if box_active:
-				_box_select(mb.shift_pressed)
-			else:
-				_click_select(mb.shift_pressed, mb.ctrl_pressed)
-			box_active = false
+			_finish_drag(mb, true)
 	elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 		if mode != "":
 			cancel_mode()
 			return
 		if hover_ground != null or hover != null:
 			command_at(hover_ground if hover_ground != null else hover.position, hover, false)
+
+func _finish_drag(mb: InputEventMouseButton, allow_click: bool) -> void:
+	if not dragging:
+		return
+	dragging = false
+	if mb.position.distance_to(drag_start) > 7.0:
+		_box_select(Rect2(drag_start, mb.position - drag_start).abs(), mb.shift_pressed)
+	elif allow_click:
+		_click_select(mb.shift_pressed, mb.ctrl_pressed)
+	box_active = false
 
 func _click_select(shift: bool, ctrl: bool) -> void:
 	var o = hover
@@ -389,8 +400,7 @@ func select_same_type_on_screen(def_id: String) -> void:
 				arr.append(u)
 	set_selection(arr)
 
-func _box_select(shift: bool) -> void:
-	var r = box_rect()
+func _box_select(r: Rect2, shift: bool) -> void:
 	var arr: Array = selection.duplicate() if shift else []
 	arr = arr.filter(func(x): return own(x) and x.is_unit)
 	var found: Array = []
@@ -400,7 +410,7 @@ func _box_select(shift: bool) -> void:
 		var ap: Vector3 = u.aim_point()
 		if cam().is_position_behind(ap):
 			continue
-		if r.has_point(cam().unproject_position(ap)):
+		if r.has_point(cam().unproject_position(ap)) or r.has_point(cam().unproject_position(u.position)):
 			found.append(u)
 	# Kampfeinheiten bevorzugen, wenn gemischt mit Sammlern
 	var combat = found.filter(func(u): return u.def["role"] == "combat")
@@ -499,6 +509,20 @@ func _formation_move(us: Array, g: Vector3, attack: bool) -> void:
 
 # ---------------------------------------------------------------- Tasten
 
+func idle_harvesters() -> Array:
+	return Game.units.filter(func(u): return own(u) and u.def["role"] == "harvester" and u.order == "idle")
+
+func focus_idle_harvester() -> void:
+	var idle := idle_harvesters()
+	if idle.is_empty():
+		Game.notify("Kein Sammler im Leerlauf.", Color(0.75, 0.88, 1.0))
+		return
+	var selected = selection[0] if selection.size() == 1 else null
+	var next = idle[(idle.find(selected) + 1) % idle.size()]
+	cancel_mode()
+	set_selection([next])
+	Game.cam.look_at_pos(next.position)
+
 func _key(k: InputEventKey) -> void:
 	var code = k.keycode
 	if code == KEY_ESCAPE:
@@ -531,6 +555,8 @@ func _key(k: InputEventKey) -> void:
 			_last_group_t[gi] = now
 		return
 	match code:
+		KEY_I:
+			focus_idle_harvester()
 		KEY_S:
 			if not selected_units().is_empty():
 				Game.issue(["stop", Game.nids(selected_units())])

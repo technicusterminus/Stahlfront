@@ -132,6 +132,8 @@ func setup(d: Dictionary, pid: int) -> void:
 		radius = 2.0 if d["role"] != "combat" or weapon != null else 1.4
 	fixed_wing = d["fixed_wing"]
 	max_shield = d["shield"]
+	if Game.faction_openings and d["id"] == "west_dunebuggy":
+		max_shield = float(d["hp"]) * 0.5
 	shield = max_shield
 	_make_ring()
 	_anim_t = Game.rng.randf() * 10.0   # gemeinsamer Zufall: Wippen fließt in Mündungs- und Zielpunkt ein (Lockstep)
