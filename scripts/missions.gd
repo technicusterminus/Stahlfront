@@ -41,6 +41,7 @@ const PASS_R_SITES := [
 	{"name": "tunnel", "kind": "tunnel", "collapsed": true, "at": ["mid", -12, 7], "seed": 33},
 ]
 const BRIDGE_SITES := [
+	{"name": "sudbrucke", "kind": "bridge", "at": ["mid", 0, 0], "r": 12, "seed": 1},
 	{"name": "dorf_nord", "kind": "village", "ruin": 0.2, "at": ["mid", -93, -63], "r": 14, "seed": 41},
 	{"name": "dorf_sued", "kind": "village", "ruin": 0.4, "at": ["mid", 104, 69], "r": 14, "seed": 42},
 ]
@@ -74,6 +75,7 @@ const C_ZELJENKO := Color(0.95, 0.5, 0.55)
 const C_LASAREW := Color(0.85, 0.7, 0.65)
 const C_KARGA := Color(0.95, 0.8, 0.6)
 const C_ASHA := Color(0.75, 0.95, 0.7)
+const C_JAGO := Color(0.91, 0.62, 0.38)
 const C_PIP := Color(1.0, 0.95, 0.6)
 
 static func radio(who: String, col: Color, text: String, secs := 0.0) -> Dictionary:
@@ -101,8 +103,150 @@ static func at(t: float, a: Dictionary) -> Dictionary:
 	d["t"] = t
 	return d
 
+static func _red_finale() -> Array:
+	return [
+		_expedition("r4", "r5", "red", "shadow", "Der lange Marsch", "steppe", 5304,
+			"Marschall Wolkow führt die Kolonne nach Aurelia. In der alten Raststation warten Angehörige der Verschütteten. Sichere die Vorräte und verteidige den Übergang, bis der Tross nachgerückt ist.",
+			"Ilja Wolkow", C_WOLKOW, "Raststation", "village", "Lysa-Übergang", "camp", "supply",
+			"Die Familien gehen zuerst über den Fluss. Danach kommen unsere Panzer."),
+		_expedition("r5", "r6", "red", "west", "Die Frequenz", "boreal", 5305,
+			"Nastja hat die Signatur aus der Nacht vor dem Pass entschlüsselt. Sie führt zu Lasarew. Bring die Aufzeichnung zum Relais und begleite die Zeugen zum Abholpunkt.",
+			"Nastja Petrowa", C_NASTJA, "Archivweiler", "industry", "Funkrelais", "mast", "escort",
+			"Die Signatur ist eindeutig. Wir brauchen jemanden, der sie bezeugen kann."),
+		_expedition("r6", "r7", "red", "west", "Die Nacht von Aurelia", "ashland", 5606,
+			"Wolkows Truppe erreicht das Glasviertel. Lasarew erklärt den Marschall für abgesetzt. Schlage die Vorhut zurück, erreiche die Kuppel und halte die Stellung für Nastjas Funkspruch.",
+			"Ilja Wolkow", C_WOLKOW, "Glasviertel", "town", "Prisma-Kuppel", "dome", "battle",
+			"Lasarew hat die Kolonne am Pass getroffen. Jetzt will er das Prisma. Wir halten hier.", true),
+		_expedition("r7", "", "red", "west", "Der Schlaf", "ashland", 5606,
+			"Lasarews Gefolgsleute halten den Hochbahnhof und das Silo. Funke muss bis zur Anlage durchkommen und die Abschaltung vollenden. Am Silo entscheidet sich, ob Aurelia den Morgen erlebt.",
+			"Dmitri Karpow", C_FUNKE, "Hochbahnhof", "industry", "Sperrsilo", "industry", "hold",
+			"Deckt mich am Silo. Ich muss den Zündkreis von Hand trennen.", true),
+	]
+
+static func _shadow_campaign() -> Array:
+	return [
+		_expedition("s1", "s2", "shadow", "red", "Was übrig blieb", "highland", 6101,
+			"Die Häuser sind leer, aber am Feuer sitzen noch Menschen. Asha sammelt den Tross im Steinweiler. Sorge für Nachschub und halte das neue Lager gegen einen Raubzug.",
+			"Asha Karim", C_ASHA, "Steinweiler", "village", "Lager am Feuer", "camp", "supply",
+			"Wir holen die Leute aus den Häusern. Wer helfen kann, soll sich ans Feuer setzen."),
+		_expedition("s2", "s3", "shadow", "west", "Das Pochen", "alpine", 6102,
+			"Karga hört den Puls im Gestein. Begleite sie vom Hochlager zum Felsbruch. Die Kundschafter müssen in Ruhe messen können.",
+			"Mutter Karga", C_KARGA, "Hochlager", "camp", "Felsbruch", "tunnel", "scout",
+			"Bleibt still. Wenn die Räder stehen, hört ihr, was ich höre."),
+		_expedition("s3", "s4", "shadow", "red", "Der Pass", "alpine", 5303,
+			"Der Pass brennt. Asha und Lena helfen den Familien aus der Gefahrenzone. Bring die Evakuierungsgruppe am zusammengestürzten Tunnel vorbei zum Passdorf.",
+			"Lena Voss", C_LENA, "Tunnelstation", "tunnel", "Passdorf", "village", "escort",
+			"Die Verwundeten zuerst. Und danach erzähle ich dir, wer meine Schwester ist."),
+		_expedition("s4", "s5", "shadow", "red", "Die Werkstatt", "steppe", 6104,
+			"Jago baut aus den Resten alter Fahrzeuge eine Kolonne auf. Sichere den Schrottplatz und gib der Werkstatt Zeit, die ersten Fahrzeuge fertigzustellen.",
+			"Jago Moreau", C_JAGO, "Schrottplatz", "industry", "Jagos Werkstatt", "industry", "workshop",
+			"Gebt mir eine Werkbank, einen Motor und ein paar Minuten. Dann fahren wir."),
+		_expedition("s5", "s6", "shadow", "west", "Die Wahrheit unter den Füßen", "marsh", 6105,
+			"Asha und Lena folgen den Mitschnitten zu einer alten Relaisstation. Bringe die Zeugen und die Aufzeichnung zu Karga, bevor die Westbund-Patrouille sie abfängt.",
+			"Asha Karim", C_ASHA, "Relaisstation", "mast", "Kargas Zuflucht", "lazarett", "escort",
+			"Lasarew führte den Befehl aus. ORAKEL gab ihn. Das muss die Runde erfahren."),
+		_expedition("s6", "s7", "shadow", "west", "Die Nacht von Aurelia", "ashland", 5606,
+			"Jagos Kolonne kommt durch die alten Tunnel. Asha soll die Prisma-Kuppel erreichen. Räume den Ausgang und wehre die Einheit ab, die den Zugang zur Kuppel sperrt.",
+			"Jago Moreau", C_JAGO, "U-Bahn-Ausgang", "tunnel", "Prisma-Kuppel", "dome", "battle",
+			"Wir kommen von unten. Kein Frontalangriff. Asha, die Kuppel liegt voraus.", true),
+		_expedition("s7", "", "shadow", "red", "Das Feuer", "ashland", 5606,
+			"Jago hat ein Feuer vorbereitet. Asha ruft die Runde zusammen. Bring Lena und die Gesandten zum Feuer, damit alle drei Fraktionen hören, was das Prisma zu zeigen hat.",
+			"Asha Karim", C_ASHA, "Platz der Zeugen", "town", "Feuer der Runde", "camp", "peace",
+			"Legt hier die Waffen ab. Keiner spricht für alle, aber jeder darf sprechen.", true),
+	]
+
+static func _expedition(id: String, next: String, faction: String, enemy: String, chapter: String, biome: String, seed: int,
+		brief: String, speaker: String, color: Color, contact_name: String, contact_kind: String,
+		goal_name: String, goal_kind: String, task: String, line: String, city := false) -> Dictionary:
+	var number := id.substr(1)
+	var next_id := "" if next.is_empty() else "exp-" + next
+	var contact := ["site:kontakt", 0, 18 if contact_kind == "industry" else 12]
+	var goal := ["site:ziel", 2, -19 if goal_kind == "industry" else -13]
+	if id == "r5":
+		goal = ["site:ziel", 1, -11]
+	var sites := [
+		{"name": "kontakt", "kind": contact_kind, "at": ["mid", -29, 24], "r": 8, "ruin": 0.4, "seed": 23},
+		{"name": "ziel", "kind": goal_kind, "at": ["mid", 28, -20], "r": 9, "ruin": 0.25, "seed": 37},
+	]
+	if faction == "shadow":
+		for site in sites:
+			site["salvage"] = true
+			if site["kind"] == "industry":
+				site["furnace"] = false
+	if city:
+		sites[0]["at"] = ["mid", -30, 26]
+		sites[1]["at"] = ["mid", 0, 45] if goal_kind == "dome" else ["mid", 28, 47]
+		for site in AURELIA_SITES:
+			if site["kind"] != "dome":
+				sites.append(site)
+	var is_escort: bool = task in ["escort", "peace"]
+	var has_wave: bool = task not in ["peace", "scout"]
+	var meeting := [
+		{"do": "flag", "f": "kontakt"},
+		radio(speaker, color, line),
+	]
+	if has_wave:
+		meeting.append({"do": "militia", "def": "shadow_inf", "n": 3, "at": contact, "spread": 4.0,
+			"name": "Ortsmiliz", "tag": "miliz"})
+	if is_escort:
+		meeting.append({"do": "convoy", "tag": "zeugen", "to": goal, "spread": 2.0})
+	var arrive := [{"do": "flag", "f": "ziel"}]
+	if has_wave:
+		arrive.append({"do": "spawn", "side": "enemy", "def": "inf", "n": 5, "at": ["site:ziel", 18, -10],
+			"spread": 5.0, "tag": "gegenschlag", "attack_tag": "leitung"})
+		arrive.append({"do": "spawn", "side": "enemy", "def": "at", "n": 2, "at": ["site:ziel", 19, -9],
+			"spread": 4.0, "tag": "gegenschlag", "attack_tag": "leitung"})
+	var objectives := [
+		{"id": "kontakt", "text": "Führe %s nach %s." % [speaker, contact_name], "mark": contact,
+			"c": {"t": "reach", "at": contact, "r": 12.0, "who": "tag:leitung"}, "done": meeting},
+		{"id": "ziel", "text": "Erreiche mit %s den Zielort: %s." % [speaker, goal_name], "mark": goal,
+			"c": {"t": "reach", "at": goal, "r": 13.0, "who": "tag:leitung"}, "done": arrive},
+	]
+	if task == "supply" or task == "workshop":
+		var role := "factory" if task == "workshop" else "supply"
+		objectives.insert(0, {"id": "aufbau", "text": "Errichte die Schrottwerkstatt." if role == "factory" else "Errichte ein Nachschubgebäude.",
+			"c": {"t": "build", "role": role}})
+	if is_escort:
+		objectives.append({"id": "zeugen", "text": "Begleite mindestens zwei Zeugen bis zum Treffpunkt.", "mark": goal,
+			"c": {"t": "tag_reach", "tag": "zeugen", "at": goal, "r": 17.0, "n": 2}})
+	if has_wave:
+		objectives.append({"id": "abwehr", "text": "Wehre den Gegenangriff am Zielort ab.",
+			"c": {"t": "not", "c": {"t": "tag_alive", "tag": "gegenschlag"}}})
+	if task in ["hold", "peace", "scout"]:
+		var text := {"hold": "Sichere das Silo, bis die Abschaltung abgeschlossen ist.", "peace": "Halte 25 Sekunden inne, bis alle Zeugen gesprochen haben.",
+			"scout": "Warte an der Messstelle auf Kargas Auswertung."}
+		objectives.append({"id": "warten", "text": text[task], "c": {"t": "since", "f": "ziel", "s": 25.0}})
+	var setup := [
+		{"do": "spawn", "side": "me", "def": "inf", "name": speaker, "at": ["me", 10, -8], "tag": "leitung", "hp": 6.0, "spread": 1.0},
+		{"do": "spawn", "side": "me", "def": "inf", "at": ["me", 12, -9], "n": 7, "tag": "eskorte"},
+		{"do": "spawn", "side": "me", "def": "tank", "at": ["me", 14, -7], "n": 3, "tag": "eskorte"},
+		{"do": "spawn", "side": "neutral", "community": contact_name, "def": "shadow_dozer",
+			"name": "Siedler", "at": contact, "n": 4, "tag": "zeugen", "spread": 2.0},
+		{"do": "spawn", "side": "neutral", "community": goal_name, "def": "shadow_dozer",
+			"name": "Siedler", "at": goal, "n": 3, "spread": 4.0},
+	]
+	if task == "workshop":
+		setup.append({"do": "build", "role": "supply", "near": ["me", -10, 3]})
+		setup.append({"do": "build", "role": "barracks", "near": ["me", 10, 3]})
+	return {
+		"id": "exp-" + id, "next": next_id, "kind": "expedition", "faction": faction, "enemy_faction": enemy,
+		"title": "Kapitel %s: %s" % [number, chapter], "brief": brief,
+		"map": {"name": chapter, "size": 288 if city else 240, "water": 0.30 if city else 0.14, "islands": 0.0, "resources": 0.6,
+			"hills": 0.68 if biome == "alpine" else 0.35, "forest": 0.37, "layout": 0 if city else 1, "seed": seed,
+			"dry_core": 43.0, "sites": sites, "biome": biome},
+		"hour": 22.0 if city else 9.0, "credits": 6500, "difficulty": 1, "ai": "off", "sequential": true,
+		"setup": setup, "objectives": objectives, "expedition": true,
+		"intro": [at(0.0, {"do": "cam_to", "at": contact, "dist": 64.0, "pitch": -34.0}),
+			at(0.2, {"do": "title", "text": "KAPITEL " + number, "sub": chapter}),
+			at(4.5, {"do": "end"})],
+		"outro": [at(0.0, {"do": "cam_to", "at": goal, "dist": 60.0, "pitch": -32.0}),
+			at(0.2, {"do": "title", "text": goal_name.to_upper(), "sub": "Einsatz abgeschlossen"}),
+			at(4.5, {"do": "end"})],
+		"lose": [{"c": {"t": "tag_dead", "tag": "leitung", "n": 1}, "text": "%s ist gefallen." % speaker}],
+	}
+
 static func list() -> Array:
-	return [_t1(), _t2(), _t3(), _t4(), _c1(), _c2(), _c3(), _c4(), _c5(), _c6(), _c7(), _r1(), _r2(), _r3()] + _ext()
+	return [_t1(), _t2(), _t3(), _t4(), _c1(), _c2(), _c3(), _c4(), _c5(), _c6(), _c7(), _r1(), _r2(), _r3()] + _ext() + _red_finale() + _shadow_campaign()
 
 static func _ext() -> Array:
 	var Ext = load("res://scripts/missions_ext.gd")
@@ -408,7 +552,7 @@ static func _c2() -> Dictionary:
 					radio("Falke", C_FALKE, "Flak-Radar hat mich! Schlangenlinien, Chefin. Das gefällt mir, so fühlt sich Fliegen an.")]},
 			{"id": "p2", "text": "Überfliege Messpunkt 2.", "c": {"t": "reach", "at": ["mid", 15, -33], "r": 12.0, "who": "tag:wing"}, "mark": ["mid", 15, -33],
 				"done": [
-					{"do": "spawn", "side": "enemy", "def": "shadow_harv", "n": 7, "at": ["mid", 16, -34], "spread": 6.0, "tag": "refugees", "truce": true},
+					{"do": "spawn", "side": "neutral", "community": "Flüchtlinge vom Eisenkamm", "def": "shadow_harv", "n": 7, "at": ["mid", 16, -34], "spread": 6.0, "tag": "refugees", "truce": true},
 					{"do": "convoy", "tag": "refugees", "to": ["mid", 64, -62]},
 					{"do": "cam_to", "tag": "refugees", "dist": 36.0, "time": 2.5},
 					{"do": "banner", "text": "AKT 2 – WAS DIE DATEN NICHT ZEIGEN", "secs": 3.6, "col": Color(0.6, 0.85, 1.0)},
@@ -519,7 +663,7 @@ static func _c4() -> Dictionary:
 	return {
 		"id": "c4", "kind": "campaign", "title": "Kapitel 4: Die Brücke über Lysa", "faction": "west", "enemy_faction": "shadow", "next": "c5",
 		"brief": "Der Lysa ist ein breiter, träger Fluss, und die Südbrücke ist der einzige Weg hinüber. Der Rat hat entschieden: Die Rote Allianz und die Schattenfront haben den Konvoi am Pass beschossen, ORAKEL beziffert die Wahrscheinlichkeit auf sechsundneunzig Prozent. Elin Voss führt den Übergang, Falke deckt aus der Luft.\n\nErst die Verteidiger der Brücke, dann das andere Ufer, dann der Gegenangriff. Auf der Brücke wird dir jemand begegnen, den Elin nie wiedersehen wollte. Und in den Felsen über dem Nordufer wartet etwas auf Falke.\n\nAuftrag: Zerschlage die Verteidiger, überquere die Brücke und wehre den Gegenangriff ab. Optional: Lass Lena ziehen.",
-		"map": {"name": "Südbrücke", "size": 576, "water": 0.55, "islands": 0.1, "resources": 0.5, "hills": 0.45, "forest": 0.5, "layout": 0, "seed": 5404, "causeway": 5.0, "causeway_deg": 0.0, "biome": "marsh", "sites": BRIDGE_SITES}, "rain": 0.6,
+		"map": {"name": "Südbrücke", "size": 576, "water": 0.55, "islands": 0.1, "resources": 0.5, "hills": 0.45, "forest": 0.5, "layout": 0, "seed": 5404, "causeway": 5.0, "causeway_deg": 0.0, "biome": "marsh", "mist": [[0, -17, 51, 20, 0.013], [0, 16, 51, 20, 0.013]], "sites": BRIDGE_SITES}, "rain": 0.72,
 		"hour": 6.5, "difficulty": 1, "credits": 4000, "ai": "off", "sequential": true,
 		"setup": [
 			{"do": "spawn", "side": "me", "def": "tank", "n": 5, "at": ["me", 0, 26], "spread": 9.0},

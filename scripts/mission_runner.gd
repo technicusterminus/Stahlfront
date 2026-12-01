@@ -17,6 +17,7 @@ var done := {}
 var fired := {}
 var tags := {}
 var tag_total := {}
+var _communities := {}
 var _check_t := 0.0
 var _mark_t := 0.0
 var _objs: Array = []
@@ -132,6 +133,9 @@ func _audit_land(node, path: Array) -> void:
 			_audit_land(node[k], path + [str(k)])
 	elif node is Array:
 		if node.size() == 3 and node[0] is String and (["me", "en", "mid"].has(node[0]) or String(node[0]).begins_with("site:")) and (node[1] is float or node[1] is int) and (node[2] is float or node[2] is int):
+			if String(node[0]).begins_with("site:") and not Game.sites.has(String(node[0]).substr(5)):
+				push_error("MISSION %s %s: unbekannter Ortsanker %s" % [m["id"], "/".join(path), node[0]])
+				return
 			if not _dry(_anchor(node[0]) + Vector3(float(node[1]), 0, float(node[2]))):
 				var base := _anchor(node[0])
 				var best = null
@@ -169,7 +173,10 @@ func _def_id(side: String, key: String) -> String:
 
 func _anchor(a: String) -> Vector3:
 	if a.begins_with("site:"):
-		return Game.sites.get(a.substr(5), Vector3.ZERO)
+		var key := a.substr(5)
+		if Game.sites.has(key):
+			return Game.sites[key]
+		push_error("MISSION %s: unbekannter Ortsanker %s" % [m["id"], a])
 	var p0: Vector3 = Game.players[0]["start"]
 	var p1: Vector3 = Game.players[1]["start"]
 	match a:
@@ -296,9 +303,14 @@ func _do(a: Dictionary) -> void:
 			_spawn_building(a)
 		"spawn":
 			_spawn_units(a)
+		"militia":
+			var volunteers: Dictionary = a.duplicate()
+			volunteers["side"] = "me"
+			_spawn_units(volunteers)
 		"convoy":
+			var spread: float = float(a.get("spread", 6.0))
 			for u in _alive(a["tag"]):
-				u.cmd_move(_pos(a["to"]) + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6)))
+				u.cmd_move(_pos(a["to"]) + Vector3(randf_range(-spread, spread), 0, randf_range(-spread, spread)))
 		"cam_to":
 			_cam_to(a)
 		"still":
@@ -392,8 +404,17 @@ func _do(a: Dictionary) -> void:
 func _spawn_units(a: Dictionary) -> void:
 	var side: String = a.get("side", "me")
 	var owner = 0 if side == "me" else 1
-	var id: String = _def_id(side, a["def"])
 	var base: Vector3 = _pos(a["at"])
+	var id: String = _def_id(side, a["def"])
+	if side == "neutral":
+		var community: String = a.get("community", "Siedler")
+		if not _communities.has(community):
+			var p: Dictionary = Game.add_player("shadow", false, base)
+			p["neutral"] = true
+			p["name"] = community
+			p["color"] = Color(0.7, 0.66, 0.51)
+			_communities[community] = p["id"]
+		owner = _communities[community]
 	var spread: float = float(a.get("spread", 5.0))
 	var made: Array = []
 	var naval: bool = Defs.units[id]["naval"]
@@ -403,16 +424,17 @@ func _spawn_units(a: Dictionary) -> void:
 		var u = Game.spawn_unit(id, owner, Game.cell_center(c))
 		u.heading = 0.0
 		made.append(u)
-		if a.has("speed"):
+		if a.has("speed") or a.has("name"):
 			u.def = u.def.duplicate()
-			u.def["speed"] = float(u.def["speed"]) * float(a["speed"])
+			u.def["speed"] = float(u.def["speed"]) * float(a.get("speed", 1.0))
+			u.def["name"] = a.get("name", u.def["name"])
 		if a.has("hp"):
 			u.max_hp = float(u.max_hp) * float(a["hp"])
 			u.hp = u.max_hp
 		if a.has("dmg") and u.weapon != null:
 			u.weapon = u.weapon.duplicate()
 			u.weapon["dmg"] = float(u.weapon["dmg"]) * float(a["dmg"])
-		if a.get("truce", false):
+		if side == "neutral" or a.get("truce", false):
 			u.set_meta("truce", true)
 			u.weapon = null
 		if a.has("tag"):
@@ -446,13 +468,16 @@ func _spawn_building(a: Dictionary) -> void:
 						ok = false
 						break
 				if ok:
-					Game.spawn_building(id, owner, c, true)
+					var building = Game.spawn_building(id, owner, c, true)
+					if a.get("harvester", false) and a["role"] == "supply":
+						var harvester = Game.spawn_unit(Defs.harv_of(_faction(side)), owner, building._exit_point())
+						harvester.cmd_harvest()
 					Game.recalc_power(owner)
 					return
 
 # ---------------------------------------------------------------- Ablauf
 
-## Testspieler (--missionplay): spielt Tutorial 1 und 3 automatisch durch, um die Zielbedingungen zu prüfen.
+## Testspieler (--missionplay): führt Missionsziele mit Spielbefehlen durch.
 var _play_step := 0
 var _play_t := 0.0
 var _dbg_i := -1
@@ -496,6 +521,9 @@ func _auto_generic(t: float) -> void:
 
 func _autoplay() -> void:
 	var t = Game.time - t0
+	if m.get("expedition", false):
+		_autoplay_expedition(t)
+		return
 	var dz = _mine(func(u): return u.def["role"] == "dozer")
 	if m["id"] == "t1":
 		if _play_step == 0 and t > 1.0 and not dz.is_empty():
@@ -514,6 +542,8 @@ func _autoplay() -> void:
 					for i in 3:
 						b.queue_unit(_def_id("me", "inf"))
 			_play_step = 4
+	elif m["id"] == "c1":
+		_autoplay_port_meridian(t)
 	elif m["id"] == "c2":
 		var wg = _alive("wing")
 		var legs = [[1.0, "mid", -34.0, 6.0], [25.0, "mid", 18.0, -30.0], [55.0, "en", -4.0, 4.0], [105.0, "me", 0.0, 10.0]]
@@ -532,7 +562,7 @@ func _autoplay() -> void:
 			for u in _alive("drone"):
 				Game.apply_damage(u, 99999.0, "rocket", 1, null)   # Testhilfe: Drohne gilt als abgeschossen
 			_play_step = 2
-	elif m["id"] == "r1" or m["id"] == "c1":
+	elif m["id"] == "r1":
 		if _play_step == 0 and t > 2.0:
 			for r in ["supply", "power", "barracks", "factory"]:
 				_spawn_building({"side": "me", "role": r, "near": ["me", 12, 12]})
@@ -694,6 +724,63 @@ func _autoplay() -> void:
 				u.cmd_move(_pos(["mid", 2, 0]) + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)), true)
 			_play_step = 3
 
+func _autoplay_expedition(t: float) -> void:
+	if t < 1.0 or t < _play_t:
+		return
+	_play_t = t + 6.0
+	for objective in _objs:
+		if done.has(objective["id"]):
+			continue
+		var condition: Dictionary = objective["c"]
+		if condition["t"] == "build":
+			_spawn_building({"role": condition["role"], "near": ["me", 13, 3]})
+		elif objective.has("mark"):
+			var target := _pos(objective["mark"])
+			for u in _alive("leitung"):
+				u.cmd_move(target)
+			var escort := _alive("eskorte") + _alive("miliz")
+			for i in escort.size():
+				var angle := TAU * float(i) / maxf(escort.size(), 1.0)
+				escort[i].cmd_move(target + Vector3(cos(angle), 0, sin(angle)) * 5.0, true)
+		elif objective["id"] == "abwehr":
+			var enemies := _alive("gegenschlag")
+			if not enemies.is_empty():
+				for u in _alive("eskorte") + _alive("miliz"):
+					u.cmd_move(enemies[0].position, true)
+		return
+
+func _autoplay_port_meridian(t: float) -> void:
+	if t < 1.0 or t < _play_t:
+		return
+	_play_t = t + 8.0
+	if _play_step == 0:
+		_spawn_building({"role": "supply", "near": ["me", 17, -12], "harvester": true})
+		_spawn_building({"role": "power", "near": ["me", -8, -8]})
+		_spawn_building({"role": "barracks", "near": ["me", 12, 8]})
+		_spawn_building({"role": "factory", "near": ["me", -2, 13]})
+		_play_step = 1
+	var base := _anchor("me")
+	var front := base + (_anchor("en") - base).normalized() * 19.0
+	var rally := Game.cell_center(Game.nearest_free(Game.world_to_cell(front)))
+	var army := _mine(func(u): return u.def["role"] == "combat" and not u.flying and not u.naval)
+	for u in army:
+		if u.order == "idle" and Game.flat_dist(u.position, rally) > 12.0:
+			u.cmd_move(rally, true)
+	for b in Game.buildings:
+		if b.owner_id != 0 or not b.complete or not b.queue.is_empty():
+			continue
+		match b.def["role"]:
+			"barracks":
+				b.has_rally = true
+				b.rally = rally
+				if army.size() < 24:
+					b.queue_unit(_def_id("me", "at" if int(t) % 3 == 0 else "inf"))
+			"factory":
+				b.has_rally = true
+				b.rally = rally
+				if army.size() < 32:
+					b.queue_unit(_def_id("me", "tank"))
+
 func _process(delta: float) -> void:
 	if main != null and main.args.has("missiondebug") and int(Game.time * 2.0) != _dbg_i and started and not finished and m["id"] == "c2":
 		_dbg_i = int(Game.time * 2.0)
@@ -781,6 +868,9 @@ func _finish(won: bool, text: String) -> void:
 	finished = true
 	result_won = won
 	print("MISSION %s: %s %s" % [m["id"], "SIEG" if won else "NIEDERLAGE", text])
+	if main != null and main.args.has("missionexit"):
+		get_tree().quit(0 if won else 1)
+		return
 	if won:
 		Missions.mark_done(m["id"])
 	Game.game_over = true
