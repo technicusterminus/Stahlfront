@@ -282,30 +282,36 @@ func nearest_free(c: Vector2i, max_r := 14, sea := false) -> Vector2i:
 	return c
 
 func line_clear(a: Vector2i, b: Vector2i, sea := false) -> bool:
-	var d = b - a
-	var steps: int = max(abs(d.x), abs(d.y)) * 2
-	if steps == 0:
-		return true
-	for i in range(1, steps):
-		var t = float(i) / steps
-		var p = Vector2(a) + Vector2(d) * t
-		var c = Vector2i(int(round(p.x)), int(round(p.y)))
+	# Gittergrenzen in der Reihenfolge durchlaufen, in der die Strecke sie schneidet.
+	var span := (b - a).abs()
+	var step_dir := (b - a).sign()
+	var crossed := Vector2i.ZERO
+	var c := a
+	while c != b:
+		var dx := (2 * crossed.x + 1) * span.y
+		var dz := (2 * crossed.y + 1) * span.x
+		if dx == dz:
+			if not is_free(c + Vector2i(step_dir.x, 0), sea) or not is_free(c + Vector2i(0, step_dir.y), sea):
+				return false
+		if dx <= dz:
+			c.x += step_dir.x
+			crossed.x += 1
+		if dz <= dx:
+			c.y += step_dir.y
+			crossed.y += 1
 		if not is_free(c, sea):
-			return false
-		# Ecken pruefen, damit Diagonalen nicht durch Waende schlüpfen
-		var c2 = Vector2i(int(floor(p.x + 0.5)), int(floor(p.y)))
-		var c3 = Vector2i(int(floor(p.x)), int(floor(p.y + 0.5)))
-		if not is_free(c2, sea) or not is_free(c3, sea):
 			return false
 	return true
 
 func find_path(from: Vector3, to: Vector3, sea := false) -> Array:
 	var a = nearest_free(world_to_cell(from), 14, sea)
 	var b = nearest_free(world_to_cell(to), 30 if sea else 14, sea)
+	if not is_free(a, sea) or not is_free(b, sea):
+		return []
 	var ids: Array = (astar_sea if sea else astar).get_id_path(a, b, true)
 	var out: Array = []
 	if ids.is_empty():
-		return [to]
+		return []
 	# Sichtlinien-Glaettung
 	var anchor: Vector2i = ids[0]
 	var i = 1
@@ -317,11 +323,54 @@ func find_path(from: Vector3, to: Vector3, sea := false) -> Array:
 		out.append(cell_center(anchor))
 		i = j + 1
 	var goal_c = world_to_cell(to)
-	if goal_c == b and not out.is_empty():
-		out[out.size() - 1] = to
+	if goal_c == b and ids.back() == b:
+		if out.is_empty():
+			out.append(to)
+		else:
+			out[out.size() - 1] = to
 	elif out.is_empty():
-		out.append(cell_center(b))
+		out.append(cell_center(ids.back()))
 	return out
+
+## Beim Festfahren Umwege um stehende Einheiten bevorzugen. Weiche Kosten lassen
+## auch eine Einheit ausweichen, die bereits im Abstandsradius eines Nachbarn steht.
+func path_around_units(unit, goal: Vector3) -> Array:
+	var previous_cost := {}
+	var start := world_to_cell(unit.position)
+	var end := world_to_cell(goal)
+	if not is_free(start) or not is_free(end):
+		return []
+	for other in units_near(unit.position, 12.0):
+		if other == unit or other.flying or other.naval or other.speed_now > 1.0:
+			continue
+		var cell := world_to_cell(other.position)
+		var clearance: float = unit.radius + other.radius
+		var spread := ceili((clearance + 1.0) / CELL)
+		for z in range(-spread, spread + 1):
+			for x in range(-spread, spread + 1):
+				var c := cell + Vector2i(x, z)
+				if c == start or c == end or not is_free(c):
+					continue
+				var gap := flat_dist(cell_center(c), other.position)
+				if gap < clearance + 1.0:
+					if not previous_cost.has(c):
+						previous_cost[c] = astar.get_point_weight_scale(c)
+					var cost := 2.0 + 12.0 * maxf(clearance + 1.0 - gap, 0.0)
+					astar.set_point_weight_scale(c, maxf(cost, astar.get_point_weight_scale(c)))
+	if previous_cost.is_empty():
+		return []
+	var ids := astar.get_id_path(start, end)
+	for c in previous_cost:
+		astar.set_point_weight_scale(c, previous_cost[c])
+	if ids.is_empty():
+		return []
+	# Nur gerade Teilstrecken zusammenfassen, sonst würde die Glättung den Umweg abschneiden.
+	var route: Array = []
+	for i in range(1, ids.size() - 1):
+		if ids[i] - ids[i - 1] != ids[i + 1] - ids[i]:
+			route.append(cell_center(ids[i]))
+	route.append(goal)
+	return route
 
 func footprint(center: Vector2i, size: int) -> Array:
 	var out: Array = []
@@ -1065,14 +1114,20 @@ func exec_cmd(pid: int, cmd: Array) -> void:
 		"harvest_plan":
 			if cmd.size() == 2:
 				_apply_harvest_plan(pid, String(cmd[1]))
-		"move":       # [move, ids, ziele, angriff]
+		"move", "guard":       # [Befehl, IDs, Ziele, Angriff, optional anhängen, Marschtempo]
 			var us := _own_units(pid, cmd[1])
 			var goals: Array = cmd[2]
+			if goals.is_empty():
+				return
 			for k in us.size():
 				var u = us[k]
 				u.ability_state = ""
 				var idx: int = (cmd[1] as Array).find(nid(u))
-				u.cmd_move(goals[idx] if idx >= 0 and idx < goals.size() else goals[0], bool(cmd[3]))
+				var goal: Vector3 = goals[idx] if idx >= 0 and idx < goals.size() else goals[0]
+				if cmd[0] == "guard":
+					u.cmd_guard(goal)
+				else:
+					u.march_to(goal, bool(cmd[3]), cmd.size() > 4 and bool(cmd[4]), float(cmd[5]) if cmd.size() > 5 else 0.0)
 		"attack":     # [attack, ids, ziel]
 			var t = obj(int(cmd[2]))
 			if t == null or not t.alive:

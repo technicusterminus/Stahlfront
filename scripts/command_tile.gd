@@ -116,6 +116,15 @@ func _draw() -> void:
 			var arrow := PackedVector2Array([Vector2(11, 32), Vector2(30, 13), Vector2(24, 9), Vector2(44, 5), Vector2(42, 25), Vector2(37, 19), Vector2(18, 37)])
 			draw_colored_polygon(arrow, _metal)
 			_outline(arrow, _highlight)
+		"guard":
+			var shield := PackedVector2Array([Vector2(8, 6), Vector2(24, 2), Vector2(40, 6), Vector2(37, 23), Vector2(24, 35), Vector2(11, 23)])
+			draw_colored_polygon(shield, _metal.darkened(0.35))
+			_outline(shield, _highlight)
+			draw_line(Vector2(24, 8), Vector2(24, 27), signal_color.lightened(0.35), 3, true)
+		"formation":
+			for x in [10, 24, 38]:
+				for y in [11, 26]:
+					_gem(Vector2(x, y), 5.5, _metal)
 		"same":
 			_armor(Vector2(15, 17), _metal.darkened(0.33))
 			_armor(Vector2(31, 14), _highlight)

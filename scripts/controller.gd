@@ -172,6 +172,9 @@ func _update_cursor() -> void:
 		"attackmove":
 			shape = Input.CURSOR_CROSS
 			hint = "Angriffsbewegung: Ziel anklicken (Rechtsklick bricht ab)"
+		"guard":
+			shape = Input.CURSOR_CROSS
+			hint = "Wachposten wählen · Rechtsklick bricht ab"
 		"power", "super":
 			shape = Input.CURSOR_CROSS
 			hint = "Ziel anklicken (Rechtsklick oder Esc bricht ab)"
@@ -290,6 +293,41 @@ func begin_attackmove() -> void:
 	cancel_mode()
 	mode = "attackmove"
 
+func begin_guard() -> void:
+	if selected_units().any(func(u): return u.weapon != null):
+		cancel_mode()
+		mode = "guard"
+
+func guard_at(g: Vector3) -> void:
+	var guards := selected_units().filter(func(u): return u.weapon != null)
+	if not guards.is_empty():
+		_formation_move(guards, g, false, false, true)
+		FX.marker(g, Color(0.4, 0.8, 1.0))
+		_say(guards, "move")
+
+func formation_locked(us: Array) -> bool:
+	if us.size() < 2 or not us[0].has_meta("march_layout"):
+		return false
+	var layout: Dictionary = us[0].get_meta("march_layout")
+	return us.all(func(u): return u.has_meta("march_layout") and is_same(u.get_meta("march_layout"), layout))
+
+func toggle_formation() -> void:
+	var us := selected_units()
+	if us.size() < 2:
+		return
+	if formation_locked(us):
+		for u in us:
+			u.remove_meta("march_layout")
+		Game.notify("Formation gelöst.", Color.WHITE)
+	else:
+		var layout := {}
+		for u in us:
+			layout[Game.nid(u)] = Vector3(u.position.x, 0.0, u.position.z)
+		for u in us:
+			u.set_meta("march_layout", layout)
+		Game.notify("Aufstellung für die nächsten Marschbefehle gespeichert.", Color.WHITE)
+	selection_changed.emit()
+
 # ---------------------------------------------------------------- Eingabe
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -318,7 +356,12 @@ func _mouse_button(mb: InputEventMouseButton) -> void:
 					return
 				"attackmove":
 					if hover_ground != null:
-						command_at(hover_ground, hover, true)
+						command_at(hover_ground, hover, true, mb.shift_pressed)
+					cancel_mode()
+					return
+				"guard":
+					if hover_ground != null:
+						guard_at(hover_ground)
 					cancel_mode()
 					return
 				"ability":
@@ -353,7 +396,7 @@ func _mouse_button(mb: InputEventMouseButton) -> void:
 			cancel_mode()
 			return
 		if hover_ground != null or hover != null:
-			command_at(hover_ground if hover_ground != null else hover.position, hover, false)
+			command_at(hover_ground if hover_ground != null else hover.position, hover, false, mb.shift_pressed)
 
 func _finish_drag(mb: InputEventMouseButton, allow_click: bool) -> void:
 	if not dragging:
@@ -423,7 +466,7 @@ func _box_select(r: Rect2, shift: bool) -> void:
 
 # ---------------------------------------------------------------- Befehle
 
-func command_at(g: Vector3, obj, attack: bool) -> void:
+func command_at(g: Vector3, obj, attack: bool, append := false) -> void:
 	var us = selected_units()
 	# ein neuer Befehl bricht den Anlauf zur Heldenfähigkeit ab (geschieht in Game.exec_cmd, auf allen Rechnern)
 	if us.is_empty():
@@ -432,6 +475,11 @@ func command_at(g: Vector3, obj, attack: bool) -> void:
 			Game.issue(["rally", Game.nid(b), g])
 			FX.marker(g, Color(0.4, 0.8, 1.0))
 			Game.notify("Sammelpunkt gesetzt.", Color(0.7, 0.9, 1.0))
+		return
+	if append:
+		_formation_move(us, g, attack, true)
+		FX.marker(g, Color(1, 0.8, 0.3))
+		_say(us, "attack" if attack else "move")
 		return
 	if obj != null and is_instance_valid(obj) and not obj.is_depot and Game.enemies(Game.human, obj.owner_id):
 		Game.issue(["attack", Game.nids(us), Game.nid(obj)])
@@ -477,15 +525,24 @@ func command_at(g: Vector3, obj, attack: bool) -> void:
 	FX.marker(g, Color(1, 0.4, 0.3) if attack else Color(0.4, 1, 0.5))
 	_say(us, "attack" if attack else "move")
 
-func _formation_move(us: Array, g: Vector3, attack: bool) -> void:
+func _formation_move(us: Array, g: Vector3, attack: bool, append := false, guard := false) -> void:
+	var kind := "guard" if guard else "move"
 	var n = us.size()
 	if n == 1:
-		Game.issue(["move", Game.nids(us), [g], attack])
+		Game.issue([kind, Game.nids(us), [g], attack, append, 0.0])
 		return
+	var locked := formation_locked(us)
+	var layout: Dictionary = us[0].get_meta("march_layout") if locked else {}
 	var centroid = Vector3.ZERO
+	var layout_center := Vector3.ZERO
+	var pace := INF
 	for u in us:
 		centroid += u.position
+		if locked:
+			layout_center += Vector3(layout[Game.nid(u)])
+			pace = minf(pace, u.def.speed)
 	centroid /= n
+	layout_center /= n
 	var dir = Vector3(g.x - centroid.x, 0, g.z - centroid.z)
 	if dir.length() < 0.1:
 		dir = Vector3(0, 0, 1)
@@ -504,8 +561,72 @@ func _formation_move(us: Array, g: Vector3, attack: bool) -> void:
 		var row = i / cols
 		var col = i % cols
 		var off = right * (col - (cols - 1) * 0.5) * spacing - dir * row * spacing
-		goals.append(g + off)
-	Game.issue(["move", Game.nids(us), goals, attack])
+		if locked:
+			off = layout[Game.nid(us[i])] - layout_center
+		var goal: Vector3 = g + off
+		goal.x = clampf(goal.x, -Game.HALF + 8.0, Game.HALF - 8.0)
+		goal.z = clampf(goal.z, -Game.HALF + 8.0, Game.HALF - 8.0)
+		goals.append(goal)
+	for sea in [false, true]:
+		var indices: Array[int] = []
+		for i in n:
+			if not us[i].flying and us[i].naval == sea:
+				indices.append(i)
+		if not indices.is_empty():
+			_fit_slots(g, goals, indices, sea)
+	Game.issue([kind, Game.nids(us), goals, attack, append, pace if locked else 0.0])
+
+## Freie Zielplätze auf derselben Seite von Ufer und Hindernissen wie der angeklickte Punkt.
+func _fit_slots(g: Vector3, goals: Array, indices: Array[int], sea: bool) -> void:
+	var anchor := Game.nearest_free(Game.world_to_cell(g), 30 if sea else 14, sea)
+	if not Game.is_free(anchor, sea):
+		return
+	var taken := {}
+	var pending: Array[int] = []
+	var radius := 0
+	for index in indices:
+		var cell := Game.world_to_cell(goals[index])
+		radius = maxi(radius, maxi(absi(cell.x - anchor.x), absi(cell.y - anchor.y)))
+		if not taken.has(cell) and Game.is_free(cell, sea) and Game.line_clear(anchor, cell, sea):
+			taken[cell] = true
+		else:
+			pending.append(index)
+	if pending.is_empty():
+		return
+	# Auch in einem schmalen Gang genug einzelne Stellplätze suchen.
+	var cells: Array[Vector2i] = [anchor]
+	var seen := {anchor: true}
+	var head := 0
+	var layer_end := 1
+	var depth := 0
+	while head < cells.size():
+		var here := cells[head]
+		head += 1
+		for step_dir: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var cell := here + step_dir
+			if seen.has(cell) or not Game.is_free(cell, sea):
+				continue
+			cells.append(cell)
+			seen[cell] = true
+		if head == layer_end:
+			depth += 1
+			if depth >= 2 * radius + 2 and cells.size() >= indices.size():
+				break
+			layer_end = cells.size()
+	for index in pending:
+		var desired := Game.world_to_cell(goals[index])
+		var best := anchor
+		var best_dist := INF
+		for cell in cells:
+			var distance := cell.distance_squared_to(desired)
+			if not taken.has(cell) and distance < best_dist:
+				best = cell
+				best_dist = distance
+				if distance == 0:
+					break
+		if best != desired or taken.has(best):
+			goals[index] = Game.cell_center(best)
+		taken[best] = true
 
 # ---------------------------------------------------------------- Tasten
 
@@ -555,6 +676,11 @@ func _key(k: InputEventKey) -> void:
 			_last_group_t[gi] = now
 		return
 	match code:
+		KEY_V:
+			begin_guard()
+		KEY_F:
+			if k.ctrl_pressed:
+				toggle_formation()
 		KEY_I:
 			focus_idle_harvester()
 		KEY_S:

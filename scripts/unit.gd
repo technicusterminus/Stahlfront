@@ -26,6 +26,9 @@ var order = "idle"
 var target = null
 var dest = Vector3.ZERO
 var path: Array = []
+var waypoints: Array[Dictionary] = []
+var march_speed := 0.0
+var _formation_slot := Vector3.INF
 var guard_pos = Vector3.ZERO
 var heading = 0.0
 var speed_now = 0.0
@@ -47,6 +50,9 @@ var ability_t := 0.0
 var rank = 0
 var last_hit_t = -99.0
 var stuck_t = 0.0
+var _progress_point := Vector3.INF
+var _best_distance := INF
+var _close_pass_until := -1.0
 var horde = false
 var _horde_t = 0.0
 var _resume = false
@@ -267,6 +273,19 @@ func role() -> String:
 # ---------------------------------------------------------------- Befehle
 
 func cmd_move(p: Vector3, attack := false) -> void:
+	waypoints.clear()
+	_start_leg(p, attack, 0.0)
+
+func march_to(p: Vector3, attack: bool, append: bool, pace: float) -> void:
+	if append and order in ["move", "attackmove"]:
+		waypoints.append({"goal": p, "attack": attack, "pace": pace})
+		return
+	waypoints.clear()
+	_start_leg(p, attack, pace)
+
+func _start_leg(p: Vector3, attack: bool, pace: float) -> void:
+	march_speed = pace
+	_resume = false
 	order = "attackmove" if attack and weapon != null else "move"
 	dest = p
 	guard_pos = p
@@ -274,8 +293,26 @@ func cmd_move(p: Vector3, attack := false) -> void:
 	build_target = null
 	stuck_t = 0.0
 	_set_path(p)
+	_formation_slot = path.back() if pace > 0.0 and not path.is_empty() else Vector3.INF
+
+func _finish_leg() -> void:
+	if waypoints.is_empty():
+		order = "idle"
+		guard_pos = _formation_slot if _formation_slot.is_finite() else position
+		march_speed = 0.0
+		return
+	var next: Dictionary = waypoints.pop_front()
+	_start_leg(next.goal, next.attack, next.pace)
+
+func cmd_guard(p: Vector3) -> void:
+	cmd_move(p)
+	if weapon != null:
+		order = "guard"
+		guard_pos = path.back() if not path.is_empty() else position
 
 func cmd_attack(t) -> void:
+	waypoints.clear()
+	_formation_slot = Vector3.INF
 	if weapon == null or not can_target(t):
 		cmd_move(t.position)
 		return
@@ -286,6 +323,9 @@ func cmd_attack(t) -> void:
 	repath_t = 0.0
 
 func cmd_stop() -> void:
+	waypoints.clear()
+	_formation_slot = Vector3.INF
+	ability_state = ""
 	order = "idle"
 	target = null
 	path.clear()
@@ -295,7 +335,9 @@ func cmd_stop() -> void:
 func cmd_harvest(dp = null, kind := "") -> void:
 	if role() != "harvester":
 		return
+	waypoints.clear()
 	order = "harvest"
+	_formation_slot = Vector3.INF
 	if dp != null:
 		h_depot = dp
 		h_kind = dp.kind
@@ -308,12 +350,16 @@ func cmd_harvest(dp = null, kind := "") -> void:
 func cmd_build(b) -> void:
 	if role() != "dozer":
 		return
+	waypoints.clear()
 	order = "build"
+	_formation_slot = Vector3.INF
 	build_target = b
 	path.clear()
 	repath_t = 0.0
 
 func _set_path(p: Vector3) -> void:
+	_progress_point = Vector3.INF
+	stuck_t = 0.0
 	if flying:
 		path = [p]
 	else:
@@ -336,6 +382,8 @@ func status_text() -> String:
 			return "Angriffsbewegung" if target == null else "Im Gefecht"
 		"attack":
 			return "Greift an"
+		"guard":
+			return "Bewacht Stellung" if target == null else "Verteidigt Stellung"
 		"harvest":
 			match h_state:
 				"loading":
@@ -370,8 +418,9 @@ func _physics_process(delta: float) -> void:
 			_do_idle(delta)
 		"move":
 			if _follow(delta):
-				order = "idle"
-				guard_pos = position
+				_finish_leg()
+		"guard":
+			_do_guard(delta)
 		"attackmove":
 			_do_attackmove(delta)
 		"attack":
@@ -456,7 +505,10 @@ func _follow(delta: float) -> bool:
 	var p: Vector3 = path[0]
 	var d = Game.flat_dist(position, p)
 	var last = path.size() == 1
-	if d < (1.0 if last else 2.2):
+	var tolerance := 1.0 if last else 0.7
+	if not last and d < 2.2 and Game.line_clear(Game.world_to_cell(position), Game.world_to_cell(path[1]), naval):
+		tolerance = 2.2
+	if d < tolerance:
 		path.pop_front()
 		if path.is_empty():
 			return true
@@ -465,23 +517,43 @@ func _follow(delta: float) -> bool:
 		d = Game.flat_dist(position, p)
 	var dir = Vector3(p.x - position.x, 0, p.z - position.z).normalized()
 	var spd: float = def["speed"]
+	if march_speed > 0.0 and order in ["move", "attackmove"]:
+		spd = minf(spd, march_speed)
 	if not flying and not naval:
 		spd *= Game.ground_speed_mult(position)
 	if last and d < 3.0:
 		spd *= max(d / 3.0, 0.35)
+	elif not last and is_vehicle:
+		# Vor einer engen Kurve so weit abbremsen, dass das Fahrzeug den Wegpunkt treffen kann.
+		spd = minf(spd, maxf(3.5, d * 2.0))
 	want = dir * spd
-	# Feststecken erkennen
-	if speed_now < 0.4:
-		stuck_t += delta
-		if stuck_t > 1.4:
-			stuck_t = 0.0
-			var goal: Vector3 = path[path.size() - 1]
-			if Game.flat_dist(position, goal) < 5.0 + radius * 2.0:
-				path.clear()
-				return true
-			_set_path(goal)
+	# Seitliches Schieben im Gedränge zählt nicht als Fortschritt zum nächsten Wegpunkt.
+	if p != _progress_point or d < _best_distance - 0.3:
+		_progress_point = p
+		_best_distance = d
+		stuck_t = 0.0
 	else:
-		stuck_t = max(stuck_t - delta, 0.0)
+		stuck_t += delta
+	if stuck_t > 1.4:
+		var goal: Vector3 = path.back()
+		if last and Game.flat_dist(position, goal) < 1.0 + radius:
+			path.clear()
+			return true
+		var detour: Array = []
+		if not flying and not naval:
+			detour = Game.path_around_units(self, goal)
+		if detour.is_empty():
+			_set_path(goal)
+		else:
+			path = detour
+			_progress_point = Vector3.INF
+			stuck_t = 0.0
+			_close_pass_until = Game.time + 2.0
+		# A* startet in der Zellmitte. Wer am Uferrand klemmt, richtet sich vor dem neuen Weg dort aus.
+		if detour.is_empty() and not flying and not path.is_empty():
+			var center := Game.cell_center(Game.world_to_cell(position))
+			if Game.flat_dist(position, center) > 0.8:
+				path.push_front(center)
 	return false
 
 func _scan_range() -> float:
@@ -499,7 +571,13 @@ func _valid_target() -> bool:
 	return target != null and is_instance_valid(target) and target.alive and can_target(target)
 
 func _do_idle(delta: float) -> void:
+	if _formation_slot.is_finite() and target == null and path.is_empty() and repath_t <= 0.0:
+		if Game.flat_dist(position, _formation_slot) > maxf(1.5, radius):
+			repath_t = 1.2
+			_set_path(_formation_slot)
 	if weapon == null:
+		if not path.is_empty():
+			_follow(delta)
 		return
 	if _valid_target():
 		if Game.flat_dist(position, guard_pos) > def["sight"] * 1.6 and not flying:
@@ -527,8 +605,26 @@ func _do_attackmove(delta: float) -> void:
 		_resume = false
 		_set_path(dest)
 	if _follow(delta):
-		order = "idle"
-		guard_pos = position
+		_finish_leg()
+
+func _do_guard(delta: float) -> void:
+	var reach := _scan_range()
+	var near_post := Game.flat_dist(position, guard_pos) <= reach
+	if not _valid_target() or Game.flat_dist(guard_pos, target.position) > reach + target.radius:
+		target = null
+	if near_post and target == null and scan_t <= 0.0:
+		scan_t = 0.45
+		target = Game.find_target(owner_id, guard_pos, reach, weapon.air, weapon.ground, weapon.min_range)
+	if near_post and target != null:
+		_resume = true
+		_engage(target, delta)
+		return
+	target = null
+	if _resume or (path.is_empty() and Game.flat_dist(position, guard_pos) > 2.5 and repath_t <= 0.0):
+		_resume = false
+		repath_t = 1.0
+		_set_path(guard_pos)
+	_follow(delta)
 
 func _do_attack(delta: float) -> void:
 	if not _valid_target():
@@ -777,9 +873,18 @@ func _integrate(delta: float) -> void:
 		var minsep: float = (radius + o.radius) * (1.2 if flying else (1.0 if is_vehicle and o.is_vehicle else 0.85))
 		if dist < minsep:
 			if dist < 0.01:
-				dv = Vector3(Game.rng.randf() - 0.5, 0, Game.rng.randf() - 0.5)
+				# Zwei deckungsgleiche Einheiten weichen in entgegengesetzte Richtungen aus.
+				dv = Vector3(0.01, 0, 0) if Game.nid(self) < Game.nid(o) else Vector3(-0.01, 0, 0)
 				dist = 0.01
-			sep += dv / dist * (minsep - dist)
+			var weight := 1.0
+			if (not flying and not naval and o.owner_id == owner_id and want.length_squared() > 0.1
+					and order in ["move", "attackmove", "guard"] and o.order in ["move", "attackmove", "guard"]):
+				# Bei gleichzeitiger Einfahrt weicht einer stärker aus, auch auf beiden LAN-Rechnern gleich.
+				weight = 0.2 if Game.nid(self) < Game.nid(o) else 1.2
+			if Game.time < _close_pass_until and o.owner_id == owner_id and dist > minsep * 0.55:
+				# Beim Umfahren darf der äußere Sicherheitsabstand kurz kleiner werden.
+				weight = minf(weight, 0.2)
+			sep += dv / dist * (minsep - dist) * weight
 	var v: Vector3
 	if is_vehicle and not flying:
 		if want.length() > 0.1:

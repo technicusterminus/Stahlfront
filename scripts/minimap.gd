@@ -79,6 +79,22 @@ func _draw() -> void:
 		else:
 			draw_rect(Rect2(p - Vector2(1.6, 1.6), Vector2(3.2, 3.2)), c.lightened(0.3))
 	# Kamerasicht
+	if Game.ctrl != null:
+		for unit in Game.ctrl.selected_units():
+			if unit.order == "guard":
+				draw_arc(w2m(unit.guard_pos), 4, 0, TAU, 14, Color.SKY_BLUE, 1.5)
+				break
+			if not unit.waypoints.is_empty():
+				var prev := w2m(unit.position)
+				var point := w2m(unit.dest)
+				draw_line(prev, point, Color.GOLD, 1.5)
+				draw_circle(point, 2, Color.GOLD)
+				for leg in unit.waypoints:
+					prev = point
+					point = w2m(leg.goal)
+					draw_line(prev, point, Color.GOLD, 1.5)
+					draw_circle(point, 2, Color.GOLD)
+				break
 	var cam: Camera3D = Game.cam.cam
 	var vs = get_viewport().get_visible_rect().size
 	var pts: Array = []
@@ -114,10 +130,12 @@ func _gui_input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			_drag = mb.pressed
 			if mb.pressed:
-				if Game.ctrl.mode == "attackmove" or Game.ctrl.mode == "power" or Game.ctrl.mode == "super":
+				if Game.ctrl.mode in ["attackmove", "guard", "power", "super"]:
 					var g = m2w(mb.position)
 					if Game.ctrl.mode == "attackmove":
-						Game.ctrl.command_at(g, null, true)
+						Game.ctrl.command_at(g, null, true, mb.shift_pressed)
+					elif Game.ctrl.mode == "guard":
+						Game.ctrl.guard_at(g)
 					elif Game.ctrl.mode == "power":
 						Game.powers.use(Game.human, Game.ctrl.power_data, g)
 					else:
@@ -131,7 +149,7 @@ func _gui_input(event: InputEvent) -> void:
 			if Game.ctrl.mode != "":
 				Game.ctrl.cancel_mode()
 			elif not Game.spectator:
-				Game.ctrl.command_at(m2w(mb.position), null, false)
+				Game.ctrl.command_at(m2w(mb.position), null, false, mb.shift_pressed)
 			accept_event()
 	elif event is InputEventMouseMotion and _drag:
 		Game.cam.look_at_pos(m2w((event as InputEventMouseMotion).position))

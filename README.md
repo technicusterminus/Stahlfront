@@ -222,6 +222,9 @@ Jede Waffe hat gegen jede Panzerungsklasse (Infanterie, leicht, schwer, Luft, Ge
 | Alle gleichen Typs auf dem Bildschirm | Doppelklick oder Strg+Klick |
 | Bewegen / Angreifen | Rechtsklick |
 | Angriffsbewegung | **A**, dann Ziel anklicken |
+| Wegpunkt anhängen | **Shift+Rechtsklick** ins Gelände oder auf die Minikarte. **A**, dann **Shift+Linksklick** hängt einen Angriffsmarsch an. Ein normaler Marschbefehl oder Stopp ersetzt die Route. |
+| Stellung bewachen | **V**, dann Ziel anklicken. Bewaffnete Einheiten verteidigen ihren Posten und kehren nach dem Gefecht zurück. |
+| Feste Formation | Mindestens zwei Einheiten auswählen und **Strg+F** drücken. Sie beziehen am Ziel wieder ihre gespeicherte Aufstellung. Bodentruppen passen ihr Marschtempo an die langsamste Einheit an und dürfen in Engstellen einzeln passieren. Erneut **Strg+F** löst die Formation für weitere Marschbefehle. |
 | Stopp | **S** |
 | Alle Kampfeinheiten | Strg+A |
 | Kontrollgruppe speichern / wählen | Strg+1…9 / 1…9 (2× drücken: Kamera hin) |
@@ -406,6 +409,9 @@ docs/story/              Welt und drei Erzählungen
 ---
 
 ## Testschalter und Balance-Messung
+
+Die Truppensteuerung lässt sich mit `godot --headless --fixed-fps 60 --script res://tools/troop_orders_smoke.gd -- --autostart --map=41 --noevents` prüfen.
+Der Test schickt vier Infanteristen und vier Panzer durch einen abgewinkelten Durchgang. Mit `--mission=c4 --missionauto` anstelle der Gefechtsargumente fahren sie über die Südbrücke an einem stehenden Panzer vorbei.
 
 Schalter folgen auf `--` hinter dem Godot-Aufruf, z. B. `godot --path . -- --autostart --faction=red --seed=7`.
 

@@ -317,6 +317,8 @@ Doppelklick / Strg+Klick – alle gleichen Typs auf dem Bildschirm
 Rechtsklick – bewegen, angreifen, Nachschub sammeln (auf Depot), bauen/reparieren (Bauarbeiter auf Gebäude)
 Rechtsklick mit Fabrik ausgewählt – Sammelpunkt setzen
 A – Angriffsbewegung · S – Stopp · Strg+A – alle Kampfeinheiten
+Shift+Rechtsklick – Wegpunkt anhängen · A, dann Shift+Klick – Angriffsmarsch anhängen
+V – Wachposten wählen · Strg+F – Aufstellung speichern / lösen
 Strg+1…9 – Gruppe speichern · 1…9 – Gruppe wählen (2× = Kamera hin)
 Pfeiltasten / Bildschirmrand / mittlere Maustaste – Kamera · Mausrad – Zoom · Q/E – drehen
 Leertaste – zur letzten Meldung · H – Hauptquartier · I – Leerlauf-Sammler · G – Generalsfähigkeiten · Esc – abbrechen / Menü
@@ -1217,7 +1219,7 @@ func _style_action(button: Button, text: String, kind: String, id: String, facti
 	caption.offset_right = -7
 	caption.offset_top = -27
 	caption.offset_bottom = -5
-	var key: String = {"stop": "S", "attackmove": "A", "ability": "D"}.get(kind, "")
+	var key: String = {"stop": "S", "attackmove": "A", "guard": "V", "ability": "D"}.get(kind, "")
 	if not key.is_empty():
 		var cap := _label(key, 12, Color("#ede3ce"))
 		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1269,6 +1271,12 @@ func _rebuild_grid() -> void:
 		_add_cmd("Stopp", "stop", "")
 		_add_cmd("Angriffsmarsch", "attackmove", "")
 		_add_cmd("Gleicher Typ", "same", "").tooltip_text = "Alle sichtbaren eigenen Einheiten dieses Typs auswählen."
+		var troops: Array = c.selected_units()
+		if troops.any(func(u): return u.weapon != null):
+			_add_cmd("Bewachen", "guard", "").tooltip_text = "V und Ziel wählen. Die Einheit verteidigt den Posten und kehrt dorthin zurück."
+		if troops.size() > 1:
+			var label := "Formation lösen" if c.formation_locked(troops) else "Formation fixieren"
+			_add_cmd(label, "formation", "").tooltip_text = "Strg+F speichert die Aufstellung der Auswahl für weitere Marschbefehle oder löst sie."
 		var hero = c.selected_hero()
 		if hero != null:
 			_add_cmd(String(Heroes.ability_of(hero)["name"]), "ability", "")
@@ -1404,6 +1412,10 @@ func _on_cmd(kind: String, id: String) -> void:
 				Game.issue(["stop", Game.nids(c.selected_units())])
 		"attackmove":
 			c.begin_attackmove()
+		"guard":
+			c.begin_guard()
+		"formation":
+			c.toggle_formation()
 		"ability":
 			c.begin_ability()
 		"same":
