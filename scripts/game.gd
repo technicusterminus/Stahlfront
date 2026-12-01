@@ -76,6 +76,14 @@ var running = false
 var game_over = false
 var coastal_control = null
 var faction_openings := false
+const BattleReview = preload("res://scripts/battle_review.gd")
+var battle_review = BattleReview.new()
+const SHIELD_RELAY_RADIUS := 24.0
+const HARVEST_PLANS := {
+	"balanced": ["supply", "wood", "iron", "oil", "supply", "gold"],
+	"steel": ["supply", "iron", "oil", "iron", "oil", "wood"],
+	"research": ["supply", "gold", "oil", "iron", "gold", "wood"],
+}
 var time = 0.0
 var difficulty = 1
 var hour = 9.0           # Uhrzeit (0..24), vom Tag-Nacht-Wechsel gesetzt
@@ -379,6 +387,7 @@ func reset_match() -> void:
 	game_over = false
 	coastal_control = null
 	faction_openings = false
+	battle_review = BattleReview.new()
 	running = false
 	time = 0.0
 	_next_nid = 0
@@ -501,7 +510,21 @@ func production_options(building_def: Dictionary) -> Array:
 		return options + ["west_drone"]
 	return options
 
+func has_field_support(pid: int, role: String, position: Vector3) -> bool:
+	if not faction_openings:
+		return false
+	for b in buildings:
+		if b.owner_id != pid or not b.alive or not b.complete or b.def["role"] != role:
+			continue
+		if b.def["power"] < 0 and not has_power(pid):
+			continue
+		if flat_dist(position, b.position) <= float(b.def["support_radius"]):
+			return true
+	return false
+
 func missing_prereq(def: Dictionary, pid: int) -> String:
+	if def.has("support_radius") and not faction_openings:
+		return "Verfügbar im freien Gefecht."
 	var r = roles(pid)
 	var requirements: Array = def["prereq"]
 	if faction_openings:
@@ -636,6 +659,12 @@ func _physics_process(delta: float) -> void:
 		_vic_t = 2.0
 		check_victory()
 	_smelt(delta)
+	if mission == null and not game_over:
+		sample_battle_review()
+
+func sample_battle_review(force := false) -> void:
+	var scores: Array = coastal_control.scores if coastal_control != null else []
+	battle_review.sample(time, players, units, buildings, scores, force)
 
 ## Stahlwerk: jedes fertige Nachschubgebäude schmilzt jede Sekunde aus 2 Eisen und 1 Öl einen Stahl.
 func _smelt(delta: float) -> void:
@@ -760,6 +789,8 @@ func on_damaged(victim, attacker_pid: int) -> void:
 func on_killed(victim, killer_pid: int, killer) -> void:
 	var cost: float = victim.def.get("cost", 500)
 	players[victim.owner_id]["losses"] += 1
+	if mission == null and not game_over:
+		battle_review.record_loss(time, victim.owner_id, victim.def["name"], victim.def["role"], victim.is_building)
 	if killer_pid >= 0 and killer_pid != victim.owner_id:
 		players[killer_pid]["kills"] += 1
 		add_xp(killer_pid, cost * (1.5 if victim.is_building else 1.0))
@@ -773,6 +804,10 @@ func on_killed(victim, killer_pid: int, killer) -> void:
 			var bounty = cost * 0.2
 			players[killer_pid]["credits"] += bounty
 			players[killer_pid]["income"] += bounty
+			var salvageable: bool = victim.is_unit and victim.is_vehicle and not victim.flying and not victim.naval and cost >= 350.0
+			if salvageable and has_field_support(killer_pid, "reclaim", victim.position):
+				var resources: Dictionary = players[killer_pid]["res"]
+				resources["steel"] = minf(400.0, resources["steel"] + 12.0)
 			if killer_pid == human and not spectator and is_visible_cell(victim.position):
 				load("res://scripts/fx.gd").sparkle(victim.position + Vector3(0, 2, 0), Color(1, 0.85, 0.3))
 	if victim.is_building:
@@ -992,11 +1027,35 @@ func _own_building(pid: int, id: int):
 		return b
 	return null
 
+func _apply_harvest_plan(pid: int, plan_id: String) -> void:
+	if not HARVEST_PLANS.has(plan_id) or game_over:
+		return
+	var available := {}
+	for depot in depots:
+		if depot.alive and depot.supply > 0.0:
+			available[depot.kind] = true
+	var plan: Array = HARVEST_PLANS[plan_id].filter(func(kind): return available.has(kind))
+	if plan.is_empty():
+		return
+	var collectors: Array = units.filter(func(u):
+		return u.alive and u.owner_id == pid and u.def["role"] == "harvester" and u.order in ["idle", "harvest"])
+	for i in collectors.size():
+		var unit = collectors[i]
+		var kind: String = plan[i % plan.size()]
+		if unit.order != "harvest" or unit.h_kind != kind:
+			unit.cmd_harvest(null, kind)
+	if pid == human and not spectator:
+		var message := "Nachschubplan auf %d Sammler angewandt." % collectors.size() if not collectors.is_empty() else "Keine freien oder sammelnden Fahrzeuge verfügbar."
+		notify(message, Color(0.75, 0.9, 1.0))
+
 ## Befehl ausführen – auf allen Rechnern im selben Takt. Prüft Besitz und Gültigkeit selbst.
 func exec_cmd(pid: int, cmd: Array) -> void:
 	if cmd.is_empty():
 		return
 	match String(cmd[0]):
+		"harvest_plan":
+			if cmd.size() == 2:
+				_apply_harvest_plan(pid, String(cmd[1]))
 		"move":       # [move, ids, ziele, angriff]
 			var us := _own_units(pid, cmd[1])
 			var goals: Array = cmd[2]

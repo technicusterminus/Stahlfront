@@ -81,6 +81,9 @@ var fixed_wing = false    # Flächenflieger: kann nicht schweben
 var _bank = 0.0
 var shield = 0.0          # Westbund: Energieschild
 var max_shield = 0.0
+var shield_link := false
+var field_aid := false
+var _shield_link_check := 0.0
 var _shield_fx_t = 0.0
 var stealthed = false     # Schattenfront: Tarnung
 var _still_t = 0.0
@@ -240,6 +243,10 @@ func trait_text() -> String:
 	var parts: Array = []
 	if max_shield > 0.0:
 		parts.append("Schild %d/%d" % [int(shield), int(max_shield)])
+		if shield_link:
+			parts.append("Schildnetz aktiv")
+	elif Game.faction_openings and def["id"] == "west_drone":
+		parts.append("Schildnetz für Bodenfahrzeuge · %d m" % int(Game.SHIELD_RELAY_RADIUS))
 	if def["carrier"]:
 		parts.append("Hangar %d/4" % _wings.size())
 	if def["stealth"]:
@@ -250,6 +257,8 @@ func trait_text() -> String:
 		parts.append("Hordenbonus aktiv")
 	if aura:
 		parts.append("Propaganda: Heilung + Feuerrate")
+	if field_aid:
+		parts.append("Feldlazarett in Reichweite")
 	return " · ".join(parts)
 
 func role() -> String:
@@ -375,9 +384,17 @@ func _physics_process(delta: float) -> void:
 	_animate(delta)
 
 func _regen(delta: float) -> void:
-	# Westbund: Schild laedt nach 4 s ohne Treffer
-	if max_shield > 0.0 and shield < max_shield and Game.time - last_hit_t > 4.0:
-		shield = min(max_shield, shield + max_shield * 0.12 * delta)
+	if max_shield > 0.0:
+		if Game.faction_openings and not flying and not naval and Game.time >= _shield_link_check:
+			_shield_link_check = Game.time + 0.5
+			shield_link = Game.units_near(position, Game.SHIELD_RELAY_RADIUS).any(
+				func(u): return u.alive and u.owner_id == owner_id and u.def["id"] == "west_drone")
+			if not shield_link:
+				shield_link = Game.has_field_support(owner_id, "relay", position)
+		var recovery_delay := 2.5 if shield_link else 4.0
+		var recovery_rate := 0.2 if shield_link else 0.12
+		if shield < max_shield and Game.time - last_hit_t > recovery_delay:
+			shield = minf(max_shield, shield + max_shield * recovery_rate * delta)
 	# Schattenfront: Tarnung bei Stillstand
 	if def["submerged"]:
 		# U-Boote bleiben getaucht (auch in Fahrt) und tauchen nur nach einem Schuss kurz auf
@@ -401,6 +418,7 @@ func _regen(delta: float) -> void:
 	if Game.time > _aura_t:
 		_aura_t = Game.time + 1.0
 		aura = false
+		field_aid = def["faction"] == "red" and def["armor"] == "inf" and Game.has_field_support(owner_id, "aid", position)
 		for b in Game.buildings:
 			if b.owner_id == owner_id and b.alive and b.complete and b.def["aura"] > 0.0 and Game.has_power(owner_id) \
 					and Game.flat_dist(b.position, position) < b.def["aura"]:
@@ -415,7 +433,10 @@ func _regen(delta: float) -> void:
 		rate = max(rate, 0.008)
 	if aura:
 		rate = max(rate, 0.02)
-	if rate > 0.0 and (Game.time - last_hit_t > 6.0 or aura):
+	var aid_ready := field_aid and Game.time - last_hit_t > 4.0
+	if aid_ready:
+		rate = maxf(rate, 0.025)
+	if rate > 0.0 and (Game.time - last_hit_t > 6.0 or aura or aid_ready):
 		hp = min(max_hp, hp + max_hp * rate * delta)
 
 func _set_stealth(v: bool) -> void:

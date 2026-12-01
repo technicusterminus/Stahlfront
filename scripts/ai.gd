@@ -91,10 +91,8 @@ func _physics_process(delta: float) -> void:
 	_construction()
 	_production()
 	_military()
-	if Game.faction_openings and faction == "west" and opening_rally != null:
-		for scout in _mine_units():
-			if scout.def["id"] == "west_drone" and scout.order == "idle" and Game.flat_dist(scout.position, opening_rally) > 10.0:
-				scout.cmd_move(opening_rally)
+	if Game.faction_openings and faction == "west":
+		_support_west_armor()
 	for u in _army():
 		if u.def["hero"]:
 			Heroes.ai_use(u)
@@ -126,6 +124,28 @@ func _count_role(role: String, include_incomplete := true) -> int:
 
 func _credits() -> float:
 	return Game.players[pid]["credits"]
+
+func _support_west_armor() -> void:
+	var lead = null
+	var distance := -1.0
+	for u in attackers + event_squad:
+		if not is_instance_valid(u) or not u.alive or u.max_shield <= 0.0 or u.flying or u.naval:
+			continue
+		var advance := Game.flat_dist(u.position, hq_pos)
+		if advance > distance:
+			lead = u
+			distance = advance
+	var goal = opening_rally
+	if lead != null:
+		var position: Vector3 = lead.position
+		goal = position + (hq_pos - position).normalized() * minf(12.0, distance)
+	if goal == null:
+		return
+	for scout in _mine_units():
+		if scout.def["id"] != "west_drone" or Game.flat_dist(scout.position, goal) <= 8.0:
+			continue
+		if scout.order == "idle" or Game.flat_dist(scout.dest, goal) > 9.0:
+			scout.cmd_move(goal)
 
 func _find_opening_rally():
 	var best = null
@@ -341,7 +361,7 @@ func _production() -> void:
 			naval_steel = _patrol_steel(patrol_dock)
 	var enemy_air = false
 	for u in Game.units:
-		if u.flying and Game.enemies(pid, u.owner_id):
+		if u.flying and Game.enemies(pid, u.owner_id) and (not Game.faction_openings or u.weapon != null):
 			enemy_air = true
 			break
 	for b in _mine_buildings():
@@ -473,10 +493,15 @@ func _military() -> void:
 					u.cmd_move(ap, true)
 	# Gefechtsereignis (scripts/skirmish_events.gd): ein Trupp von bis zu sechs Einheiten sichert den Ort
 	var marks: Array = Game.get_meta("event_marks", []) if Game.has_meta("event_marks") else []
+	var west_claim := false
 	if Game.coastal_control != null:
 		marks = [Game.coastal_control.target_for(pid)["rally"]]
 	elif marks.is_empty() and Game.faction_openings and faction == "red" and Game.time < 180.0 and opening_rally != null:
 		marks = [opening_rally]
+	elif marks.is_empty() and Game.faction_openings and west_facing_red and Game.time < 230.0 and opening_rally != null:
+		west_claim = army.filter(func(u): return u.max_shield > 0.0 and not u.flying).size() >= 2
+		if west_claim:
+			marks = [opening_rally]
 	event_squad = event_squad.filter(func(u): return is_instance_valid(u) and u.alive)
 	if marks.is_empty():
 		event_squad.clear()
@@ -484,7 +509,10 @@ func _military() -> void:
 		var ep: Vector3 = marks[0]
 		if event_squad.size() < 6:
 			var free: Array = army.filter(func(u): return not attackers.has(u) and not raiders.has(u) and not event_squad.has(u) and not u.def["hero"] and (Game.coastal_control == null or not u.flying))
-			free.sort_custom(func(a, b): return Game.flat_dist(a.position, ep) < Game.flat_dist(b.position, ep))
+			free.sort_custom(func(a, b):
+				if west_claim and (a.max_shield > 0.0) != (b.max_shield > 0.0):
+					return a.max_shield > 0.0
+				return Game.flat_dist(a.position, ep) < Game.flat_dist(b.position, ep))
 			for u in free.slice(0, 6 - event_squad.size()):
 				event_squad.append(u)
 		for u in event_squad:

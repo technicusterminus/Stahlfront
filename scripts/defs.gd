@@ -20,6 +20,7 @@ const DMG_MOD := {
 const ROLE_NAMES := {
 	"hq": "Hauptquartier", "power": "Kraftwerk", "supply": "Nachschub", "barracks": "Kaserne",
 	"factory": "Fabrik", "airfield": "Flugfeld", "dock": "Werft", "defense": "Abwehr", "tech": "Forschung", "super": "Superwaffe",
+	"relay": "Schildrelais", "aid": "Feldlazarett", "reclaim": "Schrottdepot",
 }
 
 const RANK_NAMES := ["Rekrut", "Veteran", "Elite", "Held"]
@@ -33,6 +34,7 @@ func _init() -> void:
 	_west()
 	_red()
 	_shadow()
+	_field_buildings()
 	_faction_traits()
 	_resource_costs()
 
@@ -320,9 +322,17 @@ func res_text(r: Dictionary) -> String:
 			parts.append("%d %s" % [int(r[k]), RES_NAMES[k]])
 	return ", ".join(parts)
 
+func _field_buildings() -> void:
+	B("west_relay", {"name": "Schildrelais", "cost": 850, "time": 13.0, "hp": 850.0, "power": -2, "prereq": ["factory"], "support_radius": 24.0,
+		"desc": "Festes Schildnetz für eigene abgeschirmte Bodenfahrzeuge im Umkreis von 24 m. Benötigt Strom."})
+	B("red_aid", {"name": "Feldlazarett", "cost": 700, "time": 12.0, "hp": 900.0, "prereq": ["barracks"], "support_radius": 20.0,
+		"desc": "Versorgt eigene verwundete Infanterie im Umkreis von 20 m. Die Heilung beginnt vier Sekunden nach dem letzten Treffer."})
+	B("shadow_reclaim", {"name": "Schrottdepot", "cost": 750, "time": 14.0, "hp": 950.0, "size": 4, "prereq": ["factory"], "support_radius": 26.0,
+		"desc": "Gewinnt 12 Stahl aus gegnerischen Bodenfahrzeugen, die eigene Einheiten im Umkreis von 26 m ausschalten."})
+
 func build_list(faction: String) -> Array:
 	var out = []
-	for r in ["power", "supply", "barracks", "factory", "airfield", "dock", "defense", "tech", "super", "hq"]:
+	for r in ["power", "supply", "barracks", "factory", "airfield", "dock", "defense", "relay", "aid", "reclaim", "tech", "super", "hq"]:
 		var id: String = faction + "_" + r
 		if buildings.has(id):
 			out.append(id)

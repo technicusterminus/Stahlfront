@@ -18,6 +18,7 @@ static func build(r: Node3D, faction: String, role: String, w: float, pc: Materi
 		"_west_factory": D.west_factory(r, w, pc, wl, out)
 		"_west_airfield": _west_airfield(r, w, pc, wl, out)
 		"_west_tech": _west_tech(r, w, pc, wl, out)
+		"_west_relay": _west_relay(r, pc, wl, out)
 		"_west_dock", "_red_dock", "_shadow_dock": load("res://scripts/ships.gd").dock(r, faction, w, pc, wl, out)
 		"_red_hq": D.red_hq(r, w, pc, wl, out)
 		"_red_power": _red_power(r, w, pc, wl, out)
@@ -26,12 +27,14 @@ static func build(r: Node3D, faction: String, role: String, w: float, pc: Materi
 		"_red_factory": D.red_factory(r, w, pc, wl, out)
 		"_red_airfield": _red_airfield(r, w, pc, wl, out)
 		"_red_tech": _red_tech(r, w, pc, wl, out)
+		"_red_aid": _red_aid(r, pc, wl, out)
 		"_shadow_hq": D.shadow_hq(r, w, pc, wl, out)
 		"_shadow_supply": _shadow_supply(r, w, pc, wl, out)
 		"_shadow_barracks": _shadow_barracks(r, w, pc, wl, out)
 		"_shadow_airfield": _shadow_airfield(r, w, pc, wl, out)
 		"_shadow_factory": D.shadow_factory(r, w, pc, wl, out)
 		"_shadow_tech": _shadow_tech(r, w, pc, wl, out)
+		"_shadow_reclaim": _shadow_reclaim(r, pc, wl, out)
 		_:
 			return false
 	return true
@@ -46,6 +49,83 @@ static func _cyan(e := 3.0) -> Material:
 
 static func _warm(e := 2.5) -> Material:
 	return M.glow(Color(1.0, 0.82, 0.5), e)
+
+static func _west_relay(root: Node3D, paint: Material, shell: Material, out: Dictionary) -> void:
+	var alloy := M.mat(Color(0.45, 0.55, 0.61), 0.66, 0.36)
+	var glass := _glass()
+	var light := _cyan(1.45)
+	M.cyl(root, 2.0, 2.36, 0.53, Vector3(0, 0.38, 0), alloy, Vector3.ZERO, 8)
+	M.cyl(root, 0.66, 0.89, 3.1, Vector3(0, 2.01, 0), glass, Vector3.ZERO, 8)
+	M.cyl(root, 0.85, 0.48, 1.1, Vector3(0, 3.4, 0), shell, Vector3.ZERO, 8)
+	for side in 4:
+		var support := Node3D.new()
+		support.rotation.y = TAU * side / 4.0
+		root.add_child(support)
+		M.box(support, Vector3(0.32, 2.38, 0.45), Vector3(0, 1.49, 1.08), alloy, Vector3(-0.37, 0, 0))
+		M.box(support, Vector3(0.17, 1.03, 0.08), Vector3(0, 1.74, 1.33), light, Vector3(-0.37, 0, 0))
+		M.box(support, Vector3(0.93, 0.17, 0.62), Vector3(0, 0.72, 1.45), paint)
+	var rotor := Node3D.new()
+	rotor.position.y = 4.28
+	root.add_child(rotor)
+	var ring := MeshInstance3D.new()
+	var assembly := TorusMesh.new()
+	assembly.inner_radius = 1.15
+	assembly.outer_radius = 1.48
+	assembly.rings = 24
+	assembly.ring_segments = 10
+	ring.mesh = assembly
+	ring.material_override = alloy
+	ring.rotation.z = -0.22
+	rotor.add_child(ring)
+	for side in 4:
+		var angle: float = TAU * side / 4.0
+		M.box(rotor, Vector3(0.25, 0.13, 0.35), Vector3(sin(angle) * 1.38, 0.15, cos(angle) * 1.38), light, Vector3(0, angle, 0))
+	M.cyl(root, 0.19, 0.31, 0.72, Vector3(0, 4.51, 0), light, Vector3.ZERO, 8)
+	out["spin"] = rotor
+	out["height"] = 4.9
+
+static func _red_aid(root: Node3D, paint: Material, shell: Material, out: Dictionary) -> void:
+	var plaster := M.mat(Color(0.52, 0.52, 0.43), 0.05, 0.82)
+	var canvas := M.mat(Color(0.29, 0.34, 0.26), 0.0, 0.94)
+	var light := _warm(0.63)
+	for x in [-1.22, 1.22]:
+		M.box(root, Vector3(1.71, 1.66, 4.32), Vector3(x, 0.98, -0.1), plaster)
+		prism(root, 1.88, 0.65, 4.52, Vector3(x, 1.83, -0.1), canvas)
+		M.box(root, Vector3(1.69, 0.12, 0.055), Vector3(x, 1.44, 2.09), paint)
+		for z in [-1.44, -0.68, 0.08, 0.84, 1.58]:
+			var outside := signf(x) * 2.088
+			M.box(root, Vector3(0.035, 0.40, 0.43), Vector3(outside, 1.26, z), M.dark())
+			M.box(root, Vector3(0.047, 0.22, 0.28), Vector3(outside, 1.26, z), light)
+	M.box(root, Vector3(2.2, 0.21, 1.46), Vector3(0, 1.93, 1.1), shell)
+	M.box(root, Vector3(1.16, 0.23, 0.09), Vector3(0, 1.96, 1.87), paint)
+	M.box(root, Vector3(0.75, 0.31, 0.86), Vector3(0.0, 2.14, 1.2), paint)
+	M.box(root, Vector3(0.46, 0.04, 0.11), Vector3(0, 2.31, 1.2), light)
+	M.box(root, Vector3(0.11, 0.04, 0.46), Vector3(0, 2.31, 1.2), light)
+	for x in [-0.36, 0.36]:
+		M.box(root, Vector3(0.09, 1.66, 0.1), Vector3(x, 0.96, 1.75), shell)
+	M.box(root, Vector3(1.46, 0.10, 0.89), Vector3(0, 0.16, 2.04), M.concrete())
+	out["height"] = 2.5
+
+static func _shadow_reclaim(root: Node3D, paint: Material, shell: Material, out: Dictionary) -> void:
+	var rust := M.mat(Color(0.43, 0.24, 0.12), 0.28, 0.81)
+	var metal := M.mat(Color(0.28, 0.3, 0.28), 0.55, 0.76)
+	M.box(root, Vector3(2.59, 1.54, 2.07), Vector3(-2.1, 0.92, -1.72), rust)
+	M.box(root, Vector3(2.77, 0.126, 2.22), Vector3(-2.1, 1.83, -1.72), shell, Vector3(0.03, 0, -0.13))
+	M.box(root, Vector3(1.21, 0.65, 0.045), Vector3(-2.0, 1.15, -0.64), M.dark())
+	M.box(root, Vector3(0.93, 0.085, 0.065), Vector3(-2.0, 1.13, -0.59), _warm(0.8))
+	for index in 6:
+		var x := -2.8 + index * 1.03
+		var angle := float(index % 3 - 1) * 0.23
+		M.box(root, Vector3(1.05, 0.25 + float(index % 3) * 0.14, 1.3), Vector3(x, 0.43, 1.54 + sin(float(index)) * 0.57), rust if index % 2 else metal, Vector3(0.16, angle, -angle))
+		M.cyl(root, 0.26, 0.25, 0.18, Vector3(x, 0.76, 2.12 + cos(float(index)) * 0.45), M.dark(), Vector3(0.2, 0, angle), 10)
+	for x in [1.34, 2.75]:
+		M.box(root, Vector3(0.22, 3.7, 0.24), Vector3(x, 2.03, -1.48), rust, Vector3(-0.14, 0, 0))
+		M.box(root, Vector3(0.11, 2.8, 0.12), Vector3(x, 1.46, -2.01), metal, Vector3(0.61, 0, 0))
+	M.box(root, Vector3(1.68, 0.22, 0.27), Vector3(2.06, 3.88, -1.72), metal)
+	M.box(root, Vector3(0.24, 0.27, 3.29), Vector3(2.05, 3.95, -0.53), paint, Vector3(-0.22, 0, 0))
+	M.box(root, Vector3(0.044, 1.54, 0.044), Vector3(2.05, 3.42, 0.94), metal)
+	M.box(root, Vector3(0.37, 0.24, 0.45), Vector3(2.05, 2.60, 0.94), rust)
+	out["height"] = 4.4
 
 static func prism(p: Node3D, wd: float, h: float, l: float, pos: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:
 	## Dreiecksprisma entlang Z (Satteldach, Zelt).

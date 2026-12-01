@@ -32,6 +32,7 @@ var info_status: Label
 var opening_hint: Label
 var coastal_status: Label
 var idle_harvester_button: Button
+var harvest_plan_button: MenuButton
 var _opening_supply_site = null
 var queue_box: HBoxContainer
 var prod_bar: ProgressBar
@@ -169,6 +170,17 @@ func _build_top() -> void:
 			rl.gui_input.connect(_on_resource_input.bind(k))
 		res_box.add_child(rl)
 		res_lbls[k] = rl
+	harvest_plan_button = MenuButton.new()
+	harvest_plan_button.text = "Nachschubplan"
+	harvest_plan_button.focus_mode = Control.FOCUS_NONE
+	harvest_plan_button.tooltip_text = "Verteilt freie und sammelnde Fahrzeuge. Geladene Fracht wird zuerst abgeliefert."
+	var plans := harvest_plan_button.get_popup()
+	plans.add_item("Ausgewogen")
+	plans.add_item("Stahlproduktion")
+	plans.add_item("Forschung")
+	plans.id_pressed.connect(func(index: int):
+		Game.issue(["harvest_plan", ["balanced", "steel", "research"][index]]))
+	h.add_child(harvest_plan_button)
 	var pv = HBoxContainer.new()
 	pv.add_theme_constant_override("separation", 8)
 	h.add_child(pv)
@@ -768,6 +780,7 @@ func _open_map_dialog(summary: Label) -> void:
 func on_match_started() -> void:
 	set_game_ui(true)
 	_opening_complete = false
+	harvest_plan_button.visible = not Game.spectator
 	coastal_status.visible = Game.coastal_control != null
 	_opening_supply_site = null
 	if not Game.spectator and Game.mission == null:
@@ -1226,6 +1239,7 @@ func _rebuild_grid() -> void:
 			child.queue_free()
 		target.hide()
 	_btns.clear()
+	grid.columns = 5
 	action_grid.columns = 3
 	if Game.spectator:
 		return
@@ -1234,8 +1248,11 @@ func _rebuild_grid() -> void:
 	var dz = c.selected_dozer()
 	var b = c.single_building()
 	if dz != null:
+		grid.columns = 6
 		for id in Defs.build_list(fac):
 			var d: Dictionary = Defs.buildings[id]
+			if d.has("support_radius") and not Game.faction_openings:
+				continue
 			_add_cmd(d["name"], "build", id)
 		_add_cmd("Stopp", "stop", "")
 	elif b != null:
@@ -1548,6 +1565,11 @@ func _draw_overlay() -> void:
 			overlay.draw_circle(rp, 4.0, Color(0.4, 0.8, 1.0))
 	# Wegziele ausgewählter Einheiten
 	for o in c.selection:
+		if is_instance_valid(o) and o.is_building and o.alive and o.complete and o.owner_id == Game.human and o.def.has("support_radius"):
+			var online: bool = o.def["power"] >= 0 or Game.has_power(o.owner_id)
+			_ground_ring(cam, o.position, o.def["support_radius"], accent.lightened(0.3) if online else Color(0.5, 0.53, 0.59, 0.65), true)
+		if Game.faction_openings and is_instance_valid(o) and o.is_unit and o.alive and o.owner_id == Game.human and o.def["id"] == "west_drone":
+			_ground_ring(cam, o.position, Game.SHIELD_RELAY_RADIUS, Color(0.36, 0.81, 1.0, 0.72), true)
 		if is_instance_valid(o) and o.is_unit and o.alive and o.owner_id == Game.human and not o.path.is_empty() and o.order != "harvest":
 			var a = cam.unproject_position(o.position)
 			var b = cam.unproject_position(o.path[o.path.size() - 1])
@@ -1684,8 +1706,9 @@ func _on_match_end(won: bool) -> void:
 		return
 	_opening_complete = true
 	opening_hint.hide()
+	Game.sample_battle_review(true)
 	end_layer = _dim_layer()
-	var p = _center_panel(end_layer, 520)
+	var p = _center_panel(end_layer, 650)
 	var v: VBoxContainer = p.get_child(0)
 	var title = "SIEG" if won else "NIEDERLAGE"
 	if Game.spectator:
@@ -1707,12 +1730,77 @@ func _on_match_end(won: bool) -> void:
 		g.add_child(_label(str(pl["losses"]), 14))
 		g.add_child(_label(str(pl["built"]), 14))
 		g.add_child(_label(_fmt(int(pl["income"])), 14))
+	var review := _build_battle_review(v)
+	review.hide()
 	var bh = HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 10)
 	v.add_child(bh)
 	bh.add_child(_button("Neues Gefecht", _new_game, Vector2(200, 44)))
-	bh.add_child(_button("Weiter zuschauen", _close_end, Vector2(170, 44)))
-	bh.add_child(_button("Beenden", _quit, Vector2(110, 44)))
+	bh.add_child(_button("Gefechtsverlauf", func():
+		review.visible = not review.visible
+		g.visible = not review.visible, Vector2(150, 44)))
+	bh.add_child(_button("Zuschauen", _close_end, Vector2(115, 44)))
+	bh.add_child(_button("Beenden", _quit, Vector2(95, 44)))
+
+func _build_battle_review(parent: VBoxContainer) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	parent.add_child(box)
+	var sample_time := _label("", 17, Color(0.83, 0.92, 1.0))
+	box.add_child(sample_time)
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = Game.battle_review.snapshots.size() - 1
+	slider.step = 1.0
+	box.add_child(slider)
+	var rows := GridContainer.new()
+	rows.columns = 6
+	rows.add_theme_constant_override("h_separation", 15)
+	box.add_child(rows)
+	var entries: Array[Label] = []
+	for heading in ["Spieler", "Kampftruppen", "Sammler", "Produktion", "Einnahmen", "Verluste"]:
+		rows.add_child(_label(heading, 13, Color(0.6, 0.74, 0.86)))
+	for player in Game.players:
+		rows.add_child(_label("%s · P%d" % [player["name"], player["id"] + 1], 14, player["color"].lightened(0.3)))
+		for column in 5:
+			var value := _label("", 14)
+			rows.add_child(value)
+			entries.append(value)
+	var recent := _label("", 13, Color(0.75, 0.84, 0.92))
+	recent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(recent)
+	var update := func(index: float):
+		var frame: Dictionary = Game.battle_review.snapshots[int(index)]
+		var at: int = frame["time"]
+		sample_time.text = "Stand bei %s" % _clock(at)
+		for i in frame["players"].size():
+			var side: Dictionary = frame["players"][i]
+			var fields := [str(side["army"]), str(side["collectors"]), str(side["production"]), _fmt(side["income"]), str(side["losses"])]
+			for column in fields.size():
+				entries[i * 5 + column].text = fields[column]
+		var lines := PackedStringArray()
+		var events: Array = Game.battle_review.events
+		for j in range(events.size() - 1, -1, -1):
+			var e: Dictionary = events[j]
+			if e["time"] <= at:
+				lines.append("%s · P%d verlor %s" % [_clock(e["time"]), e["player"] + 1, e["object"]])
+				if lines.size() == 3:
+					break
+		lines.reverse()
+		recent.text = "\n".join(lines) if not lines.is_empty() else "Bis hier keine Verluste von Sammlern oder wichtigen Gebäuden."
+	slider.value_changed.connect(update)
+	slider.set_value_no_signal(slider.max_value)
+	update.call(slider.value)
+	var save_row := HBoxContainer.new()
+	box.add_child(save_row)
+	var saved := _label("", 13)
+	saved.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	saved.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	save_row.add_child(_button("Bericht speichern", func():
+		var path: String = Game.battle_review.save(Game.map_spec["name"])
+		saved.text = path if not path.is_empty() else "Der Bericht konnte nicht gespeichert werden."
+		saved.tooltip_text = saved.text))
+	save_row.add_child(saved)
+	return box
 
 func _help_from_pause() -> void:
 	toggle_pause()
