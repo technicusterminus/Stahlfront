@@ -27,6 +27,10 @@ Die Spalten zeigen jeweils den alten und den neuen Messwert. Als Kontakt zählt 
 | Goldbucht | Westbund | Standard | 0:54 → 0:55 | 2:57 → 1:22 | 0 → 4 |
 | Goldbucht | Westbund | getauscht | 0:53 → 0:52 | 2:55 → 1:17 | 0 → 2 |
 
+### Kontrolle bei normalem Spieltempo
+
+Mit KI-Seed 73, normaler Spielgeschwindigkeit und Standardstart gegen die Rote Allianz erreichten die Kräder ihr erstes Ziel auf Weites Land bei 1:34, auf der Südbrücke bei 2:09 und in der Goldbucht bei 1:18. Die Schattenfront überlebte in allen drei Duellen die fünf Minuten. Sieben, drei bzw. drei Kräder kehrten nach beobachtetem Beschuss zurück. Für diese Kontrolle gelten `--aiseed=73` und `--speed=1`.
+
 ### Vergleich wiederholen
 
 Der folgende PowerShell-Aufruf startet alle zwölf Duelle. Jeder Lauf schreibt eine Zeile mit dem Präfix `OPENING` und JSON-Messwerten für beide Seiten. Der Test erfasst jede volle Spielminute und meldet einen Fehler, wenn die Schattenfront ausscheidet, die Werkstatt ausbleibt oder kein Überfall das Ziel unter Feuer nimmt.
