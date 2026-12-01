@@ -461,7 +461,7 @@ powershell -File tools/balance_test.ps1 -Godot <pfad\zu\godot_console.exe> -Seed
 
 **Offen:**
 
-- **Balance:** In KI-Messungen war die Schattenfront auffällig oft früh unterlegen; wird untersucht.
+- **Balance:** Der [Fünf-Minuten-Vergleich der Schattenfront](docs/schattenfront-auftakt.md) prüft Wirtschaft und erste Überfälle auf offenem Land, an der Südbrücke und an der Küste. Die Balance vollständiger Partien bleibt offen.
 - **Helden:** Die Story-Helden sind noch keine spielbaren Einheiten.
 - **Kampagne:** alle 21 Kapitel (Westbund, Rote Allianz, Schattenfront) sind spielbar. Die Kapitel r4–r7 und s1–s7 sind im Autoplay mit unverwundbaren Helden getestet, aber noch nicht von Hand durchgespielt und im Schwierigkeitsgrad nicht abgestimmt.
 - **Musik:** vorhanden, je Fraktion und Spiellage (siehe Abschnitt Ton). Sie ist vollständig synthetisch; Chor und Blechbläser klingen hörbar nach Synthesizer. Die Musik spielt noch nicht auf Ereignisse wie Superwaffen oder Missionswendepunkte an.

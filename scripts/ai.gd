@@ -27,6 +27,8 @@ var next_attack = 0.0
 var attackers: Array = []
 var event_squad: Array = []   # Trupp, der gerade ein Gefechtsereignis sichert
 var raiders: Array = []      # Plänkler auf Beutezug (Kradräuber, Sandviper)
+var returning_bikes: Array = []
+var first_bike_raid := false
 var next_raid = 0.0
 var rng = RandomNumberGenerator.new()
 var hq_pos = Vector3.ZERO
@@ -77,7 +79,8 @@ func setup(p: int, test_seed = null, skirmish := true) -> void:
 		opening_rally = _find_opening_rally()
 		west_facing_red = faction == "west" and Game.players.any(func(other): return other["faction"] == "red")
 		if faction == "shadow":
-			next_raid = [240.0, 155.0, 115.0][Game.difficulty]
+			first_bike_raid = true
+			next_raid = 240.0 if Game.difficulty == 0 else 0.0
 
 func _physics_process(delta: float) -> void:
 	if not Game.running or Game.game_over:
@@ -194,6 +197,9 @@ func _harvest_kind(i: int) -> String:
 	if free_match:
 		# Die ersten vier Sammler decken Nachschub, Stahlproduktion und Bauten ab.
 		cycle = ["supply", "iron", "oil", "wood", "supply", "gold", "supply", "oil"]
+		if Game.faction_openings and faction == "shadow" and opening_training.get("shadow_factory", 0) < OPENING_TRAINING["shadow_factory"].size():
+			# Zwei Pickups finanzieren die Werkstatt auch nach Verlust des ersten Umschlagplatzes.
+			cycle = ["supply", "supply", "iron", "oil", "wood", "gold", "supply", "oil"]
 	var p: Dictionary = Game.players[pid]
 	for k in cycle.size():
 		var kind: String = cycle[(i + k) % cycle.size()]
@@ -327,11 +333,12 @@ func _find_site(id: String, role: String):
 	if role == "supply":
 		var best = null
 		var bd = 1e9
+		var first_supply := _count_role("supply") == 0
 		for dp in Game.depots:
 			if dp.supply <= 0 or dp.kind != "supply":
 				continue
 			var dd = Game.flat_dist(dp.position, hq_pos)
-			if dd < bd and (dd < 45.0 or _count_role("supply") > 0):
+			if dd < bd and (free_match or not first_supply or dd < 45.0):
 				# Zweites Zentrum: anderes Depot
 				var taken = false
 				for b in _mine_buildings():
@@ -341,7 +348,13 @@ func _find_site(id: String, role: String):
 					bd = dd
 					best = dp
 		if best != null:
-			center = best.position.lerp(hq_pos, 0.25)
+			if free_match and first_supply:
+				var site = Game.suggest_supply_site(id, pid, best)
+				if site != null:
+					var approach := Game.find_path(hq_pos, Game.cell_center(site))
+					if not approach.is_empty() and Game.world_to_cell(approach.back()) == site:
+						return site
+			center = best.position.move_toward(hq_pos, minf(bd * 0.25, 10.0)) if free_match else best.position.lerp(hq_pos, 0.25)
 	var toward = (Vector3.ZERO - hq_pos).normalized()
 	for ring in range(4, 22):
 		var r = ring * 2.2 if role != "supply" else 6.0 + ring * 1.2
@@ -377,9 +390,11 @@ func _patrol_steel(dock) -> float:
 	return float(Defs.units[dock.def["produces"][0]]["res"].get("steel", 0.0))
 
 func _queue_opening_unit(b, naval_steel: float) -> bool:
-	if not Game.faction_openings or Game.time >= 180.0 or not b.queue.is_empty():
+	if not Game.faction_openings or not b.queue.is_empty():
 		return false
 	var id: String = b.def["id"]
+	if Game.time >= 180.0 and id != "shadow_factory":
+		return false
 	var plan: Array = OPENING_TRAINING.get(id, [])
 	if id == "west_factory" and west_facing_red:
 		plan = WEST_ANTI_INFANTRY_OPENING
@@ -564,7 +579,7 @@ func _military() -> void:
 		var ap: Vector3 = p["attacked_pos"]
 		if Game.flat_dist(ap, hq_pos) < 55.0:
 			for u in army:
-				if not attackers.has(u) and not logistics_guards.has(u) and u.order == "idle" and Game.flat_dist(u.position, ap) < 70.0:
+				if not attackers.has(u) and not raiders.has(u) and not logistics_guards.has(u) and u.order == "idle" and Game.flat_dist(u.position, ap) < 70.0:
 					u.cmd_move(ap, true)
 	# Gefechtsereignis (scripts/skirmish_events.gd): ein Trupp von bis zu sechs Einheiten sichert den Ort
 	var marks: Array = Game.get_meta("event_marks", []) if Game.has_meta("event_marks") else []
@@ -583,7 +598,10 @@ func _military() -> void:
 	else:
 		var ep: Vector3 = marks[0]
 		if event_squad.size() < 6:
-			var free: Array = army.filter(func(u): return not attackers.has(u) and not raiders.has(u) and not logistics_guards.has(u) and not event_squad.has(u) and not u.def["hero"] and (Game.coastal_control == null or not u.flying))
+			var free: Array = army.filter(func(u):
+				return (not attackers.has(u) and not raiders.has(u) and not logistics_guards.has(u)
+					and not event_squad.has(u) and not u.def["hero"] and (Game.coastal_control == null or not u.flying)
+					and not (first_bike_raid and u.def["bike"])))
 			free.sort_custom(func(a, b):
 				if west_claim and (a.max_shield > 0.0) != (b.max_shield > 0.0):
 					return a.max_shield > 0.0
@@ -635,7 +653,20 @@ func _military() -> void:
 ## abseits der gegnerischen Abwehr. Angeschlagene kehren zur Reparatur heim, ohne Beute schließen sie sich der Armee an.
 func _raids() -> void:
 	raiders = raiders.filter(func(u): return is_instance_valid(u) and u.alive)
+	returning_bikes = returning_bikes.filter(func(u): return is_instance_valid(u) and u.alive)
 	for u in raiders.duplicate():
+		if Game.faction_openings and u.def["bike"]:
+			if returning_bikes.has(u):
+				if Game.flat_dist(u.position, hq_pos) < 30.0:
+					returning_bikes.erase(u)
+					raiders.erase(u)
+				elif u.order == "idle":
+					u.cmd_move(hq_pos)
+			elif u.order != "attack" or u.hp < u.max_hp * 0.75 or not is_instance_valid(u.target) or not u.target.alive:
+				# Ein Überfall hat ein Ziel. Nach Kontakt nicht den nächsten Gegner bis in die Basis jagen.
+				returning_bikes.append(u)
+				u.cmd_move(hq_pos)
+			continue
 		if u.hp < u.max_hp * 0.35:
 			raiders.erase(u)
 			u.cmd_move(hq_pos + (Vector3.ZERO - hq_pos).normalized() * 16.0)
@@ -647,7 +678,10 @@ func _raids() -> void:
 				raiders.erase(u)
 	if Game.time < next_raid:
 		return
-	var ready: Array = _army().filter(func(u): return u.def["raider"] and not raiders.has(u) and not attackers.has(u) and not logistics_guards.has(u) and not event_squad.has(u) and u.hp > u.max_hp * 0.7)
+	var ready: Array = _army().filter(func(u):
+		var fit := 0.85 if Game.faction_openings and u.def["bike"] else 0.7
+		return (u.def["raider"] and u.hp > u.max_hp * fit and not raiders.has(u)
+			and not attackers.has(u) and not logistics_guards.has(u) and not event_squad.has(u)))
 	if ready.size() < 2:
 		return
 	var center := Vector3.ZERO
@@ -658,6 +692,9 @@ func _raids() -> void:
 		return
 	next_raid = Game.time + [110.0, 80.0, 55.0][Game.difficulty]
 	var raid_size := 2 if Game.faction_openings and faction == "shadow" and Game.time < 180.0 else 5
+	if first_bike_raid:
+		raid_size = 2
+		first_bike_raid = false
 	for u in ready.slice(0, raid_size):
 		raiders.append(u)
 		u.cmd_attack(t)
