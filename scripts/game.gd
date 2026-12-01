@@ -776,13 +776,22 @@ var last_combat_t := -99.0
 
 func on_damaged(victim, attacker_pid: int) -> void:
 	var p: Dictionary = players[victim.owner_id]
-	if attacker_pid >= 0:
+	var hostile := attacker_pid >= 0 and enemies(victim.owner_id, attacker_pid)
+	var role: String = victim.def["role"]
+	var logistics := role == "harvester" or role == "supply"
+	if hostile:
 		last_combat_pos = victim.position
 		last_combat_t = time
-	if victim.owner_id == human and not spectator and time - _alert_t > 12.0 and attacker_pid >= 0:
+		if logistics:
+			p["logistics_hit_at"] = time
+			p["logistics_hit_pos"] = victim.position
+	if victim.owner_id == human and not spectator and time - _alert_t > 12.0 and hostile:
 		_alert_t = time
 		last_alert_pos = victim.position
-		notify("Wir werden angegriffen! (Leertaste springt hin)", Color(1, 0.4, 0.3))
+		var alert := "Wir werden angegriffen!"
+		if logistics:
+			alert = "%s unter Beschuss!" % victim.def["name"]
+		notify(alert + " (Leertaste springt hin)", Color(1, 0.4, 0.3))
 	p["attacked_at"] = time
 	p["attacked_pos"] = victim.position
 
