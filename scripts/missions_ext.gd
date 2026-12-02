@@ -658,13 +658,15 @@ static func _s6(maps: Dictionary) -> Dictionary:
 				{"do": "flag", "f": "tun"}, _banner("AKT 1 – UNTER DER STADT", Color(0.8, 0.7, 0.5)), {"do": "sfx", "name": "stinger"},
 				radio("Jago Moreau", C_JAGO, "Dunkel, aber trocken. Der Puls ist lauter als gestern. Ich glaube, er mag uns.", 7.0),
 				radio("Ratte Dorn", C_DORN, "Meine Jungs stehen an den Nordausgängen. Wer da hochkommt, gehört zu euch. Oder er kommt nicht hoch.", 6.0)], 12.0),
-			_hold("under", "tun", 14.0, "Halte die Stellung im Tunnel, bis die Kolonne sich verteilt hat."),
+			{"id": "under", "mark_tag": "foe", "text": "Halte Asha am Westtunnel. Fange die markierte Patrouille mit ihrer Eskorte ab.",
+				"c": {"t": "all", "c": [{"t": "since", "f": "tun", "s": 14.0}, {"t": "not", "c": {"t": "tag_alive", "tag": "foe"}}]}},
 			_reach("rise", "Taucht an der Kreuzung vor der Kuppel auf (gelbe Markierung).", ["mid", -29, 51], "tag:asha", [
 				{"do": "flag", "f": "rise"}, _banner("AKT 2 – WIR TAUCHEN AUF", Color(0.7, 1.0, 0.6)), {"do": "sfx", "name": "siren"},
 				radio("Mutter Karga", C_KARGA, "Nebel! Jetzt! Nehmt ihnen das Sehen, nicht das Leben!", 6.0),
 				radio("Lena Voss", C_LENA, "Asha, an der Kreuzung stehen Elins Leute. Bitte, so wenige Tote wie möglich.", 6.0),
 				radio("Asha Karim", C_ASHA, "Ich weiß, Lena. Nebel zuerst, Kugeln zuletzt.", 5.0)], 14.0),
-			_hold("fog", "rise", 22.0, "Halte die Kreuzung im Nebel."),
+			{"id": "fog", "mark_tag": "foe", "text": "Sichere die Kreuzung im Nebel gegen die markierte Gruppe, bevor Asha zur Kuppel geht.",
+				"c": {"t": "all", "c": [{"t": "since", "f": "rise", "s": 22.0}, {"t": "not", "c": {"t": "tag_alive", "tag": "foe"}}]}},
 			_reach("dome", "Erreiche die Kuppel als Erste (gelbe Markierung).", ["mid", 0, 45], "tag:asha", [
 				{"do": "flag", "f": "dome"}, _banner("AKT 3 – DIE KUPPEL", Color(0.6, 0.85, 1.0)), {"do": "flash", "col": Color(0.6, 0.85, 1.0), "secs": 0.9},
 				radio("Elin Voss", C_ELIN, "Wer sind Sie? Haben Sie ... keine Waffe?", 6.0),

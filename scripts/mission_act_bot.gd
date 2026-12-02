@@ -75,6 +75,10 @@ func tick(r, t: float) -> bool:
 			if u.alive and u.owner_id == 1 and Game.flat_dist(u.position, home) < 60.0:
 				foe = u
 				break
+		if foe == null and goal.has("waves") and t - float(r.flags["a1_wave"]) >= float(goal["waves"][-1]):
+			var remaining: Array = r._alive(goal["mark_tag"])
+			if not remaining.is_empty():
+				foe = remaining[0]
 		if foe != null:
 			Game.issue(["move", Game.nids(army), _ring(foe.position, army.size()), true])
 	return true

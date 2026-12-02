@@ -127,6 +127,9 @@ func stop_line() -> void:
 	if _line_player != null:
 		_line_player.stop()
 
+func radio_playing() -> bool:
+	return enabled and _line_player != null and _line_player.playing
+
 func toggle() -> void:
 	enabled = not enabled
 	Game.notify("Ton %s." % ("an" if enabled else "aus"), Color(0.7, 0.9, 1.0))

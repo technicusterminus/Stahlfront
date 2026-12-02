@@ -8,37 +8,37 @@ extends RefCounted
 ## camps = Vorposten [Anteil der Strecke, Gebäude, Wachen], extra = zusätzlich aufzustellende Kampfeinheiten,
 ## trucks = feindlicher Nachschubzug, collect = Credits, die zum Aufbruch bereitliegen müssen.
 const ACTS := {
-	"r4": {"title": "DIE KOLONNE SAMMELT SICH", "extra": 12, "hold": 270.0,
+	"r4": {"title": "DIE KOLONNE SAMMELT SICH", "extra": 12,
 		"waves": [[20, "bike", 5], [80, "inf", 8], [140, "tech", 5], [200, "tank", 4], [245, "inf", 10]],
 		"camps": [[0.62, ["barracks", "defense"], 8]], "trucks": 0, "collect": 0},
-	"r5": {"title": "DIE FUNKSTELLE SCHÜTZEN", "extra": 10, "hold": 210.0,
+	"r5": {"title": "DIE FUNKSTELLE SCHÜTZEN", "extra": 10,
 		"waves": [[20, "dunebuggy", 4], [75, "inf", 8], [130, "tank", 4], [180, "inf", 8]],
 		"camps": [[0.6, ["defense", "power"], 6]], "trucks": 4, "collect": 0},
-	"r6": {"title": "DER RING UM AURELIA", "extra": 14, "hold": 240.0,
+	"r6": {"title": "DER RING UM AURELIA", "extra": 14,
 		"waves": [[20, "inf", 8], [80, "dunebuggy", 5], [140, "tank", 5], [200, "at", 8]],
 		"camps": [[0.52, ["barracks", "defense"], 8], [0.7, ["factory", "defense"], 10]], "trucks": 0, "collect": 0},
-	"r7": {"title": "LASAREWS HINTERLAND", "extra": 12, "hold": 240.0,
+	"r7": {"title": "LASAREWS HINTERLAND", "extra": 12,
 		"waves": [[20, "inf", 8], [75, "tank", 3], [135, "dunebuggy", 5], [195, "tank", 5]],
 		"camps": [[0.72, ["defense", "barracks"], 8]], "trucks": 0, "collect": 3000},
-	"s1": {"title": "DAS LAGER WIRD WEHRHAFT", "extra": 10, "hold": 180.0,
+	"s1": {"title": "DAS LAGER WIRD WEHRHAFT", "extra": 10,
 		"waves": [[20, "inf", 6], [75, "dunebuggy", 3], [130, "inf", 8]],
 		"camps": [[0.6, ["barracks"], 6]], "trucks": 0, "collect": 0},
-	"s2": {"title": "DIE HORCHSTELLEN BRAUCHEN NACHSCHUB", "extra": 8, "hold": 180.0,
+	"s2": {"title": "DIE HORCHSTELLEN BRAUCHEN NACHSCHUB", "extra": 8,
 		"waves": [[20, "dunebuggy", 3], [80, "inf", 8], [140, "tank", 3]],
 		"camps": [], "trucks": 6, "collect": 3000},
-	"s3": {"title": "ZWEI ARMEEN AM PASS", "extra": 12, "hold": 240.0,
+	"s3": {"title": "ZWEI ARMEEN AM PASS", "extra": 12,
 		"waves": [[20, "inf", 8], [80, "flame", 4], [140, "tank", 4], [200, "inf", 10]],
 		"camps": [[0.58, ["barracks", "defense"], 8]], "trucks": 0, "collect": 0},
-	"s4": {"title": "SCHROTT FÜR DIE WERKSTATT", "extra": 10, "hold": 210.0,
+	"s4": {"title": "SCHROTT FÜR DIE WERKSTATT", "extra": 10,
 		"waves": [[20, "inf", 8], [80, "tank", 3], [150, "flame", 5]],
 		"camps": [[0.6, ["factory", "defense"], 8]], "trucks": 5, "collect": 4000},
-	"s5": {"title": "DER WEG ZU DEN BEWEISEN", "extra": 12, "hold": 240.0,
+	"s5": {"title": "DER WEG ZU DEN BEWEISEN", "extra": 12,
 		"waves": [[20, "dunebuggy", 4], [80, "inf", 8], [140, "tank", 4], [200, "at", 8]],
 		"camps": [[0.55, ["defense", "power"], 6]], "trucks": 4, "collect": 0},
-	"s6": {"title": "DIE TUNNEL OFFEN HALTEN", "extra": 14, "hold": 240.0,
+	"s6": {"title": "DIE TUNNEL OFFEN HALTEN", "extra": 14,
 		"waves": [[20, "inf", 8], [80, "tank", 4], [140, "dunebuggy", 6], [200, "tank", 5]],
 		"camps": [[0.68, ["barracks", "defense"], 8]], "trucks": 0, "collect": 0},
-	"s7": {"title": "RUHE FÜR DAS FEUER", "extra": 12, "hold": 240.0,
+	"s7": {"title": "RUHE FÜR DAS FEUER", "extra": 12,
 		"waves": [[20, "inf", 6], [80, "dunebuggy", 4], [140, "tank", 3], [200, "inf", 8]],
 		"camps": [[0.66, ["defense"], 6], [0.76, ["barracks", "defense"], 8]], "trucks": 0, "collect": 0},
 }
@@ -77,12 +77,19 @@ static func _extend(m: Dictionary, a: Dictionary) -> void:
 			have += int(s.get("n", 1))
 	var need: int = have + int(a["extra"])
 	goals.append(_goal("army", "Stelle eine Armee von %d Kampfeinheiten auf." % need, {"t": "count", "role": "combat", "n": need}, [
-		{"do": "flag", "f": "a1_wave"}, _banner("ANGRIFFE AUF DIE BASIS", Color(1.0, 0.45, 0.35)), {"do": "sfx", "name": "siren", "db": -3.0}]))
-	goals.append(_goal("hold", "Halte deine Basis gegen die Angriffe.", {"t": "since", "f": "a1_wave", "s": float(a["hold"])}, [
-		_banner("DIE ANGRIFFE SIND ABGEWEHRT", Color(0.6, 0.95, 0.65)), {"do": "flag", "f": "a1_go"}, {"do": "sfx", "name": "stinger"}]))
+		{"do": "flag", "f": "a1_wave"}, _banner("ANGRIFFE AUF DIE BASIS", Color(1.0, 0.45, 0.35)), {"do": "combat_alert"}, {"do": "sfx", "name": "siren", "db": -3.0}]))
+	var attackers := 0
+	var arrivals: Array[int] = []
 	for w in a["waves"]:
+		attackers += int(w[2])
+		arrivals.append(int(w[0]))
 		events.append({"when": {"t": "since", "f": "a1_wave", "s": float(w[0])}, "do": [
 			{"do": "spawn", "side": "enemy", "def": w[1], "n": w[2], "at": ["path:0.7", 0, 0], "spread": 8.0, "tag": "a1_foe", "attack": true}]})
+	var defense := _goal("hold", "Wehre die Angriffswellen auf deine Basis ab.", {"t": "tag_dead", "tag": "a1_foe", "n": attackers}, [
+		_banner("DIE ANGRIFFE SIND ABGEWEHRT", Color(0.6, 0.95, 0.65)), {"do": "flag", "f": "a1_go"}, {"do": "sfx", "name": "stinger"}])
+	defense["waves"] = arrivals
+	defense["mark_tag"] = "a1_foe"
+	goals.append(defense)
 	var setup: Array = m.get("setup", [])
 	for i in (a["camps"] as Array).size():
 		var c: Array = a["camps"][i]

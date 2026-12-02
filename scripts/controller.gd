@@ -341,6 +341,8 @@ func toggle_formation() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not Game.running:
 		return
+	if event is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit:
+		return
 	if event is InputEventMouseButton:
 		_mouse_button(event as InputEventMouseButton)
 	elif event is InputEventMouseMotion and dragging:
