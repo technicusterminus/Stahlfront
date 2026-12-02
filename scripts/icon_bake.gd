@@ -66,7 +66,8 @@ func _aabb(n: Node) -> AABB:
 	var first := true
 	for c in n.find_children("*", "VisualInstance3D", true, false):
 		var vi := c as VisualInstance3D
-		if not vi.visible:
+		# nur sichtbare Körper messen: Lichter, Rauch und Decals reichen weit über das Modell hinaus
+		if not vi.visible or not (vi is MeshInstance3D or vi is MultiMeshInstance3D):
 			continue
 		var a: AABB = vi.global_transform * vi.get_aabb()
 		if first:
@@ -100,7 +101,11 @@ func _run() -> void:
 			await RenderingServer.frame_post_draw
 		var img: Image = vp.get_texture().get_image()
 		img.resize(SIZE, SIZE, Image.INTERPOLATE_LANCZOS)
-		img.save_png(ProjectSettings.globalize_path("res://models/icons/%s.png" % j[1]))
+		# gleiche Kennung bei Einheit und Gebäude (shadow_tech): das Gebäude bekommt eine eigene Datei
+		var file: String = j[1]
+		if j[0] == "bldg" and Defs.units.has(j[1]):
+			file += "_bldg"
+		img.save_png(ProjectSettings.globalize_path("res://models/icons/%s.png" % file))
 		print("SYMBOL ", j[1])
 	print("SYMBOLE FERTIG ", jobs.size())
 	get_tree().quit()

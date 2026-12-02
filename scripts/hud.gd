@@ -1111,7 +1111,10 @@ func _good_vs(w: Dictionary) -> String:
 const SLOT := 76.0
 var _icon_cache := {}
 
-func _icon(id: String) -> Texture2D:
+func _icon(id: String, building := false) -> Texture2D:
+	# gleiche Kennung bei Einheit und Gebäude (shadow_tech): das Gebäudebild heißt <id>_bldg.png
+	if building and Defs.units.has(id):
+		id += "_bldg"
 	if _icon_cache.has(id):
 		return _icon_cache[id]
 	var path := "res://models/icons/%s.png" % id
@@ -1139,7 +1142,7 @@ func _add_cmd(text: String, kind: String, id: String) -> Button:
 	var action: Control
 	if model_slot:
 		ic = TextureRect.new()
-		ic.texture = _icon(id)
+		ic.texture = _icon(id, kind == "build")
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ic.set_anchors_preset(Control.PRESET_FULL_RECT)
