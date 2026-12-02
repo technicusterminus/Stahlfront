@@ -22,7 +22,7 @@ const OPENING_TRAINING := {
 }
 const WEST_ANTI_INFANTRY_OPENING := ["west_dunebuggy", "west_dunebuggy", "west_tank"]
 const FIELD_ROLES := {"west": "relay", "red": "aid", "shadow": "reclaim"}
-const LOGISTICS_RESPONSE_TIME := 14.0
+const RECENT_HIT_WINDOW := 14.0
 const LOGISTICS_RESPONSE_RADIUS := 75.0
 var _t_start := 0.0
 var next_attack = 0.0
@@ -47,6 +47,7 @@ var west_facing_red := false
 var logistics_guards: Array = []
 var _logistics_response_at := -99.0
 var _next_field_attempt := 0.0
+var _next_scout_depot := 0
 
 func setup(p: int, test_seed = null, skirmish := true) -> void:
 	pid = p
@@ -208,7 +209,7 @@ func _economy() -> void:
 		for building in _mine_buildings():
 			if building.complete and building.def["role"] == "supply" and building.queue.is_empty():
 				var p: Dictionary = Game.players[pid]
-				if shadow_midgame and Game.time - float(p.get("logistics_hit_at", -99.0)) < LOGISTICS_RESPONSE_TIME:
+				if shadow_midgame and Game.time - float(p.get("logistics_hit_at", -99.0)) < RECENT_HIT_WINDOW:
 					if Game.flat_dist(building.position, p["logistics_hit_pos"]) < 30.0:
 						continue
 				building.queue_unit(Defs.harv_of(faction))
@@ -274,7 +275,7 @@ func _defer_shadow_expansion() -> bool:
 func _next_role() -> String:
 	var p: Dictionary = Game.players[pid]
 	if shadow_midgame and _first_building("barracks") != null and _count_role("factory", false) > 0:
-		var safe: bool = Game.time - float(p.get("logistics_hit_at", -99.0)) > LOGISTICS_RESPONSE_TIME
+		var safe: bool = Game.time - float(p.get("logistics_hit_at", -99.0)) > RECENT_HIT_WINDOW
 		if safe and expansion_site != null and _count_role("supply") == 1 and not _defer_shadow_expansion():
 			if _credits() >= Defs.buildings["shadow_supply"]["cost"] + Defs.units["shadow_harv"]["cost"]:
 				return "supply"
@@ -296,6 +297,24 @@ func _next_role() -> String:
 			return r
 	return ""
 
+## Bei Flächenschaden können freie Arbeiter eine laufende Produktion gemeinsam retten.
+func _repair_under_fire(buildings: Array, dozers: Array) -> void:
+	if not Game.faction_openings or faction != "shadow" or first_bike_raid:
+		return
+	for b in buildings:
+		if not b.complete or b.def.role not in ["barracks", "factory"] or b.hp >= b.max_hp * 0.8:
+			continue
+		if Game.time - b.last_hit_t > RECENT_HIT_WINDOW:
+			continue
+		var nearby_hit := buildings.any(func(other):
+			return (other != b and Game.time - other.last_hit_t <= RECENT_HIT_WINDOW
+				and Game.flat_dist(other.position, b.position) <= 30.0))
+		if nearby_hit:
+			for worker in dozers:
+				if worker.order != "build":
+					worker.cmd_build(b)
+			return
+
 func _construction() -> void:
 	var dozers: Array = _mine_units().filter(func(u): return u.def["role"] == "dozer")
 	if dozers.size() < (1 if Game.difficulty == 0 else 2):
@@ -304,8 +323,10 @@ func _construction() -> void:
 			hq.queue_unit(Defs.dozer_of(faction))
 	if dozers.is_empty():
 		return
+	var buildings := _mine_buildings()
+	_repair_under_fire(buildings, dozers)
 	# Unfertige oder beschädigte Gebäude betreuen
-	for b in _mine_buildings():
+	for b in buildings:
 		if not b.complete or b.hp < b.max_hp * 0.6:
 			var busy = false
 			for d in dozers:
@@ -636,7 +657,7 @@ func _enemy_target():
 	return best
 
 func _defend_logistics(army: Array, player: Dictionary) -> void:
-	if not Game.faction_openings or Game.time - float(player.get("logistics_hit_at", -99.0)) > LOGISTICS_RESPONSE_TIME:
+	if not Game.faction_openings or Game.time - float(player.get("logistics_hit_at", -99.0)) > RECENT_HIT_WINDOW:
 		logistics_guards.clear()
 		return
 	logistics_guards = logistics_guards.filter(func(u): return is_instance_valid(u) and u.alive)
@@ -675,6 +696,39 @@ func _defend_logistics(army: Array, player: Dictionary) -> void:
 		if (guard.target == null and Game.flat_dist(guard.position, threatened) > 5.0
 				and (guard.order == "idle" or Game.flat_dist(guard.dest, threatened) > 8.0)):
 			guard.cmd_move(threatened, true)
+
+## Ohne feindliche Gebäude werden die von eigenen Einheiten oder Gebäuden gesichteten Gegner gemeldet.
+func _spotted_units() -> Array:
+	var spotted: Array = []
+	var observers := _mine_units() + _mine_buildings()
+	for enemy in Game.units:
+		if not enemy.alive or not Game.enemies(pid, enemy.owner_id) or enemy.has_meta("truce"):
+			continue
+		for observer in observers:
+			if (Game.flat_dist(observer.position, enemy.position) <= observer.def.sight * Game.sight_mult
+					and enemy.detectable_from(observer.position)):
+				spotted.append(enemy)
+				break
+	return spotted
+
+func _attack_spotted_unit(unit, contacts: Array) -> void:
+	var best = null
+	var nearest := INF
+	for enemy in contacts:
+		if not unit.can_target(enemy):
+			continue
+		var distance := Game.flat_dist(unit.position, enemy.position)
+		if enemy.naval and not unit.flying and distance > unit.weapon["range"] + enemy.radius:
+			continue
+		if distance < nearest:
+			nearest = distance
+			best = enemy
+	if best != null:
+		unit.cmd_attack(best)
+	elif not Game.depots.is_empty():
+		# Ohne Sichtkontakt suchen die Angreifer an unterschiedlichen Rohstoffvorkommen weiter.
+		unit.cmd_move(Game.depots[_next_scout_depot % Game.depots.size()].position, true)
+		_next_scout_depot += 1
 
 func _military() -> void:
 	var p: Dictionary = Game.players[pid]
@@ -746,6 +800,7 @@ func _military() -> void:
 				u.cmd_move(t.position, true)
 	# Angreifer, die nichts mehr zu tun haben, zum nächsten Ziel schicken
 	var tp2 = _target_player()
+	var contacts = null
 	for u in attackers:
 		if u.order == "idle" and u.target == null:
 			var best = null
@@ -765,6 +820,10 @@ func _military() -> void:
 							best = b
 			if best != null:
 				u.cmd_move(best.position, true)
+			elif shadow_midgame:
+				if contacts == null:
+					contacts = _spotted_units()
+				_attack_spotted_unit(u, contacts)
 	# Sammelpunkt vor der Basis
 	for u in home:
 		if u.order == "idle" and Game.flat_dist(u.position, hq_pos) > 50.0 and u.target == null:

@@ -90,3 +90,37 @@ Der frühere Rückschritt lässt sich auf dem neuen Stand separat als automatisc
 ```powershell
 godot --headless --fixed-fps 30 --script res://tools/shadow_opening.gd -- --map=41 --opening=bridge --opponent=red --aiseed=41 --speed=8 --verify-opening --verify-win
 ```
+
+## Seed 101 auf der Südbrücke
+
+Auf der Standardseite verlor die Schattenfront im Stand `5d6f93e` bei 13:03. Mit den Forschungs-Upgrades in `f853e73` lief die Partie bei 15:00 noch. Der Schattenfront blieben zu diesem Zeitpunkt drei Sammler, null Kampfeinheiten und keine Produktionsgebäude. Die Rote Allianz hatte 113 Kampfeinheiten. Im verlängerten Kontrolllauf verlor die Schattenfront bei 18:40.
+
+Bei 2:31 setzte die Rote Allianz Sperrfeuer auf das Ausbildungslager ein. Die bisherige KI begann unter 60 Prozent Gebäudegesundheit mit der Reparatur und teilte höchstens einen Arbeiter zu. Bei 2:58 hatte das Lager noch 8 von 1.000 Trefferpunkten. Bei 3:00 war es zerstört. Bei 3:03 stand das Ersatzgerüst am selben Ort, bei 3:07 war auch dieses Gerüst verloren.
+
+Die Schattenfront zieht nach ihrem ersten Kradüberfall freie Arbeiter zur Reparatur zusammen, wenn ein Ausbildungslager oder eine Schrottwerkstatt unter 80 Prozent fällt und mehrere nahe Gebäude gerade Schaden nehmen. Bei Seed 101 hatte das ursprüngliche Lager bei 2:58 noch 411 Trefferpunkte und war bei 3:22 vollständig repariert. Der erste Schuss der Kradräuber auf den gegnerischen Nachschub fiel in beiden Läufen bei 2:26.
+
+Nach dem Verlust des letzten roten Gebäudes suchten die bisherigen Angriffswellen nur nach weiteren Gebäuden. Für den Sieg müssen auch die gegnerischen Einheiten ausgeschaltet sein. Die Schattenfront meldet ihren freien Angreifern jetzt Gegner, die eigene Einheiten oder Gebäude tatsächlich sehen. Dabei gelten die Sichtweite bei Tag und Nacht, die Tarnung des Gegners und die Zielbeschränkungen der jeweiligen Waffe. Fehlt ein passendes Ziel, suchen die Angreifer unterschiedliche Rohstoffvorkommen ab.
+
+Mit der Reparatur allein standen bei 15:00 noch 77 Kampfeinheiten der Schattenfront neun roten gegenüber. Mit zusätzlichen Sichtmeldungen fiel die letzte rote Kampfeinheit vor 12:00, aber zwei Sammler blieben bis 15:00 unentdeckt. In einem weiteren Lauf suchten nur Flieger die Vorkommen ab und gewannen bei 16:51. Mit Boden- und Lufttruppen zusammen verlor die Rote Allianz ihre letzten beiden Sammler bei 13:56 und 13:58.
+
+Für den Vergleich liefen alle sieben Gefechtsseeds von beiden Startseiten auf mittlerer Schwierigkeit mit aktiver Forschung. Karte, Gegner, Spielgeschwindigkeit und das Zeitlimit von 15:00 blieben gleich. Die Vorher-Werte stammen aus `f853e73`. Die Abnahme mit dem Fix enthält auch die zwischenzeitlichen Änderungen bis `c22d16b`. Der separate Kontrolllauf bis zur Entscheidung verwendete ein auf 30 Spielminuten verlängertes Zeitlimit.
+
+| Gefechtsseed | Standard vorher → nachher | Getauscht vorher → nachher |
+|---:|---|---|
+| 17 | Sieg 9:15 → Sieg 11:10 | Sieg 12:52 → Sieg 11:40 |
+| 41 | offen 15:00 → Sieg 9:00 | Sieg 9:32 → Sieg 9:21 |
+| 73 | offen 15:00 → offen 15:00 | offen 15:00 → offen 15:00 |
+| 101 | offen 15:00 → Sieg 14:01 | Sieg 9:53 → Sieg 11:53 |
+| 137 | Sieg 11:08 → Sieg 10:59 | Sieg 13:50 → Sieg 13:44 |
+| 211 | offen 15:00 → Sieg 8:17 | Sieg 12:52 → Sieg 10:55 |
+| 307 | offen 15:00 → offen 15:00 | Sieg 10:44 → Sieg 10:15 |
+
+Bis 15:00 stieg die Zahl der Siege von acht auf elf. Alle acht bisherigen Siege blieben erhalten. Bei allen 14 Partien bestand die Schattenfront die Fünf-Minuten-Prüfung für Überleben, Werkstatt und den ersten Treffer gegen den Nachschub.
+
+**Rückschritt bei Seed 73 auf der Standardseite.** Vorher standen bei 15:00 noch 61 Kampfeinheiten der Schattenfront 19 roten gegenüber, mit dem Fix waren es 0 gegen 40. Im verlängerten Vergleich blieb die alte Partie bei 30:00 offen. Mit dem Fix gewann die Rote Allianz bei 21:33.
+
+Der Siegtest für Seed 101 verwendet denselben Spieleinstieg wie die oben gezeigte Schleife.
+
+```powershell
+godot --headless --fixed-fps 30 --script res://tools/shadow_opening.gd -- --map=41 --opening=bridge --opponent=red --aiseed=101 --speed=8 --verify-opening --verify-win
+```
