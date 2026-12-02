@@ -29,6 +29,9 @@ var event_squad: Array = []   # Trupp, der gerade ein Gefechtsereignis sichert
 var raiders: Array = []      # Plänkler auf Beutezug (Kradräuber, Sandviper)
 var returning_bikes: Array = []
 var first_bike_raid := false
+var shadow_midgame := false
+var expansion_site = null
+var next_expansion_check := 0.0
 var next_raid = 0.0
 var rng = RandomNumberGenerator.new()
 var hq_pos = Vector3.ZERO
@@ -95,6 +98,10 @@ func _physics_process(delta: float) -> void:
 	var hq = _first_building("hq")
 	if hq != null:
 		hq_pos = hq.position
+	shadow_midgame = Game.faction_openings and faction == "shadow" and not first_bike_raid and Game.time >= 300.0
+	if shadow_midgame and Game.time >= next_expansion_check:
+		next_expansion_check = Game.time + 10.0
+		expansion_site = _shadow_expansion_site() if _count_role("supply") == 1 else null
 	_economy()
 	_construction()
 	_production()
@@ -188,6 +195,10 @@ func _economy() -> void:
 	if harv < want:
 		for building in _mine_buildings():
 			if building.complete and building.def["role"] == "supply" and building.queue.is_empty():
+				var p: Dictionary = Game.players[pid]
+				if shadow_midgame and Game.time - float(p.get("logistics_hit_at", -99.0)) < LOGISTICS_RESPONSE_TIME:
+					if Game.flat_dist(building.position, p["logistics_hit_pos"]) < 30.0:
+						continue
 				building.queue_unit(Defs.harv_of(faction))
 				break
 
@@ -211,14 +222,50 @@ func _harvest_kind(i: int) -> String:
 
 # ---------------------------------------------------------------- Bauen
 
+## Ein weiteres Umschlaglager braucht ein eigenes erreichbares Depot auf der eigenen Kartenhälfte.
+func _shadow_expansion_site():
+	var supply = _first_building("supply")
+	if supply == null or _first_building("factory") == null:
+		return null
+	var claimed = Game.nearest_supply_depot(supply.position)
+	var candidates: Array = []
+	for depot in Game.depots:
+		if depot == claimed or depot.kind != "supply" or depot.supply < Defs.units["shadow_harv"]["cargo"]:
+			continue
+		var d := Game.flat_dist(hq_pos, depot.position)
+		if Game.players.any(func(other): return (other["alive"] and Game.enemies(pid, other["id"])
+				and Game.flat_dist(other["start"], depot.position) < d)):
+			continue
+		candidates.append(depot)
+	candidates.sort_custom(func(a, b): return hq_pos.distance_squared_to(a.position) < hq_pos.distance_squared_to(b.position))
+	for depot in candidates:
+		var cell = Game.suggest_supply_site("shadow_supply", pid, depot)
+		if cell != null:
+			var path := Game.find_path(hq_pos, Game.cell_center(cell))
+			if not path.is_empty() and Game.world_to_cell(path.back()) == cell:
+				return cell
+	return null
+
 func _next_role() -> String:
 	var p: Dictionary = Game.players[pid]
+	if shadow_midgame and _first_building("barracks") != null and _count_role("factory", false) > 0:
+		var safe: bool = Game.time - float(p.get("logistics_hit_at", -99.0)) > LOGISTICS_RESPONSE_TIME
+		if safe and expansion_site != null and _count_role("supply") == 1 and _credits() >= Defs.buildings["shadow_supply"]["cost"] + Defs.units["shadow_harv"]["cost"]:
+			return "supply"
+		if safe and _count_role("supply", false) >= 2 and _count_role("factory") == 1:
+			var factory = _first_building("factory")
+			var cost: Dictionary = Defs.buildings["shadow_factory"]
+			# Erst Kapazität kaufen, wenn eine Werkstatt ausgelastet ist und noch Geld für Fahrzeuge bleibt.
+			if factory.queue.size() >= 1 and _credits() >= cost["cost"] + 2 * Defs.units["shadow_tank"]["cost"] and Game.afford_why(pid, cost).is_empty():
+				return "factory"
 	if Defs.factions[faction]["uses_power"] and p["power_use"] > p["power_prod"] - 1 and _count_role("power") <= _count_role("power", false):
 		if _count_role("barracks") > 0 or p["power_use"] > p["power_prod"]:
 			return "power"
 	var have = {}
 	for r in order_list:
 		have[r] = have.get(r, 0) + 1
+		if shadow_midgame and r == "supply" and have[r] > 1 and expansion_site == null:
+			continue
 		if _count_role(r) < have[r]:
 			return r
 	return ""
@@ -318,6 +365,10 @@ func _try_field_build(builder, next_role: String) -> bool:
 func _find_site(id: String, role: String):
 	var d: Dictionary = Defs.buildings[id]
 	var center = hq_pos
+	if shadow_midgame and role == "supply" and _count_role("supply") > 0:
+		if expansion_site != null and Game.can_place(id, expansion_site, pid).is_empty():
+			return expansion_site
+		return null
 	if role == "dock":
 		var st: Vector3 = Game.players[pid]["start"]
 		var bc: Vector2 = Game.terrain.bay_center(Vector2(st.x, st.z))
@@ -443,9 +494,9 @@ func _production() -> void:
 			var ud: Dictionary = Defs.units[uid]
 			if Game.missing_prereq(ud, pid) != "":
 				continue
-			if (shore_duel or (Game.faction_openings and faction == "west")) and not Game.afford_why(pid, ud).is_empty():
+			if (shore_duel or shadow_midgame or (Game.faction_openings and faction == "west")) and not Game.afford_why(pid, ud).is_empty():
 				continue
-			if Game.faction_openings and faction == "west" and _credits() - float(ud["cost"]) < reserve:
+			if (shadow_midgame or (Game.faction_openings and faction == "west")) and _credits() - float(ud["cost"]) < reserve:
 				continue
 			if shore_duel and not ud["naval"]:
 				var steel := float(ud["res"].get("steel", 0.0))
@@ -554,6 +605,23 @@ func _defend_logistics(army: Array, player: Dictionary) -> void:
 		return
 	_logistics_response_at = Game.time + 3.0
 	var threatened: Vector3 = player["logistics_hit_pos"]
+	if shadow_midgame:
+		var contacts := Game.units_near(threatened, 32.0).filter(func(u): return Game.enemies(pid, u.owner_id) and u.weapon != null)
+		if not contacts.is_empty():
+			var responders := army.filter(func(u):
+				return (u.weapon != null and not raiders.has(u) and not u.def["hero"]
+					and Game.flat_dist(u.position, threatened) < 75.0 and contacts.any(func(t): return u.can_target(t))))
+			responders.sort_custom(func(a, b): return a.position.distance_squared_to(threatened) < b.position.distance_squared_to(threatened))
+			logistics_guards = responders.slice(0, mini(6, contacts.size() + 2))
+			for guard in logistics_guards:
+				attackers.erase(guard)
+				event_squad.erase(guard)
+				if not contacts.has(guard.target):
+					for contact in contacts:
+						if guard.can_target(contact):
+							guard.cmd_attack(contact)
+							break
+			return
 	# Die Eskorte kommt aus der Reserve. Gebundene Trupps behalten ihre Ziele.
 	var candidates := army.filter(func(u):
 		return (u.weapon != null and u.weapon["ground"] and not u.flying and not u.def["hero"]
@@ -618,6 +686,20 @@ func _military() -> void:
 		_repick_target()
 		var t = _enemy_target()
 		if t != null:
+			if shadow_midgame:
+				# Zwei gesunde Kräder bleiben für ungeschützten Nachschub verfügbar.
+				var bikes := home.filter(func(u): return u.def["bike"] and u.hp > u.max_hp * 0.85)
+				if bikes.size() >= 2 and home.size() >= need + 2 and _raid_target(bikes[0].position) != null:
+					for bike in bikes.slice(0, 2):
+						home.erase(bike)
+				var supply = _first_building("supply")
+				if supply != null:
+					var guards := home.filter(func(u): return not u.flying and not u.def["bike"] and u.weapon != null and u.weapon["ground"])
+					guards.sort_custom(func(a, b): return a.position.distance_squared_to(supply.position) < b.position.distance_squared_to(supply.position))
+					for guard in guards.slice(0, mini(3, home.size() - need)):
+						home.erase(guard)
+						if guard.order == "idle":
+							guard.cmd_guard(supply.position.lerp(hq_pos, 0.3))
 			wave += 1
 			next_attack = Game.time + [150.0, 110.0, 80.0][Game.difficulty]
 			for u in home:
@@ -711,9 +793,18 @@ func _raid_target(from: Vector3):
 		if u.def["role"] != "harvester" and u.def["role"] != "dozer":
 			continue
 		var s: float = Game.flat_dist(u.position, from)
+		var protected_target := false
 		for b in Game.buildings:
-			if b.alive and b.weapon != null and Game.enemies(pid, b.owner_id) and Game.flat_dist(b.position, u.position) < 26.0:
+			if not b.alive or b.weapon == null or not Game.enemies(pid, b.owner_id):
+				continue
+			var distance := Game.flat_dist(b.position, u.position)
+			if shadow_midgame and b.weapon["ground"] and distance <= b.weapon["range"] + b.radius:
+				protected_target = true
+				break
+			if distance < 26.0:
 				s += 120.0
+		if protected_target:
+			continue
 		if s < bs:
 			bs = s
 			best = u
