@@ -122,9 +122,9 @@ func _ready() -> void:
 		elif args.has("mission"):
 			Game.mission_faction = String(args.get("faction", "west"))
 			hud.call_deferred("start_mission", String(args["mission"]))
-		elif Game.pending_menu:
-			Game.pending_menu = false
-			hud.call_deferred("_open_campaign_menu")
+		elif not Game.pending_campaign_section.is_empty():
+			hud.call_deferred("_open_campaign_menu", Game.pending_campaign_section)
+			Game.pending_campaign_section = ""
 		if args.has("replay"):
 			# Testschalter: --replay=DATEI oder --replay (neueste) abspielen, --replayspeed=8, beendet sich am Ende
 			(func(): _play_replay()).call_deferred()

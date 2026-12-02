@@ -396,17 +396,41 @@ func mouse_over_ui(at := Vector2(-1.0, -1.0)) -> bool:
 func show_menu() -> void:
 	menu_layer = _dim_layer()
 	menu_layer.color = Color(0.016, 0.03, 0.055, 0.62)   # Abdunkelung: das Menü hebt sich klar von der Karte ab
-	var p = _center_panel(menu_layer, 700)
-	var v: VBoxContainer = p.get_child(0)
-	var title = _label("S T A H L F R O N T", 46, Color(1, 1, 1))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var p = _center_panel(menu_layer, 760)
+	var fit_menu := func():
+		p.custom_minimum_size.x = clampf(menu_layer.size.x * 0.78, 740, 1210)
+	menu_layer.resized.connect(fit_menu)
+	fit_menu.call_deferred()
+	var home: VBoxContainer = p.get_child(0)
+	var title = _label("STAHLFRONT", 44, Color.WHITE)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 	title.add_theme_constant_override("shadow_offset_y", 3)
-	v.add_child(title)
-	var sub = _label("Echtzeitstrategie · Drei Fraktionen · Ein Schlachtfeld", 15, Color(0.6, 0.72, 0.85))
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(sub)
-	v.add_child(HSeparator.new())
+	home.add_child(title)
+	var modes := VBoxContainer.new()
+	modes.add_theme_constant_override("separation", 12)
+	home.add_child(modes)
+	modes.add_child(_label("Kampagne", 31, Color.WHITE))
+	var campaigns := HBoxContainer.new()
+	campaigns.add_theme_constant_override("separation", 10)
+	modes.add_child(campaigns)
+	for faction in ["west", "red", "shadow"]:
+		campaigns.add_child(CampaignMenu.cover(self, faction, CampaignMenu.open.bind(self, faction)))
+	var v := VBoxContainer.new()
+	v.visible = false
+	v.add_theme_constant_override("separation", 8)
+	home.add_child(v)
+	var other_modes := HBoxContainer.new()
+	other_modes.add_theme_constant_override("separation", 8)
+	modes.add_child(other_modes)
+	other_modes.add_child(_button("Freies Gefecht", func():
+		modes.hide()
+		v.show(), Vector2(190, 44)))
+	other_modes.add_child(_button("Mehrspieler", func(): load("res://scripts/lobby.gd").open(self), Vector2(165, 44)))
+	other_modes.add_child(_button("Tutorial", func(): CampaignMenu.open(self, "tutorial"), Vector2(130, 44)))
+	for mode in other_modes.get_children():
+		mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(_label("Freies Gefecht", 25, Color.WHITE))
 	v.add_child(_label("Deine Fraktion", 16, Color(0.8, 0.88, 1.0)))
 	var fh = HBoxContainer.new()
 	fh.add_theme_constant_override("separation", 8)
@@ -526,19 +550,19 @@ func show_menu() -> void:
 	start.theme_type_variation = "PrimaryButton"
 	bh.add_child(start)
 	bh.add_child(_button("KI gegen KI zuschauen", func(): _start(true), Vector2(190, 48)))
-	bh.add_child(_button("Kampagne und Tutorial …", func(): CampaignMenu.open(self), Vector2(220, 48)))
 	bh.add_child(_button("Mehrspieler …", func(): load("res://scripts/lobby.gd").open(self), Vector2(150, 48)))
-	bh.add_child(_button("Beenden", _quit, Vector2(110, 48)))
+	bh.add_child(_button("Zurück", func():
+		v.hide()
+		modes.show(), Vector2(100, 48)))
 	var foot = HBoxContainer.new()
-	v.add_child(foot)
-	var f1 = _label("F1 im Spiel zeigt die Steuerung.", 13, Color(0.55, 0.62, 0.7))
-	f1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	foot.add_child(f1)
+	modes.add_child(foot)
+	foot.alignment = BoxContainer.ALIGNMENT_END
 	foot.add_child(_button("Wiederholungen …", func(): load("res://scripts/replay_menu.gd").open(self), Vector2(160, 34)))
 	foot.add_child(_button("Optionen …", func(): load("res://scripts/options_menu.gd").open(self), Vector2(130, 34)))
+	foot.add_child(_button("Beenden", _quit, Vector2(100, 34)))
 
-func _open_campaign_menu() -> void:
-	CampaignMenu.open(self)
+func _open_campaign_menu(section := "") -> void:
+	CampaignMenu.open(self, section)
 
 ## Startet eine Mission aus der Kampagne bzw. dem Tutorial.
 func start_mission(id: String) -> void:
@@ -579,7 +603,16 @@ func _start(spectate: bool) -> void:
 
 func _map_summary(sp = null) -> String:
 	var s: Dictionary = Maps.clean(sp if sp != null else _cfg["map"])
-	return "%s · %d m · Wasser %d %% · Inseln %d %% · %s" % [s["name"], s["size"], int(s["water"] * 100), int(s["islands"] * 100), Maps.LAYOUT_NAMES[s["layout"]]]
+	return "%s · %s" % [s.name, Maps.LAYOUT_NAMES[s.layout]]
+
+func _map_slider_text(key: String, value: float) -> String:
+	if key == "size":
+		if value <= 320:
+			return "Kompakt"
+		if value <= 416:
+			return "Mittel"
+		return "Groß" if value <= 528 else "Weitläufig"
+	return "%d %%" % roundi(value)
 
 ## Dialog: Vorlage wählen oder mit Reglern eine eigene Karte bauen, Vorschau, Tageszeit.
 func _open_map_dialog(summary: Label) -> void:
@@ -599,7 +632,9 @@ func _open_map_dialog(summary: Label) -> void:
 	var all = Maps.presets()
 	for i in all.size():
 		var a: Dictionary = all[i]
-		pre.add_item("%02d  %s  ·  %d m  ·  %s" % [i + 1, a["name"], a["size"], Maps.LAYOUT_NAMES[a["layout"]]])
+		pre.add_item("%s  ·  %s" % [a.name, Maps.LAYOUT_NAMES[a.layout]])
+		if a.name == _cfg.map.name:
+			pre.select(i + 1)
 	pre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(pre)
 	var body = HBoxContainer.new()
@@ -633,7 +668,7 @@ func _open_map_dialog(summary: Label) -> void:
 		_cfg["map"].erase("shore_duel")
 		pre.select(0)
 		timer.start()
-	var add_slider = func(key: String, text: String, lo: float, hi: float, step: float, fmt: String):
+	var add_slider = func(key: String, text: String, lo: float, hi: float, step: float):
 		var row = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		var lab = _label(text, 14)
@@ -653,23 +688,23 @@ func _open_map_dialog(summary: Label) -> void:
 		sl.custom_minimum_size = Vector2(220, 22)
 		sl.focus_mode = Control.FOCUS_NONE
 		row.add_child(sl)
-		var vl = _label(fmt % sl.value, 14, Color(0.8, 0.88, 1.0))
+		var vl = _label(_map_slider_text(key, sl.value), 14, Color(0.8, 0.88, 1.0))
 		vl.custom_minimum_size = Vector2(70, 0)
 		row.add_child(vl)
 		right.add_child(row)
 		sl.value_changed.connect(func(val):
-			vl.text = fmt % val
+			vl.text = _map_slider_text(key, val)
 			if guard[0]:
 				return
 			_cfg["map"][key] = (val / 100.0) if hi <= 1.0 else val
 			touch.call())
-		sliders[key] = [sl, vl, fmt, hi <= 1.0]
-	add_slider.call("size", "Größe", 160.0, 336.0, 16.0, "%d m")
-	add_slider.call("water", "Wasseranteil", 0.0, 1.0, 0.05, "%d %%")
-	add_slider.call("islands", "Inseln", 0.0, 1.0, 0.05, "%d %%")
-	add_slider.call("resources", "Rohstoffe", 0.0, 1.0, 0.05, "%d %%")
-	add_slider.call("hills", "Hügel", 0.0, 1.0, 0.05, "%d %%")
-	add_slider.call("forest", "Wald", 0.0, 1.0, 0.05, "%d %%")
+		sliders[key] = [sl, vl, hi <= 1.0]
+	add_slider.call("size", "Größe", Maps.SIZE_MIN, Maps.SIZE_MAX, 16.0)
+	add_slider.call("water", "Wasseranteil", 0.0, 1.0, 0.05)
+	add_slider.call("islands", "Inseln", 0.0, 1.0, 0.05)
+	add_slider.call("resources", "Rohstoffe", 0.0, 1.0, 0.05)
+	add_slider.call("hills", "Hügel", 0.0, 1.0, 0.05)
+	add_slider.call("forest", "Wald", 0.0, 1.0, 0.05)
 	var lrow = HBoxContainer.new()
 	lrow.add_theme_constant_override("separation", 10)
 	var llab = _label("Gewässerform", 14)
@@ -740,39 +775,30 @@ func _open_map_dialog(summary: Label) -> void:
 	drow.add_child(dob)
 	right.add_child(drow)
 	right.add_child(_label("Nachts sehen Einheiten und Gebäude weniger weit.", 13, Color(0.6, 0.68, 0.78)))
-	# Vorlage übernehmen
-	pre.item_selected.connect(func(i):
-		if i == 0:
-			return
+	var show_spec := func():
 		guard[0] = true
-		_cfg["map"] = Maps.preset(i)
 		for key in sliders:
 			var e: Array = sliders[key]
-			var val: float = float(_cfg["map"][key]) * (100.0 if e[3] else 1.0)
+			var val: float = float(_cfg["map"][key]) * (100.0 if e[2] else 1.0)
 			e[0].value = val
-			e[1].text = e[2] % val
+			e[1].text = _map_slider_text(key, val)
 		lob.select(int(_cfg["map"]["layout"]))
 		sd.value = int(_cfg["map"]["seed"])
 		guard[0] = false
-		refresh.call())
+		refresh.call()
+	pre.item_selected.connect(func(i):
+		if i > 0:
+			_cfg["map"] = Maps.preset(i)
+			show_spec.call())
 	var bh = HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 10)
 	v.add_child(bh)
 	bh.add_child(_button("Zufällige Karte", func():
 		var rs = {"name": "Zufallskarte", "size": [192, 240, 288][randi() % 3], "water": randf(), "islands": randf(), "resources": randf_range(0.2, 0.9),
 			"hills": randf(), "forest": randf(), "layout": randi() % 4, "seed": randi() % 100000}
-		guard[0] = true
 		_cfg["map"] = Maps.clean(rs)
 		pre.select(0)
-		for key in sliders:
-			var e: Array = sliders[key]
-			var val: float = float(_cfg["map"][key]) * (100.0 if e[3] else 1.0)
-			e[0].value = val
-			e[1].text = e[2] % val
-		lob.select(int(_cfg["map"]["layout"]))
-		sd.value = int(_cfg["map"]["seed"])
-		guard[0] = false
-		refresh.call(), Vector2(180, 44)))
+		show_spec.call(), Vector2(180, 44)))
 	var ok = _button("Fertig", func():
 		summary.text = _map_summary()
 		terr.free()

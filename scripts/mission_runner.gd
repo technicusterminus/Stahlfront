@@ -1493,6 +1493,7 @@ func _btn(text: String, cb: Callable, big := false) -> Button:
 
 func _go(id: String) -> void:
 	Game.pending_mission = id
-	Game.pending_menu = id == ""
+	if id.is_empty():
+		Game.pending_campaign_section = "tutorial" if m.kind == "tutorial" else String(m.faction)
 	get_tree().paused = false
 	get_tree().reload_current_scene()
