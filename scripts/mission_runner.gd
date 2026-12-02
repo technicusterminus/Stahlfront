@@ -16,6 +16,8 @@ var flags := {}
 var done := {}
 var fired := {}
 var tags := {}
+var bld_tags := {}          # Gebäude je Tag (Vorposten)
+var _road: Array = []       # Landweg zwischen beiden Startpunkten, für Orte "path:0.6"
 var tag_total := {}
 var _communities := {}
 var _check_t := 0.0
@@ -172,6 +174,8 @@ func _def_id(side: String, key: String) -> String:
 	return key if Defs.units.has(key) else _faction(side) + "_" + key
 
 func _anchor(a: String) -> Vector3:
+	if a.begins_with("path:"):
+		return _road_point(float(a.substr(5)))
 	if a.begins_with("site:"):
 		var key := a.substr(5)
 		if Game.sites.has(key):
@@ -185,6 +189,25 @@ func _anchor(a: String) -> Vector3:
 		"mid":
 			return (p0 + p1) * 0.5
 	return p0
+
+## Punkt auf dem Landweg vom eigenen zum gegnerischen Start (0..1); der Weg wird einmal berechnet und bleibt fest.
+func _road_point(k: float) -> Vector3:
+	var p0: Vector3 = Game.players[0]["start"]
+	var p1: Vector3 = Game.players[1]["start"]
+	if _road.is_empty():
+		_road = [p0] + Game.find_path(p0, p1)
+		if _road.size() < 2:
+			_road = [p0, p1]
+	var total := 0.0
+	for i in range(1, _road.size()):
+		total += Game.flat_dist(_road[i - 1], _road[i])
+	var left := total * clampf(k, 0.0, 1.0)
+	for i in range(1, _road.size()):
+		var d: float = Game.flat_dist(_road[i - 1], _road[i])
+		if left <= d:
+			return (_road[i - 1] as Vector3).lerp(_road[i], left / maxf(d, 0.01))
+		left -= d
+	return _road[-1]
 
 func _pos(spec: Array) -> Vector3:
 	var p = _anchor(String(spec[0])) + Vector3(float(spec[1]), 0, float(spec[2]))
@@ -271,6 +294,9 @@ func _cond(c: Dictionary) -> bool:
 			return _alive(c["tag"]).size() >= int(c.get("n", 1))
 		"tag_dead":
 			return int(tag_total.get(c["tag"], 0)) - _alive(c["tag"]).size() >= int(c["n"])
+		"bld_dead":
+			var blds: Array = bld_tags.get(c["tag"], [])
+			return blds.all(func(b): return not is_instance_valid(b) or not b.alive)
 		"tag_reach":
 			var at2: Vector3 = _pos(c["at"])
 			var n2 = 0
@@ -391,6 +417,16 @@ func _do(a: Dictionary) -> void:
 		"heal":
 			for u in _alive(a["tag"]):
 				u.hp = u.max_hp
+		"guard":      # Hauptfigur wartet: wird nicht beschossen und schießt nicht, bis "on": false kommt
+			for u in _alive(a["tag"]):
+				if a["on"]:
+					u.set_meta("truce", true)
+					u.set_meta("guard_weapon", u.weapon)
+					u.weapon = null
+				elif u.has_meta("guard_weapon"):
+					u.weapon = u.get_meta("guard_weapon")
+					u.remove_meta("guard_weapon")
+					u.remove_meta("truce")
 		"truce":
 			for u in _alive(a["tag"]):
 				u.set_meta("truce", true)
@@ -449,6 +485,9 @@ func _spawn_units(a: Dictionary) -> void:
 			u.cmd_move(Game.players[0]["start"] + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)), true)
 		if a.has("attack_tag"):
 			var tg = _alive(a["attack_tag"])
+			if tg.is_empty() and owner == 1:
+				# die gemeinte Truppe ist gefallen: auf die übrigen Kampfeinheiten losgehen statt stehen zu bleiben
+				tg = _mine(func(x): return x.def["role"] == "combat" and not x.flying and not x.has_meta("truce"))
 			if not tg.is_empty():
 				u.cmd_move(tg[randi() % tg.size()].position, true)
 	if side == "me":
@@ -474,6 +513,8 @@ func _spawn_building(a: Dictionary) -> void:
 						break
 				if ok:
 					var building = Game.spawn_building(id, owner, c, true)
+					if a.has("tag"):
+						bld_tags[a["tag"]] = bld_tags.get(a["tag"], []) + [building]
 					if a.get("harvester", false) and a["role"] == "supply":
 						var harvester = Game.spawn_unit(Defs.harv_of(_faction(side)), owner, building._exit_point())
 						harvester.cmd_harvest()
@@ -488,6 +529,19 @@ var _play_t := 0.0
 var _dbg_i := -1
 ## Gemeinsamer Testspieler für die Kapitel mit "auto"-Angaben: Helden bleiben unversehrt, Armee und Helden laufen zum
 ## Marker des ersten offenen Ziels, bei weiter Entfernung ruckt ein Held nach (Testhilfe).
+## Truppen des Testspielers: die benannten Gruppen und alles, was im ersten Akt dazugekommen ist.
+func _auto_army(cfg: Dictionary) -> Array:
+	var out: Array = []
+	for tg in cfg.get("move", []):
+		out.append_array(_alive(tg))
+	var heroes: Array = []
+	for h in cfg.get("heroes", []):
+		heroes.append_array(_alive(h))
+	for u in _mine(func(x): return x.def["role"] == "combat" and not x.flying and not x.naval):
+		if not out.has(u) and not heroes.has(u):
+			out.append(u)
+	return out
+
 func _auto_generic(t: float) -> void:
 	var cfg: Dictionary = m["auto"]
 	for tg in cfg.get("heroes", []):
@@ -507,9 +561,8 @@ func _auto_generic(t: float) -> void:
 			continue
 		if o.has("mark"):
 			var goal: Vector3 = _pos(o["mark"])
-			for tg in cfg.get("move", []):
-				for u in _alive(tg):
-					u.cmd_move(goal + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6)), u.def["role"] == "combat")
+			for u in _auto_army(cfg):
+				u.cmd_move(goal + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6)), u.def["role"] == "combat")
 			for tg in cfg.get("heroes", []):
 				for u in _alive(tg):
 					u.cmd_move(goal + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)))
@@ -519,13 +572,18 @@ func _auto_generic(t: float) -> void:
 			# Ziel "zerschlage Gruppe X": die Armee greift die nächste lebende Einheit der Gruppe an
 			var foes := _alive(String(o["c"]["c"]["tag"]))
 			if not foes.is_empty():
-				for tg in cfg.get("move", []):
-					for u in _alive(tg):
-						u.cmd_move(foes[0].position + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)), true)
+				for u in _auto_army(cfg):
+					u.cmd_move(foes[0].position + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)), true)
 		break
+
+var _act_bot = null
 
 func _autoplay() -> void:
 	var t = Game.time - t0
+	if _act_bot == null:
+		_act_bot = load("res://scripts/mission_act_bot.gd").new()
+	if _act_bot.tick(self, t):
+		return
 	if m.get("expedition", false):
 		_autoplay_expedition(t)
 		return
@@ -1047,6 +1105,9 @@ func _refresh_objectives() -> void:
 		var opt: bool = o.get("optional", false)
 		var col = Color(0.55, 0.95, 0.65) if ok else (Color(0.65, 0.7, 0.78) if opt else Color(1, 1, 1))
 		var txt = ("☑  " if ok else "☐  ") + String(o["text"])
+		if o["c"]["t"] == "since" and o.get("act", false) and not ok and flags.has(o["c"]["f"]):
+			var rest = max(0.0, float(o["c"]["s"]) - (Game.time - float(flags[o["c"]["f"]])))
+			txt += "  (%d:%02d)" % [int(rest) / 60, int(rest) % 60]
 		if o["id"] == "hold" or (o["c"]["t"] == "time" and not ok):
 			var left = max(0.0, float(o["c"]["s"]) - (Game.time - t0))
 			txt += "  (%d:%02d)" % [int(left) / 60, int(left) % 60]

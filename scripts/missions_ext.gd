@@ -110,7 +110,7 @@ static func _lose_if_dead(tag: String, text: String) -> Array:
 # =====================================================================================================================
 
 static func red(maps: Dictionary) -> Array:
-	return [_r4(maps), _r5(maps), _r6(maps), _r7(maps)]
+	return load("res://scripts/missions_acts.gd").extend([_r4(maps), _r5(maps), _r6(maps), _r7(maps)])
 
 static func _r4(maps: Dictionary) -> Dictionary:
 	return {
@@ -381,7 +381,7 @@ static func _r7(maps: Dictionary) -> Dictionary:
 # =====================================================================================================================
 
 static func shadow(maps: Dictionary) -> Array:
-	return [_s1(maps), _s2(maps), _s3(maps), _s4(maps), _s5(maps), _s6(maps), _s7(maps)]
+	return load("res://scripts/missions_acts.gd").extend([_s1(maps), _s2(maps), _s3(maps), _s4(maps), _s5(maps), _s6(maps), _s7(maps)])
 
 static func _s1(maps: Dictionary) -> Dictionary:
 	var hochland := _map(maps["eisen"], "Das Hochland")

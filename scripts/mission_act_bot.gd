@@ -1,0 +1,112 @@
+extends RefCounted
+## Testspieler für den ersten Akt der langen Kapitel (--missionplay): baut, bildet aus, verteidigt und greift an.
+## Er zahlt alles regulär und gibt Befehle über Game.issue, also auf demselben Weg wie Mausklicks.
+
+var _t := 0.0
+
+## true, solange ein Ziel des ersten Akts offen ist.
+func tick(r, t: float) -> bool:
+	var goal = null
+	for o in r._objs:
+		if not r.done.has(o["id"]):
+			goal = o
+			break
+	if goal == null or not goal.get("act", false):
+		return false
+	if t < _t:
+		return true
+	_t = t + 4.0
+	var fac: String = Game.faction_of(0)
+	var mine: Array = Game.buildings.filter(func(b): return b.alive and b.owner_id == 0)
+	var dozers: Array = r._mine(func(u): return u.def["role"] == "dozer")
+	var heroes: Array = []
+	for h in r.m["auto"].get("heroes", []):
+		heroes.append_array(r._alive(h))
+	var army: Array = r._mine(func(u): return u.def["role"] == "combat" and not u.flying and not u.naval and not heroes.has(u))
+	var home: Vector3 = Game.players[0]["start"]
+	# angefangene Bauten fertigstellen, sonst das nächste fehlende Gebäude setzen
+	var site = null
+	for b in mine:
+		if not b.complete:
+			site = b
+	if site != null and not dozers.is_empty():
+		Game.issue(["build", Game.nids(dozers), Game.nid(site)])
+	elif not dozers.is_empty():
+		var plan: Array = ["supply", "barracks", "factory"] if fac == "shadow" else ["supply", "power", "barracks", "factory"]
+		for role in plan:
+			if mine.any(func(b): return b.def["role"] == role):
+				continue
+			var id: String = fac + "_" + role
+			if Game.afford_why(0, Defs.buildings[id]) == "":
+				var near: Vector3 = home
+				if role == "supply":
+					near = _depot_near(home)
+				var c := _spot(id, near)
+				if c.x >= 0:
+					Game.issue(["place", id, c, Game.nids(dozers)])
+			break
+	for b in mine:
+		if not b.complete or not b.queue.is_empty():
+			continue
+		match String(b.def["role"]):
+			"barracks":
+				if army.size() < 40:
+					_train(b, fac + ("_at" if army.size() % 3 == 0 else "_inf"))
+			"factory":
+				if army.size() < 40:
+					_train(b, fac + "_tank")
+			"supply":
+				if r._mine(func(u): return u.def["role"] == "harvester").size() < 5:
+					_train(b, fac + "_harv")
+	if army.is_empty():
+		return true
+	var id: String = String(goal["id"])
+	if id.begins_with("a1_camp"):
+		var tg: Array = r.bld_tags.get(String(goal["c"]["tag"]), []).filter(func(b): return is_instance_valid(b) and b.alive)
+		if not tg.is_empty():
+			Game.issue(["move", Game.nids(army), _ring(tg[0].position, army.size()), true])
+	elif id == "a1_trucks":
+		var tr: Array = r._alive("a1_truck")
+		if not tr.is_empty():
+			Game.issue(["attack", Game.nids(army), Game.nid(tr[0])])
+	elif id == "a1_hold" or id == "a1_army":
+		var foe = null
+		for u in Game.units:
+			if u.alive and u.owner_id == 1 and Game.flat_dist(u.position, home) < 60.0:
+				foe = u
+				break
+		if foe != null:
+			Game.issue(["move", Game.nids(army), _ring(foe.position, army.size()), true])
+	return true
+
+func _ring(p: Vector3, n: int) -> Array:
+	var out: Array = []
+	for i in n:
+		var a := TAU * i / maxf(n, 1.0)
+		out.append(p + Vector3(cos(a), 0, sin(a)) * (4.0 + (i % 4) * 2.0))
+	return out
+
+func _train(b, uid: String) -> void:
+	if b.can_queue(uid) == "":
+		Game.issue(["train", Game.nid(b), uid])
+
+func _depot_near(home: Vector3) -> Vector3:
+	var best := home
+	var bd := 1e9
+	for d in Game.depots:
+		if is_instance_valid(d) and d.kind == "supply" and d.supply > 0.0:
+			var dist: float = Game.flat_dist(d.position, home)
+			if dist < bd:
+				bd = dist
+				best = d.position
+	return best.lerp(home, 0.25) if bd < 90.0 else home
+
+func _spot(id: String, near: Vector3) -> Vector2i:
+	var c0: Vector2i = Game.world_to_cell(near)
+	for rad in range(4, 24):
+		for k in 20:
+			var a := k * TAU / 20.0 + rad * 0.3
+			var c := c0 + Vector2i(int(round(cos(a) * rad)), int(round(sin(a) * rad)))
+			if Game.can_place(id, c, 0) == "":
+				return c
+	return Vector2i(-1, -1)
