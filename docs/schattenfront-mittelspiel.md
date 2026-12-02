@@ -34,3 +34,59 @@ godot --headless --fixed-fps 30 --script res://tools/shadow_opening.gd -- --map=
 ```
 
 Für die Südbrücke und die Goldbucht `--opening=bridge` bzw. `--opening=coast` mit `--map=41` verwenden. Die Südbrücke nutzt das Kampagnengelände im freien Duell. `--opponent=red` wählt die Rote Allianz, `--swap-starts` tauscht die Startpositionen. `MID_SAMPLE` meldet die Minutenwerte, `MIDGAME` den Endstand einschließlich Siegerstatus, Produktionsmix und Zeiten der Überfälle.
+
+### Südbrücke gegen die Rote Allianz
+
+Im freien Gefecht auf der Südbrücke traten beide KIs mit fünf Gefechtsseeds von beiden Startseiten an. Das Gelände blieb gleich (Karte aus Kapitel 4, Geländeseed 5404). Die Tabelle vergleicht `7e837c4` mit der geänderten Expansionsentscheidung, jeweils auf Mittel bei 30 festen Bildern pro Sekunde und achtfacher Spielgeschwindigkeit. „Offen“ bedeutet, dass bei 15:00 beide Parteien noch im Spiel waren.
+
+| Gefechtsseed | Standard vorher → nachher | Getauscht vorher → nachher |
+|---:|---|---|
+| 17 | Sieg 11:10 → Sieg 9:28 | Sieg 13:03 → Sieg 13:03 |
+| 41 | Niederlage 11:27 → Sieg 10:06 | Sieg 10:21 → Sieg 11:36 |
+| 73 | offen 15:00 → offen 15:00 | offen 15:00 → offen 15:00 |
+| 101 | Niederlage 11:42 → Niederlage 13:03 | Sieg 11:29 → Sieg 11:29 |
+| 137 | Sieg 11:12 → Sieg 11:12 | offen 15:00 → offen 15:00 |
+
+Vor der Änderung gab es 5 Siege, 2 Niederlagen und 3 offene Spiele. Danach waren es 6 Siege, 1 Niederlage und 3 offene Spiele. In allen zehn Paaren waren die Truppen- und Wirtschaftswerte bei 5:00 gleich.
+
+**Zwei zusätzliche Seeds.** Nach der Abstimmung liefen vier weitere Duelle mit zuvor unbenutzten Gefechtsseeds. Im Vergleichslauf spielte die Schattenfront mit der KI aus `7e837c4`.
+
+| Gefechtsseed | Standard vorher → nachher | Getauscht vorher → nachher |
+|---:|---|---|
+| 211 | Sieg 9:13 → Sieg 12:59 | Sieg 10:40 → Sieg 10:40 |
+| 307 | offen 15:00 → offen 15:00 | Sieg 11:23 → Sieg 10:57 |
+
+Über alle 14 Paarungen stieg die Zahl der Siege von acht auf neun. Alle acht zuvor gewonnenen Partien blieben Siege. Die einzige Niederlage nach der Änderung gab es bei Seed 101 auf der Standardseite. Bei Seed 211 brauchte die Schattenfront auf der Standardseite für den Sieg 3:46 länger.
+
+**Was bei Seed 41 auf der Standardseite passierte.** Um 5:00 verfügte die Schattenfront über eine Werkstatt, vier Sammler und 81 Kampfeinheiten. Sie zog den zweiten Umschlagplatz rund 147 Welteinheiten vom ersten entfernt vor. Um 6:40 standen im Umkreis von 46 Einheiten um den neuen Platz elf bewaffnete Gegner und keine eigenen Kampftruppen. Zwischen 6:40 und 6:47 verlor sie sechs Pickups, um 6:51 den Umschlagplatz. Bei 8:00 standen 13 eigene Kampfeinheiten 32 gegnerischen gegenüber. Ein Kontrolllauf mit der früheren Fahrzeugauswahl bei gleicher Expansion endete ebenfalls mit einer Niederlage (11:10).
+
+**Geänderte Bauentscheidung.** Die Schattenfront darf einen zweiten Umschlagplatz vorziehen, wenn die bestehende Versorgung höchstens 75 Welteinheiten entfernt ist. Das ist die Reichweite, in der die KI Einheiten als Eskorte zu Hilfe ruft. Weiter entfernte Standorte folgen zunächst der regulären Baufolge. Sobald zwei Stinger-Stellungen fertig sind, kann die KI auch einen Außenposten wieder vorziehen. Während sie mit der Expansion wartet, kann sie am Stammlager einen fünften Pickup für den Nachschub ausbilden. Für den erstmaligen Ausbau müssen nach dem Kauf noch genügend Credits für das nächste geplante Gebäude und zwei Skorpion-Panzer verfügbar sein. Ist die Stelle besetzt, ersetzt die KI Verluste nach den üblichen Regeln für Sammler.
+
+Bei Seed 41 gewann bereits das isolierte Aufschieben der Expansion in 9:51. Mit der veröffentlichten Fassung verlor die Schattenfront zwischen 5:00 und 8:00 noch 3 Pickups (zuvor 14). Bei 8:00 standen 53 eigene Kampfeinheiten 20 gegnerischen gegenüber. Der Sieg folgte bei 10:06.
+
+**Gegenprobe mit dem Westbund.** Die Schattenfront trat mit Seed 41 auf zwei Karten gegen den Westbund an.
+
+| Karte | Startseite | Vorher → nachher |
+|---|---|---|
+| Südbrücke | Standard | Sieg 8:56 → Sieg 8:56 |
+| Südbrücke | getauscht | Sieg 11:14 → Sieg 11:14 |
+| Weites Land | Standard | Sieg 12:25 → Sieg 12:25 |
+| Weites Land | getauscht | Sieg 7:30 → Sieg 7:26 |
+
+Die Läufe lassen sich mit demselben Aufruf auf beiden Code-Ständen wiederholen. Im Projektverzeichnis startet diese Schleife vierzehn Südbrücken-Partien pro Stand.
+
+```powershell
+foreach ($gefechtsseed in 17, 41, 73, 101, 137, 211, 307) {
+    foreach ($getauscht in $false, $true) {
+        $seite = @()
+        if ($getauscht) { $seite += '--swap-starts' }
+        godot --headless --fixed-fps 30 --script res://tools/shadow_opening.gd -- --map=41 --opening=bridge --opponent=red "--aiseed=$gefechtsseed" --speed=8 --midgame --verify-opening @seite
+    }
+}
+```
+
+Der frühere Rückschritt lässt sich auf dem neuen Stand separat als automatischer Siegtest ausführen. Für Seed 41 auf der Standardseite muss der Prozess mit Code 0 enden. Eine Niederlage oder ein bei 15:00 noch offenes Duell liefert Code 1.
+
+```powershell
+godot --headless --fixed-fps 30 --script res://tools/shadow_opening.gd -- --map=41 --opening=bridge --opponent=red --aiseed=41 --speed=8 --verify-opening --verify-win
+```

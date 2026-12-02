@@ -3,6 +3,7 @@ extends SceneTree
 ## --opening=land|bridge|coast, --swap-starts tauscht nur die Startpositionen.
 ## --verify-opening prüft Überleben, Werkstatt und Nachschubüberfall bis 5:00.
 ## --midgame spielt bis 15:00 oder zur Entscheidung und misst ab 5:00.
+## --verify-win aktiviert --midgame und verlangt einen Sieg der Schattenfront bis 15:00.
 
 var game
 var ai
@@ -30,7 +31,7 @@ func _run() -> void:
 	await scene_changed
 	game = root.get_node("Game")
 	var args: Dictionary = current_scene.args
-	midgame = args.has("midgame")
+	midgame = args.has("midgame") or args.has("verify-win")
 	var kind := str(args.get("opening", "land"))
 	var opponent := str(args.get("opponent", "west"))
 	if kind not in ["land", "bridge", "coast"] or opponent not in ["red", "west"] or game.running:
@@ -74,6 +75,10 @@ func _run() -> void:
 	print("MIDGAME " if midgame else "OPENING ", JSON.stringify(result))
 	if game.time < 300.0:
 		opening_ok = game.players[0].alive and first.has("factory") and not fired.is_empty()
+	if args.has("verify-win") and not (game.game_over and game.players[0].alive and not game.players[1].alive):
+		printerr("Erwarteter Sieg der Schattenfront bis 15:00 ausgeblieben (Karte %s, Gegner %s, Seed %d)." % [kind, opponent, ai_seed])
+		quit(1)
+		return
 	quit(1 if args.has("verify-opening") and not opening_ok else 0)
 
 func _observe(second: int) -> void:

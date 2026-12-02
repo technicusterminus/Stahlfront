@@ -22,6 +22,7 @@ const OPENING_TRAINING := {
 const WEST_ANTI_INFANTRY_OPENING := ["west_dunebuggy", "west_dunebuggy", "west_tank"]
 const FIELD_ROLES := {"west": "relay", "red": "aid", "shadow": "reclaim"}
 const LOGISTICS_RESPONSE_TIME := 14.0
+const LOGISTICS_RESPONSE_RADIUS := 75.0
 var _t_start := 0.0
 var next_attack = 0.0
 var attackers: Array = []
@@ -31,6 +32,7 @@ var returning_bikes: Array = []
 var first_bike_raid := false
 var shadow_midgame := false
 var expansion_site = null
+var maintain_extra_pickup := false
 var next_expansion_check := 0.0
 var next_raid = 0.0
 var rng = RandomNumberGenerator.new()
@@ -192,6 +194,14 @@ func _economy() -> void:
 	var supplies = _count_role("supply", false)
 	var per_supply := 4 if free_match or Game.difficulty == 2 else 3
 	var want: int = mini(supplies * per_supply, 8)
+	# Einen zusätzlichen Nachschubfahrer erst finanzieren, danach Verluste am Stammlager ersetzen.
+	if shadow_midgame and supplies == 1 and _count_role("supply") == 1 and _defer_shadow_expansion():
+		if harv > want:
+			maintain_extra_pickup = true
+		if maintain_extra_pickup or (harv == want and _can_add_shadow_pickup()):
+			want += 1
+	else:
+		maintain_extra_pickup = false
 	if harv < want:
 		for building in _mine_buildings():
 			if building.complete and building.def["role"] == "supply" and building.queue.is_empty():
@@ -201,6 +211,12 @@ func _economy() -> void:
 						continue
 				building.queue_unit(Defs.harv_of(faction))
 				break
+
+func _can_add_shadow_pickup() -> bool:
+	var next := _next_role()
+	var building_cost := 0.0 if next.is_empty() else float(Defs.buildings[faction + "_" + next]["cost"])
+	var vehicle_budget := 2 * int(Defs.units["shadow_tank"]["cost"])
+	return _credits() >= building_cost + vehicle_budget + Defs.units["shadow_harv"]["cost"]
 
 ## Welcher Rohstoff als Nächstes geholt wird: reihum, aber nie einer, von dem schon reichlich da ist.
 func _harvest_kind(i: int) -> String:
@@ -246,12 +262,20 @@ func _shadow_expansion_site():
 				return cell
 	return null
 
+## Solange die Grundverteidigung fehlt, lässt die KI entfernte Lager in der regulären Baufolge.
+func _defer_shadow_expansion() -> bool:
+	if expansion_site == null or _count_role("defense", false) >= 2:
+		return false
+	var supply = _first_building("supply")
+	return supply != null and Game.flat_dist(supply.position, Game.cell_center(expansion_site)) > LOGISTICS_RESPONSE_RADIUS
+
 func _next_role() -> String:
 	var p: Dictionary = Game.players[pid]
 	if shadow_midgame and _first_building("barracks") != null and _count_role("factory", false) > 0:
 		var safe: bool = Game.time - float(p.get("logistics_hit_at", -99.0)) > LOGISTICS_RESPONSE_TIME
-		if safe and expansion_site != null and _count_role("supply") == 1 and _credits() >= Defs.buildings["shadow_supply"]["cost"] + Defs.units["shadow_harv"]["cost"]:
-			return "supply"
+		if safe and expansion_site != null and _count_role("supply") == 1 and not _defer_shadow_expansion():
+			if _credits() >= Defs.buildings["shadow_supply"]["cost"] + Defs.units["shadow_harv"]["cost"]:
+				return "supply"
 		if safe and _count_role("supply", false) >= 2 and _count_role("factory") == 1:
 			var factory = _first_building("factory")
 			var cost: Dictionary = Defs.buildings["shadow_factory"]
@@ -610,7 +634,7 @@ func _defend_logistics(army: Array, player: Dictionary) -> void:
 		if not contacts.is_empty():
 			var responders := army.filter(func(u):
 				return (u.weapon != null and not raiders.has(u) and not u.def["hero"]
-					and Game.flat_dist(u.position, threatened) < 75.0 and contacts.any(func(t): return u.can_target(t))))
+					and Game.flat_dist(u.position, threatened) < LOGISTICS_RESPONSE_RADIUS and contacts.any(func(t): return u.can_target(t))))
 			responders.sort_custom(func(a, b): return a.position.distance_squared_to(threatened) < b.position.distance_squared_to(threatened))
 			logistics_guards = responders.slice(0, mini(6, contacts.size() + 2))
 			for guard in logistics_guards:
