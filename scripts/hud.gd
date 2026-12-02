@@ -11,6 +11,7 @@ const EmblemScript = preload("res://scripts/emblem.gd")
 signal start_requested(cfg: Dictionary)
 
 var root: Control
+var match_chat: PanelContainer
 var overlay: Control
 var top: PanelContainer
 var bottom: PanelContainer
@@ -385,7 +386,7 @@ func set_game_ui(on: bool) -> void:
 
 func mouse_over_ui(at := Vector2(-1.0, -1.0)) -> bool:
 	var mp: Vector2 = at if at.x >= 0.0 else root.get_viewport().get_mouse_position()
-	for c in [top, bottom, powers_panel, help_panel, pause_panel, menu_layer, end_layer]:
+	for c in [top, bottom, powers_panel, help_panel, pause_panel, menu_layer, end_layer, match_chat]:
 		if c != null and c.visible and c.get_global_rect().has_point(mp):
 			return true
 	return false
@@ -783,6 +784,10 @@ func _open_map_dialog(summary: Label) -> void:
 
 func on_match_started() -> void:
 	set_game_ui(true)
+	if Game.lockstep.online:
+		match_chat = preload("res://scripts/match_chat.gd").new()
+		root.add_child(match_chat)
+		root.move_child(match_chat, root.get_children().find(powers_panel))
 	_opening_complete = false
 	harvest_plan_button.visible = not Game.spectator
 	coastal_status.visible = Game.coastal_control != null
@@ -1745,6 +1750,8 @@ func _ground_ring(cam: Camera3D, center: Vector3, radius: float, col: Color, das
 		overlay.draw_polyline(pts, col, 2.5)
 
 func _on_match_end(won: bool) -> void:
+	if match_chat != null:
+		match_chat.hide()
 	if Game.mission != null:
 		Game.mission.on_match_end(won)
 		return

@@ -26,6 +26,7 @@ var _objs: Array = []
 var _layer: CanvasLayer
 var _obj_box: VBoxContainer
 var _obj_labels := {}
+var _obj_history: MenuButton
 var _radio_panel: PanelContainer
 var _radio_who: Label
 var _radio_text: Label
@@ -237,9 +238,10 @@ func _cond(c: Dictionary) -> bool:
 		"units":
 			var id: String = _def_id("me", c["key"])
 			return _mine(func(u): return u.def["id"] == id).size() >= int(c.get("n", 1))
-		"count":
-			var role: String = c.get("role", "combat")
-			return _mine(func(u): return u.def["role"] == role and (not c.has("flying") or u.flying == c["flying"]) and (not c.has("naval") or u.naval == c["naval"])).size() >= int(c.get("n", 1))
+		"count", "tag_dead":
+			return _objective_amount(c) >= int(c.get("n", 1))
+		"credits":
+			return float(Game.players[0]["credits"]) >= float(c["n"])
 		"selected":
 			var us = Game.ctrl.selected_units()
 			if c.get("role", "any") != "any":
@@ -259,8 +261,6 @@ func _cond(c: Dictionary) -> bool:
 			return false
 		"kills":
 			return int(Game.players[0]["kills"]) - kills0 >= int(c["n"])
-		"credits":
-			return float(Game.players[0]["credits"]) >= float(c["n"])
 		"res":
 			return float(Game.players[0]["res"][c["k"]]) >= float(c["n"])
 		"time":
@@ -292,8 +292,6 @@ func _cond(c: Dictionary) -> bool:
 			return false
 		"tag_alive":
 			return _alive(c["tag"]).size() >= int(c.get("n", 1))
-		"tag_dead":
-			return int(tag_total.get(c["tag"], 0)) - _alive(c["tag"]).size() >= int(c["n"])
 		"bld_dead":
 			var blds: Array = bld_tags.get(c["tag"], [])
 			return blds.all(func(b): return not is_instance_valid(b) or not b.alive)
@@ -306,6 +304,15 @@ func _cond(c: Dictionary) -> bool:
 			return n2 >= int(c.get("n", 1))
 	return false
 
+func _objective_amount(c: Dictionary) -> int:
+	match String(c["t"]):
+		"tag_dead":
+			return int(tag_total.get(c["tag"], 0)) - _alive(c["tag"]).size()
+		"credits":
+			return floori(Game.players[0]["credits"])
+	var role: String = c.get("role", "combat")
+	return _mine(func(u): return u.def["role"] == role and (not c.has("flying") or u.flying == c["flying"]) and (not c.has("naval") or u.naval == c["naval"])).size()
+
 func _alive(tag: String) -> Array:
 	return tags.get(tag, []).filter(func(u): return is_instance_valid(u) and u.alive)
 
@@ -315,6 +322,8 @@ func _do(a: Dictionary) -> void:
 	match String(a["do"]):
 		"radio":
 			_radio_queue.append(a)
+		"combat_alert":
+			Music.combat_alert()
 		"flag":
 			flags[a["f"]] = Game.time
 		"ai":
@@ -568,9 +577,9 @@ func _auto_generic(t: float) -> void:
 					u.cmd_move(goal + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)))
 					if cfg.get("nudge", false) and Game.flat_dist(u.position, goal) > 30.0 and int(t) % 8 == 0:
 						u.global_position = u.global_position.move_toward(goal, 14.0)
-		elif String(o["c"]["t"]) == "not" and String(o["c"]["c"].get("t", "")) == "tag_alive":
+		elif o.has("mark_tag") or (String(o["c"]["t"]) == "not" and String(o["c"]["c"].get("t", "")) == "tag_alive"):
 			# Ziel "zerschlage Gruppe X": die Armee greift die nächste lebende Einheit der Gruppe an
-			var foes := _alive(String(o["c"]["c"]["tag"]))
+			var foes := _alive(String(o.mark_tag if o.has("mark_tag") else o.c.c.tag))
 			if not foes.is_empty():
 				for u in _auto_army(cfg):
 					u.cmd_move(foes[0].position + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)), true)
@@ -876,10 +885,8 @@ func _process(delta: float) -> void:
 			Audio.sfx("ready", -1.0)
 			for a in o.get("done", []):
 				_do(a)
-			_refresh_objectives()
 		elif not o.get("optional", false):
 			gate_open = false
-	_refresh_objectives()
 	for i in m.get("events", []).size():
 		if fired.has(i):
 			continue
@@ -889,6 +896,7 @@ func _process(delta: float) -> void:
 			print("MISSION %s: Ereignis %d (t=%d)" % [m["id"], i, int(Game.time - t0)])
 			for a in ev["do"]:
 				_do(a)
+	_refresh_objectives()
 	for l in m.get("lose", []):
 		if _cond(l["c"]):
 			_finish(false, String(l["text"]))
@@ -992,7 +1000,21 @@ func _build_ui() -> void:
 	_layer.add_child(pc)
 	_obj_box = VBoxContainer.new()
 	_obj_box.add_theme_constant_override("separation", 5)
+	_obj_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(_obj_box)
+	_obj_box.add_child(_lbl(m["title"].to_upper(), 12, Color(0.55, 0.78, 1.0)))
+	for o in _objs:
+		var color := Color(0.65, 0.7, 0.78) if o.get("optional", false) else Color.WHITE
+		var label := _lbl("", 14, color)
+		label.custom_minimum_size = Vector2(330, 0)
+		_obj_box.add_child(label)
+		_obj_labels[o.id] = label
+	_obj_history = MenuButton.new()
+	_obj_history.flat = true
+	_obj_history.focus_mode = Control.FOCUS_NONE
+	_obj_history.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_obj_history.about_to_popup.connect(_fill_objective_history)
+	_obj_box.add_child(_obj_history)
 	_radio_panel = PanelContainer.new()
 	_radio_panel.add_theme_stylebox_override("panel", _style(Color(0.03, 0.06, 0.1, 0.9), Color(0.5, 0.85, 1.0, 0.7)))
 	_radio_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -1093,27 +1115,44 @@ func _build_ui() -> void:
 func _refresh_objectives() -> void:
 	var panel: Control = _obj_box.get_parent()
 	panel.visible = started and not finished and not _cine
-	var i = 0
-	for c in _obj_box.get_children():
-		c.queue_free()
-	_obj_labels.clear()
-	_obj_box.add_child(_lbl(m["title"].to_upper(), 12, Color(0.55, 0.78, 1.0)))
+	_obj_history.visible = not done.is_empty()
+	_obj_history.text = "Erledigte Ziele (%d)  ▾" % done.size()
 	for o in _objs:
-		if not _visible(o):
+		var label: Label = _obj_labels[o.id]
+		label.visible = not done.has(o.id) and _visible(o)
+		if not label.visible:
 			continue
-		var ok: bool = done.has(o["id"])
-		var opt: bool = o.get("optional", false)
-		var col = Color(0.55, 0.95, 0.65) if ok else (Color(0.65, 0.7, 0.78) if opt else Color(1, 1, 1))
-		var txt = ("☑  " if ok else "☐  ") + String(o["text"])
-		if o["c"]["t"] == "since" and o.get("act", false) and not ok and flags.has(o["c"]["f"]):
-			var rest = max(0.0, float(o["c"]["s"]) - (Game.time - float(flags[o["c"]["f"]])))
-			txt += "  (%d:%02d)" % [int(rest) / 60, int(rest) % 60]
-		if o["id"] == "hold" or (o["c"]["t"] == "time" and not ok):
-			var left = max(0.0, float(o["c"]["s"]) - (Game.time - t0))
-			txt += "  (%d:%02d)" % [int(left) / 60, int(left) % 60]
-		var l = _lbl(txt, 14, col)
-		l.custom_minimum_size = Vector2(330, 0)
-		_obj_box.add_child(l)
+		label.text = "☐  " + String(o.text) + _objective_progress(o)
+
+func _fill_objective_history() -> void:
+	var popup := _obj_history.get_popup()
+	popup.clear()
+	for o in _objs:
+		if done.has(o.id):
+			popup.add_item("✓  " + String(o.text))
+
+func _objective_progress(o: Dictionary) -> String:
+	var c: Dictionary = o.c
+	if o.has("waves") and flags.has("a1_wave"):
+		var elapsed: float = Game.time - float(flags["a1_wave"])
+		var waves: Array = o.waves
+		for i in waves.size():
+			if elapsed < waves[i]:
+				return "\nWelle %d/%d in %s" % [i + 1, waves.size(), _clock(float(waves[i]) - elapsed)]
+		return "\nLetzte Welle · Verbliebene Angreifer: %d" % _alive(c.tag).size()
+	match String(c.t):
+		"since":
+			if flags.has(c.f):
+				return "  (%s)" % _clock(float(c.s) - (Game.time - float(flags[c.f])))
+		"time":
+			return "  (%s)" % _clock(float(c.s) - (Game.time - t0))
+		"count", "credits", "tag_dead":
+			return "  (%d/%d)" % [mini(_objective_amount(c), int(c.get("n", 1))), int(c.get("n", 1))]
+	return ""
+
+func _clock(seconds: float) -> String:
+	var left := maxi(0, ceili(seconds))
+	return "%d:%02d" % [left / 60, left % 60]
 
 func _radio_tick(delta: float) -> void:
 	if _radio_left > 0.0:

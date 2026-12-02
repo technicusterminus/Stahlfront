@@ -22,6 +22,7 @@ signal replay_done(ok: bool)
 
 const Replay = preload("res://scripts/replay.gd")
 const TPS := 60                         # Spieltakte je Sekunde, fest (auch bei schneller Wiederholung)
+const CHAT_LIMIT := 240
 
 const DELAY := 3            # Takte Vorlauf für eigene Befehle (bei 60 Takten/s = 50 ms)
 const CHECK_EVERY := 120    # Prüfsumme alle 2 s
@@ -382,7 +383,29 @@ func _rpc_start(cfg: Dictionary) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _rpc_chat(from_name: String, text: String) -> void:
+	text = text.strip_edges().replace("\n", " ").replace("\r", " ").left(CHAT_LIMIT)
+	if text.is_empty():
+		return
+	if online:
+		var sender := multiplayer.get_remote_sender_id()
+		var slot := me
+		if sender != 0 and sender != multiplayer.get_unique_id():
+			if not peers.values().has(sender):
+				return
+			slot = int(peers.find_key(sender))
+		if slot < 0 or slot >= Game.players.size():
+			return
+		from_name = chat_name(slot)
 	chat.emit(from_name, text)
+
+func chat_name(slot: int) -> String:
+	var name_in_game := String(Game.players[slot]["name"])
+	var display := name_in_game.replace("\n", " ").replace("\r", " ").strip_edges().left(32)
+	if display.is_empty():
+		return "Spieler %d" % (slot + 1)
+	if Game.players.any(func(p): return p.id != slot and p.name == name_in_game):
+		return "%s · Platz %d" % [display, slot + 1]
+	return display
 
 func say(from_name: String, text: String) -> void:
 	if peer != null:

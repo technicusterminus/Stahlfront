@@ -65,7 +65,7 @@ func _process(delta: float) -> void:
 		dist_target = 95.0
 	else:
 		var v = Vector2.ZERO
-		if not get_tree().paused:
+		if not get_tree().paused and not get_viewport().gui_get_focus_owner() is LineEdit:
 			if Input.is_key_pressed(KEY_LEFT):
 				v.x -= 1
 			if Input.is_key_pressed(KEY_RIGHT):

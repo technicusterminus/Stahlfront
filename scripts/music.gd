@@ -18,6 +18,7 @@ const FADE := 2.5            # Sekunden für eine Überblendung
 const FADE_STINGER := 0.8    # Sieg und Niederlage setzen schneller ein
 const COOLDOWN := 20.0       # so lange nach dem letzten Treffer bleibt die Gefechtsmusik
 const MIN_COMBAT := 14.0     # Gefechtsmusik läuft mindestens so lange
+const RADIO_DUCK_DB := -7.0
 const SCAN := 0.5            # Abstand der Gefechtsprüfung
 const STATE_NAMES := {"": "Stille", "menu": "Menü", "campaign": "Kampagne", "briefing": "Einsatzbesprechung",
 	"build": "Aufbau", "combat": "Gefecht", "victory": "Sieg", "defeat": "Niederlage"}
@@ -35,6 +36,7 @@ var _combat_since := -100.0
 var _last_fight := -100.0
 var _result := ""            # "victory" / "defeat", sobald ein Gefecht entschieden ist
 var _clock := 0.0            # Echtzeit seit Start (läuft auch in der Pause)
+var _radio_gain_db := 0.0
 var _test: Dictionary = {}
 var _log := false            # --musiclog / --musictest: jeden Wechsel in der Konsole melden
 
@@ -190,6 +192,9 @@ func _free_deck() -> Dictionary:
 	return best
 
 func _fade(delta: float) -> void:
+	var target_db := RADIO_DUCK_DB if Audio.radio_playing() else 0.0
+	var rate := 35.0 if target_db < _radio_gain_db else 8.0
+	_radio_gain_db = move_toward(_radio_gain_db, target_db, delta * rate)
 	for d in _decks:
 		var p: AudioStreamPlayer = d["p"]
 		if not p.playing:
@@ -198,7 +203,7 @@ func _fade(delta: float) -> void:
 			continue
 		d["g"] = move_toward(d["g"], d["to"], delta * d["rate"])
 		# Überblendung mit gleicher Leistung: sin/cos-Verlauf statt linear
-		p.volume_db = linear_to_db(maxf(sin(d["g"] * PI * 0.5), 0.00001))
+		p.volume_db = linear_to_db(maxf(sin(d["g"] * PI * 0.5), 0.00001)) + _radio_gain_db
 		if d["g"] <= 0.0 and d["to"] <= 0.0:
 			p.stop()
 			d["name"] = ""
@@ -231,10 +236,12 @@ func _detect_state(delta: float) -> String:
 		return state
 	var m = Game.mission
 	var has_mission: bool = m != null and is_instance_valid(m)
-	if not Game.running and not has_mission:
-		_result = ""
-		_combat_since = -100.0
+	if not Game.running and not has_mission and not Game.game_over:
 		if hud.menu_layer != null and is_instance_valid(hud.menu_layer):
+			_result = ""
+			_combat_since = -100.0
+			_last_fight = -100.0
+			_last_scan_time = 0.0
 			for c in hud.root.get_children():
 				if c.has_meta("music") and c.visible:
 					return String(c.get_meta("music"))
@@ -278,11 +285,15 @@ func _scan_combat() -> void:
 			if o.owner_id == Game.human and not Game.spectator:
 				own = true
 	if hits >= 2 or own:
-		_last_fight = _clock
-		if state != "combat":
-			_combat_since = _clock
+		combat_alert()
 		if _test.size() > 0:
 			_test["hits"] = int(_test.get("hits", 0)) + hits
+
+## Öffentliche Angriffswarnungen erreichen den Spieler schon vor dem ersten Treffer.
+func combat_alert() -> void:
+	_last_fight = _clock
+	if state != "combat":
+		_combat_since = _clock
 
 func _log_switch(old: String, name: String, synced: bool, pos: float) -> void:
 	if not _log:
