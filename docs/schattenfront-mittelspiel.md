@@ -124,3 +124,31 @@ Der Siegtest für Seed 101 verwendet denselben Spieleinstieg wie die oben gezeig
 ```powershell
 godot --headless --fixed-fps 30 --script res://tools/shadow_opening.gd -- --map=41 --opening=bridge --opponent=red --aiseed=101 --speed=8 --verify-opening --verify-win
 ```
+
+## Seed 73 auf der Südbrücke
+
+Auf der Standardseite war die erste abweichende Arbeiterzuteilung bei 2:56 zu sehen. Im Stand `5dda21f` schickte die Schattenfront beide freien Arbeiter zum Ausbildungslager mit 619 von 1.000 Trefferpunkten. Auch das Hauptquartier war frisch getroffen und hatte noch 1.913 von 3.000 Trefferpunkten. Einer der Arbeiter war über 120 Welteinheiten vom Lager entfernt. Bei 3:10 war im Kontrolllauf mit der normalen Arbeitsverteilung bereits ein Arbeiter auf dem Weg zum Hauptquartier und der andere mit dem Bau des Schrottdepots beauftragt.
+
+Im bisherigen Spiel wurde das Schrottdepot bei 4:05 fertig. Bei 7:30 standen 19 rote Kampfeinheiten und kein eigener Verteidiger im Umkreis von 46 Welteinheiten um den Umschlagplatz. Die Schattenfront verlor den Platz bei 7:59, das Hauptquartier bei 8:27 und die Schrottwerkstatt bei 8:42. Der letzte Sammler-Pickup fiel erst bei 21:30. Die Niederlage wurde bei 21:33 gewertet.
+
+Die KI prüft jetzt vor einer gemeinsamen Reparatur, ob das eigene Hauptquartier oder ein Umschlagplatz in den vergangenen 14 Spielsekunden getroffen wurde und unter 70 Prozent seiner Trefferpunkte liegt. Dann verteilt die normale Bauplanung einzelne Arbeiter auf Reparaturen und Baustellen. Bei Seed 73 war das Schrottdepot dadurch bei 3:39 fertig. Bei 9:00 standen 65 eigene Kampfeinheiten 34 roten gegenüber, zuvor waren es 15 gegen 48. Im Kontrolllauf ohne gemeinsame Reparaturen gewann die Schattenfront diese Partie ebenfalls. Die Hilfe für eine schwer getroffene Produktionsstätte bleibt für andere Gefechtslagen verfügbar.
+
+Für den Vergleich mit `5dda21f` gilt ein Zeitlimit von 30 Spielminuten. Die drei bei 15:00 offenen Paarungen liefen auch auf dem früheren Stand bis zur Entscheidung oder bis 30:00. Gespielt wurde auf mittlerer Schwierigkeit mit Forschung und denselben Startpositionen wie im vorausgegangenen Vergleich. Nach Übernahme der besetzbaren Häuser aus `73275a8` wurden alle 14 Paarungen mit dem Fix wiederholt. Ergebnisse, Endzeiten und die im Minutentakt erfassten Spielstände stimmten überein.
+
+| Gefechtsseed | Standard vorher → nachher | Getauscht vorher → nachher |
+|---:|---|---|
+| 17 | Sieg 11:10 → Sieg 9:36 | Sieg 11:40 → Sieg 16:32 |
+| 41 | Sieg 9:00 → Sieg 8:30 | Sieg 9:21 → Sieg 9:23 |
+| 73 | Niederlage 21:33 → Sieg 18:00 | offen 30:00 → offen 30:00 |
+| 101 | Sieg 14:01 → Sieg 13:09 | Sieg 11:53 → Sieg 12:05 |
+| 137 | Sieg 10:59 → Sieg 10:59 | Sieg 13:44 → Sieg 13:50 |
+| 211 | Sieg 8:17 → Sieg 10:25 | Sieg 10:55 → Sieg 11:08 |
+| 307 | offen 30:00 → offen 30:00 | Sieg 10:15 → Sieg 9:51 |
+
+Bis 30:00 stieg die Zahl der Siege von elf auf zwölf. Alle elf zuvor gewonnenen Paarungen blieben Siege. Auf der Gegenseite von Seed 17 brauchte die Schattenfront 4:52 länger. Entsprechend lagen die Siege innerhalb der ersten 15 Minuten bei zehn gegenüber vorher elf.
+
+Die Schleife für alle sieben Seeds weiter oben lässt sich mit `--endgame` auf 30 Minuten verlängern. Für den Siegtest von Seed 73 auf der Standardseite genügt ein einzelner Aufruf.
+
+```powershell
+godot --headless --fixed-fps 30 --script res://tools/shadow_opening.gd -- --map=41 --opening=bridge --opponent=red --aiseed=73 --speed=8 --endgame --verify-opening --verify-win
+```
