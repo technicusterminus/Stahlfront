@@ -398,7 +398,7 @@ static func _s1(maps: Dictionary) -> Dictionary:
 		"intro": _intro("s_s1_intro", ["me", 0, 18], 80.0, 40.0, 0.0, "KAPITEL 1", "WAS ÜBRIG BLIEB  ·  Das Hochland", [
 			["Asha Karim", C_ASHA, "Pip sagt, ich laufe durch die Asche, ohne Spuren zu hinterlassen. Ich glaube, er meint, ich hinterlasse keine, weil ich nie lange bleibe.", {"tag": "asha", "dist": 26.0, "yaw": 10.0, "pitch": -18.0}],
 			["Mutter Karga", C_KARGA, "Du bleibst, wenn es zählt, Kind. Das habe ich gesehen, bevor du es wusstest."],
-			["Asha Karim", C_ASHA, "Der Westbund hat einen Trupp in unser Tal geschickt. Sie suchen uns, wie man einen Fleck sucht, den man wegwischen will.", {"at": ["en", 0, 20], "dist": 80.0, "yaw": 45.0, "pitch": -28.0},
+			["Asha Karim", C_ASHA, "Der Westbund hat einen Trupp in unser Tal geschickt. Sie suchen uns, wie man einen Fleck sucht, den man wegwischen will.", {"at": ["en", 4, 16], "dist": 42.0, "yaw": 45.0, "pitch": -38.0},
 				[_actor("enemy", "west_inf", 5, ["en", -8, 26], "s1_patrol", 4.0), _actor("enemy", "west_dunebuggy", 1, ["en", -12, 30], "s1_patrol", 2.0),
 				 {"do": "move", "tag": "s1_patrol", "to": ["en", 12, 8]}]],
 			["Mutter Karga", C_KARGA, "Dann zeig ihnen, dass wir kein Fleck sind. Sprich mit den drei Feuern, bevor du mit den Waffen sprichst.", {"at": ["mid", 0, 0], "dist": 90.0, "yaw": 0.0, "pitch": -42.0}],

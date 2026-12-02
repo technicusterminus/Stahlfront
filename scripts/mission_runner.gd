@@ -499,7 +499,7 @@ func _spawn_units(a: Dictionary) -> void:
 				tg = _mine(func(x): return x.def["role"] == "combat" and not x.flying and not x.has_meta("truce"))
 			if not tg.is_empty():
 				u.cmd_move(tg[randi() % tg.size()].position, true)
-	if side == "me":
+	if side == "me" and a.get("do") != "actor":
 		Game.explore(base, 20.0)
 
 func _spawn_building(a: Dictionary) -> void:
@@ -1178,7 +1178,10 @@ func _radio_tick(delta: float) -> void:
 		if r.has("cam") and _cine:
 			var ca: Dictionary = (r["cam"] as Dictionary).duplicate()
 			if not ca.has("time"):
-				ca["time"] = clampf(_radio_left * 0.9, 2.0, 9.0)
+				# Bei einem Ortswechsel soll der Zuschauer die beschriebene Szene
+				# sehen, bevor der Funkspruch und die Handlung schon vorbei sind.
+				var distance: float = Game.flat_dist(Game.cam.position, _target_pos(ca))
+				ca["time"] = 0.25 if distance > Game.cam.dist else clampf(_radio_left * 0.9, 2.0, 9.0)
 			_cam_to(ca)
 		# Szene zur Zeile: Aktionen (Darsteller, Marsch, Explosion …) beginnen mit dem ersten Wort
 		for act in r.get("acts", []):
@@ -1309,6 +1312,7 @@ func _play_cine(steps: Array, on_done: Callable) -> void:
 		on_done.call()
 		return
 	_cine = true
+	Game.set_cinematic_view(true)
 	_cine_steps = steps
 	_cine_t = 0.0
 	_cine_i = 0
@@ -1358,6 +1362,7 @@ func _end_cine() -> void:
 	_follow_tag = ""
 	_flash.color = Color(_flash.color.r, _flash.color.g, _flash.color.b, 0.0)
 	_clear_actors()
+	Game.set_cinematic_view(false)
 	if _cine_final.has("pos"):
 		Game.cam.look_at_pos(_cine_final["pos"])
 		Game.cam.yaw = _cine_final["yaw"]

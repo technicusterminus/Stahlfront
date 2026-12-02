@@ -25,6 +25,14 @@ Bei ausgeschalteter Farbkorrektur blieb die Fassade dunkel. Erst kühles, diffus
 
 ## Tests wiederholen
 
+### Filmkamera und Spielersicht
+
+Der erste Auftrag der Schattenfront zeigt, warum die Trennung wichtig ist. Während Asha von einem Westbund-Trupp erzählt, marschieren fünf Infanteristen und ein Fahrzeug auf der anderen Talseite. Vor der Änderung verdeckte der Nebel des Krieges alle sechs Darsteller. Die Filmkamera zeigt jetzt die Patrouille samt Gelände. Der Spieler muss das Tal nach der Szene weiterhin selbst erkunden. Entfernte Schauplätze erscheinen mit einem kurzen Kameraschnitt, damit der Ortswechsel während des passenden Funkspruchs abgeschlossen ist.
+
+Die Bilder zeigen die Einleitungen zu Kapitel 1, 3 und 6 jeder Partei im laufenden Spiel. Der zusätzliche Eingabetest überspringt die Schattenfront-Szene mit der Leertaste und prüft die Rückkehr zur normalen Erkundung und Missionssteuerung.
+
+![Je drei Szenen aus den Kampagnen von Westbund, Roter Allianz und Schattenfront](review/kapitelanfaenge.jpg)
+
 ### Kampagnenergebnisse
 
 Alle elf Durchläufe erreichten die Siegmeldung. Angegeben ist die Spielzeit beim letzten Pflichtziel. Es gelten die regulären Einheitenwerte der Mission. In R7, S6 und S7 warten Figuren während des ersten Akts unter dem im Kapitel vorgesehenen Schutz. Der Testspieler gewährt ihnen im Einsatz keine zusätzlichen Lebenspunkte und versetzt sie nicht. Ein menschlicher Erstspieler wird für Orientierung und Befehle andere Zeiten brauchen.
@@ -55,7 +63,19 @@ Bei Seed 41 gewinnen Schattenfront, Rote Allianz und Westbund neun, vier und dre
 
 Die Gegenprobe mit Seeds 17 und 101 umfasste acht weitere Partien Westbund gegen Schattenfront. Auf Weites Land gewann die Schattenfront bei Seed 17 beide Starts (9:45 und 8:00). Bei Seed 101 gewann sie den Standardstart in 7:32 und verlor den Rückkampf in 8:07. Auf der Goldbucht gewann West bei Seed 17 beide Starts (8:00 und 10:06). Bei Seed 101 siegte die Schattenfront in 13:50, der Rückkampf war bei 15:00 offen. Über alle drei Seeds gewinnt West damit auf Land 1 von 6, auf der Küste 4 von 6. Eine pauschale Verstärkung des Westbunds würde auch die günstigere Küstenpaarung verändern.
 
-### Testbedingungen
+### Gefechte mit einnehmbaren Anlagen
+
+Auf Stand `3be3f00` wurde das ganze Raster mit Ölpumpen, Feldlazarett, Reparaturhof und Funkturm wiederholt. Die 18 Ergebnisse beziehen sich auf KI-Seed 41. Jede Zelle nennt zuerst den normalen, dann den getauschten Start. „Offen“ bedeutet, dass nach 15 Spielminuten beide Parteien noch im Spiel waren.
+
+| Paarung | Weites Land | Südbrücke | Goldbucht |
+|---|---|---|---|
+| Westbund gegen Rote Allianz | Rot 7:45 / Rot 11:25 | Rot 12:10 / offen | Rot 7:37 / West 9:49 |
+| Westbund gegen Schattenfront | Schatten 9:11 / Schatten 7:30 | offen / offen | West 8:13 / West 9:17 |
+| Rote Allianz gegen Schattenfront | Schatten 7:35 / offen | offen / Rot 14:33 | Schatten 7:07 / Rot 8:24 |
+
+Rot gewinnt sechs, Schatten vier, West drei Partien. Fünf bleiben offen. Auf offenem Land verliert der Westbund alle vier Begegnungen. Auf der Goldbucht gewinnt er drei von vier. Für die Balance hat damit die Eröffnung auf offenem Land Vorrang vor einer fraktionsweiten Änderung. Die Tests laufen mit achtfacher Spielgeschwindigkeit. Die Erträge und Befehlsintervalle neutraler Anlagen hängen in dieser Fassung teilweise vom Physiktakt ab. Für die Balance bei normaler Geschwindigkeit braucht es eigene Messungen.
+
+### Aufrufe und Bedingungen
 
 Die Feldtests verwenden Godot 4.7.2 und 30 feste Bilder pro Sekunde. Der Kampagnentest startet über die normale Missionsauswahl mit vorgegebener Kapitelkennung. Der Testspieler baut und bezahlt seine Armee, gibt Gruppenbefehle und eskortiert die benannten Figuren. Schaden und Wege werden regulär simuliert. `--missionexit` hält den persönlichen Kampagnenfortschritt aus dem Test heraus. Die historische Tabelle der wesentlich kürzeren Kapitel beschreibt die frühere Fassung. [Früherer Spielbericht](kampagnen-spieltest.md)
 

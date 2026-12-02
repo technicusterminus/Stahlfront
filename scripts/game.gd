@@ -103,6 +103,7 @@ var fog_vis = PackedByteArray()
 var fog_exp = PackedByteArray()
 var fog_img: Image
 var fog_tex: ImageTexture
+var _cinematic_view := false
 var reveals: Array = []
 var occ_img: Image
 var occ_tex: ImageTexture
@@ -445,6 +446,7 @@ func reset_match() -> void:
 	_next_nid = 0
 	_by_nid.clear()
 	rng.seed = 1
+	_cinematic_view = false
 	fog_vis.fill(0)
 	fog_exp.fill(0)
 
@@ -932,7 +934,7 @@ func update_fog() -> void:
 			_fog_sig = sig
 			fog_vis.fill(0)
 			for u in units:
-				if u.owner_id == human and u.alive:
+				if u.owner_id == human and u.alive and not u.has_meta("cine_actor"):
 					_mark(u.position, u.def["sight"] * sight_mult)
 			for b in buildings:
 				if b.owner_id == human and b.alive:
@@ -943,7 +945,20 @@ func update_fog() -> void:
 	update_fog_objects()
 
 
+## Die Filmkamera zeigt das Gelände, ohne die Erkundungskarte des Spielers zu verändern.
+func set_cinematic_view(enabled: bool) -> void:
+	_cinematic_view = enabled
+	if enabled:
+		fog_img.fill(Color(1, 1, 0))
+		fog_tex.update(fog_img)
+		fog_version += 1
+	else:
+		_upload_fog()
+	update_fog_objects()
+
 func _upload_fog() -> void:
+	if _cinematic_view:
+		return
 	var data = PackedByteArray()
 	data.resize(GRID * GRID * 2)
 	for i in GRID * GRID:
@@ -957,6 +972,9 @@ func update_fog_objects() -> void:
 	# Sichtbarkeit fremder Objekte
 	for u in units:
 		if u.owner_id != human:
+			if _cinematic_view and u.has_meta("cine_actor"):
+				u.visible = true
+				continue
 			var vis = spectator or is_visible_cell(u.position)
 			if vis and u.stealthed and not spectator and not lockstep.replaying:
 				vis = false
@@ -968,7 +986,7 @@ func update_fog_objects() -> void:
 	for b in buildings:
 		if b.owner_id != human:
 			var c = world_to_cell(b.position)
-			b.visible = spectator or fog_exp[c.y * GRID + c.x] == 1
+			b.visible = _cinematic_view or spectator or fog_exp[c.y * GRID + c.x] == 1
 
 func _mark(pos: Vector3, sight: float) -> void:
 	var c = world_to_cell(pos)
