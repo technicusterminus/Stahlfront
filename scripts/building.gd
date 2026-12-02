@@ -44,7 +44,8 @@ var burst_target = null
 var super_t = 0.0
 var super_ready = false
 var _income_t = 0.0
-var _dmg_fx = 0
+var _dmg_fx = 0          # angezeigte Schadensstufe 0..3
+var _chunk_acc = 0.0     # Schaden seit dem letzten Brocken
 var last_hit_t = -99.0
 
 var model: Dictionary
@@ -145,7 +146,7 @@ func finish(instant: bool) -> void:
 
 func repair(delta: float) -> void:
 	hp = min(max_hp, hp + max_hp * 0.035 * delta)
-	Wreck.damage_look(body, hp / max_hp)
+	_show_damage()
 
 ## Bau abbrechen (volle Rückerstattung) oder verkaufen (halbe).
 func sell() -> void:
@@ -333,14 +334,14 @@ func _physics_process(delta: float) -> void:
 	if visible:
 		_update_service_signal(delta, pw)
 	if research != "":
-		research_t += delta * (1.0 if pw else 0.5)
+		research_t += delta * (1.0 if pw else 0.5) * work_factor()
 		if research_t >= float(Upgrades.LIST[research]["time"]):
 			var done := research
 			research = ""
 			research_t = 0.0
 			Upgrades.grant(owner_id, done)
 	if not queue.is_empty():
-		var speed: float = (1.0 if pw else 0.5) * Game.income_mult(owner_id)
+		var speed: float = (1.0 if pw else 0.5) * Game.income_mult(owner_id) * work_factor()
 		prod_t += delta * speed
 		if prod_t >= float(Defs.units[queue[0]]["time"]):
 			var uid: String = queue.pop_front()
@@ -478,6 +479,22 @@ func _defend(delta: float) -> void:
 
 # ---------------------------------------------------------------- Schaden
 
+## Ruß, Brände und Lichter passend zum Leben; gilt beim Treffer wie bei der Reparatur.
+func _show_damage() -> void:
+	var frac: float = hp / max_hp
+	Wreck.damage_look(body, frac)
+	var st: int = Wreck.stage(frac)
+	if st != _dmg_fx:
+		if st == 2 and _dmg_fx < 2:
+			Game.notify_player(owner_id, "%s ist schwer beschädigt und arbeitet langsamer." % def["name"], Color(1.0, 0.7, 0.4))
+		_dmg_fx = st
+		Wreck.update_stage(self, st)
+
+## Beschädigte Gebäude arbeiten langsamer: unter 50 % Leben drei Viertel, unter 25 % halbes Tempo.
+func work_factor() -> float:
+	var frac: float = hp / max_hp
+	return 0.5 if frac < 0.25 else (0.75 if frac < 0.5 else 1.0)
+
 func take_damage(amount: float, attacker_pid: int, attacker) -> void:
 	if not alive:
 		return
@@ -485,15 +502,12 @@ func take_damage(amount: float, attacker_pid: int, attacker) -> void:
 	last_hit_t = Game.time
 	Game.on_damaged(self, attacker_pid)
 	var frac = hp / max_hp
-	if complete:
-		Wreck.damage_look(body, frac)
-	if complete and frac < 0.5 and _dmg_fx == 0:
-		_dmg_fx = 1
-		FX.fire_burn(body, Vector3(randf_range(-half, half) * 0.5, height * 0.6, randf_range(-half, half) * 0.5))
-	elif complete and frac < 0.25 and _dmg_fx == 1:
-		_dmg_fx = 2
-		FX.fire_burn(body, Vector3(randf_range(-half, half) * 0.5, height * 0.4, randf_range(-half, half) * 0.5))
-		FX.smoke_column(body, Vector3(0, height, 0), true)
+	if complete and hp > 0.0:
+		_show_damage()
+		_chunk_acc += amount
+		if _chunk_acc > max_hp * 0.06:
+			Wreck.chunks(self, clampi(int(_chunk_acc / (max_hp * 0.03)), 2, 8))
+			_chunk_acc = 0.0
 	if hp <= 0.0:
 		Game.on_killed(self, attacker_pid, attacker)
 		_remove(true)

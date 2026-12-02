@@ -18,6 +18,7 @@ var rain_target := 0.0
 # Lockstep/Mehrspieler: gemeinsamer Zufall der Spiellogik (geseedet je Partie), Objektnummern über alle Rechner
 var rng := RandomNumberGenerator.new()
 var lockstep: Node = null
+var outposts: Node = null   # neutrale Anlagen (scripts/outposts.gd)
 var _next_nid := 0
 var _by_nid := {}
 

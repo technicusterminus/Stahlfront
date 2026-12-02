@@ -301,6 +301,10 @@ func checksum() -> int:
 		h = _mix(h, int(round(float(p["credits"]) * 4.0)))
 		for k in ["iron", "oil", "gold", "steel", "wood"]:
 			h = _mix(h, int(round(float(p["res"].get(k, 0.0)) * 4.0)))
+	if Game.outposts != null and is_instance_valid(Game.outposts):
+		for s in Game.outposts.sites:
+			h = _mix(h, int(s["owner"]) + 2)
+			h = _mix(h, int(round(float(s["t"]) * 10.0)))
 	h = _mix(h, Game.rng.state & 0x7fffffff)
 	return h
 

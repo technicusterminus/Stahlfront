@@ -114,6 +114,12 @@ func _draw() -> void:
 		for ep in Game.get_meta("event_marks"):
 			draw_arc(w2m(ep), 6.0 + pulse * 4.0, 0, TAU, 24, Color(1.0, 0.85, 0.3, 0.6 + 0.4 * pulse), 2.0)
 			draw_circle(w2m(ep), 2.5, Color(1.0, 0.9, 0.4))
+	if Game.outposts != null and is_instance_valid(Game.outposts):
+		for s in Game.outposts.sites:
+			if Game.spectator or Game.lockstep.replaying or Game.is_explored(s["pos"]):
+				var oc: Color = Color(0.9, 0.9, 0.85) if int(s["owner"]) < 0 else Game.players[int(s["owner"])]["color"]
+				draw_rect(Rect2(w2m(s["pos"]) - Vector2(3, 3), Vector2(6, 6)), Color(0, 0, 0, 0.7))
+				draw_rect(Rect2(w2m(s["pos"]) - Vector2(2, 2), Vector2(4, 4)), oc)
 	var control = Game.coastal_control
 	if control != null:
 		for site in control.sites:

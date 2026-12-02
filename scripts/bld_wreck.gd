@@ -83,6 +83,70 @@ static func _overlay(n: Node, mat: Material) -> void:
 	for ch in n.get_children():
 		_overlay(ch, mat)
 
+# ---------------------------------------------------------------- Treffer, Brände, Lichter
+
+## Schadensstufe 0..3 nach Lebensanteil (ab 70, 50 und 25 %).
+static func stage(frac: float) -> int:
+	return 3 if frac < 0.25 else (2 if frac < 0.5 else (1 if frac < 0.7 else 0))
+
+## Was Schaden sichtbar macht, außer Ruß: Brände wachsen mit der Stufe und gehen bei Reparatur wieder aus, Lichter flackern
+## und fallen aus, schwer Beschädigtes sackt schief ab. Reine Darstellung; nur der Winkel hängt an der Objektnummer.
+static func update_stage(b: Node3D, st: int) -> void:
+	var fires: Array = b.get_meta("dmg_fires", []).filter(func(f): return is_instance_valid(f))
+	var want: int = [0, 1, 3, 5][st]
+	while fires.size() > want:
+		var f = fires.pop_back()
+		f.emitting = false
+		for l in f.find_children("*", "Light3D", true, false):
+			(l as Light3D).visible = false
+		b.get_tree().create_timer(3.0).timeout.connect(func():
+			if is_instance_valid(f):
+				f.queue_free())
+	while fires.size() < want:
+		var k := fires.size()
+		var at := Vector3(randf_range(-b.half, b.half) * 0.55, b.height * [0.6, 0.35, 0.75, 0.2, 0.5][k], randf_range(-b.half, b.half) * 0.55)
+		fires.append(FX.smoke_column(b.body, Vector3(at.x, b.height * 0.9, at.z), true) if k in [0, 4] else FX.fire_burn(b.body, at))
+	b.set_meta("dmg_fires", fires)
+	for l in b.body.find_children("*", "Light3D", true, false):
+		if fires.any(func(f): return f.is_ancestor_of(l)):
+			continue
+		(l as Light3D).visible = st < 3
+	if b.weapon == null:
+		var lean := deg_to_rad(2.2) if st == 3 else 0.0
+		var dir := float(int(b.get_meta("nid", 0)) % 8) * TAU / 8.0
+		var tw := b.create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK)
+		tw.tween_property(b.body, "rotation:x", cos(dir) * lean, 0.9)
+		tw.tween_property(b.body, "rotation:z", sin(dir) * lean, 0.9)
+		tw.tween_property(b.body, "position:y", -0.22 if st == 3 else 0.0, 0.9)
+
+## Brocken, die bei schweren Treffern abplatzen und am Boden liegen bleiben (verschwinden nach einer Weile).
+static func chunks(b: Node3D, n: int) -> void:
+	if Game.fx_root == null or not b.visible:
+		return
+	var pal := _palette(String(b.def["faction"]))
+	for i in n:
+		var a := randf() * TAU
+		var mi := MeshInstance3D.new()
+		mi.mesh = _box_mesh()
+		mi.material_override = pal[randi() % pal.size()]
+		var s := randf_range(0.18, 0.5)
+		mi.scale = Vector3(s * randf_range(0.8, 1.6), s * randf_range(0.4, 0.8), s)
+		Game.fx_root.add_child(mi)
+		var from: Vector3 = b.global_position + Vector3(cos(a) * b.half * 0.7, b.height * randf_range(0.4, 0.9), sin(a) * b.half * 0.7)
+		var to: Vector3 = b.global_position + Vector3(cos(a), 0, sin(a)) * (b.half + randf_range(0.6, 3.0))
+		to.y = Game.terrain.ground_y(to.x, to.z) + s * 0.15
+		mi.global_position = from
+		var dur := randf_range(0.55, 0.95)
+		var tw := mi.create_tween().set_parallel(true)
+		tw.tween_property(mi, "global_position:x", to.x, dur)
+		tw.tween_property(mi, "global_position:z", to.z, dur)
+		tw.tween_property(mi, "global_position:y", to.y, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(mi, "rotation", Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6)), dur)
+		tw.chain().tween_interval(25.0)
+		tw.chain().tween_property(mi, "scale", Vector3.ZERO, 2.0)
+		tw.chain().tween_callback(mi.queue_free)
+	FX.dust(b.global_position + Vector3(0, b.height * 0.5, 0), 0.8 + b.half * 0.15)
+
 # ---------------------------------------------------------------- Einsturz
 
 static func _mat(col: Color, rough := 0.92, metal := 0.0) -> StandardMaterial3D:

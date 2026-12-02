@@ -594,6 +594,20 @@ func start_match(cfg: Dictionary) -> void:
 		else:
 			control.free()
 			Game.notify("Diese Karte hat keine zwei gemeinsam erreichbaren Küstenposten. Sieg durch Eroberung der gegnerischen Basis.", Color(1.0, 0.78, 0.4))
+	# Neutrale Anlagen zum Einnehmen (freies Gefecht und Mehrspieler)
+	var old_op = get_node_or_null("Outposts")
+	if old_op != null:
+		remove_child(old_op)
+		old_op.queue_free()
+	Game.outposts = null
+	if runner == null and Game.coastal_control == null and not ["duel", "nooutposts", "bldshow", "showcase"].any(func(k): return args.has(k)):
+		var op = load("res://scripts/outposts.gd").new()
+		op.name = "Outposts"
+		add_child(op)
+		if op.setup():
+			Game.outposts = op
+		else:
+			op.queue_free()
 	for p in Game.players:
 		if p["ai"]:
 			var ai = AIScript.new()
