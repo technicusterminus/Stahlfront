@@ -48,4 +48,15 @@ func _run() -> void:
 	game.set_rain(0.0)
 	game.rain = 0.0
 	_check(is_equal_approx(game.astar.get_point_weight_scale(deck), 1.0), "Trockene Brücke nutzt Standardgewicht")
+	var cycle = game.daynight
+	cycle.apply(2.0)
+	_check(is_zero_approx(cycle.env.ambient_light_sky_contribution) and cycle.env.ambient_light_color.b > 0.5,
+		"Der trockene Nachthimmel lässt Streulicht auf der Schattenseite zu")
+	_check(is_equal_approx(game.sight_mult, 0.72), "Die Nacht begrenzt weiterhin die Sichtweite")
+	cycle.apply(19.75)
+	_check(cycle.env.ambient_light_sky_contribution > 0.0 and cycle.env.ambient_light_sky_contribution < 1.0,
+		"Abenddämmerung mischt Himmelslicht und Streulicht")
+	cycle.apply(12.0)
+	_check(is_equal_approx(cycle.env.ambient_light_sky_contribution, 1.0) and is_equal_approx(game.sight_mult, 1.0),
+		"Mittags gelten Himmelslicht und volle Sichtweite")
 	quit(0 if failures == 0 else 1)

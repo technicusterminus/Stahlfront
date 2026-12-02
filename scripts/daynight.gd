@@ -93,7 +93,13 @@ func apply(h: float) -> void:
 	psm.ground_bottom_color = a["gnd"].lerp(b["gnd"], t)
 	sun.light_color = a["sun"].lerp(b["sun"], t)
 	sun.light_energy = lerp(float(a["e"]), float(b["e"]), t)
-	env.ambient_light_energy = lerp(float(a["amb"]), float(b["amb"]), t)
+	# Der Nachthimmel ist als diffuse Lichtquelle fast schwarz. Kühles Streulicht
+	# trennt Gebäude und Wege im erkundeten Gelände auch auf der Schattenseite.
+	var night := night_amount(h)
+	var moon_fill := smoothstep(0.0, 1.0, night)
+	env.ambient_light_color = Color.BLACK.lerp(Color(0.53, 0.61, 0.76), moon_fill)
+	env.ambient_light_sky_contribution = 1.0 - moon_fill
+	env.ambient_light_energy = lerpf(lerpf(float(a["amb"]), float(b["amb"]), t), 1.0, moon_fill)
 	env.fog_light_color = a["fog"].lerp(b["fog"], t)
 	env.tonemap_exposure = lerp(float(a["exp"]), float(b["exp"]), t)
 	env.volumetric_fog_albedo = a["fog"].lerp(b["fog"], t).lightened(0.2)
@@ -105,7 +111,6 @@ func apply(h: float) -> void:
 	else:
 		sun.rotation = Vector3(deg_to_rad(-38.0), deg_to_rad(38.0 + 180.0), 0.0)
 	var rn: float = Game.rain
-	var night := night_amount(h)
 	if rn > 0.01:
 		var night_rain := night * rn
 		var grey := Color(0.36, 0.39, 0.43).lerp(Color(0.23, 0.29, 0.37), night)
@@ -115,7 +120,7 @@ func apply(h: float) -> void:
 		# Mondlicht und Wolkenaufhellung lassen Silhouetten im Nachtregen lesbar.
 		sun.light_energy *= 1.0 - 0.55 * rn * (1.0 - night)
 		sun.light_energy += 0.38 * night_rain
-		env.ambient_light_energy = env.ambient_light_energy * (1.0 - 0.1 * rn) + 0.6 * night_rain
+		env.ambient_light_energy = env.ambient_light_energy * (1.0 - 0.1 * rn) + 0.2 * night_rain
 		env.tonemap_exposure += 0.18 * night_rain
 		env.fog_light_color = env.fog_light_color.lerp(grey, rn * 0.7)
 		env.fog_density = 0.0016 + lerpf(0.0042, 0.0014, night) * rn

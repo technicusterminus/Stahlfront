@@ -4,8 +4,8 @@ Vergleichsmaßstab ist das ursprüngliche PC-Spiel. Das Handbuch von Electronic 
 
 | Priorität | Disziplin | Einordnung und nächster Nachweis |
 |---|---|---|
-| 1 | Kampagne und Bedienung | Stahlfront erzählt 21 zusammenhängende Kapitel. Der Ausbau von elf Kapiteln bringt mehr Entscheidungen. Zu prüfen sind die Verständlichkeit beim ersten Spielen, die Abwechslung der Basisaufbauten und das Fortsetzen einer unterbrochenen Mission. Generäle bietet Spielstände während der Mission. |
-| 2 | Gefechte und Balance | Stahlfront hat drei unterschiedliche Eröffnungen, Land-, Luft- und Seestreitkräfte, Gelände und Wetter. Ausschlaggebend ist, ob jede Partei auf Druck reagieren und verlorene Produktion wieder aufbauen kann. KI-Duelle mit vertauschten Startorten liefern reproduzierbare Hinweise. Ein Vergleich der Balance beider Spiele braucht auch Partien zwischen Menschen. |
+| 1 | Gefechte und Balance | Stahlfront hat drei unterschiedliche Eröffnungen, Land-, Luft- und Seestreitkräfte, Gelände und Wetter. Am deutlichsten fällt der Westbund auf. Überprüft werden sein Produktionsaufbau und die Wirkung früher Angriffe auf offenen Karten. Ein Vergleich der Balance beider Spiele braucht auch Partien zwischen Menschen. |
+| 2 | Kampagne und Bedienung | Stahlfront erzählt 21 zusammenhängende Kapitel. Der Ausbau von elf Kapiteln bringt mehr Entscheidungen. Zu prüfen sind die Verständlichkeit beim ersten Spielen, die Abwechslung der Basisaufbauten und das Fortsetzen einer unterbrochenen Mission. Generäle bietet Spielstände während der Mission. |
 | 3 | Mehrspieler | Stahlfront unterstützt zwei bis vier LAN-Plätze, KI-Gegner, Nachrichten während der Partie und Mehrspieler-Wiederholungen. Beim gemeinsamen Spiel in festen Teams führt Generäle. Ein Teamspiel braucht gemeinsame Sicht, korrekte Zielauswahl und eine gemeinsame Siegbedingung. |
 | 4 | Lesbarkeit, Helden, Filme und Musik | Stahlfront hat fraktionseigene Oberflächen und Musik, Tag und Nacht, sowie drei spielbare Helden. Für die Helden fehlen eigene Modelle. Ob man Helden, Ziele und Gefahren auf normaler Zoomstufe schneller erkennt und Funksprüche auch mitten im Gefecht besser versteht, muss ein direkter Bild- und Hörvergleich zeigen. |
 | 5 | Umfang und Grundspiel | 43 Gefechtskarten, Schiffe, Basisbau, Forschung und Generalsfähigkeiten geben Stahlfront viel Spielraum. Für den Vergleich zählt auch, wie häufig besondere Mechaniken in einer gewöhnlichen Partie tatsächlich eine Entscheidung verändern. |
@@ -17,11 +17,17 @@ Vergleichsmaßstab ist das ursprüngliche PC-Spiel. Das Handbuch von Electronic 
 - Im LAN erreicht eine Nachricht mit Enter alle menschlichen Teilnehmer. Taktikbefehle und Kameradrehung sind beim Tippen gesperrt. Im Test mit vier Godot-Prozessen konnte jeder Teilnehmer alle vier Nachrichten im Verlauf lesen. Bei Takt 120 meldeten alle dieselbe Prüfsumme.
 - Beim tatsächlichen Abschuss einer Superwaffe und bei der Ankündigung der Basisverteidigung setzt die Gefechtsmusik der eigenen Fraktion ein. Gesprochener Missionsfunk senkt die laufende Musik um 7 dB ab. Nach der Stimme kehrt der Musikpegel zurück. Der Audiotest prüft Abschuss, Absenkung und Rückkehr für jede Fraktion. Die Stücke verwenden die bisherigen Aufnahmen.
 
+## Lesbarkeit bei Nacht
+
+![Hauptquartier und Infanterie in R5 um zwei Uhr nachts, vor und nach der Lichtänderung](review/nachtvergleich-r5.jpg)
+
+Bei ausgeschalteter Farbkorrektur blieb die Fassade dunkel. Erst kühles, diffuses Umgebungslicht machte Türen, Dachflächen und Infanterie auf der Schattenseite erkennbar. Es blendet mit der Tageszeit ein. Das Bild zeigt denselben Kameraausschnitt in R5 auf einer AMD Radeon PRO mit Godots Forward+-Renderer. Im mittleren Bildbereich sank der Anteil fast schwarzer Pixel von 32,9 auf 1,6 Prozent. Im OpenGL-Kompatibilitätsrenderer sank er von 92,2 auf 24,5 Prozent. Gemessen wurde jeder vierte Pixel pro Achse zwischen 35 und 65 Prozent der Bildbreite und 30 und 68 Prozent der Bildhöhe, mit einer Schwelle von 8 auf einer Helligkeitsskala von 0 bis 255. Die spielmechanische Sichtweite folgt weiterhin der Tageszeit und dem Regen.
+
 ## Tests wiederholen
 
 ### Kampagnenergebnisse
 
-Alle elf Durchläufe erreichten die Siegmeldung. Angegeben ist die Spielzeit beim letzten Pflichtziel. Die Kämpfe liefen mit verwundbaren Hauptfiguren und den regulären Einheitenwerten der Mission. Ein menschlicher Erstspieler wird für Orientierung und Befehle andere Zeiten brauchen.
+Alle elf Durchläufe erreichten die Siegmeldung. Angegeben ist die Spielzeit beim letzten Pflichtziel. Es gelten die regulären Einheitenwerte der Mission. In R7, S6 und S7 warten Figuren während des ersten Akts unter dem im Kapitel vorgesehenen Schutz. Der Testspieler gewährt ihnen im Einsatz keine zusätzlichen Lebenspunkte und versetzt sie nicht. Ein menschlicher Erstspieler wird für Orientierung und Befehle andere Zeiten brauchen.
 
 | Rote Allianz | Letztes Ziel | Schattenfront | Letztes Ziel |
 |---|---:|---|---:|
@@ -34,6 +40,20 @@ Alle elf Durchläufe erreichten die Siegmeldung. Angegeben ist die Spielzeit bei
 | | | S7 · Das Feuer | 8:07 |
 
 In S6 erreichte Asha den Tunnel bei 7:20. Zuvor sprang der Auftrag bei 7:34 zur Kreuzung, während die Patrouille noch kämpfte. Bei 7:45 fiel Asha. Jetzt hält der Auftrag die Eskorte am Ausgang, markiert die Patrouille und wartet auf den Ausgang des Gefechts. Der Testspieler räumte den Ausgang bei 7:46. Die gleiche Regel sichert danach den Übergang von der Kreuzung zur Kuppel.
+
+### Gefechtsergebnisse
+
+Die folgende Messreihe stammt aus der Fassung vor den einnehmbaren neutralen Anlagen. Sie lässt sich auf Stand `850603b` oder im neueren Spiel mit `--nooutposts` wiederholen. Pro Zelle stehen der Sieger von der Standardseite und der Sieger nach Tausch der Startorte, jeweils mit Spielzeit. Links in der Paarung steht Spielerplatz 0. Alle drei Paarungen spielen auf allen drei Kartentypen. Die Goldbucht läuft nach den normalen Vernichtungsregeln.
+
+| Paarung | Weites Land | Südbrücke | Goldbucht |
+|---|---|---|---|
+| Westbund gegen Rote Allianz | Rot 7:37 / Rot 9:06 | beide offen bei 15:00 | Rot 9:00 / West 7:49 |
+| Westbund gegen Schattenfront | Schatten 7:56 / Schatten 7:35 | Schatten 9:19 / Schatten 9:19 | West 7:56 / West 7:54 |
+| Rote Allianz gegen Schattenfront | Schatten 7:37 / Schatten 8:07 | Schatten 10:21 / Rot 12:27 | Schatten 9:08 / Schatten 8:39 |
+
+Bei Seed 41 gewinnen Schattenfront, Rote Allianz und Westbund neun, vier und drei der 18 Partien. Zwei laufen bei Minute 15 noch. Beim Westbund kehrt sich die Paarung gegen die Schattenfront zwischen Land und Küste auf beiden Startseiten um. In der ausführlich protokollierten Landpartie gegen Rot setzte die rote KI ihre Flächenfähigkeit nach neun Sekunden ein. Für Menschen gilt auf Leicht und Mittel eine dreiminütige Schonfrist für offensive KI-Fähigkeiten. Diese Unterscheidung gehört zur Interpretation der KI-Partien.
+
+Die Gegenprobe mit Seeds 17 und 101 umfasste acht weitere Partien Westbund gegen Schattenfront. Auf Weites Land gewann die Schattenfront bei Seed 17 beide Starts (9:45 und 8:00). Bei Seed 101 gewann sie den Standardstart in 7:32 und verlor den Rückkampf in 8:07. Auf der Goldbucht gewann West bei Seed 17 beide Starts (8:00 und 10:06). Bei Seed 101 siegte die Schattenfront in 13:50, der Rückkampf war bei 15:00 offen. Über alle drei Seeds gewinnt West damit auf Land 1 von 6, auf der Küste 4 von 6. Eine pauschale Verstärkung des Westbunds würde auch die günstigere Küstenpaarung verändern.
 
 ### Testbedingungen
 

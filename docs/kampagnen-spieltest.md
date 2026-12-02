@@ -1,5 +1,7 @@
 # Spieltest der Roten Allianz und der Schattenfront
 
+Dieser Bericht beschreibt die Fassung vor dem zusätzlichen Basisaufbau in R4–R7 und S1–S7. Die Zeiten und Gefechtsbeobachtungen der erweiterten Kapitel stehen im [aktuellen Vergleich](vergleich-generals.md#kampagnenergebnisse).
+
 Elf Kapitel wurden vom regulären Missionsstart bis zur Siegmeldung gespielt. Die Tabelle nennt die Spielzeit beim letzten Pflichtziel. Danach kann der abschließende Funkdialog noch laufen.
 
 | Kapitel | Erfüllte Ziele | Letztes Ziel | Beobachtung im erfolgreichen Durchlauf |
