@@ -1,4 +1,5 @@
 extends Node3D
+const Upgrades = preload("res://scripts/upgrades.gd")
 ## Gebäude: Bau, Produktion, Abwehrwaffe, Superwaffe.
 
 const Models = preload("res://scripts/models.gd")
@@ -27,6 +28,8 @@ var rank = 0
 
 var queue: Array = []
 var prod_t = 0.0
+var research := ""        # laufendes Upgrade (scripts/upgrades.gd), unabhängig von der Warteschlange
+var research_t := 0.0
 var rally = Vector3.ZERO
 var has_rally = false
 
@@ -153,6 +156,7 @@ func sell() -> void:
 	for qid in queue:
 		Game.refund(owner_id, Defs.units[qid])
 	queue.clear()
+	cancel_research()
 	Game.notify_player(owner_id, "%s %s: +%d Credits" % [def["name"], "abgebrochen" if not complete else "verkauft", int(refund)], Color(0.9, 0.9, 0.6))
 	_deconstruct()
 
@@ -242,6 +246,41 @@ func cancel_unit(idx: int) -> void:
 	if idx == 0:
 		prod_t = 0.0
 
+## Warum lässt sich dieses Upgrade hier gerade nicht erforschen? Leer = es geht.
+func can_research(id: String) -> String:
+	if not complete:
+		return "Gebäude ist noch im Bau"
+	if not Upgrades.options(def).has(id):
+		return "Hier nicht erforschbar"
+	if Upgrades.owned(owner_id, id):
+		return "Bereits erforscht"
+	for b in Game.buildings:
+		if is_instance_valid(b) and b.alive and b.owner_id == owner_id and b.research == id:
+			return "Wird bereits erforscht"
+	if research != "":
+		return "Hier läuft schon eine Forschung"
+	var miss: String = Upgrades.missing(id, owner_id)
+	if miss != "":
+		return miss
+	return Game.afford_why(owner_id, Upgrades.LIST[id])
+
+func start_research(id: String) -> String:
+	var why := can_research(id)
+	if why == "":
+		Game.pay(owner_id, Upgrades.LIST[id])
+		research = id
+		research_t = 0.0
+	return why
+
+func cancel_research() -> void:
+	if research != "":
+		Game.refund(owner_id, Upgrades.LIST[research])
+		research = ""
+		research_t = 0.0
+
+func research_progress() -> float:
+	return clampf(research_t / float(Upgrades.LIST[research]["time"]), 0.0, 1.0) if research != "" else 0.0
+
 func _exit_point() -> Vector3:
 	var p = position + Vector3(0, 0, half + 1.6)
 	var c = Game.nearest_free(Game.world_to_cell(p))
@@ -293,6 +332,13 @@ func _physics_process(delta: float) -> void:
 	var pw = powered()
 	if visible:
 		_update_service_signal(delta, pw)
+	if research != "":
+		research_t += delta * (1.0 if pw else 0.5)
+		if research_t >= float(Upgrades.LIST[research]["time"]):
+			var done := research
+			research = ""
+			research_t = 0.0
+			Upgrades.grant(owner_id, done)
 	if not queue.is_empty():
 		var speed: float = (1.0 if pw else 0.5) * Game.income_mult(owner_id)
 		prod_t += delta * speed

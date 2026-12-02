@@ -134,6 +134,11 @@ func _draw() -> void:
 				draw_polyline(PackedVector2Array([origin + Vector2(0, sy * 6), origin, origin + Vector2(sx * 6, 0)]), signal_color.lightened(0.22), 2, true)
 		"harvest":
 			_material()
+		"upgrade":
+			for y in [2, 13, 24]:
+				var chev := PackedVector2Array([Vector2(24, y), Vector2(38, y + 11), Vector2(32, y + 11), Vector2(24, y + 5), Vector2(16, y + 11), Vector2(10, y + 11)])
+				draw_colored_polygon(chev, signal_color.lightened(0.3) if y == 2 else _metal)
+				_outline(chev, _highlight)
 		"ability":
 			_star(Vector2(24, 19), 16.0, 6.5, _metal)
 			_gem(Vector2(24, 19), 7.0, signal_color.lightened(0.4))

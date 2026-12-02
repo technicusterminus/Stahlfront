@@ -209,7 +209,9 @@ func checksum() -> int:
 		h = _mix(h, int(b.get_meta("nid", 0)))
 		h = _mix(h, int(round(b.hp * 16.0)))
 		h = _mix(h, b.queue.size())
+		h = _mix(h, int(round(b.research_t * 16.0)))
 	for p in Game.players:
+		h = _mix(h, p["upgrades"].size())
 		h = _mix(h, int(round(float(p["credits"]) * 4.0)))
 		for k in ["iron", "oil", "gold", "steel", "wood"]:
 			h = _mix(h, int(round(float(p["res"].get(k, 0.0)) * 4.0)))

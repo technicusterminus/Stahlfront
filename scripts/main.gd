@@ -1032,6 +1032,16 @@ func _ui_test() -> void:
 
 func _take_shot(path: String, delay: float) -> void:
 	await get_tree().create_timer(delay, true, false, true).timeout
+	# --selrole=tech wählt vor dem Bild das erste eigene Gebäude dieser Rolle aus und startet dort eine Forschung
+	if args.has("selrole"):
+		for b in Game.buildings:
+			if b.alive and b.owner_id == 0 and b.def["role"] == String(args["selrole"]):
+				Game.ctrl.set_selection([b])
+				var ups: Array = load("res://scripts/upgrades.gd").options(b.def)
+				if not ups.is_empty():
+					Game.issue(["research", Game.nid(b), ups[0]])
+				break
+		await get_tree().create_timer(6.0, true, false, true).timeout
 	await RenderingServer.frame_post_draw
 	var img = get_viewport().get_texture().get_image()
 	img.save_png(path)

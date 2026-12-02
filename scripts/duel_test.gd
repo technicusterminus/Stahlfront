@@ -119,9 +119,18 @@ func _start_next() -> void:
 		Game.explore(spot, 80.0)
 		Game.cam.look_at_pos(spot)
 		Game.cam.dist_target = 70.0
+	# --duelup=0:west_up_vest,1:red_up_ammo gibt den Seiten (0 = A, 1 = B) Upgrades
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--duelup="):
+			for part in a.trim_prefix("--duelup=").split(",", false):
+				var kv: PackedStringArray = part.split(":")
+				Game.players[int(kv[0])]["upgrades"][kv[1]] = true
 	var m: Array = matchups[idx]
 	all_a = _spawn(m[0], 0, spot + Vector3(-32, 0, 0), PI * 0.5)
 	all_b = _spawn(m[1], 1, spot + Vector3(32, 0, 0), -PI * 0.5)
+	if not all_a.is_empty() and not all_a[0].upgrades.is_empty():
+		var u0 = all_a[0]
+		print("UPGRADEWERTE %s %s: TP %.0f, Schild %.0f, Schaden %.1f, Tempo x%.2f" % [u0.def["id"], str(u0.upgrades), u0.max_hp, u0.max_shield, float(u0.weapon["dmg"]), u0.speed_mult])
 	side_a = all_a.duplicate()
 	side_b = all_b.duplicate()
 	total_a = _value(all_a)

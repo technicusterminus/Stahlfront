@@ -88,6 +88,23 @@ Du startest mit einem Hauptquartier, 5.000 Credits und einem Bautrupp. Die Schat
 5. **Superwaffe:** Forschung, dann das Superwaffen-Gebäude (5.000 Credits). Nach der Aufladezeit wählst du ein Ziel.
 6. **Sieg:** Zerstöre alle Gebäude und Einheiten der Gegner.
 
+**Upgrades:** Kaserne, Fabrik und Forschungsgebäude erforschen dauerhafte Verbesserungen für alle eigenen Einheiten, auch die vorhandenen. Je Gebäude läuft eine Forschung, die Produktion geht weiter. Rechtsklick bricht ab und erstattet alles. *(T)* = braucht das Forschungsgebäude.
+
+| Fraktion | Upgrade | Gebäude | Credits | Wirkung |
+|---|---|---|---|---|
+| Westbund | Schutzwesten | Kaserne | 1000 | Infanterie hält 25 % mehr aus. |
+| Westbund | Verbundpanzer *(T)* | Fabrik | 1800 | Schwere Fahrzeuge halten 20 % mehr aus. |
+| Westbund | Laserkristalle | Forschungsgebäude | 1500 | Laserwaffen machen 25 % mehr Schaden. |
+| Westbund | Kondensatoren | Forschungsgebäude | 2000 | Energieschilde sind 40 % stärker. |
+| Rote Allianz | Volksmunition | Kaserne | 1200 | Infanterie macht 20 % mehr Schaden. |
+| Rote Allianz | Wolframkern *(T)* | Fabrik | 1800 | Kanonen machen 20 % mehr Schaden. |
+| Rote Allianz | Napalm | Forschungsgebäude | 1200 | Flammenwerfer machen 30 % mehr Schaden. |
+| Rote Allianz | Reaktivpanzer | Forschungsgebäude | 2000 | Schwere Fahrzeuge halten 20 % mehr aus. |
+| Schattenfront | Hartkern | Kaserne | 1000 | Gewehre und MGs machen 20 % mehr Schaden, auch auf Fahrzeugen. |
+| Schattenfront | Frisierte Motoren | Fabrik | 1200 | Landfahrzeuge fahren 15 % schneller, auch Sammler. |
+| Schattenfront | Hohlladung | Forschungsgebäude | 1800 | Raketen machen 20 % mehr Schaden. |
+| Schattenfront | Beta-Gift | Forschungsgebäude | 1200 | Giftwaffen machen 35 % mehr Schaden. |
+
 ### Ressourcenbaum
 
 Neben Credits gibt es vier Rohstoffe auf der Karte und einen veredelten:
@@ -442,7 +459,7 @@ Schalter folgen auf `--` hinter dem Godot-Aufruf, z. B. `godot --path . -- --aut
 | `--musictest` | Mit `--autostart`: prüft alle 19 Musikstücke, setzt Angreifer neben die eigene Basis und meldet in der Konsole den Wechsel Aufbau → Gefecht → Aufbau samt Pegel des Musik-Busses. Endet mit „MUSIKTEST bestanden“ (Rückgabewert 0) |
 | `--uitest` | Startet ein Gefecht mit Spielfenster und prüft den Basisbau und die Truppensteuerung über simulierte Mausklicks (`--nowarp`: lässt den Mauszeiger unbewegt) |
 | `--verbose` | Meldet u.a. jede KI-Generalsfähigkeit und jeden Beutezug der Plänkler mit Zeit und Ziel |
-| `--duel="A*n/B*m,…"` | Gefechtsmessung ohne KI auf freiem Feld, z. B. `shadow_bike*6/shadow_tech*4`; mehrere Truppen je Seite mit `+`. Ausgabe je Paarung: Sieger, Dauer, Überlebende, verlorener Wert, Wirkungsgrad, FPS. `--duelcam=ABSTAND --duelyaw=GRAD` lässt die Kamera Seite A folgen, `--duelshot=NAME` speichert Bilder nach 1,5/4/7 s, `--duelselect` wählt dabei Seite A aus (Auswahlringe) |
+| `--duel="A*n/B*m,…"` | Gefechtsmessung ohne KI auf freiem Feld, z. B. `shadow_bike*6/shadow_tech*4`; mehrere Truppen je Seite mit `+`. Ausgabe je Paarung: Sieger, Dauer, Überlebende, verlorener Wert, Wirkungsgrad, FPS. `--duelcam=ABSTAND --duelyaw=GRAD` lässt die Kamera Seite A folgen, `--duelshot=NAME` speichert Bilder nach 1,5/4/7 s, `--duelselect` wählt dabei Seite A aus (Auswahlringe), `--duelup=0:west_up_vest,1:red_up_ammo` gibt Seite A (0) oder B (1) Upgrades |
 | `--host[=PORT]`, `--join=ADRESSE[:PORT]` | Mehrspieler ohne Lobby: Host wartet auf einen Gast, dann starten beide. `--netai` lässt die KIs beide Seiten spielen (Dauertest), `--netscript` setzt echte Spielerbefehle nach festem Ablauf ab, `--netlog` gibt die Prüfsummen aus, `--netdump` schreibt den Zustand jedes Objekts nach `user://netdump_*` |
 | `--lobby[=host\|join:ADRESSE]` | Öffnet die Mehrspieler-Lobby; `host` eröffnet und startet, sobald ein Gast da ist, `join:` tritt bei |
 | `--iconbake[=ID,ID]` | Rendert die Symbole des Baurasters aus den Spielmodellen neu (alle oder nur die genannten Kennungen) |
@@ -462,7 +479,8 @@ powershell -File tools/balance_test.ps1 -Godot <pfad\zu\godot_console.exe> -Seed
 **Offen:**
 
 - **Balance:** Der [Fünf-Minuten-Vergleich der Schattenfront](docs/schattenfront-auftakt.md) prüft den ersten Überfall. Der [Mittelspiel-Vergleich](docs/schattenfront-mittelspiel.md) verfolgt Expansion, Fahrzeugbau und Folgeangriffe auf denselben drei Karten bis zur Entscheidung oder bis Minute 15.
-- **Helden:** Die Story-Helden sind noch keine spielbaren Einheiten.
+- **Helden:** Je Fraktion ist ein Held spielbar (Kaserne, Taste D). Eigene Modelle und weitere Fähigkeiten fehlen noch.
+- **Upgrades:** Die Wirkung auf das Kräfteverhältnis der Fraktionen ist noch nicht gemessen.
 - **Kampagne:** alle 21 Kapitel (Westbund, Rote Allianz, Schattenfront) sind spielbar. R4–R7 und S1–S7 wurden mit verwundbaren Figuren und regulären Spielbefehlen bis zum Sieg geprüft. Der [Spielbericht zu den elf Kapiteln](docs/kampagnen-spieltest.md) enthält Zeiten, Gegenproben und die Änderungen an der Schwierigkeit. Rückmeldungen menschlicher Erstspieler stehen noch aus.
 - **Musik:** vorhanden, je Fraktion und Spiellage (siehe Abschnitt Ton). Sie ist vollständig synthetisch; Chor und Blechbläser klingen hörbar nach Synthesizer. Die Musik spielt noch nicht auf Ereignisse wie Superwaffen oder Missionswendepunkte an.
 - **Mehrspieler:** lokales Netz, 1 gegen 1, ohne KI-Mitspieler. Internetspiel (NAT, Vermittlungsserver), 2 gegen 2, Chat während der Partie und Wiederholungen fehlen noch. Gefechtsereignisse sind im Mehrspieler abgeschaltet.

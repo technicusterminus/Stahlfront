@@ -1,4 +1,5 @@
 extends Node3D
+const Upgrades = preload("res://scripts/upgrades.gd")
 ## Bewegliche Einheit: Infanterie, Fahrzeug oder Hubschrauber.
 
 const Models = preload("res://scripts/models.gd")
@@ -87,6 +88,8 @@ var fixed_wing = false    # Flächenflieger: kann nicht schweben
 var _bank = 0.0
 var shield = 0.0          # Westbund: Energieschild
 var max_shield = 0.0
+var upgrades: Array = []   # angewandte Upgrades (scripts/upgrades.gd)
+var speed_mult := 1.0
 var shield_link := false
 var field_aid := false
 var _shield_link_check := 0.0
@@ -144,6 +147,7 @@ func setup(d: Dictionary, pid: int) -> void:
 	if Game.faction_openings and d["id"] == "west_dunebuggy":
 		max_shield = float(d["hp"]) * 0.5
 	shield = max_shield
+	Upgrades.apply_all(self)
 	_make_ring()
 	_anim_t = Game.rng.randf() * 10.0   # gemeinsamer Zufall: Wippen fließt in Mündungs- und Zielpunkt ein (Lockstep)
 
@@ -247,6 +251,8 @@ func detectable_from(p: Vector3) -> bool:
 ## Kurzbeschreibung der aktiven Fraktionseffekte (fuer die Infoleiste).
 func trait_text() -> String:
 	var parts: Array = []
+	for up_id in upgrades:
+		parts.append(Upgrades.LIST[up_id]["name"])
 	if max_shield > 0.0:
 		parts.append("Schild %d/%d" % [int(shield), int(max_shield)])
 		if shield_link:
@@ -516,7 +522,7 @@ func _follow(delta: float) -> bool:
 		last = path.size() == 1
 		d = Game.flat_dist(position, p)
 	var dir = Vector3(p.x - position.x, 0, p.z - position.z).normalized()
-	var spd: float = def["speed"]
+	var spd: float = float(def["speed"]) * speed_mult
 	if march_speed > 0.0 and order in ["move", "attackmove"]:
 		spd = minf(spd, march_speed)
 	if not flying and not naval:

@@ -1,4 +1,5 @@
 extends CanvasLayer
+const Upgrades = preload("res://scripts/upgrades.gd")
 const CommandTile = preload("res://scripts/command_tile.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 ## Benutzeroberfläche: Kopfleiste, Kommandoleiste, Minikarte, Meldungen, Menüs.
@@ -1264,6 +1265,8 @@ func _rebuild_grid() -> void:
 			for uid in Game.production_options(b.def):
 				var ud: Dictionary = Defs.units[uid]
 				_add_cmd(ud["name"], "train", uid)
+			for up_id in Upgrades.options(b.def):
+				_add_cmd(Upgrades.LIST[up_id]["name"], "upgrade", up_id)
 			if b.def["role"] == "super":
 				_add_cmd("Superwaffe", "fire_super", "")
 			_add_cmd("Verkaufen", "sell", "")
@@ -1367,6 +1370,18 @@ func _refresh_grid() -> void:
 					wtxt = "\nWaffe: %s, Reichweite %d – %s" % [_wname(w["type"]), int(w["range"]), _good_vs(w)]
 				btn.tooltip_text = "%s – %s Credits%s, %d s\n%s\nLeben %d · Tempo %.1f%s\n\nLinksklick: in Auftrag geben · Rechtsklick: einen stornieren (volle Erstattung)%s" % [
 					ud["name"], _fmt(ud["cost"]), ("  +  " + Defs.res_text(ud["res"])) if not ud["res"].is_empty() else "", int(ud["time"]), ud["desc"], ud["hp"], ud["speed"], wtxt, ("\n\n" + why2) if why2 != "" else ""]
+			"upgrade":
+				if b == null:
+					continue
+				var up: Dictionary = Upgrades.LIST[e["id"]]
+				var has_up: bool = Upgrades.owned(Game.human, e["id"])
+				var running: bool = b.research == e["id"]
+				var uwhy: String = b.can_research(e["id"])
+				btn.disabled = uwhy != "" and not running
+				(e["cost"] as Label).text = "" if has_up or running else _fmt(up["cost"])
+				(e["badge"] as Label).text = "✓" if has_up else (("%d %%" % int(b.research_progress() * 100.0)) if running else "")
+				var tail := "Rechtsklick bricht ab (volle Erstattung)." if running else uwhy
+				btn.tooltip_text = "Upgrade: %s – %s Credits, %d s\n%s%s" % [up["name"], _fmt(up["cost"]), int(up["time"]), up["desc"], ("\n\n" + tail) if tail != "" else ""]
 			"fire_super":
 				btn.disabled = b == null or not b.super_ready or not Game.has_power(Game.human)
 				btn.tooltip_text = "Superwaffe abfeuern, danach Ziel anklicken." if not btn.disabled else "Superwaffe lädt noch oder es fehlt Strom."
@@ -1407,6 +1422,14 @@ func _on_cmd(kind: String, id: String) -> void:
 					Game.notify(why, Color(1, 0.6, 0.4))
 				else:
 					Game.issue(["train", Game.nid(b), id])
+		"upgrade":
+			var rb = c.single_building()
+			if rb != null and rb.research != id:
+				var rwhy: String = rb.can_research(id)
+				if rwhy != "":
+					Game.notify(rwhy, Color(1, 0.6, 0.4))
+				else:
+					Game.issue(["research", Game.nid(rb), id])
 		"stop":
 			if not c.selected_units().is_empty():
 				Game.issue(["stop", Game.nids(c.selected_units())])
@@ -1444,6 +1467,11 @@ func _on_cmd(kind: String, id: String) -> void:
 				Game.issue(["sell", Game.nid(b4)])
 
 func _on_cmd_input(ev: InputEvent, kind: String, id: String) -> void:
+	if kind == "upgrade" and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
+		var rb = Game.ctrl.single_building()
+		if rb != null and rb.research == id:
+			Game.issue(["cancel_research", Game.nid(rb)])
+		return
 	if kind != "train":
 		return
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:

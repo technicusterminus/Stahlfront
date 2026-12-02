@@ -1,4 +1,5 @@
 extends Node
+const Upgrades = preload("res://scripts/upgrades.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 ## Computergegner: Basisbau, Wirtschaft, Produktion, Angriffswellen, Fähigkeiten, Superwaffe.
 
@@ -107,6 +108,7 @@ func _physics_process(delta: float) -> void:
 	_economy()
 	_construction()
 	_production()
+	_research()
 	_military()
 	if Game.faction_openings and faction == "west":
 		_support_west_armor()
@@ -574,6 +576,19 @@ func _production() -> void:
 				break
 		if _credits() - float(Defs.units[pick]["cost"]) >= reserve:
 			b.queue_unit(pick)
+
+## Upgrades mit überschüssigem Geld, immer nur eines zugleich. Nicht in der Kampagne: dort ist die Stärke abgestimmt.
+func _research() -> void:
+	if Game.mission != null or Game.time < 300.0:
+		return
+	for b in _mine_buildings():
+		if b.research != "":
+			return
+	for b in _mine_buildings():
+		for id in Upgrades.options(b.def):
+			if _credits() >= float(Upgrades.LIST[id]["cost"]) + 1200.0 and b.can_research(id) == "":
+				b.start_research(id)
+				return
 
 # ---------------------------------------------------------------- Militär
 

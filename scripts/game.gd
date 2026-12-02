@@ -461,7 +461,7 @@ func add_player(faction: String, is_ai: bool, start: Vector3) -> Dictionary:
 	var p = {
 		"id": players.size(), "faction": faction, "color": col,
 		"name": Defs.factions[faction]["name"],
-		"credits": 5000.0, "ai": is_ai, "alive": true, "xp": 0.0, "rank": 1, "points": 1,
+		"credits": 5000.0, "upgrades": {}, "ai": is_ai, "alive": true, "xp": 0.0, "rank": 1, "points": 1,
 		"unlocked": {}, "ready_at": {}, "start": start, "power_prod": 0, "power_use": 0,
 		"kills": 0, "losses": 0, "built": 0, "income": 0.0, "res": Defs.START_RES.duplicate(), "smelt_t": 0.0,
 	}
@@ -1186,6 +1186,16 @@ func exec_cmd(pid: int, cmd: Array) -> void:
 				var why: String = tb.queue_unit(String(cmd[2]))
 				if why != "" and pid == human:
 					notify(why, Color(1, 0.6, 0.4))
+		"research":   # [research, gebäude, upgrade]
+			var rb = _own_building(pid, int(cmd[1]))
+			if rb != null:
+				var rwhy: String = rb.start_research(String(cmd[2]))
+				if rwhy != "" and pid == human:
+					notify(rwhy, Color(1, 0.6, 0.4))
+		"cancel_research":
+			var xb = _own_building(pid, int(cmd[1]))
+			if xb != null:
+				xb.cancel_research()
 		"cancel":
 			var cb = _own_building(pid, int(cmd[1]))
 			if cb != null:
