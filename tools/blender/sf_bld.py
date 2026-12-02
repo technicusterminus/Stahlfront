@@ -3,7 +3,7 @@
 Aufruf der Skripte:  blender -b -P tools/blender/make_power.py -- <projektordner> <west|red|shadow>
 Vorne = -Y, Boden = z 0. Ergebnis: models/buildings/<fraktion>_<rolle>.glb, shots/<fraktion>_<rolle>_preview.png
 """
-import bpy, math, os, random, sys
+import bpy, math, os, random, re, sys
 from types import SimpleNamespace
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import sf_common as S
@@ -120,12 +120,21 @@ def finish(role, name, cam, tgt, ground=(0.3, 0.32, 0.25), size=2048, extras=())
     print("BUILDING_OK", role, name)
 
 
+def footprint_half(faction, role):
+    """Halbe Baufläche in Metern aus scripts/defs.gd: size Zellen zu 2 m, ohne Angabe 3."""
+    root = root_dir or (sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else os.getcwd())
+    with open(os.path.join(root, "scripts", "defs.gd"), encoding="utf-8") as f:
+        line = re.search(r'B\("%s_%s",.*' % (faction, role), f.read())
+    size = re.search(r'"size": (\d+)', line.group(0)) if line else None
+    return float(size.group(1)) if size else 3.0
+
+
 def detail(parts, faction, role):
     """Automatischer Detail-Durchgang (sf_detail): Sockel, Attika, Fensterstürze, Fallrohre, Dach- und Wanddetails.
     SF_NODETAIL=1 schaltet ihn für Vergleiche ab."""
     if os.environ.get("SF_NODETAIL"):
         return 0
-    n = D.detail_pass(parts, faction, seed="%s_%s" % (faction, role))
+    n = D.detail_pass(parts, faction, seed="%s_%s" % (faction, role), half=footprint_half(faction, role), dock=role == "dock")
     print("DETAIL %s_%s: %d neue Teile" % (faction, role, n))
     if os.environ.get("SF_DETAILONLY"):   # Diagnose: nach dem Detail-Durchgang aufhören, nichts schreiben
         sys.exit(0)

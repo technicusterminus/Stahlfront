@@ -147,9 +147,11 @@ class _Ctx:
         return self.put(S.cyl(name, r, depth, loc, mat, verts, rot=rot, r2=r2))
 
 
-def detail_pass(P, fac, seed=None, roof=True, walls=True, windows=True, pipes=True, base=True):
+def detail_pass(P, fac, seed=None, roof=True, walls=True, windows=True, pipes=True, base=True, half=None, dock=False):
     """Ergänzt Gliederung an allen erkannten Baukörpern. Gibt die Zahl neuer Teile zurück."""
     c = _Ctx(P, fac, seed)
+    c.half = half     # halbe Baufläche in Metern: Hofkram bleibt innerhalb
+    c.dock = dock     # Häfen: kein Hofkram, der Umriss reicht mit dem Steg über das Wasser
     bodies = []
     dbg = bool(os.environ.get("SF_DETAILDBG"))
     for b in list(c.boxes):
@@ -680,7 +682,7 @@ def _sign(c, b):
 def _yard_items(c):
     """Kleinkram auf dem Hof am Rand der Bodenplatte: Schattenfront reichlich (Reifen, Kanister, Kisten, Schrott,
     Sandsackhaufen), Rote Allianz und Westbund sparsam (Kisten, Fässer auf Paletten, Poller)."""
-    if c.fac != "shadow":
+    if c.fac != "shadow" or c.dock:
         return
     yard = None
     for o in c.boxes:
@@ -697,8 +699,9 @@ def _yard_items(c):
         obs = [o for o in c.boxes if o.ob is not None and o.ob in getattr(c, "orig", set())]
         if not obs:
             return
-        yard = Box((min(o.mn.x for o in obs) + 0.3, min(o.mn.y for o in obs) + 0.3, -0.1),
-                   (max(o.mx.x for o in obs) - 0.3, max(o.mx.y for o in obs) - 0.3, 0.0))
+        h = c.half if c.half is not None else 99.0
+        yard = Box((max(-h, min(o.mn.x for o in obs) + 0.3), max(-h, min(o.mn.y for o in obs) + 0.3), -0.1),
+                   (min(h, max(o.mx.x for o in obs) - 0.3), min(h, max(o.mx.y for o in obs) - 0.3), 0.0))
     want = {"shadow": 7, "red": 3, "west": 3}[c.fac]
     kinds = {"shadow": ["tires", "jerry", "crate", "scrap", "bags", "barrel", "tires", "jerry"],
              "red": ["crates", "pallet", "barrel"],
@@ -729,6 +732,8 @@ def _yard_item(c, kind, x, y, z):
              "bollards": (1.2, 0.3, 0.8)}
     sw, sd, sh = sizes[kind]
     probe = Box((x - sw / 2 - 0.08, y - sd / 2 - 0.08, z + 0.02), (x + sw / 2 + 0.08, y + sd / 2 + 0.08, z + sh + 0.1))
+    if c.half is not None and max(abs(probe.mn.x), abs(probe.mx.x), abs(probe.mn.y), abs(probe.mx.y)) > c.half - 0.05:
+        return False
     if not c.free(probe, 0.0):
         return False
     m = c.m
