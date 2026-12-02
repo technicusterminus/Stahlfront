@@ -303,6 +303,11 @@ func _next_role() -> String:
 func _repair_under_fire(buildings: Array, dozers: Array) -> void:
 	if not Game.faction_openings or faction != "shadow" or first_bike_raid:
 		return
+	# Braucht die Grundversorgung bald selbst eine Reparatur, teilt die Bauplanung die Arbeiter einzeln zu.
+	for building in buildings:
+		if (building.complete and building.def.role in ["hq", "supply"] and building.hp < building.max_hp * 0.7
+				and Game.time - building.last_hit_t <= RECENT_HIT_WINDOW):
+			return
 	for b in buildings:
 		if not b.complete or b.def.role not in ["barracks", "factory"] or b.hp >= b.max_hp * 0.8:
 			continue
