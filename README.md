@@ -88,6 +88,8 @@ Du startest mit einem Hauptquartier, 5.000 Credits und einem Bautrupp. Die Schat
 5. **Superwaffe:** Forschung, dann das Superwaffen-Gebäude (5.000 Credits). Nach der Aufladezeit wählst du ein Ziel.
 6. **Sieg:** Zerstöre alle Gebäude und Einheiten der Gegner.
 
+**Häuser besetzen:** Infanterie auswählen und mit Rechtsklick ein Haus anklicken. Bis zu sechs Schützen gehen hinein. Sie nehmen nur ein Viertel des Schadens normaler Waffen und schießen 5 m weiter. Feuer und Gift wirken im Haus stärker (×1,4), Artillerie und Bomben zu 60 %. Ein Marschbefehl holt die Truppe heraus. Auf den meisten Gefechtskarten stehen zwölf Häuser, fair um die Mitte verteilt; kleine oder enge Karten können leer bleiben. In den Missionen sind die Stadthäuser besetzbar. Häuser selbst gehen nicht kaputt.
+
 **Upgrades:** Kaserne, Fabrik und Forschungsgebäude erforschen dauerhafte Verbesserungen für alle eigenen Einheiten, auch die vorhandenen. Je Gebäude läuft eine Forschung, die Produktion geht weiter. Rechtsklick bricht ab und erstattet alles. *(T)* = braucht das Forschungsgebäude.
 
 | Fraktion | Upgrade | Gebäude | Credits | Wirkung |
@@ -459,7 +461,7 @@ Schalter folgen auf `--` hinter dem Godot-Aufruf, z. B. `godot --path . -- --aut
 | `--musictest` | Mit `--autostart`: prüft alle 19 Musikstücke, setzt Angreifer neben die eigene Basis und meldet in der Konsole den Wechsel Aufbau → Gefecht → Aufbau samt Pegel des Musik-Busses. Endet mit „MUSIKTEST bestanden“ (Rückgabewert 0) |
 | `--uitest` | Startet ein Gefecht mit Spielfenster und prüft den Basisbau und die Truppensteuerung über simulierte Mausklicks (`--nowarp`: lässt den Mauszeiger unbewegt) |
 | `--verbose` | Meldet u.a. jede KI-Generalsfähigkeit und jeden Beutezug der Plänkler mit Zeit und Ziel |
-| `--duel="A*n/B*m,…"` | Gefechtsmessung ohne KI auf freiem Feld, z. B. `shadow_bike*6/shadow_tech*4`; mehrere Truppen je Seite mit `+`. Ausgabe je Paarung: Sieger, Dauer, Überlebende, verlorener Wert, Wirkungsgrad, FPS. `--duelcam=ABSTAND --duelyaw=GRAD` lässt die Kamera Seite A folgen, `--duelshot=NAME` speichert Bilder nach 1,5/4/7 s, `--duelselect` wählt dabei Seite A aus (Auswahlringe), `--duelup=0:west_up_vest,1:red_up_ammo` gibt Seite A (0) oder B (1) Upgrades |
+| `--duel="A*n/B*m,…"` | Gefechtsmessung ohne KI auf freiem Feld, z. B. `shadow_bike*6/shadow_tech*4`; mehrere Truppen je Seite mit `+`. Ausgabe je Paarung: Sieger, Dauer, Überlebende, verlorener Wert, Wirkungsgrad, FPS. `--duelcam=ABSTAND --duelyaw=GRAD` lässt die Kamera Seite A folgen, `--duelshot=NAME` speichert Bilder nach 1,5/4/7 s, `--duelselect` wählt dabei Seite A aus (Auswahlringe), `--duelhouse` lässt Seite A im nächsten Haus starten, `--duelup=0:west_up_vest,1:red_up_ammo` gibt Seite A (0) oder B (1) Upgrades |
 | `--host[=PORT]`, `--join=ADRESSE[:PORT]` | Mehrspieler ohne Lobby: Host wartet auf einen Gast, dann starten beide. `--netai` lässt die KIs beide Seiten spielen (Dauertest), `--netscript` setzt echte Spielerbefehle nach festem Ablauf ab, `--netlog` gibt die Prüfsummen aus, `--netdump` schreibt den Zustand jedes Objekts nach `user://netdump_*` |
 | `--lobby[=host\|join:ADRESSE]` | Öffnet die Mehrspieler-Lobby; `host` eröffnet und startet, sobald ein Gast da ist, `join:` tritt bei |
 | `--iconbake[=ID,ID]` | Rendert die Symbole des Baurasters aus den Spielmodellen neu (alle oder nur die genannten Kennungen) |
@@ -480,7 +482,8 @@ powershell -File tools/balance_test.ps1 -Godot <pfad\zu\godot_console.exe> -Seed
 
 - **Balance:** Der [Fünf-Minuten-Vergleich der Schattenfront](docs/schattenfront-auftakt.md) prüft den ersten Überfall. Der [Mittelspiel-Vergleich](docs/schattenfront-mittelspiel.md) verfolgt Expansion, Fahrzeugbau und Folgeangriffe auf denselben drei Karten bis zur Entscheidung oder bis Minute 15.
 - **Helden:** Je Fraktion ist ein Held spielbar (Kaserne, Taste D). Eigene Modelle und weitere Fähigkeiten fehlen noch.
-- **Upgrades:** Die Wirkung auf das Kräfteverhältnis der Fraktionen ist noch nicht gemessen.
+- **Upgrades:** Im Vergleich über je 24 KI-Partien stieg das Überleben des Westbunds mit Upgrades von 10 auf 15, Rot von 9 auf 11, Schattenfront sank von 11 auf 10. Die Streuung ist groß, abgestimmt wurde daraus noch nichts.
+- **Häuser:** Wirkung auf Balance und Kampagne noch nicht gemessen.
 - **Kampagne:** alle 21 Kapitel (Westbund, Rote Allianz, Schattenfront) sind spielbar. R4–R7 und S1–S7 wurden mit verwundbaren Figuren und regulären Spielbefehlen bis zum Sieg geprüft. Der [Spielbericht zu den elf Kapiteln](docs/kampagnen-spieltest.md) enthält Zeiten, Gegenproben und die Änderungen an der Schwierigkeit. Rückmeldungen menschlicher Erstspieler stehen noch aus.
 - **Musik:** vorhanden, je Fraktion und Spiellage (siehe Abschnitt Ton). Sie ist vollständig synthetisch; Chor und Blechbläser klingen hörbar nach Synthesizer. Die Musik spielt noch nicht auf Ereignisse wie Superwaffen oder Missionswendepunkte an.
 - **Mehrspieler:** lokales Netz, 1 gegen 1, ohne KI-Mitspieler. Internetspiel (NAT, Vermittlungsserver), 2 gegen 2, Chat während der Partie und Wiederholungen fehlen noch. Gefechtsereignisse sind im Mehrspieler abgeschaltet.

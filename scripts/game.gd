@@ -1,4 +1,5 @@
 extends Node
+const Strongholds = preload("res://scripts/strongholds.gd")
 ## Globaler Spielzustand: Spieler, Objekte, Raster, Wegfindung, Schaden, Nebel des Krieges.
 
 signal message(text: String, col: Color)
@@ -9,6 +10,7 @@ var mission = null
 var pending_mission := ""
 var pending_menu := false
 var mission_faction := "west"
+var strongholds: Array = []   # besetzbare Häuser, siehe strongholds.gd
 var sites := {}
 var rain := 0.0          # aktuelle Regenstaerke 0..1 (laeuft auf rain_target zu)
 var rain_target := 0.0
@@ -802,6 +804,8 @@ func apply_damage(t, dmg: float, wtype: String, attacker_pid: int, attacker = nu
 	var mod: float = Defs.DMG_MOD[wtype].get(armor, 1.0)
 	if mod <= 0.0:
 		return
+	if t.is_unit and t.garrison >= 0:
+		mod *= Strongholds.cover(wtype)
 	t.take_damage(dmg * mod, attacker_pid, attacker)
 
 func damage_area(pos: Vector3, r: float, dmg: float, wtype: String, attacker_pid: int, attacker = null, hit_air := false) -> void:
@@ -1157,6 +1161,9 @@ func exec_cmd(pid: int, cmd: Array) -> void:
 			for u in _own_units(pid, cmd[1]):
 				u.h_home = hb
 				u.cmd_harvest()
+		"garrison":   # [garrison, ids, haus]
+			for u in _own_units(pid, cmd[1]):
+				u.cmd_garrison(int(cmd[2]))
 		"stop":
 			for u in _own_units(pid, cmd[1]):
 				u.cmd_stop()

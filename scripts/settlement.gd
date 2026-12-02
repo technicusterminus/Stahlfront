@@ -1,4 +1,5 @@
 extends RefCounted
+const Strongholds = preload("res://scripts/strongholds.gd")
 ## Orte und Siedlungen einer Karte: Städte (modern, alt, Ruinen), Industrie, Dörfer, Kuppel, Messmasten, Tunnel, Lazarett, Brücke, Schienen.
 ## Die Karte beschreibt sie als Liste "sites" in den Kartenreglern; jede Mission verweist über ["site:name", dx, dz] auf einen Ort.
 ##   {"name": "kuppel", "kind": "dome", "at": ["mid", 0, 45], "r": 14, "seed": 3}
@@ -43,6 +44,7 @@ static func build(world: Node3D, t, sp: Dictionary, starts: Array) -> Dictionary
 	root.name = "Sites"
 	world.add_child(root)
 	var found := {}
+	Game.strongholds.clear()
 	if OS.get_cmdline_user_args().has("--drygrid"):
 		print("DRY mid=", (starts[0] + starts[1]) * 0.5, " me=", starts[0], " en=", starts[1])
 		for gz in range(-int(Game.HALF) + 10, int(Game.HALF) - 9, 12):
@@ -102,6 +104,12 @@ static func build(world: Node3D, t, sp: Dictionary, starts: Array) -> Dictionary
 							break
 					print("SUGGEST %s dx=%d dz=%d" % [node.name, int(round(best.x)), int(round(best.y))])
 		found[String(s.get("name", s["kind"]))] = Vector3(c.x, y, c.y)
+	# Gefechtskarten haben keine Orte: dort stehen einzelne besetzbare Häuser
+	if sp.get("sites", []).is_empty():
+		Strongholds.scatter(t, sp, starts, _rng, func(p: Vector2, w: float, d: float, h: float):
+			_yaw = atan2(-p.x, -p.y)
+			_house(root, t, p, w, d, h, 0.0, _rng.randf() < 0.45)
+			_yaw = 0.0)
 	return found
 
 # ---------------------------------------------------------------- Bausteine
@@ -389,6 +397,8 @@ static func _house(parent: Node3D, t, p: Vector2, w: float, d: float, h: float, 
 	hn.position = Vector3(p.x - parent.position.x, by - parent.position.y, p.y - parent.position.z)
 	hn.rotation.y = _yaw + _rng.randf_range(-0.04, 0.04)
 	parent.add_child(hn)
+	if ruin < 0.75:
+		Strongholds.register(Vector3(p.x, by, p.y), w, d, h, hn.rotation.y)
 	var ok: bool = ruin < 0.4
 	var kind := _rng.randi() % 7
 	var tex := "brick" if brick else "plaster"

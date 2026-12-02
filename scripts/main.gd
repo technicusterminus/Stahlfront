@@ -550,6 +550,13 @@ func start_match(cfg: Dictionary) -> void:
 		runner = load("res://scripts/mission_runner.gd").new()
 		add_child(runner)
 	# Gefechtsereignisse (Nachschubabwurf, Prisma-Echo, Söldnerlager) nur im freien Gefecht
+	var old_sh = get_node_or_null("Strongholds")
+	if old_sh != null:
+		remove_child(old_sh)
+		old_sh.queue_free()
+	var shn = load("res://scripts/strongholds.gd").new()
+	shn.name = "Strongholds"
+	add_child(shn)
 	var old_ev = get_node_or_null("SkirmishEvents")
 	if old_ev != null:
 		remove_child(old_ev)

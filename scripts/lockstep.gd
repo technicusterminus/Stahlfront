@@ -203,6 +203,7 @@ func checksum() -> int:
 		h = _mix(h, int(round(u.position.x * 64.0)))
 		h = _mix(h, int(round(u.position.z * 64.0)))
 		h = _mix(h, int(round(u.hp * 16.0)))
+		h = _mix(h, u.garrison + 1)
 	for b in Game.buildings:
 		if not is_instance_valid(b) or not b.alive:
 			continue
@@ -254,6 +255,8 @@ func host(port: int) -> String:
 		peer = null
 		return "Server konnte nicht starten (Port %d belegt?)." % port
 	multiplayer.multiplayer_peer = peer
+	if not multiplayer.peer_connected.is_connected(_patient):
+		multiplayer.peer_connected.connect(_patient)
 	if not multiplayer.peer_disconnected.is_connected(_on_peer_gone):
 		multiplayer.peer_disconnected.connect(_on_peer_gone)
 	return ""
@@ -265,6 +268,8 @@ func join(address: String, port: int) -> String:
 		peer = null
 		return "Verbindung zu %s:%d fehlgeschlagen." % [address, port]
 	multiplayer.multiplayer_peer = peer
+	if not multiplayer.peer_connected.is_connected(_patient):
+		multiplayer.peer_connected.connect(_patient)
 	if not multiplayer.server_disconnected.is_connected(_on_server_gone):
 		multiplayer.server_disconnected.connect(_on_server_gone)
 	return ""
@@ -306,3 +311,11 @@ func leave() -> void:
 		peer.close()
 		peer = null
 	multiplayer.multiplayer_peer = null
+
+## Der Kartenaufbau kann viele Sekunden dauern, in denen ein Rechner nicht antwortet. Darum erst spät aufgeben.
+func _patient(id: int) -> void:
+	var net = multiplayer.multiplayer_peer
+	if net is ENetMultiplayerPeer:
+		var peer = net.get_peer(id)
+		if peer != null:
+			peer.set_timeout(0, 60000, 120000)
