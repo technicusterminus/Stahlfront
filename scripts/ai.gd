@@ -757,7 +757,7 @@ func _attack_spotted_unit(unit, contacts: Array) -> void:
 			best = enemy
 	if best != null:
 		unit.cmd_attack(best)
-	elif not Game.depots.is_empty():
+	elif unit.order == "idle" and not Game.depots.is_empty():
 		# Ohne Sichtkontakt suchen die Angreifer an unterschiedlichen Rohstoffvorkommen weiter.
 		unit.cmd_move(Game.depots[_next_scout_depot % Game.depots.size()].position, true)
 		_next_scout_depot += 1
@@ -765,6 +765,14 @@ func _attack_spotted_unit(unit, contacts: Array) -> void:
 func _military() -> void:
 	var p: Dictionary = Game.players[pid]
 	var army = _army()
+	# Nach dem Verlust beider Basen kann eine neue Angriffswelle nicht mehr
+	# auf Verstärkung warten. Sichtmeldungen erreichen auch marschierende Trupps.
+	if free_match and not army.is_empty() and not Game.buildings.any(func(b): return b.alive and (b.owner_id == pid or Game.enemies(pid, b.owner_id))):
+		var contacts := _spotted_units()
+		for u in army:
+			if u.weapon != null and u.garrison < 0 and not is_instance_valid(u.target):
+				_attack_spotted_unit(u, contacts)
+		return
 	attackers = attackers.filter(func(u): return is_instance_valid(u) and u.alive)
 	_defend_logistics(army, p)
 	# Verteidigung
