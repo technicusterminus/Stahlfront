@@ -907,12 +907,9 @@ func _process(delta: float) -> void:
 		for o in _objs:
 			if done.has(o["id"]) or not _visible(o):
 				continue
-			if o.has("mark_tag"):
-				var tracked := _alive(o["mark_tag"])
-				if not tracked.is_empty():
-					FX.marker(tracked[0].position, Color(1.0, 0.85, 0.3))
-			elif o.has("mark"):
-				FX.marker(_pos(o["mark"]), Color(1.0, 0.85, 0.3))
+			var pos := _objective_destination(o)
+			if pos != Vector3.INF:
+				FX.marker(pos, Color(1.0, 0.85, 0.3))
 	var open_required := false
 	for o in _objs:
 		if not done.has(o["id"]) and not o.get("optional", false):
@@ -923,6 +920,18 @@ func _process(delta: float) -> void:
 		if (not _radio_queue.is_empty() or _radio_left > 0.0) and Game.time - _win_since < 60.0:
 			return
 		_finish(true, "")
+
+func _objective_destination(o: Dictionary) -> Vector3:
+	if o.has("mark_tag"):
+		var tracked := _alive(o.mark_tag)
+		return Vector3.INF if tracked.is_empty() else tracked[0].position
+	return _pos(o.mark) if o.has("mark") else Vector3.INF
+
+func _focus_objective(o: Dictionary) -> void:
+	var pos := _objective_destination(o)
+	if pos != Vector3.INF and not done.has(o.id) and _visible(o):
+		Game.cam.look_at_pos(pos)
+		FX.marker(pos, Color(1.0, 0.85, 0.3))
 
 func _visible(o: Dictionary) -> bool:
 	if not m.get("sequential", false):
@@ -1005,10 +1014,23 @@ func _build_ui() -> void:
 	_obj_box.add_child(_lbl(m["title"].to_upper(), 12, Color(0.55, 0.78, 1.0)))
 	for o in _objs:
 		var color := Color(0.65, 0.7, 0.78) if o.get("optional", false) else Color.WHITE
-		var label := _lbl("", 14, color)
-		label.custom_minimum_size = Vector2(330, 0)
-		_obj_box.add_child(label)
-		_obj_labels[o.id] = label
+		var row: Control
+		if o.has("mark") or o.has("mark_tag"):
+			var button := Button.new()
+			button.flat = true
+			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			button.tooltip_text = "Ziel auf der Karte zeigen"
+			button.add_theme_font_size_override("font_size", 14)
+			button.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0) if not o.get("optional", false) else color)
+			button.pressed.connect(_focus_objective.bind(o))
+			row = button
+		else:
+			row = _lbl("", 14, color)
+		row.custom_minimum_size = Vector2(330, 0)
+		_obj_box.add_child(row)
+		_obj_labels[o.id] = row
 	_obj_history = MenuButton.new()
 	_obj_history.flat = true
 	_obj_history.focus_mode = Control.FOCUS_NONE
@@ -1118,11 +1140,13 @@ func _refresh_objectives() -> void:
 	_obj_history.visible = not done.is_empty()
 	_obj_history.text = "Erledigte Ziele (%d)  ▾" % done.size()
 	for o in _objs:
-		var label: Label = _obj_labels[o.id]
-		label.visible = not done.has(o.id) and _visible(o)
-		if not label.visible:
+		var row = _obj_labels[o.id]
+		row.visible = not done.has(o.id) and _visible(o)
+		if not row.visible:
 			continue
-		label.text = "☐  " + String(o.text) + _objective_progress(o)
+		if row is Button:
+			row.disabled = o.has("mark_tag") and _alive(o.mark_tag).is_empty()
+		row.text = ("⌖  " if row is Button and not row.disabled else "☐  ") + String(o.text) + _objective_progress(o)
 
 func _fill_objective_history() -> void:
 	var popup := _obj_history.get_popup()
