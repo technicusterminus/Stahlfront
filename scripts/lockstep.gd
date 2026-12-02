@@ -16,6 +16,12 @@ signal desync(tick: int)
 signal match_config(cfg: Dictionary)    # Gast: Host hat die Partie gestartet
 signal guest_joined(peer_id: int, info: Dictionary)
 signal chat(from_name: String, text: String)
+signal lobby_state(state: Dictionary)   # Gast: Plätze, wie der Host sie sieht
+signal refused(reason: String)          # Gast: Host nimmt ihn nicht auf
+signal replay_done(ok: bool)
+
+const Replay = preload("res://scripts/replay.gd")
+const TPS := 60                         # Spieltakte je Sekunde, fest (auch bei schneller Wiederholung)
 
 const DELAY := 3            # Takte Vorlauf für eigene Befehle (bei 60 Takten/s = 50 ms)
 const CHECK_EVERY := 120    # Prüfsumme alle 2 s
@@ -31,6 +37,12 @@ var _sent_upto := -1         # bis zu welchem Takt eigene Bündel verschickt sin
 var _jobs: Array = []        # [Takt, Reihenfolge, Callable]
 var _job_seq := 0
 var _sums := {}              # Takt -> {Spielernummer: Prüfsumme}
+var _gone := {}              # Spielernummer -> Takt, ab dem er ausgeschieden ist
+var replaying := false
+var _rec := {}               # laufende Aufnahme
+var _play := {}              # abgespielte Aufnahme
+var _play_i := 0
+var _play_ok := true
 var _wait_t := 0.0
 var _waiting := false
 var stalled_note := ""
@@ -51,8 +63,7 @@ func _dump() -> void:
 		lines.append("P %d c%.2f %s" % [p["id"], p["credits"], str(p["res"])])
 	var f := FileAccess.open("user://netdump_%d_%d.txt" % [me, tick], FileAccess.WRITE)
 	if f != null:
-		f.store_string("
-".join(lines))
+		f.store_string("\n".join(lines))
 var cmd_count := 0
 
 func _ready() -> void:
@@ -67,6 +78,9 @@ func reset() -> void:
 	_jobs.clear()
 	_job_seq = 0
 	_sums.clear()
+	_gone.clear()
+	_play_i = 0
+	_play_ok = true
 	_waiting = false
 	desynced = -1
 	cmd_count = 0
@@ -75,6 +89,8 @@ func reset() -> void:
 
 ## Eigener Befehl. Einzelspieler: sofort. Mehrspieler: Versand, Ausführung bei Takt + DELAY auf allen Rechnern.
 func issue(cmd: Array) -> void:
+	if replaying:
+		return   # in der Wiederholung gibt es nur die aufgezeichneten Befehle
 	if not online:
 		Game.exec_cmd(me, cmd)
 		return
@@ -106,7 +122,7 @@ func _ready_for(t: int) -> bool:
 		return true   # die ersten Takte sind für alle leer
 	var b: Dictionary = _bundles.get(t, {})
 	for pid in peers.keys():
-		if not b.has(pid):
+		if not b.has(pid) and not (_gone.has(pid) and t >= int(_gone[pid])):
 			return false
 	return b.has(me)
 
@@ -115,7 +131,20 @@ func _ready_for(t: int) -> bool:
 func _physics_process(delta: float) -> void:
 	if Game.game_over and not online:
 		return
-	if online:
+	if replaying:
+		if not _match_on:
+			return
+		Game.running = not _replay_paused
+		if _replay_paused:
+			return
+		if tick >= int(_play["ticks"]):
+			_replay_finish()
+			return
+		var cmds: Array = _play["cmds"]
+		while _play_i < cmds.size() and int(cmds[_play_i][0]) <= tick:
+			Game.exec_cmd(int(cmds[_play_i][1]), cmds[_play_i][2])
+			_play_i += 1
+	elif online:
 		if not _running_match():
 			return
 		_flush_outbox()
@@ -136,15 +165,29 @@ func _physics_process(delta: float) -> void:
 		var pids: Array = b.keys()
 		pids.sort()
 		for pid in pids:
+			if _gone.has(pid) and tick >= int(_gone[pid]):
+				continue
 			for cmd in b[pid]:
 				cmd_count += 1
-				Game.exec_cmd(int(pid), cmd)
+				_run_cmd(int(pid), cmd)
 		_bundles.erase(tick)
+		for pid in _gone:
+			if int(_gone[pid]) == tick:
+				# Ausgeschiedener gibt auf allen Rechnern im selben Takt auf
+				_run_cmd(int(pid), ["surrender"])
 	elif not Game.running or get_tree().paused:
 		return
 	_run_jobs()
+	if replaying and tick % CHECK_EVERY == 0 and tick > 0:
+		var want = _play["sums"].get(tick)
+		if want != null and _play_ok and int(want) != checksum():
+			_play_ok = false
+			print("REPLAY ABWEICHUNG Takt ", tick)
+			Game.notify("Wiederholung: Der Verlauf weicht ab hier vom Original ab.", Color(1, 0.5, 0.4))
 	if online and tick % CHECK_EVERY == 0 and tick > 0:
 		var s := checksum()
+		if not _rec.is_empty():
+			_rec["sums"][tick] = s
 		_add_sum(tick, me, s)
 		_rpc_sum.rpc(tick, me, s)
 		if log_sums:
@@ -152,6 +195,47 @@ func _physics_process(delta: float) -> void:
 		if log_detail:
 			_dump()
 	tick += 1
+	if not _rec.is_empty():
+		_rec["ticks"] = tick
+		if tick % (TPS * 20) == 0 or (Game.game_over and not _rec.get("closed", false)):
+			_rec["closed"] = Game.game_over
+			Replay.save(_rec)   # regelmäßig sichern, damit auch ein Absturz nichts kostet
+
+func _run_cmd(pid: int, cmd: Array) -> void:
+	if not _rec.is_empty():
+		_rec["cmds"].append([tick, pid, cmd])
+	Game.exec_cmd(pid, cmd)
+
+# ---------------------------------------------------------------- Aufnahme und Wiederholung
+
+func record(cfg: Dictionary) -> void:
+	var c := cfg.duplicate(true)
+	_rec = {"cfg": c, "cmds": [], "sums": {}, "drops": [], "ticks": 0, "date": Time.get_datetime_string_from_system().replace("T", " ").substr(0, 16)}
+
+var _replay_paused := false
+
+func start_replay(d: Dictionary) -> void:
+	leave()
+	_play = d
+	replaying = true
+	_replay_paused = false
+
+## Tempo 0 = Pause. Die Schrittweite der Spiellogik bleibt 1/60 s: mehr Takte je Sekunde bei gleichem Zeitfaktor.
+func set_replay_speed(k: int) -> void:
+	_replay_paused = k == 0
+	var f := maxi(1, k)
+	Engine.physics_ticks_per_second = TPS * f
+	Engine.max_physics_steps_per_frame = 8 * f
+	Engine.time_scale = float(f)
+
+func _replay_finish() -> void:
+	_replay_paused = true
+	_match_on = false
+	set_replay_speed(1)
+	Game.running = false
+	print("REPLAY ENDE Takt %d %s" % [tick, "identisch" if _play_ok else "ABWEICHUNG"])
+	Game.notify("Ende der Wiederholung.", Color(1, 0.85, 0.4))
+	replay_done.emit(_play_ok)
 
 var _match_on := false
 
@@ -161,6 +245,7 @@ func _running_match() -> bool:
 func begin_match() -> void:
 	reset()
 	_match_on = true
+	Engine.max_physics_steps_per_frame = maxi(Engine.max_physics_steps_per_frame, 8)
 
 func end_match() -> void:
 	_match_on = false
@@ -169,7 +254,7 @@ func end_match() -> void:
 
 ## cb nach sec Spielsekunden aufrufen, gezählt in Simulationstakten (hält mit an, wenn auf das Netz gewartet wird).
 func after(sec: float, cb: Callable) -> void:
-	var ticks := maxi(1, int(round(sec * float(Engine.physics_ticks_per_second))))
+	var ticks := maxi(1, int(round(sec * float(TPS))))
 	_job_seq += 1
 	_jobs.append([tick + ticks, _job_seq, cb])
 
@@ -227,7 +312,11 @@ func _add_sum(t: int, pid: int, s: int) -> void:
 		_sums[t] = {}
 	_sums[t][pid] = s
 	var d: Dictionary = _sums[t]
-	if d.size() < peers.size() + 1:
+	var need := 1
+	for p in peers.keys():
+		if not (_gone.has(p) and t >= int(_gone[p])):
+			need += 1
+	if d.size() < need:
 		return
 	var first = d.values()[0]
 	for v in d.values():
@@ -295,15 +384,81 @@ func say(from_name: String, text: String) -> void:
 	if peer != null:
 		_rpc_chat.rpc(from_name, text)
 
-func _on_peer_gone(_id: int) -> void:
-	if _match_on:
-		# Partie läuft allein weiter (die Einheiten des Mitspielers bleiben stehen), statt einzufrieren
+func _on_peer_gone(id: int) -> void:
+	if not _match_on or replaying:
+		return
+	if multiplayer.is_server():
+		# Der Host leitet alle Bündel weiter: er kennt den letzten Takt des Ausgeschiedenen und legt ihn für alle fest
+		for pid in peers.keys():
+			if int(peers[pid]) == id and not _gone.has(pid):
+				var t := tick
+				while _bundles.get(t, {}).has(pid) or t < DELAY:
+					t += 1
+				_drop(int(pid), t)
+				_rpc_drop.rpc(int(pid), t)
+	elif id == 1:
+		# ohne Host gibt es keine Verbindung zu den anderen mehr: die Partie läuft allein weiter
 		_match_on = false
 		online = false
+		_match_on = true
 		Game.running = not Game.game_over
-		peer_lost.emit("Verbindung zum Mitspieler verloren – die Partie läuft allein weiter.")
+		_close_record()
+		peer_lost.emit("Verbindung zum Eröffner verloren – die Partie läuft allein weiter.")
+
+## Host: allen dieselben Einstellungen schicken, jedem mit seiner Platznummer; guest_ids in Platzreihenfolge (Platz 1, 2, 3).
+func start_all(cfg: Dictionary, guest_ids: Array) -> void:
+	var seats := {0: 1}
+	for k in guest_ids.size():
+		seats[k + 1] = int(guest_ids[k])
+	cfg["net"]["seats"] = seats
+	for pid in seats:
+		var c := cfg.duplicate(true)
+		c["net"]["me"] = pid
+		if pid == 0:
+			match_config.emit.call_deferred(c)
+		else:
+			_rpc_start.rpc_id(int(seats[pid]), c)
+
+func take_seats(net: Dictionary) -> void:
+	online = true
+	me = int(net["me"])
+	peers.clear()
+	for pid in net["seats"]:
+		if int(pid) != me:
+			peers[int(pid)] = int(net["seats"][pid])
+
+func _drop(pid: int, t: int) -> void:
+	_gone[pid] = t
+	print("NETDROP P%d ab Takt %d" % [pid, t])
+	peer_lost.emit("%s hat die Partie verlassen." % String(Game.players[pid]["name"]))
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_drop(pid: int, t: int) -> void:
+	_drop(pid, t)
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_lobby(state: Dictionary) -> void:
+	lobby_state.emit(state)
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_refuse(reason: String) -> void:
+	refused.emit(reason)
+
+func _close_record() -> void:
+	if not _rec.is_empty() and int(_rec["ticks"]) > TPS * 5:
+		Replay.save(_rec)
+	_rec = {}
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+		_close_record()
 
 func leave() -> void:
+	_close_record()
+	if replaying:
+		set_replay_speed(1)
+	replaying = false
+	_play = {}
 	_match_on = false
 	online = false
 	peers.clear()
@@ -315,7 +470,7 @@ func leave() -> void:
 ## Der Kartenaufbau kann viele Sekunden dauern, in denen ein Rechner nicht antwortet. Darum erst spät aufgeben.
 func _patient(id: int) -> void:
 	var net = multiplayer.multiplayer_peer
-	if net is ENetMultiplayerPeer:
+	if net is ENetMultiplayerPeer and (multiplayer.is_server() or id == 1):
 		var peer = net.get_peer(id)
 		if peer != null:
 			peer.set_timeout(0, 60000, 120000)

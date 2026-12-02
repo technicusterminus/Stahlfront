@@ -15,6 +15,7 @@ var args: Dictionary
 var my_faction := "west"
 var is_host := false
 var status := ""
+var guests: Array = []       # [Peer-ID, Fraktion] in der Reihenfolge der Anmeldung
 
 func setup(m: Node, a: Dictionary) -> void:
 	main_node = m
@@ -56,22 +57,27 @@ func _on_guest(id: int) -> void:
 func _on_hello(peer_id: int, info: Dictionary) -> void:
 	if not is_host:
 		return
-	var guest_f := String(info.get("faction", "red"))
+	guests.append([peer_id, String(info.get("faction", "red"))])
+	var want := clampi(int(args.get("netplayers", "2")), 2, 4)      # Menschen
+	var bots := clampi(int(args.get("netbots", "0")), 0, 4 - want)  # zusätzliche KI-Plätze
+	print("NETHOST %d von %d Plätzen besetzt" % [guests.size() + 1, want])
+	if guests.size() + 1 < want:
+		return
+	var facs: Array = [my_faction]
+	var humans: Array = [0]
+	for g in guests:
+		humans.append(facs.size())
+		facs.append(g[1])
+	for k in bots:
+		facs.append(["red", "shadow", "west"][k % 3])
 	var seed_v := int(args.get("seed", str(randi() % 100000)))
 	var base := {
-		"faction": my_faction, "enemies": 1, "difficulty": int(args.get("difficulty", "1")), "spectate": false,
+		"faction": my_faction, "enemies": facs.size() - 1, "difficulty": int(args.get("difficulty", "1")), "spectate": false,
 		"hour": float(args.get("hour", "9")), "daycycle": float(args.get("daycycle", "0")),
 		"map": main_node.map_spec,
-		"net": {"factions": [my_faction, guest_f], "seed": seed_v, "ai": args.has("netai")},
+		"net": {"factions": facs, "humans": humans, "seed": seed_v, "ai": args.has("netai")},
 	}
-	var cg: Dictionary = base.duplicate(true)
-	cg["net"]["me"] = 1
-	cg["net"]["peer"] = 1          # Host hat bei ENet immer die Peer-ID 1
-	Game.lockstep._rpc_start.rpc_id(peer_id, cg)
-	var ch: Dictionary = base.duplicate(true)
-	ch["net"]["me"] = 0
-	ch["net"]["peer"] = peer_id
-	_start(ch)
+	Game.lockstep.start_all(base, guests.map(func(g): return g[0]))
 
 ## Gast: Einstellungen vom Host erhalten.
 func _on_config(cfg: Dictionary) -> void:
@@ -79,33 +85,38 @@ func _on_config(cfg: Dictionary) -> void:
 
 func _start(cfg: Dictionary) -> void:
 	var net: Dictionary = cfg["net"]
+	guests_total = (net["humans"] as Array).size()
 	var ls = Game.lockstep
-	ls.online = true
-	ls.me = int(net["me"])
-	ls.peers.clear()
-	ls.peers[1 - int(net["me"])] = int(net["peer"])
+	ls.take_seats(net)
 	print("NETSTART ich=%d seed=%d %s" % [ls.me, int(net["seed"]), str(net["factions"])])
 	main_node.start_match(cfg)
 
 # ---------------------------------------------------------------- Testablauf mit echten Spielerbefehlen
 
 var _step := 0
+var _gave_up := false
+var guests_total := 0
 var _sold := false
 
 func _physics_process(_delta: float) -> void:
+	# Test: --netsurrender=SEK lässt den letzten Menschen aufgeben, sein Rechner bleibt verbunden und rechnet weiter
+	if args.has("netsurrender") and Game.running and not _gave_up and Game.time > float(args["netsurrender"]) and Game.human == guests_total - 1 and Game.human > 0:
+		_gave_up = true
+		Game.issue(["surrender"])
 	if not args.has("netscript") or not Game.running or Game.players.is_empty():
 		return
 	var me: int = Game.human
 	var f: String = Game.faction_of(me)
+	var first_bld: String = f + ("_supply" if f == "shadow" else "_power")   # die Schattenfront hat kein Kraftwerk
 	var mine_u: Array = Game.units.filter(func(u): return u.alive and u.owner_id == me)
 	var mine_b: Array = Game.buildings.filter(func(b): return b.alive and b.owner_id == me)
 	var t: float = Game.time
 	if _step == 0 and t > 3.0:
 		# Kraftwerk mit allen Bauarbeitern errichten
 		var dz: Array = mine_u.filter(func(u): return u.def["role"] == "dozer")
-		var c := _free_spot(f + "_power", Game.players[me]["start"])
+		var c := _free_spot(first_bld, Game.players[me]["start"])
 		if c != Vector2i(-1, -1):
-			Game.issue(["place", f + "_power", c, Game.nids(dz)])
+			Game.issue(["place", first_bld, c, Game.nids(dz)])
 			print("NETSCRIPT %d baut Kraftwerk bei %s" % [me, c])
 		_step = 1
 	elif _step == 1 and t > 8.0:
@@ -153,7 +164,7 @@ func _physics_process(_delta: float) -> void:
 			print("NETSCRIPT %d greift an" % me)
 		_step = 6
 	elif _step == 6 and t > 200.0 and not _sold:
-		var pw = _first(mine_b, "power")
+		var pw = _first(mine_b, "supply" if f == "shadow" else "power")
 		if pw != null:
 			Game.issue(["sell", Game.nid(pw)])
 			print("NETSCRIPT %d verkauft Kraftwerk" % me)

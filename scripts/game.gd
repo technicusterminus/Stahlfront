@@ -916,7 +916,7 @@ func _fog_signature() -> int:
 	return h ^ int(sight_mult * 100.0)
 
 func update_fog() -> void:
-	if spectator:
+	if spectator or lockstep.replaying:
 		if _fog_sig != -2:
 			_fog_sig = -2
 			fog_vis.fill(1)
@@ -957,7 +957,7 @@ func update_fog_objects() -> void:
 	for u in units:
 		if u.owner_id != human:
 			var vis = spectator or is_visible_cell(u.position)
-			if vis and u.stealthed and not spectator:
+			if vis and u.stealthed and not spectator and not lockstep.replaying:
 				vis = false
 				for o in units_near(u.position, 10.0 if u.def["submerged"] else 7.0):
 					if o.owner_id == human:
@@ -1039,9 +1039,19 @@ func check_victory() -> void:
 			game_over = true
 			match_ended.emit(false)
 		return
-	if not spectator and not players[human]["alive"]:
+	if lockstep.replaying:
+		game_over = alive_ids.size() <= 1   # wie im Original; die Wiederholung selbst endet mit ihrem letzten Takt
+		return
+	var shared: bool = lockstep.online and alive_ids.size() > 1
+	if shared:
+		# Mehrspieler: wer besiegt ist, sieht das Ergebnis, sein Rechner rechnet aber bis zum Ende für alle mit
+		if not players[human]["alive"] and not players[human].get("told", false):
+			players[human]["told"] = true
+			match_ended.emit(false)
+	elif not spectator and not players[human]["alive"]:
 		game_over = true
-		match_ended.emit(false)
+		if not players[human].get("told", false):
+			match_ended.emit(false)
 	elif alive_ids.size() <= 1:
 		game_over = true
 		match_ended.emit(spectator or (alive_ids.size() == 1 and alive_ids[0] == human))

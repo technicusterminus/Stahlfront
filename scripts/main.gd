@@ -59,7 +59,7 @@ func reset_input(force: bool) -> void:
 
 func _ready() -> void:
 	_parse_args()
-	if Game.lockstep != null and Game.lockstep.online:
+	if Game.lockstep != null and (Game.lockstep.online or Game.lockstep.replaying):
 		Game.lockstep.leave()   # neue Szene (z. B. „Neues Gefecht“): eine alte Mehrspieler-Verbindung schließen
 	if args.has("fxoff"):
 		Engine.set_meta("fxoff", String(args["fxoff"]))
@@ -125,6 +125,9 @@ func _ready() -> void:
 		elif Game.pending_menu:
 			Game.pending_menu = false
 			hud.call_deferred("_open_campaign_menu")
+		if args.has("replay"):
+			# Testschalter: --replay=DATEI oder --replay (neueste) abspielen, --replayspeed=8, beendet sich am Ende
+			(func(): _play_replay()).call_deferred()
 		if args.has("lobby"):
 			# Testschalter: Mehrspieler-Lobby öffnen; --lobby=host eröffnet und startet, sobald ein Gast da ist,
 			# --lobby=join:ADRESSE tritt bei (Lobby-Weg mit zwei Instanzen prüfen)
@@ -152,6 +155,19 @@ func _ready() -> void:
 		duel.name = "DuelTest"
 		add_child(duel)
 		duel.setup(String(args["duel"]))
+
+func _play_replay() -> void:
+	var rp = load("res://scripts/replay.gd")
+	var all: Array = rp.files()
+	var path: String = String(args["replay"]) if String(args["replay"]).contains(".") else (String(all[0]) if not all.is_empty() else "")
+	var d: Dictionary = rp.load_file(path)
+	if d.is_empty() or String(d["version"]) != rp.version():
+		print("REPLAY nicht abspielbar: ", path)
+		get_tree().quit(1)
+		return
+	Game.lockstep.replay_done.connect(func(ok): get_tree().quit(0 if ok else 1))
+	load("res://scripts/replay_menu.gd").start(Game.hud, d)
+	Game.lockstep.set_replay_speed(int(args.get("replayspeed", "1")))
 
 func _spec_from_args() -> Dictionary:
 	var sp = Maps.default_spec()
@@ -503,8 +519,10 @@ func start_match(cfg: Dictionary) -> void:
 		var is_ai: bool = i != 0 or Game.spectator
 		if not net.is_empty():
 			f = String(net["factions"][i]) if i < net["factions"].size() else f
-			is_ai = bool(net.get("ai", false)) or i >= net["factions"].size()
+			is_ai = bool(net.get("ai", false)) or not (net["humans"] as Array).has(i)
 		var p = Game.add_player(f, is_ai, Vector3(s.x, 0, s.y))
+		if not net.is_empty() and i < (net.get("names", []) as Array).size():
+			p["name"] = String(net["names"][i])
 		var hq_id: String = f + "_hq"
 		var c = Game.world_to_cell(Vector3(s.x, 0, s.y))
 		var hq = Game.spawn_building(hq_id, p["id"], c, true)
@@ -590,6 +608,8 @@ func start_match(cfg: Dictionary) -> void:
 		evn.name = "SkirmishEvents"
 		add_child(evn)
 	Game.lockstep.begin_match()
+	if not net.is_empty() and not Game.lockstep.replaying:
+		Game.lockstep.record(cfg)
 	Game.running = true
 	if Game.rain_target > 0.0:
 		Game.set_rain(Game.rain_target)

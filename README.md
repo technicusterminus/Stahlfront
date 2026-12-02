@@ -2,7 +2,7 @@
 
 **Echtzeitstrategie in Godot 4.7** – drei grundverschiedene Fraktionen, Basisbau mit Nachschub-Wirtschaft, Generalsfähigkeiten, Superwaffen, Nebel des Krieges, Luftwaffe und ein Computergegner. Alle Grafik, Effekte und der Großteil der Modelle entstehen im Code oder in Blender-Skripten; es werden keine fremden Assets verwendet.
 
-> Stand: spielbarer Prototyp (Skirmish gegen KI oder Zuschauermodus). Vier Tutorials und drei Kampagnen (21 Kapitel), Ton (Stimmen und Geräusche), Mehrspieler im lokalen Netz (1 gegen 1). Siehe [Stand und bekannte Lücken](#stand-und-bekannte-lücken).
+> Stand: spielbarer Prototyp (Skirmish gegen KI oder Zuschauermodus). Vier Tutorials und drei Kampagnen (21 Kapitel), Ton (Stimmen und Geräusche), Mehrspieler im lokalen Netz (zwei bis vier Plätze) mit Wiederholungen. Siehe [Stand und bekannte Lücken](#stand-und-bekannte-lücken).
 
 ## Visuelle Testfassung
 
@@ -268,7 +268,11 @@ Im freien Gefecht beginnt die Kamera zwischen Startbasis und nächstem Nachschub
 
 ## Mehrspieler
 
-Im Hauptmenü öffnet **Mehrspieler …** die Lobby für das lokale Netz. Ein Rechner wählt **Spiel eröffnen** und zeigt seine IP-Adresse an. Der andere trägt diese Adresse ein und wählt **Beitreten**. Beide wählen Name und Fraktion, die Lobby hat einen Chat. Karte und Tageszeit übernimmt die Partie aus dem Hauptmenü des Eröffners. Der Eröffner startet, sobald ein Mitspieler da ist. Port: 24680 (UDP).
+Im Hauptmenü öffnet **Mehrspieler …** die Lobby für das lokale Netz. Ein Rechner wählt **Spiel eröffnen** und zeigt seine IP-Adresse an. Bis zu drei andere tragen diese Adresse ein und wählen **Beitreten**. Freie Plätze kann der Eröffner mit KI-Gegnern füllen. Jeder spielt gegen jeden. Alle wählen Name und Fraktion, die Lobby hat einen Chat. Karte, Tageszeit und Schwierigkeit kommen aus dem Hauptmenü des Eröffners. Alle Rechner brauchen dieselbe Spielfassung, sonst lehnt die Lobby ab. Port: 24680 (UDP).
+
+**Wenn jemand geht oder verliert:** Wer die Partie verlässt, gibt damit auf, und die anderen spielen weiter. Wer besiegt ist, sieht das Ergebnis. Sein Rechner rechnet weiter mit, bis er die Partie verlässt. Geht der Eröffner, endet die Verbindung für alle, und jeder Rechner spielt allein weiter.
+
+**Wiederholungen:** Mehrspieler-Partien werden von selbst aufgezeichnet (`user://wiederholungen`). Das Hauptmenü zeigt sie unter **Wiederholungen …**. Beim Abspielen ist die ganze Karte sichtbar, das Tempo reicht von Pause bis achtfach. Gespeichert sind nur die Befehle, das Spiel rechnet die Partie neu (`scripts/replay.gd`). Darum laufen Aufnahmen nur mit derselben Spielfassung. Einzelspieler-Gefechte werden nicht aufgezeichnet.
 
 **Technik wie in Generals: Lockstep.** Übers Netz gehen nur Befehle, jeder Rechner rechnet die Partie selbst (`scripts/lockstep.gd`).
 - Alle Spielerbefehle (Bauen, Ausbilden, Sammelpunkt, Bewegen, Angreifen, Ernten, Stoppen, Verkaufen, Generalsfähigkeiten, Superwaffe, Heldenfähigkeit, Aufgeben) laufen als Befehlsobjekte über `Game.issue` und werden in `Game.exec_cmd` auf allen Rechnern im selben Takt ausgeführt, mit 3 Takten Vorlauf (50 ms).
@@ -283,7 +287,7 @@ godot --path . -- --host --faction=west --seed=7 --netlog
 godot --path . -- --join=127.0.0.1 --faction=red --netlog
 ```
 
-Geprüft: KI gegen KI über das Netz (`--netai`, beide Seiten rechnen auf beiden Rechnern) und ein Ablauf mit echten Spielerbefehlen (`--netscript`) laufen mit identischen Prüfsummen.
+Geprüft mit drei und vier Instanzen auf einem Rechner, jeweils mit gleichen Prüfsummen auf allen: vier KIs (276 s), drei Menschen und eine KI mit echten Spielerbefehlen (234 s), Verlassen mitten in der Partie, Aufgeben bei bestehender Verbindung, Lobby mit drei Spielern. Vier Aufnahmen liefen genau wie das Original, drei davon in achtfachem Tempo. Auf mehreren Rechnern ist es noch nicht getestet.
 
 ## Kampagne und Tutorial
 
@@ -463,8 +467,9 @@ Schalter folgen auf `--` hinter dem Godot-Aufruf, z. B. `godot --path . -- --aut
 | `--uitest` | Startet ein Gefecht mit Spielfenster und prüft den Basisbau und die Truppensteuerung über simulierte Mausklicks (`--nowarp`: lässt den Mauszeiger unbewegt) |
 | `--verbose` | Meldet u.a. jede KI-Generalsfähigkeit und jeden Beutezug der Plänkler mit Zeit und Ziel |
 | `--duel="A*n/B*m,…"` | Gefechtsmessung ohne KI auf freiem Feld, z. B. `shadow_bike*6/shadow_tech*4`; mehrere Truppen je Seite mit `+`. Ausgabe je Paarung: Sieger, Dauer, Überlebende, verlorener Wert, Wirkungsgrad, FPS. `--duelcam=ABSTAND --duelyaw=GRAD` lässt die Kamera Seite A folgen, `--duelshot=NAME` speichert Bilder nach 1,5/4/7 s, `--duelselect` wählt dabei Seite A aus (Auswahlringe), `--duelhouse` lässt Seite A im nächsten Haus starten, `--duelup=0:west_up_vest,1:red_up_ammo` gibt Seite A (0) oder B (1) Upgrades |
-| `--host[=PORT]`, `--join=ADRESSE[:PORT]` | Mehrspieler ohne Lobby: Host wartet auf einen Gast, dann starten beide. `--netai` lässt die KIs beide Seiten spielen (Dauertest), `--netscript` setzt echte Spielerbefehle nach festem Ablauf ab, `--netlog` gibt die Prüfsummen aus, `--netdump` schreibt den Zustand jedes Objekts nach `user://netdump_*` |
-| `--lobby[=host\|join:ADRESSE]` | Öffnet die Mehrspieler-Lobby; `host` eröffnet und startet, sobald ein Gast da ist, `join:` tritt bei |
+| `--host[=PORT]`, `--join=ADRESSE[:PORT]` | Mehrspieler ohne Lobby: Host wartet auf einen Gast, dann starten beide. `--netplayers=2..4` Menschen, `--netbots=N` zusätzliche KI-Plätze, `--netai` lässt die KIs alle Seiten spielen (Dauertest), `--netsurrender=SEK` lässt den letzten Menschen aufgeben, `--netscript` setzt echte Spielerbefehle nach festem Ablauf ab, `--netlog` gibt die Prüfsummen aus, `--netdump` schreibt den Zustand jedes Objekts nach `user://netdump_*` |
+| `--replay[=DATEI]` | Spielt eine Wiederholung ab (ohne Angabe die neueste), `--replayspeed=1..8`. Endet mit Code 0, wenn der Verlauf dem Original entspricht |
+| `--lobby[=host\|join:ADRESSE]` | Öffnet die Mehrspieler-Lobby; `host` eröffnet und startet, sobald ein Gast da ist (`host3`, `host4`: bei drei oder vier Menschen), `join:` tritt bei |
 | `--iconbake[=ID,ID]` | Rendert die Symbole des Baurasters aus den Spielmodellen neu (alle oder nur die genannten Kennungen) |
 
 **Balance-Messreihe:** `tools/balance_test.ps1` simuliert KI-Gefechte ohne Fenster, rotiert Fraktionen und Startpositionen über mehrere Karten und fasst Überlebensquote, Abschüsse, Verluste und Skriptfehler je Fraktion zusammen:
@@ -487,7 +492,7 @@ powershell -File tools/balance_test.ps1 -Godot <pfad\zu\godot_console.exe> -Seed
 - **Häuser:** Wirkung auf Balance und Kampagne noch nicht gemessen.
 - **Kampagne:** alle 21 Kapitel (Westbund, Rote Allianz, Schattenfront) sind spielbar. R4–R7 und S1–S7 wurden mit verwundbaren Figuren und regulären Spielbefehlen bis zum Sieg geprüft. Der [Spielbericht zu den elf Kapiteln](docs/kampagnen-spieltest.md) enthält Zeiten, Gegenproben und die Änderungen an der Schwierigkeit. Rückmeldungen menschlicher Erstspieler stehen noch aus.
 - **Musik:** vorhanden, je Fraktion und Spiellage (siehe Abschnitt Ton). Sie ist vollständig synthetisch; Chor und Blechbläser klingen hörbar nach Synthesizer. Die Musik spielt noch nicht auf Ereignisse wie Superwaffen oder Missionswendepunkte an.
-- **Mehrspieler:** lokales Netz, 1 gegen 1, ohne KI-Mitspieler. Internetspiel (NAT, Vermittlungsserver), 2 gegen 2, Chat während der Partie und Wiederholungen fehlen noch. Gefechtsereignisse sind im Mehrspieler abgeschaltet.
+- **Mehrspieler:** lokales Netz, zwei bis vier Plätze, jeder gegen jeden. Teams, Internetspiel (NAT, Vermittlungsserver), Chat während der Partie und Wiederholungen von Einzelspieler-Gefechten fehlen noch. Gefechtsereignisse sind im Mehrspieler abgeschaltet.
 - **Plattformen:** nur unter Windows 11 getestet.
 
 ---

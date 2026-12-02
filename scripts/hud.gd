@@ -533,6 +533,7 @@ func show_menu() -> void:
 	var f1 = _label("F1 im Spiel zeigt die Steuerung.", 13, Color(0.55, 0.62, 0.7))
 	f1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(f1)
+	foot.add_child(_button("Wiederholungen …", func(): load("res://scripts/replay_menu.gd").open(self), Vector2(160, 34)))
 	foot.add_child(_button("Optionen …", func(): load("res://scripts/options_menu.gd").open(self), Vector2(130, 34)))
 
 func _open_campaign_menu() -> void:

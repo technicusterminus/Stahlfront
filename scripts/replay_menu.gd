@@ -1,0 +1,60 @@
+extends Node
+## Liste der Wiederholungen im Hauptmenü und Steuerleiste während des Abspielens (Pause, Tempo).
+
+const Replay = preload("res://scripts/replay.gd")
+const NAMES := {"west": "Westbund", "red": "Rote Allianz", "shadow": "Schattenfront"}
+
+static func open(h) -> void:
+	var layer: Control = h._dim_layer()
+	layer.color = Color(0, 0, 0, 0.6)
+	var p = h._center_panel(layer, 760)
+	var v: VBoxContainer = p.get_child(0)
+	v.add_child(h._label("Wiederholungen", 26, Color(1, 1, 1)))
+	v.add_child(h._label("Mehrspieler-Partien werden von selbst aufgezeichnet. Abspielen geht nur mit derselben Spielfassung.", 13, Color(0.7, 0.78, 0.88)))
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(0, 360)
+	v.add_child(sc)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(list)
+	var n := 0
+	for path in Replay.files():
+		var d: Dictionary = Replay.load_file(path)
+		if d.is_empty():
+			continue
+		n += 1
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		list.add_child(row)
+		var secs := int(d["ticks"]) / 60
+		var who: Array = d["cfg"]["net"]["factions"].map(func(f): return NAMES.get(f, f))
+		var old: bool = String(d["version"]) != Replay.version()
+		var l = h._label("%s · %d:%02d · %s%s" % [String(d["date"]), secs / 60, secs % 60, " gegen ".join(who), "  (andere Spielfassung)" if old else ""], 14)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		var b = h._button("Abspielen", func():
+			layer.queue_free()
+			start(h, d), Vector2(110, 34))
+		b.disabled = old
+		b.modulate = Color(1, 1, 1, 0.4 if old else 1.0)
+		row.add_child(b)
+	if n == 0:
+		list.add_child(h._label("Noch keine Wiederholung. Spiele eine Partie im Mehrspieler.", 15))
+	v.add_child(h._button("Zurück", layer.queue_free, Vector2(120, 44)))
+
+static func start(h, d: Dictionary) -> void:
+	if h.menu_layer != null:
+		h.menu_layer.queue_free()
+		h.menu_layer = null
+	Game.lockstep.start_replay(d)
+	var cfg: Dictionary = (d["cfg"] as Dictionary).duplicate(true)
+	cfg["net"]["me"] = 0
+	h.start_requested.emit(cfg)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 8)
+	bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	bar.position = Vector2(-230, 84)
+	h.root.add_child(bar)
+	bar.add_child(h._label("WIEDERHOLUNG", 15, Color(1, 0.85, 0.4)))
+	for sp in [0, 1, 2, 4, 8]:
+		bar.add_child(h._button("Pause" if sp == 0 else "%d×" % sp, func(): Game.lockstep.set_replay_speed(sp), Vector2(62, 32)))

@@ -1,6 +1,7 @@
 extends Node
-## Mehrspieler-Lobby (lokales Netz, 1 gegen 1): Spiel eröffnen oder per IP-Adresse beitreten, Name und Fraktion
-## wählen, Chat, Host startet die Partie mit der im Hauptmenü gewählten Karte und Tageszeit.
+## Mehrspieler-Lobby (lokales Netz, zwei bis vier Plätze, jeder gegen jeden): Spiel eröffnen oder per IP-Adresse
+## beitreten, Name und Fraktion wählen, freie Plätze mit KI füllen, Chat. Der Host startet die Partie mit der im
+## Hauptmenü gewählten Karte und Tageszeit.
 ## Danach läuft alles über den Lockstep (scripts/lockstep.gd).
 
 const PORT := 24680
@@ -21,18 +22,22 @@ var chat_log: RichTextLabel
 var chat_edit: LineEdit
 var is_host := false
 var connected := false
-var guest_id := 0
-var guest_info := {}
+var guests: Array = []        # [{"peer", "name", "faction"}] in der Reihenfolge des Beitritts
+var bots: Array = []          # Fraktionen der KI-Plätze
+var remote: Array = []        # Gast: Plätze, wie der Host sie sieht
+var bot_row: HBoxContainer
+const Replay = preload("res://scripts/replay.gd")
+const SEATS := 4
 
-var auto_start := false
+var auto_start := 0          # Test: starten, sobald so viele Menschen da sind
 
 static func open(h, test := "") -> void:
 	var l = load("res://scripts/lobby.gd").new()
 	l.name = "Lobby"
 	h.add_child(l)
 	l._build(h)
-	if test == "host":
-		l.auto_start = true
+	if test.begins_with("host"):
+		l.auto_start = maxi(2, int(test.trim_prefix("host")))
 		l._host()
 	elif test.begins_with("join:"):
 		l.ip_edit.text = test.substr(5)
@@ -45,7 +50,7 @@ func _build(h) -> void:
 	var p = h._center_panel(layer, 760)
 	var v: VBoxContainer = p.get_child(0)
 	v.add_child(h._label("Mehrspieler im lokalen Netz", 26, Color(1, 1, 1)))
-	v.add_child(h._label("Ein Rechner eröffnet, der andere tritt mit dessen IP-Adresse bei. Karte und Tageszeit kommen aus dem Hauptmenü des Eröffners.", 13, Color(0.7, 0.78, 0.88)))
+	v.add_child(h._label("Ein Rechner eröffnet, bis zu drei andere treten mit dessen IP-Adresse bei. Freie Plätze kann der Eröffner mit KI-Gegnern füllen. Jeder spielt gegen jeden. Karte und Tageszeit kommen aus dem Hauptmenü des Eröffners.", 13, Color(0.7, 0.78, 0.88)))
 	var g = GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 12)
@@ -83,6 +88,12 @@ func _build(h) -> void:
 	v.add_child(status)
 	players_lbl = h._label("", 15, Color(1, 1, 1))
 	v.add_child(players_lbl)
+	bot_row = HBoxContainer.new()
+	bot_row.add_theme_constant_override("separation", 10)
+	bot_row.visible = false
+	v.add_child(bot_row)
+	bot_row.add_child(h._button("KI hinzufügen", _add_bot, Vector2(150, 34)))
+	bot_row.add_child(h._button("KI entfernen", _remove_bot, Vector2(150, 34)))
 	chat_log = RichTextLabel.new()
 	chat_log.custom_minimum_size = Vector2(0, 140)
 	chat_log.scroll_following = true
@@ -109,6 +120,8 @@ func _build(h) -> void:
 	var ls = Game.lockstep
 	ls.guest_joined.connect(_on_hello)
 	ls.match_config.connect(_on_config)
+	ls.lobby_state.connect(func(st): remote = st.get("seats", []); _refresh())
+	ls.refused.connect(func(why): _refused(why))
 	ls.chat.connect(func(who, text): chat_log.append_text("%s: %s\n" % [who, text]))
 	multiplayer.peer_disconnected.connect(_on_gone)
 	multiplayer.server_disconnected.connect(func(): _on_gone(1))
@@ -138,7 +151,7 @@ func _host() -> void:
 	host_btn.disabled = true
 	join_btn.disabled = true
 	ip_edit.editable = false
-	_set_status("Spiel eröffnet. Dein Mitspieler tritt mit dieser Adresse bei: %s" % _local_ips())
+	_set_status("Spiel eröffnet. Deine Mitspieler treten mit dieser Adresse bei: %s" % _local_ips())
 	_refresh()
 
 func _join() -> void:
@@ -168,47 +181,99 @@ func _on_connected() -> void:
 
 func _send_hello() -> void:
 	if connected and not is_host:
-		Game.lockstep._rpc_hello.rpc_id(1, {"name": name_edit.text, "faction": _faction()})
+		Game.lockstep._rpc_hello.rpc_id(1, {"name": name_edit.text, "faction": _faction(), "version": Replay.version()})
 
 func _on_hello(peer_id: int, info: Dictionary) -> void:
 	if not is_host:
 		return
-	if guest_id == 0:
-		chat_log.append_text("%s ist beigetreten.\n" % String(info.get("name", "Gast")))
-	guest_id = peer_id
-	guest_info = info
-	_set_status("Mitspieler ist da. Du kannst die Partie starten.")
+	var f := String(info.get("faction", "red"))
+	var entry := {"peer": peer_id, "name": String(info.get("name", "Gast")).substr(0, 20), "faction": f if FACTIONS.has(f) else "red"}
+	for g in guests:
+		if int(g["peer"]) == peer_id:
+			g.merge(entry, true)   # Name oder Fraktion geändert
+			_refresh()
+			return
+	if String(info.get("version", "")) != Replay.version():
+		_refuse(peer_id, "Die Spielfassungen sind verschieden. Beide Rechner brauchen denselben Stand.")
+		return
+	if 1 + guests.size() + bots.size() >= SEATS and not bots.is_empty():
+		bots.pop_back()            # ein Mensch verdrängt eine KI
+	if 1 + guests.size() >= SEATS:
+		_refuse(peer_id, "Die Partie ist voll.")
+		return
+	guests.append(entry)
+	chat_log.append_text("%s ist beigetreten.\n" % entry["name"])
+	_set_status("%d Mitspieler da. Du kannst die Partie starten." % guests.size())
 	_refresh()
-	if auto_start:
+	if auto_start > 0 and 1 + guests.size() >= auto_start:
 		_start_match.call_deferred()
 
-func _on_gone(_id: int) -> void:
+func _refuse(peer_id: int, why: String) -> void:
+	Game.lockstep._rpc_refuse.rpc_id(peer_id, why)
+	get_tree().create_timer(0.5).timeout.connect(func():
+		if Game.lockstep.peer != null and multiplayer.get_peers().has(peer_id):
+			Game.lockstep.peer.disconnect_peer(peer_id))
+
+func _refused(why: String) -> void:
+	Game.lockstep.leave()
+	connected = false
+	host_btn.disabled = false
+	join_btn.disabled = false
+	_set_status(why, true)
+	_refresh()
+
+func _add_bot() -> void:
+	if 1 + guests.size() + bots.size() < SEATS:
+		bots.append(FACTIONS[(fac_pick.selected + 1 + bots.size()) % 3])
+	_refresh()
+
+func _remove_bot() -> void:
+	if not bots.is_empty():
+		bots.pop_back()
+	_refresh()
+
+func _on_gone(id: int) -> void:
 	if layer == null:
 		return
 	if is_host:
-		guest_id = 0
-		guest_info = {}
-		_set_status("Der Mitspieler hat die Lobby verlassen.", true)
-	else:
+		for g in guests.duplicate():
+			if int(g["peer"]) == id:
+				guests.erase(g)
+				_set_status("%s hat die Lobby verlassen." % g["name"], true)
+	elif id == 1:
 		connected = false
+		remote = []
 		_set_status("Verbindung zum Eröffner getrennt.", true)
 		host_btn.disabled = false
 		join_btn.disabled = false
 	_refresh()
 
+## Plätze: [Name, Fraktion, KI?], erst der Eröffner, dann die Gäste, dann die KIs.
+func _seats() -> Array:
+	var out: Array = [[name_edit.text, _faction(), false]]
+	for g in guests:
+		out.append([g["name"], g["faction"], false])
+	for k in bots.size():
+		out.append(["KI %d" % (k + 1), bots[k], true])
+	return out
+
 func _refresh() -> void:
+	if layer == null:
+		return
+	var seats: Array = _seats() if is_host else remote
 	var lines: PackedStringArray = []
+	for k in seats.size():
+		lines.append("%d. %s – %s%s" % [k + 1, seats[k][0], FACTION_NAMES[maxi(0, FACTIONS.find(String(seats[k][1])))], " (Eröffner)" if k == 0 else ""])
 	if is_host:
-		lines.append("1. %s – %s (Eröffner)" % [name_edit.text, FACTION_NAMES[fac_pick.selected]])
-		if guest_id != 0:
-			var gf := FACTIONS.find(String(guest_info.get("faction", "red")))
-			lines.append("2. %s – %s" % [String(guest_info.get("name", "Gast")), FACTION_NAMES[maxi(0, gf)]])
-		else:
-			lines.append("2. (frei)")
-	elif connected:
+		for k in range(seats.size(), SEATS):
+			lines.append("%d. (frei)" % (k + 1))
+		for g in guests:
+			Game.lockstep._rpc_lobby.rpc_id(int(g["peer"]), {"seats": seats})
+	elif connected and seats.is_empty():
 		lines.append("Du: %s – %s" % [name_edit.text, FACTION_NAMES[fac_pick.selected]])
 	players_lbl.text = "\n".join(lines)
-	start_btn.disabled = not (is_host and guest_id != 0)
+	bot_row.visible = is_host
+	start_btn.disabled = not (is_host and not guests.is_empty())
 	start_btn.modulate = Color(1, 1, 1, 1) if not start_btn.disabled else Color(1, 1, 1, 0.4)
 
 func _send_chat() -> void:
@@ -219,23 +284,17 @@ func _send_chat() -> void:
 	chat_edit.text = ""
 
 func _start_match() -> void:
-	if not is_host or guest_id == 0:
+	if not is_host or guests.is_empty():
 		return
+	var seats := _seats()
 	var base := {
-		"faction": _faction(), "enemies": 1, "difficulty": 1, "spectate": false,
+		"faction": _faction(), "enemies": seats.size() - 1, "difficulty": int(hud._cfg.get("difficulty", 1)), "spectate": false,
 		"hour": float(hud._cfg.get("hour", 9.0)), "daycycle": float(hud._cfg.get("daycycle", 0.0)),
 		"map": hud._cfg["map"],
-		"net": {"factions": [_faction(), String(guest_info.get("faction", "red"))], "seed": randi() % 1000000, "ai": false,
-				"names": [name_edit.text, String(guest_info.get("name", "Gast"))]},
+		"net": {"factions": seats.map(func(x): return x[1]), "humans": range(1 + guests.size()), "seed": randi() % 1000000, "ai": false,
+				"names": seats.map(func(x): return x[0])},
 	}
-	var cg: Dictionary = base.duplicate(true)
-	cg["net"]["me"] = 1
-	cg["net"]["peer"] = 1
-	Game.lockstep._rpc_start.rpc_id(guest_id, cg)
-	var ch: Dictionary = base.duplicate(true)
-	ch["net"]["me"] = 0
-	ch["net"]["peer"] = guest_id
-	_go(ch)
+	Game.lockstep.start_all(base, guests.map(func(g): return g["peer"]))
 
 func _on_config(cfg: Dictionary) -> void:
 	if layer != null:
@@ -244,11 +303,10 @@ func _on_config(cfg: Dictionary) -> void:
 func _go(cfg: Dictionary) -> void:
 	var net: Dictionary = cfg["net"]
 	var ls = Game.lockstep
-	ls.online = true
+	ls.take_seats(net)
 	ls.log_sums = OS.get_cmdline_user_args().has("--netlog")
-	ls.me = int(net["me"])
-	ls.peers.clear()
-	ls.peers[1 - int(net["me"])] = int(net["peer"])
+	ls.peer_lost.connect(func(why): Game.notify(why, Color(1, 0.6, 0.4)))
+	ls.desync.connect(func(t): Game.notify("Mehrspieler: Spielstand weicht ab (Takt %d)." % t, Color(1, 0.4, 0.3)))
 	layer.queue_free()
 	layer = null
 	if hud.menu_layer != null:
