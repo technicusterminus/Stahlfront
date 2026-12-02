@@ -1,4 +1,5 @@
 extends Node3D
+const Strongholds = preload("res://scripts/strongholds.gd")
 const Upgrades = preload("res://scripts/upgrades.gd")
 ## Bewegliche Einheit: Infanterie, Fahrzeug oder Hubschrauber.
 
@@ -90,6 +91,9 @@ var shield = 0.0          # Westbund: Energieschild
 var max_shield = 0.0
 var upgrades: Array = []   # angewandte Upgrades (scripts/upgrades.gd)
 var speed_mult := 1.0
+var garrison := -1          # Haus, in dem die Einheit steckt (Game.strongholds), -1 = keines
+var garrison_slot := 0
+var enter_idx := -1
 var shield_link := false
 var field_aid := false
 var _shield_link_check := 0.0
@@ -189,7 +193,7 @@ func place_at(p: Vector3) -> void:
 func set_selected(v: bool) -> void:
 	selected = v
 	if ring:
-		ring.visible = v
+		ring.visible = v and garrison < 0
 
 func aim_point() -> Vector3:
 	return position + Vector3(0, body.position.y + float(model["height"]) * 0.45 * float(def["scale"]), 0)
@@ -290,6 +294,7 @@ func march_to(p: Vector3, attack: bool, append: bool, pace: float) -> void:
 	_start_leg(p, attack, pace)
 
 func _start_leg(p: Vector3, attack: bool, pace: float) -> void:
+	_leave_house()
 	march_speed = pace
 	_resume = false
 	order = "attackmove" if attack and weapon != null else "move"
@@ -316,7 +321,64 @@ func cmd_guard(p: Vector3) -> void:
 		order = "guard"
 		guard_pos = path.back() if not path.is_empty() else position
 
+## In ein Haus gehen; die Einheit läuft hin und tritt ein, sobald sie davorsteht.
+func cmd_garrison(idx: int) -> void:
+	if not Strongholds.can_enter(self) or garrison == idx or Strongholds.why_not(idx, owner_id) != "":
+		return
+	cmd_move(Game.strongholds[idx]["pos"])
+	order = "enter"
+	enter_idx = idx
+
+func _do_enter(delta: float) -> void:
+	if Strongholds.why_not(enter_idx, owner_id) != "":
+		cmd_stop()
+		return
+	if Game.flat_dist(position, Game.strongholds[enter_idx]["pos"]) <= Strongholds.reach(enter_idx):
+		var k: int = Strongholds.free_slot(enter_idx)
+		garrison = enter_idx
+		garrison_slot = k
+		position = Strongholds.slot(garrison, k)
+		order = "garrison"
+		path.clear()
+		target = null
+		speed_now = 0.0
+		guard_pos = position
+		body.visible = false
+		set_selected(selected)
+	elif _follow(delta):
+		cmd_stop()
+
+func _do_garrison(delta: float) -> void:
+	# Alle schießen ab der Hausmitte gerechnet, sonst träfe nur das Fenster auf der Seite des Gegners
+	var mid: Vector3 = Game.strongholds[garrison]["pos"]
+	var reach: float = float(weapon["range"]) + Strongholds.RANGE_BONUS
+	if not _valid_target() or Game.flat_dist(mid, target.position) - target.radius > reach:
+		target = null
+		if scan_t <= 0.0:
+			scan_t = 0.35 + Game.rng.randf() * 0.15
+			target = Game.find_target(owner_id, mid, reach, weapon["air"], weapon["ground"], weapon["min_range"])
+	if target != null and _aim(target.position, delta) and cd <= 0.0 and burst_left == 0:
+		_fire(target)
+
+func _leave_house() -> void:
+	enter_idx = -1
+	if garrison < 0:
+		return
+	var s: Dictionary = Game.strongholds[garrison]
+	var flat := Vector3(position.x - s["pos"].x, 0.0, position.z - s["pos"].z)
+	var side: Vector3 = flat.normalized() * (Vector2(s["hx"], s["hz"]).length() + 1.5)
+	var p: Vector3 = Game.cell_center(Game.nearest_free(Game.world_to_cell(s["pos"] + side)))
+	garrison = -1
+	position = Vector3(p.x, Game.terrain.ground_y(p.x, p.z), p.z)
+	body.visible = true
+	set_selected(selected)
+	order = "idle"
+
 func cmd_attack(t) -> void:
+	if garrison >= 0 and weapon != null and can_target(t) and Game.flat_dist(Game.strongholds[garrison]["pos"], t.position) - t.radius <= float(weapon["range"]) + Strongholds.RANGE_BONUS:
+		target = t
+		return
+	_leave_house()
 	waypoints.clear()
 	_formation_slot = Vector3.INF
 	if weapon == null or not can_target(t):
@@ -329,6 +391,10 @@ func cmd_attack(t) -> void:
 	repath_t = 0.0
 
 func cmd_stop() -> void:
+	if garrison >= 0:
+		target = null
+		return
+	enter_idx = -1
 	waypoints.clear()
 	_formation_slot = Vector3.INF
 	ability_state = ""
@@ -382,6 +448,10 @@ func can_target(t) -> bool:
 
 func status_text() -> String:
 	match order:
+		"enter":
+			return "Geht ins Haus"
+		"garrison":
+			return "Im Haus – geschützt (Feuer und Gift wirken stärker)"
 		"move":
 			return "Bewegt sich"
 		"attackmove":
@@ -419,7 +489,14 @@ func _physics_process(delta: float) -> void:
 	if def["hero"]:
 		Heroes.tick(self, delta)
 	_do_burst(delta)
+	if garrison >= 0:
+		_do_garrison(delta)
+		return
 	match order:
+		"enter":
+			_do_enter(delta)
+			if garrison >= 0:
+				return
 		"idle":
 			_do_idle(delta)
 		"move":
@@ -872,7 +949,7 @@ func _integrate(delta: float) -> void:
 		return
 	var sep = Vector3.ZERO
 	for o in Game.units_near(position, radius + 3.5):
-		if o == self or o.flying != flying:
+		if o == self or o.flying != flying or o.garrison >= 0:
 			continue
 		var dv = Vector3(position.x - o.position.x, 0, position.z - o.position.z)
 		var dist = dv.length()

@@ -1,4 +1,5 @@
 extends Node
+const Strongholds = preload("res://scripts/strongholds.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 ## Spielereingaben: Auswahl, Befehle, Bauplatzierung, Zielmodi, Kontrollgruppen.
 
@@ -18,6 +19,7 @@ var power_data = null
 var super_bld = null
 var hover = null
 var hover_ground = null
+var hover_house := -1     # besetzbares Haus unter der Maus, nur mit ausgewählter Infanterie
 var drag_start = Vector2.ZERO
 var dragging = false
 var box_active = false
@@ -152,6 +154,9 @@ func _update_hover(mp: Vector2) -> void:
 	var over_ui: bool = Game.hud != null and Game.hud.mouse_over_ui(mp)
 	hover = null if over_ui else pick(mp)
 	hover_ground = null if over_ui else ground_at(mp)
+	hover_house = -1
+	if not over_ui and hover == null and selected_units().any(func(u): return Strongholds.can_enter(u)):
+		hover_house = Strongholds.pick(cam(), mp)
 
 func _process(_delta: float) -> void:
 	if not Game.running or Game.cam == null:
@@ -179,7 +184,10 @@ func _update_cursor() -> void:
 			shape = Input.CURSOR_CROSS
 			hint = "Ziel anklicken (Rechtsklick oder Esc bricht ab)"
 		_:
-			if hover != null and not own(hover) and not hover.is_depot and not selected_units().is_empty():
+			if hover_house >= 0:
+				shape = Input.CURSOR_POINTING_HAND
+				hint = "Rechtsklick: Haus besetzen (%d/%d)" % [Strongholds.inside(hover_house).size(), Strongholds.CAP]
+			elif hover != null and not own(hover) and not hover.is_depot and not selected_units().is_empty():
 				shape = Input.CURSOR_CROSS
 			elif hover != null:
 				shape = Input.CURSOR_POINTING_HAND
@@ -394,6 +402,19 @@ func _mouse_button(mb: InputEventMouseButton) -> void:
 	elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 		if mode != "":
 			cancel_mode()
+			return
+		if hover_house >= 0 and not mb.shift_pressed:
+			var inf: Array = selected_units().filter(func(u): return Strongholds.can_enter(u))
+			var other: Array = selected_units().filter(func(u): return not Strongholds.can_enter(u))
+			var why: String = Strongholds.why_not(hover_house, Game.human)
+			if why != "":
+				Game.notify(why, Color(1, 0.6, 0.4))
+				return
+			Game.issue(["garrison", Game.nids(inf), hover_house])
+			if not other.is_empty() and hover_ground != null:
+				_formation_move(other, hover_ground, false)
+			FX.marker(Game.strongholds[hover_house]["pos"], Color(1.0, 0.85, 0.4))
+			_say(inf, "move")
 			return
 		if hover_ground != null or hover != null:
 			command_at(hover_ground if hover_ground != null else hover.position, hover, false, mb.shift_pressed)

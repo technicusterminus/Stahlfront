@@ -1,4 +1,5 @@
 extends Node
+const Strongholds = preload("res://scripts/strongholds.gd")
 const Upgrades = preload("res://scripts/upgrades.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 ## Computergegner: Basisbau, Wirtschaft, Produktion, Angriffswellen, Fähigkeiten, Superwaffe.
@@ -109,6 +110,7 @@ func _physics_process(delta: float) -> void:
 	_construction()
 	_production()
 	_research()
+	_garrison()
 	_military()
 	if Game.faction_openings and faction == "west":
 		_support_west_armor()
@@ -576,6 +578,31 @@ func _production() -> void:
 				break
 		if _credits() - float(Defs.units[pick]["cost"]) >= reserve:
 			b.queue_unit(pick)
+
+## Bis zu sechs Schützen in das nächste Haus vor der eigenen Basis schicken. Angriffswellen holen sie wieder heraus.
+func _garrison() -> void:
+	if Game.mission != null or Game.time < 90.0 or Game.strongholds.is_empty():
+		return
+	var mine: Array = _mine_units()
+	if mine.filter(func(u): return u.garrison >= 0 or u.order == "enter").size() >= 6:
+		return
+	var best := -1
+	var bd := 110.0
+	for i in Game.strongholds.size():
+		var d: float = Game.flat_dist(Game.strongholds[i]["pos"], hq_pos)
+		if d < bd and Strongholds.why_not(i, pid) == "":
+			bd = d
+			best = i
+	if best < 0:
+		return
+	var sent := 0
+	for u in mine:
+		if sent < 2 and Strongholds.can_enter(u) and not u.def["hero"] and u.order == "idle" and u.target == null \
+				and not attackers.has(u) and not raiders.has(u) and not event_squad.has(u):
+			u.cmd_garrison(best)
+			sent += 1
+	if sent > 0 and OS.get_cmdline_user_args().has("--verbose"):
+		print("HAUS P%d schickt %d zu %d t=%d, drin %d" % [pid, sent, best, int(Game.time), Strongholds.inside(best).size()])
 
 ## Upgrades mit überschüssigem Geld, immer nur eines zugleich. Nicht in der Kampagne: dort ist die Stärke abgestimmt.
 func _research() -> void:

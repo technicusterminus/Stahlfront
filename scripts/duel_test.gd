@@ -1,4 +1,5 @@
 extends Node
+const Strongholds = preload("res://scripts/strongholds.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 ## Gefechtstest: zwei Gruppen treten auf freiem Feld gegeneinander an, ohne KI und fern aller Gebäude.
 ## Aufruf:  godot --path . -- --autostart --duel="shadow_bike*6/west_inf*14,west_dunebuggy*4/red_inf*16" [--speed=4]
@@ -70,6 +71,9 @@ func _process(delta: float) -> void:
 				_start_next()
 		"fight":
 			t += delta
+			if OS.get_cmdline_user_args().has("--duelhouse") and int(t * 2.0) != int((t - delta) * 2.0):
+				var inn := side_a.filter(func(u): return is_instance_valid(u) and u.alive and u.garrison >= 0)
+				print("HAUSLAGE t=%.1f drin %d, mit Ziel %d, TP A %s, B %d nah %.1f" % [t, inn.size(), inn.filter(func(u): return u.target != null).size(), str(side_a.map(func(u): return int(u.hp) if is_instance_valid(u) else 0)), side_b.size(), side_b.map(func(u): return Game.flat_dist(u.position, spot) if is_instance_valid(u) else 99.0).min()])
 			var fps := Engine.get_frames_per_second()
 			fps_sum += fps
 			fps_n += 1
@@ -93,7 +97,7 @@ func _process(delta: float) -> void:
 				if pair[1].is_empty():
 					continue
 				for u in pair[0]:
-					if u.order == "idle" and u.target == null:
+					if u.garrison < 0 and u.order == "idle" and u.target == null:
 						u.cmd_move(pair[1][0].position, true)
 			if not shots_left.is_empty() and t >= float(shots_left[0]):
 				var at: float = shots_left.pop_front()
@@ -131,6 +135,20 @@ func _start_next() -> void:
 	if not all_a.is_empty() and not all_a[0].upgrades.is_empty():
 		var u0 = all_a[0]
 		print("UPGRADEWERTE %s %s: TP %.0f, Schild %.0f, Schaden %.1f, Tempo x%.2f" % [u0.def["id"], str(u0.upgrades), u0.max_hp, u0.max_shield, float(u0.weapon["dmg"]), u0.speed_mult])
+	# --duelhouse: Seite A startet im nächsten Haus, Seite B rückt dagegen vor
+	if OS.get_cmdline_user_args().has("--duelhouse") and not Game.strongholds.is_empty():
+		var hi := 0
+		for i in Game.strongholds.size():
+			if Game.flat_dist(Game.strongholds[i]["pos"], spot) < Game.flat_dist(Game.strongholds[hi]["pos"], spot):
+				hi = i
+		spot = Game.strongholds[hi]["pos"]
+		for u in all_a:
+			u.position = spot
+			u.enter_idx = hi
+			u._do_enter(0.0)
+		for k in all_b.size():
+			all_b[k].place_at(Game.cell_center(Game.nearest_free(Game.world_to_cell(spot + Vector3(26, 0, (k - all_b.size() * 0.5) * 2.6)))))
+		print("HAUSTEST %d im Haus" % Strongholds.inside(hi).size())
 	side_a = all_a.duplicate()
 	side_b = all_b.duplicate()
 	total_a = _value(all_a)
@@ -138,7 +156,8 @@ func _start_next() -> void:
 	if select_a:
 		Game.ctrl.set_selection(all_a)
 	for u in side_a:
-		u.cmd_move(spot + Vector3(32, 0, 0), true)
+		if u.garrison < 0:
+			u.cmd_move(spot + Vector3(32, 0, 0), true)
 	for u in side_b:
 		u.cmd_move(spot + Vector3(-32, 0, 0), true)
 	t = 0.0
