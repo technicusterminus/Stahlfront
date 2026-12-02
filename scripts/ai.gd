@@ -579,7 +579,7 @@ func _production() -> void:
 
 ## Upgrades mit überschüssigem Geld, immer nur eines zugleich. Nicht in der Kampagne: dort ist die Stärke abgestimmt.
 func _research() -> void:
-	if Game.mission != null or Game.time < 300.0:
+	if Game.mission != null or Game.time < 300.0 or OS.get_cmdline_user_args().has("--noupgrades"):
 		return
 	for b in _mine_buildings():
 		if b.research != "":

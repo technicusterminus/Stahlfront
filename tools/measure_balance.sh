@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Balance-Messreihe ohne PowerShell: KI gegen KI (drei Fraktionen je Partie), jede Fraktion einmal auf Startplatz 0.
 # Aufruf:  bash tools/measure_balance.sh <godot_console.exe> "7,31,55" 900 [parallel=3] > ergebnis.txt
+# Umgebungsvariable EXTRA: weitere Schalter, z. B. EXTRA="--noupgrades" oder EXTRA="--verbose" (zeigt Upgrades)
 # Je Partie: wer überlebt, wann wer ausgeschieden ist, Abschüsse und Verluste. Am Ende eine Übersicht je Fraktion:
 # Partien, überlebt (Siegquote = überlebt / Partien), mittlerer Ausscheidezeitpunkt, Abschüsse und Verluste im Schnitt.
 G="$1"; SEEDS="${2:-7,31,55}"; QUIT="${3:-900}"; PAR="${4:-3}"
@@ -10,8 +11,8 @@ i=0
 for s in ${SEEDS//,/ }; do
   for f in west red shadow; do
     i=$((i+1))
-    ( "$G" --headless --path . -- --demo --enemies=2 --seed=$s --faction=$f --speed=6 --quit=$QUIT 2>&1 \
-        | grep -E "^P[0-9] |^BESIEGT|SCRIPT ERROR" > "$TMP/run_${s}_$f.txt" ) &
+    ( "$G" --headless --path . -- --demo --enemies=2 --seed=$s --faction=$f --speed=6 --quit=$QUIT $EXTRA 2>&1 \
+        | grep -E "^P[0-9] |^BESIEGT|^UPGRADE|SCRIPT ERROR" > "$TMP/run_${s}_$f.txt" ) &
     if (( i % PAR == 0 )); then wait; fi
   done
 done
