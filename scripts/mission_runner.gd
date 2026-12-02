@@ -310,7 +310,12 @@ func _do(a: Dictionary) -> void:
 		"convoy":
 			var spread: float = float(a.get("spread", 6.0))
 			for u in _alive(a["tag"]):
-				u.cmd_move(_pos(a["to"]) + Vector3(randf_range(-spread, spread), 0, randf_range(-spread, spread)))
+				var destination := _pos(a["to"]) + Vector3(randf_range(-spread, spread), 0, randf_range(-spread, spread))
+				if a.has("via"):
+					u.cmd_move(_pos(a["via"]))
+					u.march_to(destination, false, true, 0.0)
+				else:
+					u.cmd_move(destination)
 		"cam_to":
 			_cam_to(a)
 		"still":
@@ -834,7 +839,13 @@ func _process(delta: float) -> void:
 	if _mark_t <= 0.0:
 		_mark_t = 2.0
 		for o in _objs:
-			if not done.has(o["id"]) and o.has("mark") and _visible(o):
+			if done.has(o["id"]) or not _visible(o):
+				continue
+			if o.has("mark_tag"):
+				var tracked := _alive(o["mark_tag"])
+				if not tracked.is_empty():
+					FX.marker(tracked[0].position, Color(1.0, 0.85, 0.3))
+			elif o.has("mark"):
 				FX.marker(_pos(o["mark"]), Color(1.0, 0.85, 0.3))
 	var open_required := false
 	for o in _objs:

@@ -549,7 +549,6 @@ func start_match(cfg: Dictionary) -> void:
 	if cfg.has("mission"):
 		runner = load("res://scripts/mission_runner.gd").new()
 		add_child(runner)
-		runner.setup(load("res://scripts/missions.gd").by_id(String(cfg["mission"])), self)
 	# Gefechtsereignisse (Nachschubabwurf, Prisma-Echo, Söldnerlager) nur im freien Gefecht
 	var old_ev = get_node_or_null("SkirmishEvents")
 	if old_ev != null:
@@ -576,6 +575,9 @@ func start_match(cfg: Dictionary) -> void:
 			ai.name = "AI_%d" % p["id"]
 			add_child(ai)
 			ai.setup(p["id"], cfg.get("ai_seed"), runner == null)
+	if runner != null:
+		# Das Missionssetup setzt den Prozessmodus der vorhandenen KI-Knoten und führt dann die Startaktionen aus.
+		runner.setup(load("res://scripts/missions.gd").by_id(String(cfg["mission"])), self)
 	if runner == null and Game.coastal_control == null and not args.has("duel") and not args.has("noevents") and net.is_empty():
 		var evn = load("res://scripts/skirmish_events.gd").new()
 		evn.name = "SkirmishEvents"
