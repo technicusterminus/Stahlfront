@@ -771,7 +771,7 @@ func _spotted_units() -> Array:
 				break
 	return spotted
 
-func _attack_spotted_unit(unit, contacts: Array) -> void:
+func _attack_spotted_unit(unit, contacts: Array, scout_depots := true) -> void:
 	var best = null
 	var nearest := INF
 	for enemy in contacts:
@@ -785,7 +785,7 @@ func _attack_spotted_unit(unit, contacts: Array) -> void:
 			best = enemy
 	if best != null:
 		unit.cmd_attack(best)
-	elif unit.order == "idle" and not Game.depots.is_empty():
+	elif scout_depots and unit.order == "idle" and not Game.depots.is_empty():
 		# Ohne Sichtkontakt suchen die Angreifer an unterschiedlichen Rohstoffvorkommen weiter.
 		unit.cmd_move(Game.depots[_next_scout_depot % Game.depots.size()].position, true)
 		_next_scout_depot += 1
@@ -888,10 +888,14 @@ func _military() -> void:
 							best = b
 			if best != null:
 				u.cmd_move(best.position, true)
-			elif shadow_midgame:
+			elif shadow_midgame or (free_match and u.weapon != null and u.garrison < 0):
 				if contacts == null:
 					contacts = _spotted_units()
-				_attack_spotted_unit(u, contacts)
+					# Nach dem Angriff unbewachte Nachzügler verfolgen. Bei sichtbaren
+					# Kampftruppen gilt die Gefechtsplanung der jeweiligen Fraktion.
+					if not shadow_midgame and contacts.any(func(t): return t.weapon != null):
+						contacts.clear()
+				_attack_spotted_unit(u, contacts, shadow_midgame)
 	# Sammelpunkt vor der Basis
 	for u in home:
 		if u.order == "idle" and Game.flat_dist(u.position, hq_pos) > 50.0 and u.target == null:

@@ -2,7 +2,7 @@
 
 Vergleichsmaßstab ist das ursprüngliche PC-Spiel. Das Handbuch von Electronic Arts beschreibt unter anderem die drei Parteien, Kontrollgruppen, Wegpunkte, Formationen, das Speichern im laufenden Einzelspielergefecht, Teams und Wiederholungen. Seine Beschreibung des damaligen Mehrspielers belegt den Funktionsumfang der Originalfassung. [Originalhandbuch](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf)
 
-Im Gesamturteil liegt Generäle für mich noch vorn. Besonders ins Gewicht fallen der inszenierte Übergang aus der Einsatzbesprechung in die erste spielbare Szene und der größere Mehrspielerumfang. Bei der Auswahl von Schauplätzen und Spielbedingungen hat Stahlfront mit 43 Gefechtskarten, steuerbaren Schiffen, Wetter und Tageswechsel einen Vorteil. Die jüngsten Verbesserungen betreffen vor allem den Einstieg in die Feldzüge und die taktische Rolle der drei Helden. Für die Balance zwischen Menschen und die Verständlichkeit von Ton und Bild in dichten Gefechten fehlen vergleichbare Spielbeobachtungen.
+Im Gesamturteil liegt Generäle für mich noch vorn. Besonders ins Gewicht fallen der inszenierte Übergang aus der Einsatzbesprechung in die erste spielbare Szene und der größere Mehrspielerumfang. Bei der Auswahl von Schauplätzen und Spielbedingungen hat Stahlfront mit 43 Gefechtskarten, steuerbaren Schiffen, Wetter und Tageswechsel einen Vorteil. Die Feldzüge beginnen schneller mit ihren Figuren, die drei Helden haben jeweils zwei aktive Befehle und die KI verfolgt Sichtmeldungen bis zum Gefechtsende. Für die Balance zwischen Menschen und die Verständlichkeit von Ton und Bild in dichten Gefechten fehlen vergleichbare Spielbeobachtungen.
 
 | Priorität | Disziplin | Einordnung und nächster Nachweis |
 |---|---|---|
@@ -13,6 +13,8 @@ Im Gesamturteil liegt Generäle für mich noch vorn. Besonders ins Gewicht falle
 | 5 | Umfang und Grundspiel | 43 Gefechtskarten, Schiffe, Basisbau, Forschung und Generalsfähigkeiten geben Stahlfront viel Spielraum. Für den Vergleich zählt auch, wie häufig besondere Mechaniken in einer gewöhnlichen Partie tatsächlich eine Entscheidung verändern. |
 
 ## Was sich im Spiel geändert hat
+
+Die installierte deutsche Steam-Fassung des Grundspiels führt in `maps.big → maps/mapcache.ini` 23 offizielle Mehrspielerkarten. Zehn haben zwei Startplätze, neun haben vier, eine hat sechs und drei haben acht. Gezählt wurden Einträge mit `isOfficial = yes` und `isMultiplayer = yes`. Stahlfront bietet 43 Gefechtskarten zur Auswahl. Davon entstehen 40 aus zehn Landschaftstypen mit je vier Varianten. Dazu kommen Goldbucht, Mangrovenküste und Basaltinsel. Die Zahlen beschreiben die Auswahl, für die spielerischen Unterschiede zählen die Gefechte auf den jeweiligen Karten.
 
 In Stahlfront zeigen die drei illustrierten Feldzüge schon im Hauptmenü, welche Geschichten zur Wahl stehen. Im Spieltest öffneten die Wahl der Schattenfront und ein Klick auf „Feldzug beginnen“ Ashas erste Einsatzbesprechung. [Stahlfront-Hauptmenü](review/kampagnenstart.jpg)
 
@@ -197,6 +199,20 @@ Auf Weites Land gewinnt der Westbund fünf der sechs Gefechte gegen die Schatten
 Die Gegenprobe gegen die Rote Allianz auf Weites Land lief ebenfalls in normalem Tempo mit Seed 41. West gewann den Standardstart in 7:34, Rot den getauschten Start in 13:31. Das ergibt für diesen Gegner zwei verschiedene Sieger auf derselben Karte. Für eine allgemeine Siegquote ist die Stichprobe zu klein.
 
 Auf der Südbrücke wurden zusätzlich die beiden früheren Rückschritte der Schattenfront gegen Rot im bisherigen Prüfprofil (`--speed=8 --endgame --verify-opening --verify-win`) wiederholt. Seed 73 gewann auf der Standardseite in 9:15, Seed 101 in 25:15. Die [vollständige Messreihe für beide Startseiten](schattenfront-mittelspiel.md#endgefecht-mit-neutralen-anlagen) enthält alle sieben Seeds.
+
+### Nach dem Fall der letzten gegnerischen Basis
+
+Im ursprünglichen Generäle setzt die Spiellogik beim Einrichten der Partie die Siegbedingung `VICTORY_NOBUILDINGS`. In Stahlfronts Vernichtungsgefecht zählt auch ein verbliebener Nachschub-Lkw. Dadurch kann eine Armee nach dem Verlust ihrer Gebäude weiterkämpfen. Ein einzelner Lkw konnte allerdings den Sieg hinauszögern, obwohl ihn ein gegnerischer Bautrupp schon entdeckt hatte. [Spiellogik des EA-Grundspiels](https://github.com/electronicarts/CnC_Generals_Zero_Hour/blob/main/Generals/Code/GameEngine/Source/GameLogic/System/GameLogic.cpp#L1371-L1373)
+
+Im nachgestellten Gefechtsende hatte der Angreifer noch sein Hauptquartier. Sein Panzer konnte den letzten gegnerischen Lkw von seiner Position aus nicht sehen. Auf der Goldbucht (Westbund, Standardstart) und der Südbrücke (Rote Allianz, getauschter Start) kam die Meldung des Bautrupps beim Panzer auf Stand `1e514d1` innerhalb von 45 Spielsekunden nicht an. Beide Gefechte waren am Testlimit offen.
+
+Wenn das letzte feindliche Gebäude gefallen ist, können bereits ausgerückte Angreifer nach Abschluss ihres Auftrags einen unbewachten Nachzügler verfolgen. Eigene Einheiten und Gebäude liefern die Sichtmeldung. Bei sichtbaren bewaffneten Gegnern gilt die Gefechtsplanung der jeweiligen Partei. Im Test bleibt der Lkw zunächst verborgen. Dann sieht der Bautrupp den Lkw mit Begleitschutz. Erst nach dem Ausfall der Eskorte übernimmt der freie Panzer den Lkw als Ziel. Der Westbund gewinnt die Begegnung auf der Goldbucht nach 20,2 Sekunden, die Rote Allianz auf der Südbrücke nach 18,2 Sekunden. Der Infanterist mit Wachbefehl bleibt in beiden Fällen an der eigenen Basis.
+
+Die Begegnung lässt sich mit `godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --map=41 --arena=coast --faction=west --opponent=red --speed=1 --aiseed=41 --noevents --nachhut` wiederholen. Für die Südbrücke gelten `--arena=bridge --faction=red --opponent=west --swap-starts`. Der Test stellt die Einheiten auf und schaltet den weiteren Basisbau aus. Sicht, Fahrt, Beschuss und Sieg laufen nach den normalen Spielregeln.
+
+Eine erste Versuchsfassung schickte auch die mobile Reserve auf die Suche. Damit gewann die Schattenfront Seed 101 von der Standardseite in 15:41, im direkten Kontrolllauf mit der KI von `1e514d1` in 25:15. Seed 137 von der Gegenseite blieb mit derselben Änderung bei 30:00 offen. Zuvor gewann Rot in 10:32. Beim Zeitlimit sah die Schattenfront alle fünf verbliebenen roten Schnellboote. Rot sah den gegnerischen Gleiter. Die frühzeitige Suche mit der Reserve wurde deshalb verworfen. Diese Zeiten stammen aus dem Prüfprofil mit `--speed=8 --endgame --verify-opening`.
+
+Im freien Küstenduell gegen Rot zeigt sich eine frühere Schwäche des Westbunds. Bei KI-Seed 41 hatten auf beiden Startseiten nach fünf Minuten beide Parteien vier Sammler und sechs fertige Produktionsgebäude. Auf der Standardseite verlor West zwischen 5:52 und 5:56 vier Logistik-Lkw, auf der getauschten Seite zwischen 5:33 und 5:39. Bei 6:00 besaß West auf der Standardseite keinen Sammler mehr und auf der anderen Seite einen. Rot hatte jeweils vier. Diese Situation macht den Schutz der Zufahrten zum Nachschub zu einem konkreten Prüfpunkt für weitere Küstengefechte.
 
 ### Aufrufe und Bedingungen
 
