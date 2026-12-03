@@ -1,6 +1,7 @@
 extends Node3D
 const Strongholds = preload("res://scripts/strongholds.gd")
 const Upgrades = preload("res://scripts/upgrades.gd")
+const UpgradeVisuals = preload("res://scripts/upgrade_visuals.gd")
 ## Bewegliche Einheit: Infanterie, Fahrzeug oder Hubschrauber.
 
 const Models = preload("res://scripts/models.gd")
@@ -94,6 +95,7 @@ var shield = 0.0          # Westbund: Energieschild
 var max_shield = 0.0
 var upgrades: Array = []   # angewandte Upgrades (scripts/upgrades.gd)
 var speed_mult := 1.0
+var _shown_upgrades := 0   # wie viele davon schon am Modell zu sehen sind
 var garrison := -1          # Haus, in dem die Einheit steckt (Game.strongholds), -1 = keines
 var garrison_slot := 0
 var enter_idx := -1
@@ -1026,6 +1028,9 @@ func _integrate(delta: float) -> void:
 
 func _animate(delta: float) -> void:
 	_anim_t += delta
+	if _shown_upgrades != upgrades.size() and visible:
+		_shown_upgrades = upgrades.size()
+		UpgradeVisuals.show_on(self)
 	# Staubfahne hinter fahrenden Bodenfahrzeugen
 	if naval and visible:
 		# Heckwelle: Ringe auf dem Wasser hinter fahrenden Schiffen

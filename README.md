@@ -91,7 +91,7 @@ Du startest mit einem Hauptquartier, 5.000 Credits und einem Bautrupp. Die Schat
 
 **Häuser besetzen:** Infanterie auswählen und mit Rechtsklick ein Haus anklicken. Bis zu sechs Schützen gehen hinein. Sie nehmen nur ein Viertel des Schadens normaler Waffen und schießen 5 m weiter. Feuer und Gift wirken im Haus stärker (×1,4), Artillerie und Bomben zu 60 %. Ein Marschbefehl holt die Truppe heraus. Auf den meisten Gefechtskarten stehen zwölf Häuser, fair um die Mitte verteilt; kleine oder enge Karten können leer bleiben. In den Missionen sind die Stadthäuser besetzbar. Häuser selbst gehen nicht kaputt.
 
-**Upgrades:** Kaserne, Fabrik und Forschungsgebäude erforschen dauerhafte Verbesserungen für alle eigenen Einheiten, auch die vorhandenen. Je Gebäude läuft eine Forschung, die Produktion geht weiter. Rechtsklick bricht ab und erstattet alles. *(T)* = braucht das Forschungsgebäude.
+**Upgrades:** Kaserne, Fabrik und Forschungsgebäude erforschen dauerhafte Verbesserungen für alle eigenen Einheiten, auch die vorhandenen. Je Gebäude läuft eine Forschung, die Produktion geht weiter. Rechtsklick bricht ab und erstattet alles. Man sieht sie den Einheiten an: Panzerplatten, Westen, farbige Ringe an der Mündung, Munitionspacks, Schildkugeln und Auspuffrohre. *(T)* = braucht das Forschungsgebäude.
 
 | Fraktion | Upgrade | Gebäude | Credits | Wirkung |
 |---|---|---|---|---|
