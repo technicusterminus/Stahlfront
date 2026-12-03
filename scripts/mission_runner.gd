@@ -1253,36 +1253,10 @@ func _show_still(id: String, secs: float) -> void:
 
 func _show_briefing() -> void:
 	get_tree().paused = true
-	var dim = ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.6)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_layer.add_child(dim)
-	_briefing = dim
-	var cc = CenterContainer.new()
-	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.add_child(cc)
-	var p = PanelContainer.new()
-	p.add_theme_stylebox_override("panel", _style(Color(0.05, 0.09, 0.15, 0.97), Color(0.4, 0.75, 1.0, 0.8)))
-	p.custom_minimum_size = Vector2(700, 0)
-	cc.add_child(p)
-	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	p.add_child(v)
-	v.add_child(_lbl("EINSATZBESPRECHUNG", 12, Color(0.55, 0.78, 1.0)))
-	v.add_child(_lbl(m["title"], 30, Color(1, 1, 1)))
-	var t = _lbl(m["brief"], 16)
-	t.custom_minimum_size = Vector2(660, 0)
-	v.add_child(t)
-	v.add_child(HSeparator.new())
-	v.add_child(_lbl("Ziele", 13, Color(0.55, 0.78, 1.0)))
-	for o in _objs:
-		v.add_child(_lbl(("•  " if not o.get("optional", false) else "○  ") + String(o["text"]), 14, Color(0.8, 0.88, 0.98) if not o.get("optional", false) else Color(0.62, 0.68, 0.75)))
-	var b = Button.new()
-	b.text = "Mission starten"
-	b.custom_minimum_size = Vector2(240, 46)
-	b.add_theme_font_size_override("font_size", 18)
-	b.pressed.connect(_start_mission)
-	v.add_child(b)
+	var briefing = preload("res://scripts/mission_briefing.gd").new()
+	_briefing = briefing
+	_layer.add_child(briefing)
+	briefing.setup(self)
 
 func _start_mission() -> void:
 	if _briefing != null:

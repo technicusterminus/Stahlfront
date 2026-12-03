@@ -408,10 +408,11 @@ func _environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.05
 	env.tonemap_white = 6.0
-	env.ssao_enabled = not args.has("nossao")
+	var forward_plus := RenderingServer.get_current_rendering_method() == "forward_plus"
+	env.ssao_enabled = forward_plus and not args.has("nossao")
 	env.ssao_radius = 1.6
 	env.ssao_intensity = 2.2
-	env.ssil_enabled = not args.has("nossil")
+	env.ssil_enabled = forward_plus and not args.has("nossil")
 	env.ssil_intensity = 0.8
 	env.glow_enabled = true
 	env.glow_intensity = 0.55
@@ -422,7 +423,7 @@ func _environment() -> void:
 	env.fog_light_color = Color(0.62, 0.68, 0.76)
 	env.fog_density = 0.0016
 	env.fog_sky_affect = 0.4
-	env.volumetric_fog_enabled = not args.has("novolfog")
+	env.volumetric_fog_enabled = forward_plus and not args.has("novolfog")
 	env.volumetric_fog_density = 0.006
 	env.volumetric_fog_albedo = Color(0.85, 0.85, 0.9)
 	env.volumetric_fog_length = 140.0
@@ -431,7 +432,7 @@ func _environment() -> void:
 	env.adjustment_contrast = 1.08
 	env.adjustment_saturation = 1.12
 	# Spiegelungen auf Wasser und glatten Flächen
-	env.ssr_enabled = not args.has("nossr")
+	env.ssr_enabled = forward_plus and not args.has("nossr")
 	env.ssr_max_steps = 40
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
