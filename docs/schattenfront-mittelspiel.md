@@ -152,3 +152,21 @@ Die Schleife für alle sieben Seeds weiter oben lässt sich mit `--endgame` auf 
 ```powershell
 godot --headless --fixed-fps 30 --script res://tools/shadow_opening.gd -- --map=41 --opening=bridge --opponent=red --aiseed=73 --speed=8 --endgame --verify-opening --verify-win
 ```
+
+## Endgefecht mit neutralen Anlagen
+
+Mit den einnehmbaren Anlagen auf Stand `3be3f00` war Seed 101 von der Standardseite nach 30:00 offen. Bei 9:00 hatte keine Seite mehr ein Gebäude oder einen Bautrupp. Die Schattenfront hatte noch 69, die Rote Allianz 49 Einheiten. Am Zeitlimit suchten einzelne Schattenfront-Kämpfer verschiedene Rohstoffvorkommen ab, während die verbliebenen roten Panzer warteten. Eine neue Angriffswelle konnte keine Seite mehr produzieren.
+
+Nach Verlust der eigenen und aller gegnerischen Gebäude bekommen jetzt auch freie Trupps auf dem Marsch die Sichtmeldungen der eigenen Einheiten. Waffenreichweite gegen Schiffe, Tarnung und die eigene Sicht gelten weiterhin. Während eines bestehenden Gefechts behält eine Einheit ihr Ziel. Die Regel gilt für alle drei Fraktionen im freien Gefecht.
+
+| KI-Seed | Standardseite | Getauschte Seite |
+|---:|---|---|
+| 17 | Rot 17:57 | Schatten 9:17 |
+| 41 | Schatten 14:01 | Schatten 10:21 |
+| 73 | Schatten 9:15 | Schatten 9:55 |
+| 101 | Schatten 25:15 | offen 30:00 |
+| 137 | offen 30:00 | Rot 10:32 |
+| 211 | Schatten 11:29 | Schatten 10:57 |
+| 307 | Rot 10:42 | Rot 11:40 |
+
+In allen 14 Läufen bestand die Schattenfront die Fünf-Minuten-Prüfung für Überleben, Werkstatt und einen Treffer gegen den Nachschub. Bis 30:00 gewann sie acht Gefechte, die Rote Allianz vier. Zwei blieben offen. Im direkten Vorher-Nachher-Vergleich mit denselben Anlagen wurde Seed 101 auf der Standardseite von offen zu einem Sieg in 25:15. Seed 73 auf der Standardseite blieb bei 9:15. Die älteren Testreihen weiter oben wurden vor Einführung der Anlagen gespielt.

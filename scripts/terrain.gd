@@ -69,7 +69,8 @@ func generate(sp: Dictionary, starts: Array, depots: Array) -> void:
 		_build_atmosphere()
 
 func _build_atmosphere() -> void:
-	for spec_mist in spec.get("mist", []):
+	var mist_zones: Array = spec.get("mist", []) if RenderingServer.get_current_rendering_method() == "forward_plus" else []
+	for spec_mist in mist_zones:
 		var volume := FogVolume.new()
 		volume.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
 		volume.size = Vector3(spec_mist[2], 7.0, spec_mist[3])

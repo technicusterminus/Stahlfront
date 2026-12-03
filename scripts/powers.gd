@@ -40,8 +40,8 @@ func unlock(pid: int, pw: Dictionary) -> bool:
 	p["unlocked"][pw["id"]] = true
 	return true
 
-func _later(t: float, cb: Callable) -> void:
-	Game.lockstep.after(t, cb)   # im Spieltakt, nicht nach Bildrate (Lockstep)
+func _later(t: float, action: StringName, args: Array) -> void:
+	Game.lockstep.after(t, action, args)
 
 func use(pid: int, pw: Dictionary, pos: Vector3) -> void:
 	var p: Dictionary = Game.players[pid]
@@ -50,7 +50,8 @@ func use(pid: int, pw: Dictionary, pos: Vector3) -> void:
 	match pw["id"]:
 		"reveal":
 			Game.reveals.append({"pos": pos, "radius": pw["radius"], "until": Game.time + 40.0, "pid": pid})
-			FX.ring(pos, Color(0.4, 0.8, 1.0), pw["radius"], 1.5)
+			if Game.allied(pid, Game.human) or Game.spectator or Game.lockstep.replaying or Game.is_visible_cell(pos):
+				FX.ring(pos, Color(0.4, 0.8, 1.0), pw["radius"], 1.5)
 		"cash":
 			p["credits"] += pw["value"]
 			Game.notify_player(pid, "+%d Credits aus der Staatsreserve." % int(pw["value"]), Color(1, 0.85, 0.3))
@@ -62,16 +63,16 @@ func use(pid: int, pw: Dictionary, pos: Vector3) -> void:
 		"airstrike":
 			for k in 3:
 				var side = Vector3(-1, 0, 1).normalized() * (k - 1) * 4.0
-				_fly_plane(col, pos + side, 0.6 * k, _airstrike_drop.bind(pid, pw))
+				_fly_plane(col, pos + side, 0.6 * k, &"_airstrike_drop", [pid, pw])
 		"paradrop":
-			_fly_plane(col, pos, 0.0, _paradrop.bind(pid, pw))
+			_fly_plane(col, pos, 0.0, &"_paradrop", [pid, pw])
 		"barrage":
 			for i in 20:
-				_later(0.5 + i * 0.3, _barrage_shell.bind(pid, pw, pos))
+				_later(0.5 + i * 0.3, &"_barrage_shell", [pid, pw, pos])
 		"toxin_cloud":
 			FX.toxin_cloud(pos, pw["radius"], 15.0)
 			for i in 15:
-				_later(1.0 + i, _area.bind(pos, float(pw["radius"]), float(pw["value"]), "toxin", pid))
+				_later(1.0 + i, &"_area", [pos, float(pw["radius"]), float(pw["value"]), "toxin", pid])
 
 func _area(pos: Vector3, r: float, dmg: float, wt: String, pid: int) -> void:
 	Game.damage_area(pos, r, dmg, wt, pid, null, wt == "laser")
@@ -84,7 +85,7 @@ func _boom(pos: Vector3, size: float, toxic: bool, r: float, dmg: float, wt: Str
 func _airstrike_drop(at: Vector3, pid: int, pw: Dictionary) -> void:
 	for i in 4:
 		var bp = at + Vector3(1, 0, 1).normalized() * (i - 1.5) * 3.0
-		_later(0.01 + i * 0.12, _boom.bind(bp, 1.6, false, 4.5, float(pw["value"]) / 4.0, "artillery", pid))
+		_later(0.01 + i * 0.12, &"_boom", [bp, 1.6, false, 4.5, float(pw["value"]) / 4.0, "artillery", pid])
 
 func _paradrop(at: Vector3, pid: int, pw: Dictionary) -> void:
 	var n: int = pw["count"]
@@ -100,10 +101,10 @@ func _barrage_shell(pid: int, pw: Dictionary, pos: Vector3) -> void:
 	var off = Vector2.from_angle(Game.rng.randf() * TAU) * sqrt(Game.rng.randf()) * float(pw["radius"])
 	_boom(Vector3(pos.x + off.x, 0, pos.z + off.y), 1.3, false, 3.5, float(pw["value"]), "artillery", pid)
 
-func _fly_plane(col: Color, at: Vector3, delay: float, on_over: Callable) -> void:
-	_later(max(delay, 0.01), _spawn_plane.bind(col, at, on_over))
+func _fly_plane(col: Color, at: Vector3, delay: float, action: StringName, args: Array) -> void:
+	_later(max(delay, 0.01), &"_spawn_plane", [col, at, action, args])
 
-func _spawn_plane(col: Color, at: Vector3, on_over: Callable) -> void:
+func _spawn_plane(col: Color, at: Vector3, action: StringName, args: Array) -> void:
 	var plane = Models.build_plane(col)
 	Game.fx_root.add_child(plane)
 	var dir = Vector3(1, 0, 1).normalized()
@@ -116,7 +117,7 @@ func _spawn_plane(col: Color, at: Vector3, on_over: Callable) -> void:
 	var tw = plane.create_tween()
 	tw.tween_property(plane, "global_position", b, 3.2)
 	tw.tween_callback(plane.queue_free)
-	_later(1.6, on_over.bind(at))
+	_later(1.6, action, [at] + args)
 
 # ---------------------------------------------------------------- Superwaffen
 
@@ -128,7 +129,7 @@ func fire_super(b, pos: Vector3) -> void:
 	b.super_ready = false
 	b.super_t = sw["charge"]
 	Music.combat_alert()
-	if pid != Game.human and not Game.spectator:
+	if Game.enemies(pid, Game.human) and not Game.spectator:
 		Game.notify("Achtung: %s wurde abgefeuert! (Leertaste springt hin)" % sw["name"], Color(1, 0.3, 0.25))
 		Game.last_alert_pos = pos
 	match sw["type"]:
@@ -136,15 +137,15 @@ func fire_super(b, pos: Vector3) -> void:
 			FX.orbital(pos, 3.0)
 			for i in 6:
 				var off = Vector3(Game.rng.randf_range(-4, 4), 0, Game.rng.randf_range(-4, 4))
-				_later(0.4 + i * 0.5, _laser_tick.bind(pos, off, sw, pid))
+				_later(0.4 + i * 0.5, &"_laser_tick", [pos, off, sw, pid])
 		"nuke":
-			_missile(b.position + Vector3(0, 2, 0), pos, 4.0, false, _nuke_hit.bind(pos, sw, pid))
+			_missile(b.position + Vector3(0, 2, 0), pos, 4.0, false, &"_nuke_hit", [pos, sw, pid])
 		"toxin_salvo":
 			for i in 6:
 				var off = Vector2.from_angle(TAU * i / 6.0 + Game.rng.randf()) * float(sw["radius"]) * Game.rng.randf_range(0.2, 0.65)
 				var tp = Vector3(pos.x + off.x, 0, pos.z + off.y)
 				tp.y = Game.terrain.ground_y(tp.x, tp.z)
-				_missile(b.position + Vector3(Game.rng.randf_range(-2, 2), 3, Game.rng.randf_range(-2, 2)), tp, 3.5 + i * 0.2, true, _toxin_hit.bind(tp, sw, pid))
+				_missile(b.position + Vector3(Game.rng.randf_range(-2, 2), 3, Game.rng.randf_range(-2, 2)), tp, 3.5 + i * 0.2, true, &"_toxin_hit", [tp, sw, pid])
 
 func _laser_tick(pos: Vector3, off: Vector3, sw: Dictionary, pid: int) -> void:
 	FX.explosion(pos + off, 2.5)
@@ -155,14 +156,14 @@ func _nuke_hit(pos: Vector3, sw: Dictionary, pid: int) -> void:
 	Game.damage_area(pos, sw["radius"], float(sw["dmg"]) * 0.7, "artillery", pid, null, true)
 	FX.toxin_cloud(pos, float(sw["radius"]) * 0.7, 10.0)
 	for i in 10:
-		_later(1.0 + i, _area.bind(pos, float(sw["radius"]) * 0.8, float(sw["dmg"]) * 0.03, "toxin", pid))
+		_later(1.0 + i, &"_area", [pos, float(sw["radius"]) * 0.8, float(sw["dmg"]) * 0.03, "toxin", pid])
 
 func _toxin_hit(tp: Vector3, sw: Dictionary, pid: int) -> void:
 	FX.explosion(tp, 3.0, true)
 	FX.toxin_cloud(tp, 6.0, 8.0)
 	Game.damage_area(tp, 7.0, float(sw["dmg"]) / 6.0, "artillery", pid)
 
-func _missile(from: Vector3, to: Vector3, dur: float, toxic: bool, on_hit: Callable) -> void:
+func _missile(from: Vector3, to: Vector3, dur: float, toxic: bool, action: StringName, args: Array) -> void:
 	var m = Node3D.new()
 	Game.fx_root.add_child(m)
 	var body = MeshInstance3D.new()
@@ -179,7 +180,25 @@ func _missile(from: Vector3, to: Vector3, dur: float, toxic: bool, on_hit: Calla
 	var tw = m.create_tween()
 	tw.tween_method(_missile_step.bind(m, body, from, peak, to), 0.0, 1.0, dur).set_trans(Tween.TRANS_SINE)
 	tw.tween_callback(m.queue_free)
-	_later(dur, on_hit)   # Einschlag im Spieltakt, der Flug ist nur Darstellung
+	_later(dur, action, args)   # Einschlag im Spieltakt, der Flug ist nur Darstellung
+
+## Spielstände dürfen ausschließlich vorgesehene Gefechtsaktionen auslösen.
+func run_scheduled(action: StringName, args: Array) -> void:
+	match action:
+		&"_airstrike_drop", &"_paradrop", &"_barrage_shell", &"_area", &"_boom", &"_spawn_plane", &"_laser_tick", &"_nuke_hit", &"_toxin_hit", &"_charge_hit":
+			callv(action, args)
+		&"supply_drop":
+			var events = get_parent().get_node_or_null("SkirmishEvents")
+			if events != null:
+				events.land_drop(args[0])
+
+func _charge_hit(target_id: int, pos: Vector3, pid: int) -> void:
+	var target = Game.obj(target_id)
+	if is_instance_valid(target) and target.alive:
+		pos = target.position
+		target.take_damage(1400.0, pid, null)
+	Game.damage_area(pos, 7.0, 260.0, "demolition", pid)
+	FX.explosion(pos + Vector3(0, 1.0, 0), 3.2)
 
 func _missile_step(k: float, m: Node3D, body: MeshInstance3D, from: Vector3, peak: Vector3, to: Vector3) -> void:
 	var a = from.lerp(peak, k)

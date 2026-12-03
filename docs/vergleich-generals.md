@@ -2,18 +2,32 @@
 
 Vergleichsmaßstab ist das ursprüngliche PC-Spiel. Das Handbuch von Electronic Arts beschreibt unter anderem die drei Parteien, Kontrollgruppen, Wegpunkte, Formationen, das Speichern im laufenden Einzelspielergefecht, Teams und Wiederholungen. Seine Beschreibung des damaligen Mehrspielers belegt den Funktionsumfang der Originalfassung. [Originalhandbuch](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf)
 
+Im Gesamturteil liegt Generäle für mich noch vorn. Besonders ins Gewicht fallen der inszenierte Übergang aus der Einsatzbesprechung in die erste spielbare Szene und der größere Mehrspielerumfang. Bei der Auswahl von Schauplätzen und Spielbedingungen hat Stahlfront mit 43 Gefechtskarten, steuerbaren Schiffen, Wetter und Tageswechsel einen Vorteil. Die Feldzüge beginnen schneller mit ihren Figuren, die drei Helden haben jeweils zwei aktive Befehle und die KI verfolgt Sichtmeldungen bis zum Gefechtsende. Für die Balance zwischen Menschen und die Verständlichkeit von Ton und Bild in dichten Gefechten fehlen vergleichbare Spielbeobachtungen.
+
 | Priorität | Disziplin | Einordnung und nächster Nachweis |
 |---|---|---|
-| 1 | Gefechte und Balance | Stahlfront hat drei unterschiedliche Eröffnungen, Land-, Luft- und Seestreitkräfte, Gelände und Wetter. Am deutlichsten fällt der Westbund auf. Überprüft werden sein Produktionsaufbau und die Wirkung früher Angriffe auf offenen Karten. Ein Vergleich der Balance beider Spiele braucht auch Partien zwischen Menschen. |
-| 2 | Kampagne und Bedienung | Stahlfront erzählt 21 zusammenhängende Kapitel. Der Ausbau von elf Kapiteln bringt mehr Entscheidungen. Zu prüfen sind die Verständlichkeit beim ersten Spielen, die Abwechslung der Basisaufbauten und das Fortsetzen einer unterbrochenen Mission. Generäle bietet Spielstände während der Mission. |
-| 3 | Mehrspieler | Stahlfront unterstützt zwei bis vier LAN-Plätze, KI-Gegner, Nachrichten während der Partie und Mehrspieler-Wiederholungen. Beim gemeinsamen Spiel in festen Teams führt Generäle. Ein Teamspiel braucht gemeinsame Sicht, korrekte Zielauswahl und eine gemeinsame Siegbedingung. |
-| 4 | Lesbarkeit, Helden, Filme und Musik | Stahlfront hat fraktionseigene Oberflächen und Musik, Tag und Nacht, sowie drei spielbare Helden. Für die Helden fehlen eigene Modelle. Ob man Helden, Ziele und Gefahren auf normaler Zoomstufe schneller erkennt und Funksprüche auch mitten im Gefecht besser versteht, muss ein direkter Bild- und Hörvergleich zeigen. |
+| 1 | Gefechte und Balance | Gegen die Schattenfront verlor der Westbund auf Weites Land vor dem Umbau sechs von sechs KI-Gefechten bei normalem Tempo. Der neue Ausbau bringt ihn früher mit Bodenverbänden ins Gefecht. Für die Balancebewertung zählen außerdem weitere Karten, gegnerische Strategien und Partien zwischen Menschen. |
+| 2 | Kampagne und Bedienung | Die drei Feldzüge mit 21 Kapiteln liegen direkt im Hauptmenü. Beide Spiele erlauben mehrere Spielstände mitten im Einsatz. Für die Bewertung von Schwierigkeit und Abwechslung in Stahlfront fehlen Beobachtungen von Erstspielern. [EA-Handbuch, Spielstände](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=25) |
+| 3 | Mehrspieler | Feste Teams sind in beiden Spielen möglich. Stahlfront unterstützt zwei bis vier LAN-Plätze mit gemeinsamer Sicht und gemeinsamem Sieg. Generäle bot schon in der Originalfassung bis zu acht LAN-Plätze und eine Online-Spielersuche. [EA-Handbuch, Systemanforderungen und Mehrspieler](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=4) |
+| 4 | Lesbarkeit, Helden, Filme und Musik | Alle drei Stahlfront-Helden haben zwei aktive Befehle. Black Lotus bietet im ursprünglichen Generäle drei verschiedene Ziele für einen Einsatz. Wie schnell Spieler die Figuren und Gefahren auf normaler Kamerahöhe erkennen und den Funk verstehen, bleibt offen. |
 | 5 | Umfang und Grundspiel | 43 Gefechtskarten, Schiffe, Basisbau, Forschung und Generalsfähigkeiten geben Stahlfront viel Spielraum. Für den Vergleich zählt auch, wie häufig besondere Mechaniken in einer gewöhnlichen Partie tatsächlich eine Entscheidung verändern. |
 
 ## Was sich im Spiel geändert hat
 
-- Das Missionsfenster zeigt offene Ziele und den Fortschritt beim Aufstellen einer Armee, bei Geldzielen und zeitgebundenen Aufträgen. Bereits erledigte Ziele haben einen eigenen aufklappbaren Verlauf. Die Uhr am Lazarett in Westbund-Kapitel 5 läuft ab dem auslösenden Ereignis.
-- Bei den elf ausgebauten Kapiteln endet die Basisverteidigung mit dem letzten ausgeschalteten Angreifer. Zwischen den Wellen zeigt das Spiel die Ankunft der nächsten Gruppe an. Nach deren Eintreffen stehen die Überlebenden im Zieltext und ein Gegner ist auf der Karte markiert.
+Die installierte deutsche Steam-Fassung des Grundspiels führt in `maps.big → maps/mapcache.ini` 23 offizielle Mehrspielerkarten. Zehn haben zwei Startplätze, neun haben vier, eine hat sechs und drei haben acht. Gezählt wurden Einträge mit `isOfficial = yes` und `isMultiplayer = yes`. Stahlfront bietet 43 Gefechtskarten zur Auswahl. Davon entstehen 40 aus zehn Landschaftstypen mit je vier Varianten. Dazu kommen Goldbucht, Mangrovenküste und Basaltinsel. Die Zahlen beschreiben die Auswahl, für die spielerischen Unterschiede zählen die Gefechte auf den jeweiligen Karten.
+
+In Stahlfront zeigen die drei illustrierten Feldzüge schon im Hauptmenü, welche Geschichten zur Wahl stehen. Im Spieltest öffneten die Wahl der Schattenfront und ein Klick auf „Feldzug beginnen“ Ashas erste Einsatzbesprechung. [Stahlfront-Hauptmenü](review/kampagnenstart.jpg)
+
+In der deutschen Steam-Fassung von Generäle führte der getestete Weg vom Hauptmenü über „Einzelspieler“, „IBG“ und „Mittel“ zur ersten Mission in Kobey Village. Die Einsatzbesprechung nutzt bereits die Ladezeit. Die Karte markiert den Ort, drei Bilder stellen Gebäude und Einheiten vor, und drei kurze Zeilen erklären Ausgangslage und Auftrag. Anschließend zeigt eine Schwarzweißszene den Fahrzeugkonvoi auf der Missionskarte und blendet Orts- und Operationsnamen ein. Beim Auffinden einer Kampagne hat Stahlfront für mich einen Vorteil. Beim direkten Vergleich fiel auf, wie früh Generäle Ort, Einheiten und Auftrag miteinander verbindet. [EA-Handbuch, Solo Play](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=13)
+
+Auf Stahlfronts Einsatzkarte erscheinen der eigene Start und benannte Orte auf dem Gelände der geladenen Mission. Auf der Südbrücke liegt der erste Auftrag am Brückenzugang. Der goldene Ring zeigt seine Position, die nummerierten Punkte bezeichnen Brücke und Norddorf. Vor dem ersten Befehl sind die fünf eigenen Einheitentypen mit ihren tatsächlichen Stückzahlen zu sehen. Bei Asha zeigt die Karte die erste Feuerstelle. [Einsatzbesprechung auf der Südbrücke](review/einsatzbesprechung-suedbruecke.jpg)
+
+Der Starttest hat für alle 21 Kampagnenkapitel und vier Tutorials die Geländeansicht, die eigenen Einheiten und die Zieltexte mit der geladenen Mission abgeglichen. Anschließend hat er die weiteren Ziele per Klick geöffnet und die Mission gestartet. Für die Prüfung eines einzelnen Kapitels genügt `godot --headless --fixed-fps 30 --script res://tools/mission_briefing_smoke.gd -- --mission=c4`. Mit `--schmal` prüft derselbe Ablauf auch den kleineren Bildschirm. Die Schwierigkeit nach Missionsbeginn wird in den Gefechtstests weiter unten untersucht.
+
+In Kobey Village übernahm ich nach dem Konvoi-Intro bereits kämpfende Einheiten. In Stahlfront stand dagegen in elf Kapiteln derselbe Nachschubauftrag zwischen der Einführung und der ersten spielbaren Szene. Jetzt beginnt jedes dieser Kapitel direkt bei seinen Figuren. Nach dem Intro sind etwa Jago am Eingang zur Kuppel oder Asha und Lena auf dem Weg zum ersten Beweiskasten ausgewählt.
+
+- Das Missionsfenster zeigt offene Ziele und den Fortschritt beim Aufstellen einer Armee, bei Geldzielen und zeitgebundenen Aufträgen. Ein Klick auf ein markiertes Ziel bringt den Einsatzort oder den aktuell verfolgten Trupp ins Bild. Im ersten Tutorial behielt der ausgewählte Bautrupp beim Klick sowohl Auswahl als auch Befehl. Bereits erledigte Ziele haben einen eigenen aufklappbaren Verlauf. Die Uhr am Lazarett in Westbund-Kapitel 5 läuft ab dem auslösenden Ereignis.
+- Die Verteidigung an Brücke, Tunnel oder Lager endet mit dem letzten ausgeschalteten Angreifer. Zwischen den Wellen zeigt das Spiel die Zeit bis zur nächsten Gruppe. Ein Klick auf den Auftrag zeigt den betroffenen Ort und bei einem laufenden Angriff die Gegner. In den Transportmissionen lassen sich die eigenen Wagen direkt über das Missionsfenster auswählen.
 - Im LAN erreicht eine Nachricht mit Enter alle menschlichen Teilnehmer. Taktikbefehle und Kameradrehung sind beim Tippen gesperrt. Im Test mit vier Godot-Prozessen konnte jeder Teilnehmer alle vier Nachrichten im Verlauf lesen. Bei Takt 120 meldeten alle dieselbe Prüfsumme.
 - Beim tatsächlichen Abschuss einer Superwaffe und bei der Ankündigung der Basisverteidigung setzt die Gefechtsmusik der eigenen Fraktion ein. Gesprochener Missionsfunk senkt die laufende Musik um 7 dB ab. Nach der Stimme kehrt der Musikpegel zurück. Der Audiotest prüft Abschuss, Absenkung und Rückkehr für jede Fraktion. Die Stücke verwenden die bisherigen Aufnahmen.
 
@@ -25,21 +39,117 @@ Bei ausgeschalteter Farbkorrektur blieb die Fassade dunkel. Erst kühles, diffus
 
 ## Tests wiederholen
 
+### Die drei Helden im Gefecht
+
+![Mira mit hellem Brustpanzer und Zielfernrohr, Funke mit Werkstattbrille und zwei Tanks, Asha mit Schultertuch und Tasche](review/heldenmodelle.jpg)
+
+Ein Klick auf das Porträt oder F2 wählt die eigene Figur aus und bringt sie ins Bild. Ein laufender Marschbefehl bleibt erhalten. D und R teilen sich eine Wartezeit. Wer Funke zur Notreparatur ruft, verzichtet für 30 Sekunden auf seine Sprengladung. Ein ungültiger Zielklick lässt die Zielwahl offen. [Ashas beide Befehle im Gefechtsmenü](review/asha-im-gefecht.jpg)
+
+| Figur | D | R | Entscheidung der KI im Feldtest |
+|---|---|---|---|
+| Mira Tanaka | Ein Kopfschuss schaltete den gegnerischen Infanteristen sofort aus. | Ein verbündeter Treffer am markierten Bodenfahrzeug verursachte 140 statt 100 Schaden. Nach zwölf Sekunden waren es wieder 100. | Allein wählte Mira den Schuss. Mit zwei verbündeten Panzern in Schussweite markierte sie das Ziel. |
+| Dmitri „Funke“ Karpow | Seine Ladung zerstörte den gegnerischen Panzer nach fünf Sekunden. | Die Notreparatur gab einem beschädigten verbündeten Panzer 300 Trefferpunkte zurück. | Funke ließ einen intakten Panzer in Ruhe. Am selben Panzer mit 340 fehlenden Trefferpunkten wählte er die Reparatur. |
+| Asha Karim | Die gegnerische Besatzung wechselte nach drei Sekunden die Seite. | Nach vier Sekunden am Nachschubgebäude wechselten 173 von 173,5 vorhandenen Credits die Seite. Die Obergrenze beträgt 500. | Am Depot wählte Asha die Umleitung. Als ein gegnerischer Kampfpanzer danebenstand, wählte sie die Besatzung. |
+
+Zum Wiederholen dient `godot --headless --fixed-fps 30 --script res://tools/hero_field_test.gd -- --fraktion=west`, für die anderen Parteien mit `red` und `shadow`. Der Test stellt Kaserne, Nachschubgebäude und Ausbildungsressourcen bereit. Er prüft auch die Abklinganzeige und das Verschwinden des Porträts nach dem Tod. Zwei vor der Modelländerung gespeicherte Einsätze (R4 und S1) ließen sich mit Funkes und Ashas neuer Ausrüstung fortsetzen. In Westbund-Kapitel 6 blieb Mira nach dem Speichern und einem vollständigen Neustart über F2 erreichbar.
+
+Im Verbandsgefecht auf Weites Land trafen Mira und drei Falke-Panzer (3.810 Credits) auf zwei Kolosse (4.000 Credits). Nur mit Kopfschuss verlor der Westbund nach 40,7 Sekunden. Rot behielt 17 % der anfänglichen Gruppen-Trefferpunkte. Mit beiden Befehlen markierte Mira in Sekunde 3 einen Koloss und nutzte in Sekunde 27 den Kopfschuss. Rot gewann nach 42,2 Sekunden mit 7 % der anfänglichen Trefferpunkte. Beide Durchläufe nutzten denselben Start. Zum Wiederholen dient `godot --headless --fixed-fps 30 -- --autostart --map=30 --seed=41 --aiseed=41 --noevents "--duel=west_hero+west_tank*3/red_heavy*2"`. Der Zusatz `--duelprimary` schaltet für den Vergleichslauf nur den D-Befehl frei.
+
+Für den Vergleich mit Black Lotus wurden die Befehle direkt aus der installierten Steam-Fassung des Grundspiels gelesen. Ihre Befehlsgruppe in `INI.big` enthält auf Platz 1 die Gebäudeübernahme, auf Platz 3 die Fahrzeugstörung und auf Platz 5 den Gelddiebstahl. Black Lotus bietet damit eine breitere Auswahl als Asha. Das Originalhandbuch beschreibt dieselben drei Einsatzmöglichkeiten. Ein direkter Spieltest beider Figuren unter Zeitdruck steht aus. [EA-Handbuch, Black Lotus](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=35)
+
+Für den Spielstandtest `--fall=helden` in `tools/save_match_smoke.gd` wird während einer laufenden Umleitung gespeichert. Beim nächsten Programmstart mit `--laden` sind Ashas Depot und Miras Zielmarke noch vorhanden. Nach der restlichen Wartezeit werden genau 500 Credits umgebucht. Mit `--laden --abbrechen` erhält Asha stattdessen einen Stoppbefehl. In diesem Durchlauf behalten beide Seiten ihr Geld.
+
+Im LAN-Test schickte der Gastgeber Miras Zielmarke und Funkes Reparatur. Der Gast gab Ashas Umleitung in Auftrag. Beide Spielinstanzen meldeten 140 Schaden, 300 reparierte Trefferpunkte und Endkonten von 4.500 und 5.500 Credits. Die Prüfsummen stimmten bei Takt 120, 240 und 360 überein. Zum Nachspielen dienen zwei Instanzen mit `--headless --script res://tools/hero_lan_test.gd --`, für den Gastgeber mit `--host=26431 --faction=west --map=30 --seed=41 --netlog` und für den Gast mit `--join=127.0.0.1:26431 --faction=shadow --netlog`.
+
+### Eine unterbrochene Partie fortsetzen
+
+Im Pausemenü legt „Spielstand speichern“ einen eigenen Stand an. Im Haupt- oder Pausemenü zeigt „Spielstand laden“ Kapitel oder Karte, Spielzeit und Datum. Der Test beendet das Spiel nach dem Speichern vollständig. Beim nächsten Start wählt er die Datei im Hauptmenü, gleicht den Zustand unmittelbar nach dem Laden mit der Datei ab und gibt neue Befehle.
+
+| Situation | Beobachtung nach dem Neustart |
+|---|---|
+| Schattenfront, Kapitel 1 | Asha hatte die erste Feuerstelle bereits erreicht. Von dort ließ sie sich zur zweiten schicken und erfüllte den nächsten Auftrag. |
+| Rote Allianz, Kapitel 4 | Funkes erster Auftrag am Viadukt blieb erledigt. Die Mission nahm den nächsten Marschbefehl an. |
+| Westbund, Kapitel 4 | Zwei ausgewählte Einheiten behielten ihre gemeinsame Formation. Bei einem fliegenden Geschoss stimmten Position, Schütze und Ziel überein. |
+| Freies Gefecht | Bau und Ausbildung endeten regulär. Der vor dem Speichern angeforderte Abwurf lieferte sechs Fallschirmjäger. |
+| Freies Gefecht gegen drei KIs | Nach fünf Spielminuten enthielt die Datei 284 Einheiten und Gebäude. Nach dem Neustart stimmten ihre Zustände, die Wirtschaft aller vier Parteien und die laufenden Entscheidungen der drei KIs mit der Datei überein. |
+| Erstes Tutorial und Küstenkontrolle | Die Missionsziele im Tutorial sowie Punkte und Besitz der Küstenposten stimmten mit der jeweiligen Datei überein. Die Spieluhr lief in beiden Fällen weiter. |
+
+Im freien Gefecht sichert der Test nach dem Abwurf einen zweiten Stand. Er prüft, dass die erste Datei weiterhin lesbar ist und sich die zweite aus der Pause öffnen lässt. Bei einer beschädigten Kopie zeigt das Spiel eine Fehlermeldung und lässt die aktuelle Partie in der Pause.
+
+Zum Wiederholen die beiden Befehle nacheinander ausführen. Als Fall stehen `s1`, `r4`, `c4`, `t1`, `gefecht`, `kueste` und `vierer` zur Wahl. Die Testdateien liegen im lokalen Importverzeichnis des Projekts. Eine bereits gesprochene Funkzeile erscheint nach dem Laden für ihre verbleibende Zeit als Untertitel. Die Messung prüft Spielzustand und Befehle. Sie bewertet weder die Tonwiedergabe noch kurzlebige Rauch- und Lichteffekte.
+
+```sh
+godot --headless --fixed-fps 30 --script res://tools/save_match_smoke.gd -- --fall=s1
+godot --headless --fixed-fps 30 --script res://tools/save_match_smoke.gd -- --fall=s1 --laden
+```
+
+### Teamgefechte im lokalen Netz
+
+In der Viererpartie spielten Platz 1 und 3 gegen Platz 2 und 4. Zuerst gab Platz 1 auf. Sein Partner behielt die Kontrolle über seine Truppen und gewann später für beide, als auch der letzte Gegner aufgab. In der zweiten Partie gewannen zwei verbündete KIs nach der Aufgabe beider menschlicher Plätze. Im Duell ohne Team reichte die erste Aufgabe zum Einzelsieg. Diese kurzen, vorgegebenen Spielenden prüfen die Siegbedingung. Die Spielstärke der KI wird in den Gefechtstests weiter unten gemessen.
+
+Der Test öffnet die normale Lobby. Er prüft die Zuordnung der Plätze, den Schutz verbündeter Truppen vor der automatischen Zielauswahl und den Zugriff auf fremde Einheiten. Der Westbund schaltet seine Aufklärungsdrohne frei und setzt sie per Klick auf die Minikarte ein. Alle Rechner erhalten den Befehl. Das aufgeklärte Gebiet sieht nur die Seite des Westbunds. Jede Aufnahme enthält die Teamaufstellung, die Aufklärung und die Aufgaben in derselben Reihenfolge.
+
+| Aufstellung | Geprüfte Spielinstanzen | Übereinstimmende Prüfsummen je Instanz | Wiederholung des Eröffners |
+|---|---:|---:|---|
+| Vier Spielerplätze, zwei Teams | 4 | 4 | Bis Takt 546 identisch |
+| Zwei Spielerplätze gegen zwei KIs | 2 | 3 | Bis Takt 424 identisch |
+| Zwei Spielerplätze ohne Team | 2 | 2 | Bis Takt 304 identisch |
+
+Die Messung lief mit Godot 4.7.2 auf einem Windows-Rechner. Die Instanzen kommunizierten über die lokale Netzwerkverbindung. Bei der Zerstörung von Einheiten oder Gebäuden meldete der Renderer ohne Bildausgabe fehlende Materialien. Die Darstellung der Zerstörung auf mehreren Rechnern wurde in diesem Test nicht geprüft.
+
+Zum Wiederholen den Eröffner starten und nach der Ausgabe `TEAMLobby bereit` in drei weiteren Terminals je einen Gast starten. Für zwei Menschen gegen zwei KIs an beide Befehle `--bots` anhängen und nur einen Gast starten. Für das Duell entsprechend `--solo` verwenden. Die Testgäste verbinden sich mit der lokalen Adresse desselben Rechners.
+
+```sh
+godot --headless --max-fps 60 --script res://tools/team_match_smoke.gd -- --lobby=manuell --netlog --teamhost
+godot --headless --max-fps 60 --script res://tools/team_match_smoke.gd -- --lobby=manuell --netlog --teamjoin
+```
+
+Jeder Platz gibt mit `TEAMTEST OK` den Pfad seiner Aufnahme aus. Mit `godot --headless -- --replay=PFAD --replayspeed=8` lässt sich die Partie bis zum letzten aufgezeichneten Takt nachrechnen. Stimmen die gespeicherten Prüfsummen beim Abspielen überein, erscheint `REPLAY ENDE Takt … identisch`.
+
+Auf Weites Land prüft `godot --headless --fixed-fps 30 --script res://tools/team_outposts_smoke.gd` die Anlagen mit Infanterie aller drei Fraktionen. Ein Gegner blockiert die Einnahme des Lazaretts. Zieht er ab, können zwei Verbündete sich beim Erobern ablösen. Das Lazarett heilt danach die Infanterie beider Partner. Der Test prüft außerdem, wer ein bereits besetztes Haus betreten darf.
+
+### Filmkamera und Spielersicht
+
+Der erste Auftrag der Schattenfront zeigt, warum die Trennung wichtig ist. Während Asha von einem Westbund-Trupp erzählt, marschieren fünf Infanteristen und ein Fahrzeug auf der anderen Talseite. Vor der Änderung verdeckte der Nebel des Krieges alle sechs Darsteller. Die Filmkamera zeigt jetzt die Patrouille samt Gelände. Der Spieler muss das Tal nach der Szene weiterhin selbst erkunden. Entfernte Schauplätze erscheinen mit einem kurzen Kameraschnitt, damit der Ortswechsel während des passenden Funkspruchs abgeschlossen ist.
+
+Die Bilder zeigen die Einleitungen zu Kapitel 1, 3 und 6 jeder Partei im laufenden Spiel. Der zusätzliche Eingabetest überspringt die Schattenfront-Szene mit der Leertaste und prüft die Rückkehr zur normalen Erkundung und Missionssteuerung.
+
+![Je drei Szenen aus den Kampagnen von Westbund, Roter Allianz und Schattenfront](review/kapitelanfaenge.jpg)
+
 ### Kampagnenergebnisse
 
-Alle elf Durchläufe erreichten die Siegmeldung. Angegeben ist die Spielzeit beim letzten Pflichtziel. Es gelten die regulären Einheitenwerte der Mission. In R7, S6 und S7 warten Figuren während des ersten Akts unter dem im Kapitel vorgesehenen Schutz. Der Testspieler gewährt ihnen im Einsatz keine zusätzlichen Lebenspunkte und versetzt sie nicht. Ein menschlicher Erstspieler wird für Orientierung und Befehle andere Zeiten brauchen.
+Nach der Einsatzbesprechung und dem Intro ist der erste Figurenauftrag sofort spielbar. Die Tabelle misst die Zeit bis zu seinem Abschluss und bis zum letzten Pflichtziel. Sie vergleicht die Fassung mit vorgeschaltetem Basisbau (Stand `b94d386`) mit den neuen Einstiegen auf Stand `ac7facf`. Beide Messreihen verwenden den Feldtest mit Seed 41 und vierfacher Simulationsgeschwindigkeit. Angegeben sind Minuten und Sekunden auf der Spieluhr.
 
-| Rote Allianz | Letztes Ziel | Schattenfront | Letztes Ziel |
-|---|---:|---|---:|
-| R4 · Der lange Marsch | 10:08 | S1 · Was übrig blieb | 6:58 |
-| R5 · Die Frequenz | 11:50 | S2 · Das Pochen | 7:42 |
-| R6 · Die Nacht von Aurelia | 11:08 | S3 · Der Pass | 8:07 |
-| R7 · Der Schlaf | 9:20 | S4 · Die Werkstatt | 10:03 |
-| | | S5 · Die Wahrheit unter den Füßen | 11:25 |
-| | | S6 · Die Nacht von Aurelia | 10:16 |
-| | | S7 · Das Feuer | 8:07 |
+| Kapitel und erster Handlungsauftrag | Auftrag zuvor erreicht | Auftrag jetzt erreicht | Letztes Ziel zuvor | Letztes Ziel jetzt |
+|---|---:|---:|---:|---:|
+| R4 · Funke erreicht das Viadukt | 7:59 | 1:05 | 10:08 | 7:24 |
+| R5 · Nastja am ersten Mast | 7:00 | 0:57 | 11:50 | 6:28 |
+| R6 · Wolkow an der Hauptbrücke | 8:38 | 1:46 | 11:08 | 9:19 |
+| R7 · Funke im ersten Tunnelabschnitt | 6:59 | 0:16 | 9:20 | 6:37 |
+| S1 · Asha an der ersten Feuerstelle | 5:37 | 1:02 | 6:58 | 5:19 |
+| S2 · Karga an der Horchstelle | 5:40 | 0:46 | 7:42 | 3:18 |
+| S3 · Asha an der ersten Spur | 6:16 | 0:35 | 8:07 | 4:18 |
+| S4 · Jago am Generator | 7:47 | 2:05 | 10:03 | 5:54 |
+| S5 · Asha und Lena am Beweiskasten | 7:08 | 0:52 | 11:25 | 8:07 |
+| S6 · Asha am Westtunnel | 7:20 | 0:39 | 10:16 | 7:14 |
+| S7 · Jago an der Feuerstelle | 7:02 | 0:12 | 8:07 | 4:57 |
 
-In S6 erreichte Asha den Tunnel bei 7:20. Zuvor sprang der Auftrag bei 7:34 zur Kreuzung, während die Patrouille noch kämpfte. Bei 7:45 fiel Asha. Jetzt hält der Auftrag die Eskorte am Ausgang, markiert die Patrouille und wartet auf den Ausgang des Gefechts. Der Testspieler räumte den Ausgang bei 7:46. Die gleiche Regel sichert danach den Übergang von der Kreuzung zur Kuppel.
+Alle elf Kapitel erreichten die Siegmeldung. Der mittlere Zeitpunkt (Median) für den ersten abgeschlossenen Figurenauftrag sank von 7:02 auf 0:52. Die gesamte Spielzeit wurde in mehreren Kapiteln kürzer. Insbesondere Kargas Evakuierung bleibt mit 3:18 ein kurzer Einsatz. Für die Schwierigkeit und das Tempo beim ersten menschlichen Durchspielen stehen Vergleichswerte aus.
+
+Im Feldtest der Spielstand-Fassung erreichten alle elf Kapitel mit Seed 41 wieder den Sieg. Beim ersten Durchlauf war Nastja am zweiten Mast kurz vor dem Eintreffen der Sanitäter gefallen. Jetzt trifft die Vorhut bei Nastjas Ankunft ein. Die gegnerische Infanterie rückt sichtbar aus dem Osten an, der gegnerische Panzer folgt mit dem Eintreffen des Entsatzes. Am Bahnhof kann der Spieler die Verfolger anklicken und den Rückweg freikämpfen. Bei Asha und Lena löste ihre Ankunft am zweiten Kasten zuvor den Überfall aus, selbst wenn die Eskorte noch unterwegs war. Jetzt beginnt die Kopie mit vier Begleitern vor Ort, und die heranrückende Patrouille wird markiert.
+
+| Letztes Pflichtziel erreicht | Seed 41 | Seed 73 | Seed 101 |
+|---|---:|---:|---:|
+| Rote Allianz 5 · Nastja zurück in Kessel-Ost | 6:28 | 6:37 | 6:28 |
+| Schattenfront 5 · Asha und Lena zurück bei der Runde | 8:36 | 8:09 | 8:42 |
+
+Alle sechs Durchläufe endeten mit der Siegmeldung. Wiederholbar etwa mit `godot --headless --fixed-fps 30 --script res://tools/campaign_field_test.gd -- --mission=s5 --missionauto --missionexit --speed=4 --seed=73`.
+
+In Aurelia wartet der nächste Angriff, bis Wolkows Begleiter an der Kreuzung eingetroffen sind. Am alten Bahnhof bekommt die Eskorte Zeit, während Asha und Lena ihre Beweise heraustragen. Kargas Wagen starten an der erreichbaren Horchstelle. Vom früher erprobten Aufstellpunkt am Dorfrand fanden sie keinen Weg zum Sammelplatz.
+
+Bei der Schattenfront verlangt der Tunnelauftrag in S6 nach wie vor, dass die markierte Patrouille geschlagen wird, bevor Asha weitergeht. Der gleiche Schutz vor einem verfrühten Zielwechsel gilt an der Kreuzung. Die Zeiten entstehen durch reguläre Spielbefehle, Laufwege und Gefechte.
+
+Bei Gefechten um Vorposten meldet Godots Renderer ohne Bildausgabe vereinzelt fehlendes Material. Das frühere R6-Protokoll enthält dieselbe Meldung. Die Feldtests werten das letzte Pflichtziel, die Siegmeldung und den Rückgabewert aus. Die Darstellung der betroffenen Gebäude im Gefecht bleibt hier ungeprüft.
 
 ### Gefechtsergebnisse
 
@@ -55,7 +165,56 @@ Bei Seed 41 gewinnen Schattenfront, Rote Allianz und Westbund neun, vier und dre
 
 Die Gegenprobe mit Seeds 17 und 101 umfasste acht weitere Partien Westbund gegen Schattenfront. Auf Weites Land gewann die Schattenfront bei Seed 17 beide Starts (9:45 und 8:00). Bei Seed 101 gewann sie den Standardstart in 7:32 und verlor den Rückkampf in 8:07. Auf der Goldbucht gewann West bei Seed 17 beide Starts (8:00 und 10:06). Bei Seed 101 siegte die Schattenfront in 13:50, der Rückkampf war bei 15:00 offen. Über alle drei Seeds gewinnt West damit auf Land 1 von 6, auf der Küste 4 von 6. Eine pauschale Verstärkung des Westbunds würde auch die günstigere Küstenpaarung verändern.
 
-### Testbedingungen
+### Gefechte mit einnehmbaren Anlagen
+
+Auf Stand `3be3f00` wurde das ganze Raster mit Ölpumpen, Feldlazarett, Reparaturhof und Funkturm wiederholt. Die 18 Ergebnisse beziehen sich auf KI-Seed 41. Jede Zelle nennt zuerst den normalen, dann den getauschten Start. „Offen“ bedeutet, dass nach 15 Spielminuten beide Parteien noch im Spiel waren.
+
+| Paarung | Weites Land | Südbrücke | Goldbucht |
+|---|---|---|---|
+| Westbund gegen Rote Allianz | Rot 7:45 / Rot 11:25 | Rot 12:10 / offen | Rot 7:37 / West 9:49 |
+| Westbund gegen Schattenfront | Schatten 9:11 / Schatten 7:30 | offen / offen | West 8:13 / West 9:17 |
+| Rote Allianz gegen Schattenfront | Schatten 7:35 / offen | offen / Rot 14:33 | Schatten 7:07 / Rot 8:24 |
+
+Rot gewinnt sechs, Schatten vier, West drei Partien. Fünf bleiben offen. Auf offenem Land verliert der Westbund alle vier Begegnungen. Auf der Goldbucht gewinnt er drei von vier. Für die Balance hat damit die Eröffnung auf offenem Land Vorrang vor einer fraktionsweiten Änderung. Die Tests laufen mit achtfacher Spielgeschwindigkeit. Die Erträge und Befehlsintervalle neutraler Anlagen hängen in dieser Fassung teilweise vom Physiktakt ab. Für die Balance bei normaler Geschwindigkeit braucht es eigene Messungen.
+
+### Westbund im normalen Spieltempo
+
+Die Gegenprobe auf Stand `ed3ece5` verwendet denselben KI-Seed 41 und `--speed=1`. Auf Weites Land verlor West gegen die Schattenfront in 7:46 und 7:24. Auf der Goldbucht verlor West den Standardstart in 9:21 und gewann den getauschten Start in 9:29. Das zeigt bereits am Küstenduell, warum die Ergebnisse einer beschleunigten Partie allein für eine Balanceentscheidung zu wenig sind.
+
+Auf Weites Land hatten beide Westbund-Starts nach zwei Minuten drei fertige Reaktoren für einen Stromverbrauch von 8 bei einer Produktion von 35. In Kaserne und Waffenfabrik standen jeweils zwei Aufträge an. Der Westbund hatte noch 10.390 bzw. 10.615 Credits. Eine Minute später war die Waffenfabrik auf beiden Seiten leer. Beim Standardstart lagen 24.960 Credits, 740 Eisen, 830 Öl und 25 Stahl im Lager. Ein Falke-Kampfpanzer braucht 30 Stahl. Die einzige Schmelze im Nachschubzentrum lieferte einen Stahl pro Spielsekunde. West hatte nach drei Minuten auf beiden Startseiten noch vier Sammler und 28 bewaffnete Einheiten, Schatten 66 bzw. 63. Die reine Zahl der Einheiten berücksichtigt ihre unterschiedlichen Kosten und Fähigkeiten nicht.
+
+Der Westbund baut in Landgefechten den ersten Reaktor für seine Produktionsgebäude. Danach bestimmen die Verbraucher einschließlich laufender Bauaufträge den weiteren Strombedarf. Fehlt Stahl für einen Kampfpanzer, obwohl Eisen, Öl und genügend Geld bereitliegen, bestellt die KI ein zweites Nachschubzentrum. Sind Kaserne und Waffenfabrik ausgelastet und zwei weitere Panzer finanzierbar, kann sie eine zweite Kaserne bauen. Beide Entscheidungen nutzen dieselben Preise, Rohstoffe und Bauzeiten wie ein menschlicher Spieler.
+
+Bei Seed 41 standen auf der Standardseite nach zwei Minuten zwei Kasernen und zwei Nachschubzentren, bei einem Strombedarf von 12 und einer Erzeugung von 15. Nach drei Minuten hatte West 41 bewaffnete Einheiten auf der Standardseite und 39 auf der Gegenseite. Im bisherigen Stand waren es jeweils 28. Allein die bedarfsgerechte Reaktorplanung ließ West auf beiden Seiten verlieren. Mit einer zusätzlichen Kaserne verlor West in 10:19 und 9:37. Erst der kombinierte Ausbau einschließlich der Stahlproduktion führte bei diesem Seed auf beiden Startseiten zum Sieg.
+
+| Karte und KI-Seed | Standardseite vorher | Standardseite mit Ausbau | Getauschte Seite vorher | Getauschte Seite mit Ausbau |
+|---|---|---|---|---|
+| Weites Land 17 | Schatten 8:26 | West 8:04 | Schatten 8:12 | West 10:15 |
+| Weites Land 41 | Schatten 7:46 | West 7:04 | Schatten 7:24 | West 8:00 |
+| Weites Land 101 | Schatten 9:02 | West 8:50 | Schatten 7:46 | Schatten 13:04 |
+| Goldbucht 41 | Schatten 9:21 | Schatten 9:21 | West 9:29 | West 9:29 |
+
+Auf Weites Land gewinnt der Westbund fünf der sechs Gefechte gegen die Schattenfront. Vorher verlor er alle sechs. Bei Seed 101 von der getauschten Seite gewinnt die Schattenfront auch mit dem Ausbau. Die ausgewiesene Küstenpartie besitzt einen eigenen Flottenaufbau. Eine Vorfassung mit geänderter Küsten-Stromplanung kostete West dort den Sieg von der getauschten Seite. In der veröffentlichten Fassung behält die Flotten-KI ihre Baufolge. Beide Küstenduelle wiederholten das Ergebnis und die Spielzeit der Ausgangsfassung.
+
+Die Gegenprobe gegen die Rote Allianz auf Weites Land lief ebenfalls in normalem Tempo mit Seed 41. West gewann den Standardstart in 7:34, Rot den getauschten Start in 13:31. Das ergibt für diesen Gegner zwei verschiedene Sieger auf derselben Karte. Für eine allgemeine Siegquote ist die Stichprobe zu klein.
+
+Auf der Südbrücke wurden zusätzlich die beiden früheren Rückschritte der Schattenfront gegen Rot im bisherigen Prüfprofil (`--speed=8 --endgame --verify-opening --verify-win`) wiederholt. Seed 73 gewann auf der Standardseite in 9:15, Seed 101 in 25:15. Die [vollständige Messreihe für beide Startseiten](schattenfront-mittelspiel.md#endgefecht-mit-neutralen-anlagen) enthält alle sieben Seeds.
+
+### Nach dem Fall der letzten gegnerischen Basis
+
+Im ursprünglichen Generäle setzt die Spiellogik beim Einrichten der Partie die Siegbedingung `VICTORY_NOBUILDINGS`. In Stahlfronts Vernichtungsgefecht zählt auch ein verbliebener Nachschub-Lkw. Dadurch kann eine Armee nach dem Verlust ihrer Gebäude weiterkämpfen. Ein einzelner Lkw konnte allerdings den Sieg hinauszögern, obwohl ihn ein gegnerischer Bautrupp schon entdeckt hatte. [Spiellogik des EA-Grundspiels](https://github.com/electronicarts/CnC_Generals_Zero_Hour/blob/main/Generals/Code/GameEngine/Source/GameLogic/System/GameLogic.cpp#L1371-L1373)
+
+Im nachgestellten Gefechtsende hatte der Angreifer noch sein Hauptquartier. Sein Panzer konnte den letzten gegnerischen Lkw von seiner Position aus nicht sehen. Auf der Goldbucht (Westbund, Standardstart) und der Südbrücke (Rote Allianz, getauschter Start) kam die Meldung des Bautrupps beim Panzer auf Stand `1e514d1` innerhalb von 45 Spielsekunden nicht an. Beide Gefechte waren am Testlimit offen.
+
+Wenn das letzte feindliche Gebäude gefallen ist, können bereits ausgerückte Angreifer nach Abschluss ihres Auftrags einen unbewachten Nachzügler verfolgen. Eigene Einheiten und Gebäude liefern die Sichtmeldung. Bei sichtbaren bewaffneten Gegnern gilt die Gefechtsplanung der jeweiligen Partei. Im Test bleibt der Lkw zunächst verborgen. Dann sieht der Bautrupp den Lkw mit Begleitschutz. Erst nach dem Ausfall der Eskorte übernimmt der freie Panzer den Lkw als Ziel. Der Westbund gewinnt die Begegnung auf der Goldbucht nach 20,2 Sekunden, die Rote Allianz auf der Südbrücke nach 18,2 Sekunden. Der Infanterist mit Wachbefehl bleibt in beiden Fällen an der eigenen Basis.
+
+Die Begegnung lässt sich mit `godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --map=41 --arena=coast --faction=west --opponent=red --speed=1 --aiseed=41 --noevents --nachhut` wiederholen. Für die Südbrücke gelten `--arena=bridge --faction=red --opponent=west --swap-starts`. Der Test stellt die Einheiten auf und schaltet den weiteren Basisbau aus. Sicht, Fahrt, Beschuss und Sieg laufen nach den normalen Spielregeln.
+
+Eine erste Versuchsfassung schickte auch die mobile Reserve auf die Suche. Damit gewann die Schattenfront Seed 101 von der Standardseite in 15:41, im direkten Kontrolllauf mit der KI von `1e514d1` in 25:15. Seed 137 von der Gegenseite blieb mit derselben Änderung bei 30:00 offen. Zuvor gewann Rot in 10:32. Beim Zeitlimit sah die Schattenfront alle fünf verbliebenen roten Schnellboote. Rot sah den gegnerischen Gleiter. Die frühzeitige Suche mit der Reserve wurde deshalb verworfen. Diese Zeiten stammen aus dem Prüfprofil mit `--speed=8 --endgame --verify-opening`.
+
+Im freien Küstenduell gegen Rot zeigt sich eine frühere Schwäche des Westbunds. Bei KI-Seed 41 hatten auf beiden Startseiten nach fünf Minuten beide Parteien vier Sammler und sechs fertige Produktionsgebäude. Auf der Standardseite verlor West zwischen 5:52 und 5:56 vier Logistik-Lkw, auf der getauschten Seite zwischen 5:33 und 5:39. Bei 6:00 besaß West auf der Standardseite keinen Sammler mehr und auf der anderen Seite einen. Rot hatte jeweils vier. Diese Situation macht den Schutz der Zufahrten zum Nachschub zu einem konkreten Prüfpunkt für weitere Küstengefechte.
+
+### Aufrufe und Bedingungen
 
 Die Feldtests verwenden Godot 4.7.2 und 30 feste Bilder pro Sekunde. Der Kampagnentest startet über die normale Missionsauswahl mit vorgegebener Kapitelkennung. Der Testspieler baut und bezahlt seine Armee, gibt Gruppenbefehle und eskortiert die benannten Figuren. Schaden und Wege werden regulär simuliert. `--missionexit` hält den persönlichen Kampagnenfortschritt aus dem Test heraus. Die historische Tabelle der wesentlich kürzeren Kapitel beschreibt die frühere Fassung. [Früherer Spielbericht](kampagnen-spieltest.md)
 
@@ -72,6 +231,7 @@ Für die Gefechte gelten KI-Schwierigkeit Mittel, KI-Seed 41 und 15 Minuten Spie
 ```powershell
 godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --map=41 --arena=bridge --faction=west --opponent=red --aiseed=41 --speed=8
 godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --map=41 --arena=bridge --faction=west --opponent=red --aiseed=41 --speed=8 --swap-starts
+godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --map=30 --arena=land --faction=west --opponent=shadow --aiseed=41 --speed=1 --verlauf
 godot --headless --fixed-fps 30 --script res://tools/music_cues_smoke.gd -- --autostart --faction=red
 ```
 

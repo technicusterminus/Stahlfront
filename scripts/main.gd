@@ -15,6 +15,7 @@ const Maps = preload("res://scripts/maps.gd")
 
 var args = {}
 var map_spec = {}
+var match_config := {}
 var starts_all: Array = []
 var world: Node3D
 var sun: DirectionalLight3D
@@ -72,7 +73,9 @@ func _ready() -> void:
 	add_child(world)
 	Game.world = world
 	_environment()
-	map_spec = Maps.clean(_spec_from_args())
+	var saved := Game.pending_save
+	Game.pending_save = {}
+	map_spec = Maps.clean(saved.cfg.map if not saved.is_empty() else _spec_from_args())
 	_build_world(map_spec)
 	var cam = CameraScript.new()
 	cam.name = "Camera"
@@ -91,7 +94,9 @@ func _ready() -> void:
 	hud.start_requested.connect(start_match)
 	if args.has("speed"):
 		Engine.time_scale = float(args["speed"])
-	if args.has("host") or args.has("join"):
+	if not saved.is_empty():
+		start_match(saved.cfg, saved)
+	elif args.has("host") or args.has("join"):
 		# Mehrspieler ohne Lobby (Test): Host wartet auf einen Gast, dann starten beide (scripts/net_match.gd)
 		var nm = load("res://scripts/net_match.gd").new()
 		nm.name = "NetMatch"
@@ -122,9 +127,9 @@ func _ready() -> void:
 		elif args.has("mission"):
 			Game.mission_faction = String(args.get("faction", "west"))
 			hud.call_deferred("start_mission", String(args["mission"]))
-		elif Game.pending_menu:
-			Game.pending_menu = false
-			hud.call_deferred("_open_campaign_menu")
+		elif not Game.pending_campaign_section.is_empty():
+			hud.call_deferred("_open_campaign_menu", Game.pending_campaign_section)
+			Game.pending_campaign_section = ""
 		if args.has("replay"):
 			# Testschalter: --replay=DATEI oder --replay (neueste) abspielen, --replayspeed=8, beendet sich am Ende
 			(func(): _play_replay()).call_deferred()
@@ -408,10 +413,11 @@ func _environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.05
 	env.tonemap_white = 6.0
-	env.ssao_enabled = not args.has("nossao")
+	var forward_plus := RenderingServer.get_current_rendering_method() == "forward_plus"
+	env.ssao_enabled = forward_plus and not args.has("nossao")
 	env.ssao_radius = 1.6
 	env.ssao_intensity = 2.2
-	env.ssil_enabled = not args.has("nossil")
+	env.ssil_enabled = forward_plus and not args.has("nossil")
 	env.ssil_intensity = 0.8
 	env.glow_enabled = true
 	env.glow_intensity = 0.55
@@ -422,7 +428,7 @@ func _environment() -> void:
 	env.fog_light_color = Color(0.62, 0.68, 0.76)
 	env.fog_density = 0.0016
 	env.fog_sky_affect = 0.4
-	env.volumetric_fog_enabled = not args.has("novolfog")
+	env.volumetric_fog_enabled = forward_plus and not args.has("novolfog")
 	env.volumetric_fog_density = 0.006
 	env.volumetric_fog_albedo = Color(0.85, 0.85, 0.9)
 	env.volumetric_fog_length = 140.0
@@ -431,7 +437,7 @@ func _environment() -> void:
 	env.adjustment_contrast = 1.08
 	env.adjustment_saturation = 1.12
 	# Spiegelungen auf Wasser und glatten Flächen
-	env.ssr_enabled = not args.has("nossr")
+	env.ssr_enabled = forward_plus and not args.has("nossr")
 	env.ssr_max_steps = 40
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
@@ -476,11 +482,13 @@ func _environment() -> void:
 	wx.name = "Weather"
 	add_child(wx)
 
-func start_match(cfg: Dictionary) -> void:
+func start_match(cfg: Dictionary, saved := {}) -> void:
 	if cfg.has("map"):
 		var want: Dictionary = Maps.clean(cfg["map"])
 		if want != map_spec:
 			_build_world(want)
+	match_config = cfg.duplicate(true)
+	match_config.map = map_spec.duplicate(true)
 	if cfg.has("hour"):
 		Game.daynight.configure(float(cfg["hour"]), float(cfg.get("daycycle", 0.0)))
 	if args.has("hour") and args.has("mission"):
@@ -511,6 +519,7 @@ func start_match(cfg: Dictionary) -> void:
 		starts_used.reverse()
 	var builder_pos := Vector3.ZERO
 	var ef: Array = cfg.get("enemy_factions", [])
+	var teams: Array = net.get("teams", [])
 	for i in starts_used.size():
 		var s: Vector2 = starts_used[i]
 		var f: String = mine if i == 0 else facs[(facs.find(mine) + i) % 3]
@@ -521,15 +530,19 @@ func start_match(cfg: Dictionary) -> void:
 			f = String(net["factions"][i]) if i < net["factions"].size() else f
 			is_ai = bool(net.get("ai", false)) or not (net["humans"] as Array).has(i)
 		var p = Game.add_player(f, is_ai, Vector3(s.x, 0, s.y))
+		if i < teams.size():
+			p.team = clampi(int(teams[i]), 0, 4)
 		if not net.is_empty() and i < (net.get("names", []) as Array).size():
 			p["name"] = String(net["names"][i])
+	for p in Game.players:
+		var f: String = p.faction
 		var hq_id: String = f + "_hq"
-		var c = Game.world_to_cell(Vector3(s.x, 0, s.y))
+		var c = Game.world_to_cell(p.start)
 		var hq = Game.spawn_building(hq_id, p["id"], c, true)
 		var exit: Vector3 = hq.position + Vector3(0, 0, 8)
 		var dz = Game.spawn_unit(Defs.dozer_of(f), p["id"], Game.cell_center(Game.nearest_free(Game.world_to_cell(exit))))
 		dz.heading = 0.0
-		if i == Game.human:
+		if p.id == Game.human:
 			builder_pos = dz.position
 		if f == "shadow":
 			var dz2 = Game.spawn_unit(Defs.dozer_of(f), p["id"], Game.cell_center(Game.nearest_free(Game.world_to_cell(exit + Vector3(3, 0, 0)))))
@@ -559,9 +572,11 @@ func start_match(cfg: Dictionary) -> void:
 		cam.dist = cam.dist_target
 		cam.look_at_pos(Vector3(float(xz[0]), 0, float(xz[1])))
 	Game.last_alert_pos = st
-	Game.explore(st, 48.0)
-	var hbay: Vector2 = Game.terrain.bay_center(Vector2(st.x, st.z))
-	Game.explore(Vector3(hbay.x, 0, hbay.y), 18.0)
+	for p in Game.players:
+		if Game.allied(Game.human, p.id):
+			Game.explore(p.start, 48.0)
+			var bay: Vector2 = Game.terrain.bay_center(Vector2(p.start.x, p.start.z))
+			Game.explore(Vector3(bay.x, 0, bay.y), 18.0)
 	Game.mission = null
 	var runner = null
 	if cfg.has("mission"):
@@ -616,7 +631,7 @@ func start_match(cfg: Dictionary) -> void:
 			ai.setup(p["id"], cfg.get("ai_seed"), runner == null)
 	if runner != null:
 		# Das Missionssetup setzt den Prozessmodus der vorhandenen KI-Knoten und führt dann die Startaktionen aus.
-		runner.setup(load("res://scripts/missions.gd").by_id(String(cfg["mission"])), self)
+		runner.setup(load("res://scripts/missions.gd").by_id(String(cfg["mission"])), self, not saved.is_empty())
 	if runner == null and Game.coastal_control == null and not args.has("duel") and not args.has("noevents") and net.is_empty():
 		var evn = load("res://scripts/skirmish_events.gd").new()
 		evn.name = "SkirmishEvents"
@@ -631,6 +646,9 @@ func start_match(cfg: Dictionary) -> void:
 		Game.explore(Vector3(0, 0, 0), 400.0)
 	Game.update_fog()
 	Game.hud.on_match_started()
+	if not saved.is_empty():
+		preload("res://scripts/match_state.gd").restore(self, saved)
+		return
 	if runner != null:
 		runner.begin()
 	if args.has("showcase"):

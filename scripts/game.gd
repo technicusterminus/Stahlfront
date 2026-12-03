@@ -8,7 +8,8 @@ signal match_ended(won: bool)
 # Missionen: laufender Ausführer, nächste zu startende Mission (übersteht den Szenenwechsel), Fraktion für Tutorials
 var mission = null
 var pending_mission := ""
-var pending_menu := false
+var pending_save := {}
+var pending_campaign_section := ""
 var mission_faction := "west"
 var strongholds: Array = []   # besetzbare Häuser, siehe strongholds.gd
 var sites := {}
@@ -103,6 +104,7 @@ var fog_vis = PackedByteArray()
 var fog_exp = PackedByteArray()
 var fog_img: Image
 var fog_tex: ImageTexture
+var _cinematic_view := false
 var reveals: Array = []
 var occ_img: Image
 var occ_tex: ImageTexture
@@ -445,6 +447,7 @@ func reset_match() -> void:
 	_next_nid = 0
 	_by_nid.clear()
 	rng.seed = 1
+	_cinematic_view = false
 	fog_vis.fill(0)
 	fog_exp.fill(0)
 
@@ -462,7 +465,7 @@ func add_player(faction: String, is_ai: bool, start: Vector3) -> Dictionary:
 				col = c
 				break
 	var p = {
-		"id": players.size(), "faction": faction, "color": col,
+		"id": players.size(), "faction": faction, "color": col, "team": 0,
 		"name": Defs.factions[faction]["name"],
 		"credits": 5000.0, "upgrades": {}, "ai": is_ai, "alive": true, "xp": 0.0, "rank": 1, "points": 1,
 		"unlocked": {}, "ready_at": {}, "start": start, "power_prod": 0, "power_use": 0,
@@ -610,14 +613,25 @@ func hero_taken(def: Dictionary, pid: int) -> String:
 			return "Wird bereits ausgebildet"
 	return ""
 
+## Team 0 bedeutet Einzelspielerplatz. Nur positive, übereinstimmende Teamnummern verbinden zwei Plätze.
+func allied(a: int, b: int) -> bool:
+	if a < 0 or b < 0 or a >= players.size() or b >= players.size():
+		return false
+	return a == b or (players[a].team > 0 and players[a].team == players[b].team)
+
 func enemies(a: int, b: int) -> bool:
-	return a != b and a >= 0 and b >= 0 and not players[a].get("neutral", false) and not players[b].get("neutral", false)
+	return a >= 0 and b >= 0 and not allied(a, b) and not players[a].get("neutral", false) and not players[b].get("neutral", false)
+
+func selection_color(pid: int) -> Color:
+	if pid == human:
+		return Color(0.4, 1.0, 0.5)
+	return Color.SKY_BLUE if allied(human, pid) else Color(1.0, 0.38, 0.32)
 
 # ---------------------------------------------------------------- Objekte
 
-func spawn_unit(def_id: String, pid: int, pos: Vector3):
+func spawn_unit(def_id: String, pid: int, pos: Vector3, story_tag := ""):
 	var u = UnitScript.new()
-	u.setup(Defs.units[def_id], pid)
+	u.setup(Defs.units[def_id], pid, story_tag)
 	units_root.add_child(u)
 	u.place_at(pos)
 	units.append(u)
@@ -695,13 +709,7 @@ func _physics_process(delta: float) -> void:
 	time += delta
 	if daynight != null and daynight.has_method("sight_at"):
 		sight_mult = daynight.sight_at(time)   # je Takt aus der Spielzeit, nicht je Bild (Lockstep)
-	buckets.clear()
-	for u in units:
-		var k = Vector2i(int(floor(u.position.x / BUCKET)), int(floor(u.position.z / BUCKET)))
-		if buckets.has(k):
-			buckets[k].append(u)
-		else:
-			buckets[k] = [u]
+	refresh_unit_index()
 	_fog_t -= delta
 	if _fog_t <= 0.0:
 		_fog_t = 0.2
@@ -717,6 +725,15 @@ func _physics_process(delta: float) -> void:
 func sample_battle_review(force := false) -> void:
 	var scores: Array = coastal_control.scores if coastal_control != null else []
 	battle_review.sample(time, players, units, buildings, scores, force)
+
+func refresh_unit_index() -> void:
+	buckets.clear()
+	for u in units:
+		var k = Vector2i(int(floor(u.position.x / BUCKET)), int(floor(u.position.z / BUCKET)))
+		if buckets.has(k):
+			buckets[k].append(u)
+		else:
+			buckets[k] = [u]
 
 ## Stahlwerk: jedes fertige Nachschubgebäude schmilzt jede Sekunde aus 2 Eisen und 1 Öl einen Stahl.
 func _smelt(delta: float) -> void:
@@ -780,6 +797,8 @@ func find_target(pid: int, pos: Vector3, r: float, air: bool, ground: bool, min_
 			continue
 		# Bewaffnete Ziele bevorzugen
 		var score = d - (4.0 if u.def["weapon"] != null else 0.0)
+		if not u.target_marks.is_empty() and u.marked_for(pid):
+			score -= 7.0
 		if score < bd:
 			bd = score
 			best = u
@@ -904,16 +923,19 @@ var _fog_sig := -1
 func _fog_signature() -> int:
 	var h := 17
 	for u in units:
-		if u.owner_id == human and u.alive:
+		if allied(u.owner_id, human) and u.alive:
 			var c = world_to_cell(u.position)
 			h = (h * 31 + c.y * GRID + c.x) & 0x7fffffff
 			h = (h * 31 + int(u.def["sight"])) & 0x7fffffff
 	for b in buildings:
-		if b.owner_id == human and b.alive:
+		if allied(b.owner_id, human) and b.alive:
 			var c2 = world_to_cell(b.position)
 			h = (h * 31 + c2.y * GRID + c2.x + 7) & 0x7fffffff
 	for r in reveals:
-		h = (h * 31 + int(r["until"] * 10.0) + int(r["radius"])) & 0x7fffffff
+		if allied(int(r.get("pid", human)), human):
+			var cell := world_to_cell(r.pos)
+			h = (h * 31 + cell.y * GRID + cell.x) & 0x7fffffff
+			h = (h * 31 + int(r["radius"])) & 0x7fffffff
 	return h ^ int(sight_mult * 100.0)
 
 func update_fog() -> void:
@@ -932,18 +954,32 @@ func update_fog() -> void:
 			_fog_sig = sig
 			fog_vis.fill(0)
 			for u in units:
-				if u.owner_id == human and u.alive:
+				if allied(u.owner_id, human) and u.alive and not u.has_meta("cine_actor"):
 					_mark(u.position, u.def["sight"] * sight_mult)
 			for b in buildings:
-				if b.owner_id == human and b.alive:
+				if allied(b.owner_id, human) and b.alive:
 					_mark(b.position, b.def["sight"] * sight_mult)
 			for r in reveals:
-				_mark(r["pos"], r["radius"])
+				if allied(int(r.get("pid", human)), human):
+					_mark(r["pos"], r["radius"])
 			_upload_fog()
 	update_fog_objects()
 
 
+## Die Filmkamera zeigt das Gelände, ohne die Erkundungskarte des Spielers zu verändern.
+func set_cinematic_view(enabled: bool) -> void:
+	_cinematic_view = enabled
+	if enabled:
+		fog_img.fill(Color(1, 1, 0))
+		fog_tex.update(fog_img)
+		fog_version += 1
+	else:
+		_upload_fog()
+	update_fog_objects()
+
 func _upload_fog() -> void:
+	if _cinematic_view:
+		return
 	var data = PackedByteArray()
 	data.resize(GRID * GRID * 2)
 	for i in GRID * GRID:
@@ -957,18 +993,21 @@ func update_fog_objects() -> void:
 	# Sichtbarkeit fremder Objekte
 	for u in units:
 		if u.owner_id != human:
+			if _cinematic_view and u.has_meta("cine_actor"):
+				u.visible = true
+				continue
 			var vis = spectator or is_visible_cell(u.position)
-			if vis and u.stealthed and not spectator and not lockstep.replaying:
+			if vis and u.stealthed and not allied(u.owner_id, human) and not spectator and not lockstep.replaying:
 				vis = false
 				for o in units_near(u.position, 10.0 if u.def["submerged"] else 7.0):
-					if o.owner_id == human:
+					if allied(o.owner_id, human):
 						vis = true
 						break
 			u.visible = vis
 	for b in buildings:
 		if b.owner_id != human:
 			var c = world_to_cell(b.position)
-			b.visible = spectator or fog_exp[c.y * GRID + c.x] == 1
+			b.visible = _cinematic_view or spectator or fog_exp[c.y * GRID + c.x] == 1
 
 func _mark(pos: Vector3, sight: float) -> void:
 	var c = world_to_cell(pos)
@@ -1040,22 +1079,14 @@ func check_victory() -> void:
 			game_over = true
 			match_ended.emit(false)
 		return
-	if lockstep.replaying:
-		game_over = alive_ids.size() <= 1   # wie im Original; die Wiederholung selbst endet mit ihrem letzten Takt
+	var sole_side := alive_ids.is_empty() or alive_ids.all(func(pid): return allied(pid, alive_ids[0]))
+	var own_side_alive := alive_ids.any(func(pid): return allied(pid, human))
+	game_over = sole_side or (not lockstep.online and not lockstep.replaying and not spectator and not own_side_alive)
+	if lockstep.replaying or players[human].get("told", false):
 		return
-	var shared: bool = lockstep.online and alive_ids.size() > 1
-	if shared:
-		# Mehrspieler: wer besiegt ist, sieht das Ergebnis, sein Rechner rechnet aber bis zum Ende für alle mit
-		if not players[human]["alive"] and not players[human].get("told", false):
-			players[human]["told"] = true
-			match_ended.emit(false)
-	elif not spectator and not players[human]["alive"]:
-		game_over = true
-		if not players[human].get("told", false):
-			match_ended.emit(false)
-	elif alive_ids.size() <= 1:
-		game_over = true
-		match_ended.emit(spectator or (alive_ids.size() == 1 and alive_ids[0] == human))
+	if game_over or (not spectator and not own_side_alive):
+		players[human]["told"] = true
+		match_ended.emit(spectator or own_side_alive)
 
 # ---------------------------------------------------------------- Lockstep: Objektnummern und Befehle
 
@@ -1084,6 +1115,8 @@ func nids(arr: Array) -> Array:
 
 ## Spielerbefehl absetzen: Einzelspieler sofort, Mehrspieler über den Lockstep mit Vorlauf.
 func issue(cmd: Array) -> void:
+	if human < 0 or human >= players.size() or not players[human].alive:
+		return
 	lockstep.issue(cmd)
 
 func _own_units(pid: int, ids: Array) -> Array:
@@ -1123,7 +1156,7 @@ func _apply_harvest_plan(pid: int, plan_id: String) -> void:
 
 ## Befehl ausführen – auf allen Rechnern im selben Takt. Prüft Besitz und Gültigkeit selbst.
 func exec_cmd(pid: int, cmd: Array) -> void:
-	if cmd.is_empty():
+	if cmd.is_empty() or pid < 0 or pid >= players.size() or not players[pid].alive:
 		return
 	match String(cmd[0]):
 		"harvest_plan":
@@ -1234,11 +1267,13 @@ func exec_cmd(pid: int, cmd: Array) -> void:
 			var sw = _own_building(pid, int(cmd[1]))
 			if sw != null:
 				powers.fire_super(sw, cmd[2])
-		"ability":    # [ability, held, ziel]
+		"ability":    # [ability, held, ziel, optional: Fähigkeitskennung]
+			if cmd.size() not in [3, 4] or (cmd.size() == 4 and not cmd[3] is String):
+				return
 			var hs := _own_units(pid, [cmd[1]])
 			var ht = obj(int(cmd[2]))
 			if not hs.is_empty() and ht != null:
-				var why2: String = load("res://scripts/heroes.gd").order(hs[0], ht)
+				var why2: String = load("res://scripts/heroes.gd").order(hs[0], ht, cmd[3] if cmd.size() == 4 else "")
 				if why2 != "" and pid == human:
 					notify(why2, Color(1, 0.6, 0.4))
 		"surrender":

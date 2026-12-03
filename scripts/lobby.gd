@@ -1,5 +1,5 @@
 extends Node
-## Mehrspieler-Lobby (lokales Netz, zwei bis vier Plätze, jeder gegen jeden): Spiel eröffnen oder per IP-Adresse
+## Mehrspieler-Lobby (lokales Netz, zwei bis vier Plätze, freie Plätze oder feste Teams): Spiel eröffnen oder per IP-Adresse
 ## beitreten, Name und Fraktion wählen, freie Plätze mit KI füllen, Chat. Der Host startet die Partie mit der im
 ## Hauptmenü gewählten Karte und Tageszeit.
 ## Danach läuft alles über den Lockstep (scripts/lockstep.gd).
@@ -17,13 +17,15 @@ var host_btn: Button
 var join_btn: Button
 var start_btn: Button
 var status: Label
-var players_lbl: Label
+var seat_names: Array[Label] = []
+var team_picks: Array[OptionButton] = []
+var host_team := 0
 var chat_log: RichTextLabel
 var chat_edit: LineEdit
 var is_host := false
 var connected := false
 var guests: Array = []        # [{"peer", "name", "faction"}] in der Reihenfolge des Beitritts
-var bots: Array = []          # Fraktionen der KI-Plätze
+var bots: Array = []          # Fraktion und Team je KI-Platz
 var remote: Array = []        # Gast: Plätze, wie der Host sie sieht
 var bot_row: HBoxContainer
 const Replay = preload("res://scripts/replay.gd")
@@ -50,7 +52,9 @@ func _build(h) -> void:
 	var p = h._center_panel(layer, 760)
 	var v: VBoxContainer = p.get_child(0)
 	v.add_child(h._label("Mehrspieler im lokalen Netz", 26, Color(1, 1, 1)))
-	v.add_child(h._label("Ein Rechner eröffnet, bis zu drei andere treten mit dessen IP-Adresse bei. Freie Plätze kann der Eröffner mit KI-Gegnern füllen. Jeder spielt gegen jeden. Karte und Tageszeit kommen aus dem Hauptmenü des Eröffners.", 13, Color(0.7, 0.78, 0.88)))
+	var help: Label = h._label("Tritt per IP-Adresse bei oder eröffne eine Partie. Der Eröffner kann KI hinzufügen und Teams einteilen. Teammitglieder teilen ihre Sicht und gewinnen gemeinsam.", 13, Color(0.7, 0.78, 0.88))
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(help)
 	var g = GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 12)
@@ -86,8 +90,21 @@ func _build(h) -> void:
 	status = h._label("Noch nicht verbunden.", 14, Color(0.85, 0.9, 1.0))
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(status)
-	players_lbl = h._label("", 15, Color(1, 1, 1))
-	v.add_child(players_lbl)
+	var roster := GridContainer.new()
+	roster.columns = 2
+	v.add_child(roster)
+	for k in SEATS:
+		var seat: Label = h._label("", 15)
+		seat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		roster.add_child(seat)
+		seat_names.append(seat)
+		var pick := OptionButton.new()
+		pick.add_item("Ohne Team")
+		for n in range(1, SEATS + 1):
+			pick.add_item("Team %d" % n)
+		pick.item_selected.connect(_change_team.bind(k))
+		roster.add_child(pick)
+		team_picks.append(pick)
 	bot_row = HBoxContainer.new()
 	bot_row.add_theme_constant_override("separation", 10)
 	bot_row.visible = false
@@ -95,7 +112,7 @@ func _build(h) -> void:
 	bot_row.add_child(h._button("KI hinzufügen", _add_bot, Vector2(150, 34)))
 	bot_row.add_child(h._button("KI entfernen", _remove_bot, Vector2(150, 34)))
 	chat_log = RichTextLabel.new()
-	chat_log.custom_minimum_size = Vector2(0, 140)
+	chat_log.custom_minimum_size = Vector2(0, 100)
 	chat_log.scroll_following = true
 	chat_log.bbcode_enabled = false
 	v.add_child(chat_log)
@@ -201,6 +218,7 @@ func _on_hello(peer_id: int, info: Dictionary) -> void:
 	if 1 + guests.size() >= SEATS:
 		_refuse(peer_id, "Die Partie ist voll.")
 		return
+	entry["team"] = 0
 	guests.append(entry)
 	chat_log.append_text("%s ist beigetreten.\n" % entry["name"])
 	_set_status("%d Mitspieler da. Du kannst die Partie starten." % guests.size())
@@ -224,7 +242,7 @@ func _refused(why: String) -> void:
 
 func _add_bot() -> void:
 	if 1 + guests.size() + bots.size() < SEATS:
-		bots.append(FACTIONS[(fac_pick.selected + 1 + bots.size()) % 3])
+		bots.append({"faction": FACTIONS[(fac_pick.selected + 1 + bots.size()) % 3], "team": 0})
 	_refresh()
 
 func _remove_bot() -> void:
@@ -248,32 +266,51 @@ func _on_gone(id: int) -> void:
 		join_btn.disabled = false
 	_refresh()
 
-## Plätze: [Name, Fraktion, KI?], erst der Eröffner, dann die Gäste, dann die KIs.
+## Plätze: [Name, Fraktion, KI?, Team], erst der Eröffner, dann die Gäste, dann die KIs.
 func _seats() -> Array:
-	var out: Array = [[name_edit.text, _faction(), false]]
+	var out: Array = [[name_edit.text, _faction(), false, host_team]]
 	for g in guests:
-		out.append([g["name"], g["faction"], false])
+		out.append([g["name"], g["faction"], false, g.team])
 	for k in bots.size():
-		out.append(["KI %d" % (k + 1), bots[k], true])
+		out.append(["KI %d" % (k + 1), bots[k].faction, true, bots[k].team])
 	return out
+
+func _change_team(team: int, slot: int) -> void:
+	if not is_host:
+		return
+	if slot == 0:
+		host_team = team
+	elif slot <= guests.size():
+		guests[slot - 1].team = team
+	elif slot <= guests.size() + bots.size():
+		bots[slot - 1 - guests.size()].team = team
+	_refresh()
+
+func _can_start(seats: Array) -> bool:
+	return is_host and not guests.is_empty() and seats.any(func(s): return s[3] == 0 or s[3] != host_team)
 
 func _refresh() -> void:
 	if layer == null:
 		return
 	var seats: Array = _seats() if is_host else remote
-	var lines: PackedStringArray = []
-	for k in seats.size():
-		lines.append("%d. %s – %s%s" % [k + 1, seats[k][0], FACTION_NAMES[maxi(0, FACTIONS.find(String(seats[k][1])))], " (Eröffner)" if k == 0 else ""])
+	for k in SEATS:
+		var occupied := k < seats.size()
+		seat_names[k].visible = occupied or is_host
+		team_picks[k].visible = occupied or is_host
+		team_picks[k].disabled = not is_host or not occupied
+		if occupied:
+			var seat: Array = seats[k]
+			seat_names[k].text = "%d. %s – %s%s" % [k + 1, seat[0], FACTION_NAMES[FACTIONS.find(seat[1])], " (Eröffner)" if k == 0 else ""]
+			team_picks[k].select(seat[3] if seat.size() > 3 else 0)
+		else:
+			seat_names[k].text = "%d. (frei)" % (k + 1)
+			team_picks[k].select(0)
 	if is_host:
-		for k in range(seats.size(), SEATS):
-			lines.append("%d. (frei)" % (k + 1))
 		for g in guests:
 			Game.lockstep._rpc_lobby.rpc_id(int(g["peer"]), {"seats": seats})
-	elif connected and seats.is_empty():
-		lines.append("Du: %s – %s" % [name_edit.text, FACTION_NAMES[fac_pick.selected]])
-	players_lbl.text = "\n".join(lines)
 	bot_row.visible = is_host
-	start_btn.disabled = not (is_host and not guests.is_empty())
+	start_btn.disabled = not _can_start(seats)
+	start_btn.tooltip_text = "Mindestens zwei gegnerische Seiten werden benötigt." if is_host and not guests.is_empty() and start_btn.disabled else "Der Eröffner startet die Partie, sobald ein Mitspieler da ist."
 	start_btn.modulate = Color(1, 1, 1, 1) if not start_btn.disabled else Color(1, 1, 1, 0.4)
 
 func _send_chat() -> void:
@@ -284,15 +321,15 @@ func _send_chat() -> void:
 	chat_edit.text = ""
 
 func _start_match() -> void:
-	if not is_host or guests.is_empty():
-		return
 	var seats := _seats()
+	if not _can_start(seats):
+		return
 	var base := {
 		"faction": _faction(), "enemies": seats.size() - 1, "difficulty": int(hud._cfg.get("difficulty", 1)), "spectate": false,
 		"hour": float(hud._cfg.get("hour", 9.0)), "daycycle": float(hud._cfg.get("daycycle", 0.0)),
 		"map": hud._cfg["map"],
 		"net": {"factions": seats.map(func(x): return x[1]), "humans": range(1 + guests.size()), "seed": randi() % 1000000, "ai": false,
-				"names": seats.map(func(x): return x[0])},
+				"names": seats.map(func(x): return x[0]), "teams": seats.map(func(x): return x[3])},
 	}
 	Game.lockstep.start_all(base, guests.map(func(g): return g["peer"]))
 

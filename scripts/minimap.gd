@@ -67,13 +67,18 @@ func _draw() -> void:
 			continue
 		var c: Color = Game.players[b.owner_id]["color"]
 		var s: float = b.half * 2.0 / (Game.HALF * 2.0) * size.x + 2.0
-		draw_rect(Rect2(w2m(b.position) - Vector2(s, s) * 0.5, Vector2(s, s)), c.lightened(0.15))
+		var marker := Rect2(w2m(b.position) - Vector2(s, s) * 0.5, Vector2(s, s))
+		if b.owner_id != Game.human and Game.allied(b.owner_id, Game.human):
+			draw_rect(marker.grow(1.0), Color.SKY_BLUE)
+		draw_rect(marker, c.lightened(0.15))
 	draw_texture_rect(fog_tex, r, false)
 	for u in Game.units:
 		if not u.alive or not u.visible:
 			continue
 		var c: Color = Game.players[u.owner_id]["color"]
 		var p = w2m(u.position)
+		if u.owner_id != Game.human and Game.allied(u.owner_id, Game.human):
+			draw_circle(p, 3.5, Color.SKY_BLUE)
 		if u.selected:
 			draw_rect(Rect2(p - Vector2(2.5, 2.5), Vector2(5, 5)), Color(1, 1, 1))
 		else:
@@ -143,9 +148,9 @@ func _gui_input(event: InputEvent) -> void:
 					elif Game.ctrl.mode == "guard":
 						Game.ctrl.guard_at(g)
 					elif Game.ctrl.mode == "power":
-						Game.powers.use(Game.human, Game.ctrl.power_data, g)
+						Game.issue(["power", String(Game.ctrl.power_data.id), g])
 					else:
-						Game.powers.fire_super(Game.ctrl.super_bld, g)
+						Game.issue(["super", Game.nid(Game.ctrl.super_bld), g])
 					Game.ctrl.cancel_mode()
 					_drag = false
 				else:

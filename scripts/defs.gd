@@ -84,7 +84,7 @@ func _factions() -> void:
 		"name": "Rote Allianz", "color": Color(0.88, 0.16, 0.12), "uses_power": true,
 		"desc": "Masse statt Klasse. Billige Infanterie, schwere Panzer, Flammenwerfer, Atomwaffe.",
 		"perks": [
-			"Massenaushebung: Die Kaserne bildet Infanterie immer paarweise aus.",
+			"Massenaushebung: Die Kaserne bildet reguläre Infanterie paarweise aus.",
 			"Hordenbonus: +33 % Feuerrate ab vier Kameraden in der Nähe.",
 			"Volksarmee: Einheiten werden 50 % schneller befördert.",
 			"Propaganda: Das Propagandazentrum heilt Einheiten im Umkreis und erhöht ihre Feuerrate.",
@@ -122,18 +122,18 @@ func _west() -> void:
 	U("west_at", {"name": "Panzerjäger", "cost": 300, "time": 6.0, "hp": 110.0, "speed": 4.3, "armor": "inf", "model": "inf_at", "built_at": "barracks",
 		"weapon": W("rocket", 42.0, 19.0, 2.2, {"air": true}), "desc": "Raketen gegen Fahrzeuge und Luft."})
 	# ---- Helden: einmalig, aus der Kaserne, mit aktiver Fähigkeit (scripts/heroes.gd)
-	U("west_hero", {"name": "Mira Tanaka", "cost": 1500, "time": 20.0, "hp": 420.0, "speed": 7.0, "armor": "inf", "model": "inf",
+	U("west_hero", {"name": "Mira Tanaka", "cost": 1500, "time": 20.0, "hp": 420.0, "speed": 7.0, "armor": "inf", "model": "hero",
 		"built_at": "barracks", "scale": 1.2, "sight": 34.0, "stealth": true, "hero": true, "ability": "headshot", "prereq": ["supply"],
 		"weapon": W("bullet", 55.0, 30.0, 1.8),
-		"desc": "Heldin: Scharfschützin mit 30 m Reichweite, getarnt im Stand. Fähigkeit Kopfschuss (D)."})
-	U("red_hero", {"name": "Dmitri „Funke“ Karpow", "cost": 1500, "time": 20.0, "hp": 650.0, "speed": 6.8, "armor": "inf", "model": "inf",
+		"desc": "Im Stand getarnt. Kopfschuss (D) gegen eine Einheit oder Zielmarke (R) für den Verband."})
+	U("red_hero", {"name": "Dmitri „Funke“ Karpow", "cost": 1500, "time": 20.0, "hp": 650.0, "speed": 6.8, "armor": "inf", "model": "hero",
 		"built_at": "barracks", "scale": 1.2, "sight": 24.0, "hero": true, "ability": "charge", "prereq": ["supply"],
 		"weapon": W("flame", 24.0, 9.0, 0.45, {"splash": 2.5}),
-		"desc": "Held: Pionier mit Flammenwerfer, repariert Fahrzeuge in der Nähe. Fähigkeit Sprengladung (D)."})
-	U("shadow_hero", {"name": "Asha Karim", "cost": 1400, "time": 20.0, "hp": 460.0, "speed": 7.4, "armor": "inf", "model": "inf",
+		"desc": "Pionier mit Flammenwerfer und passiver Fahrzeugreparatur. Sprengladung (D) oder Notreparatur (R)."})
+	U("shadow_hero", {"name": "Asha Karim", "cost": 1400, "time": 20.0, "hp": 460.0, "speed": 7.4, "armor": "inf", "model": "hero",
 		"built_at": "barracks", "scale": 1.2, "sight": 28.0, "stealth": true, "hero": true, "ability": "persuade", "prereq": ["supply"],
 		"weapon": W("bullet", 16.0, 20.0, 0.5),
-		"desc": "Heldin: getarnt im Stand, zieht feindliche Fahrzeuge auf ihre Seite. Fähigkeit Überzeugen (D)."})
+		"desc": "Im Stand getarnt. Eine Besatzung überzeugen (D) oder am gegnerischen Depot Nachschub umleiten (R)."})
 	U("west_dunebuggy", {"name": "Sandviper-Buggy", "cost": 600, "time": 6.0, "hp": 300.0, "speed": 13.0, "model": "dunebuggy", "built_at": "factory", "scale": 1.3, "sight": 30.0,
 		"radius": 1.5, "steer": 3.6, "offroad": true, "raider": true,
 		"weapon": W("bullet", 12.0, 16.0, 0.25), "desc": "Dünenbuggy mit Überrollkäfig und schwerem MG im Drehring. Schnell, weitsichtig, mit Schild: Aufklärer und Jäger von Nachschub, Bautrupps und Infanterie."})
@@ -272,7 +272,7 @@ func _faction_traits() -> void:
 		var vehicle: bool = u["armor"] != "inf"
 		if u["faction"] == "west" and vehicle and u["role"] == "combat" and u["weapon"] != null:
 			u["shield"] = float(u["hp"]) * 0.35
-		if u["faction"] == "red" and u["built_at"] == "barracks":
+		if u["faction"] == "red" and u["built_at"] == "barracks" and not u["hero"]:
 			u["pair"] = true
 		if u["faction"] == "shadow" and not vehicle and u["role"] == "combat":
 			u["stealth"] = true

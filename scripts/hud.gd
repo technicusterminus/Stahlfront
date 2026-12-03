@@ -5,6 +5,7 @@ const Heroes = preload("res://scripts/heroes.gd")
 ## Benutzeroberfläche: Kopfleiste, Kommandoleiste, Minikarte, Meldungen, Menüs.
 
 const MinimapScript = preload("res://scripts/minimap.gd")
+const SaveGames = preload("res://scripts/save_games.gd")
 const UITheme = preload("res://scripts/ui_theme.gd")
 const EmblemScript = preload("res://scripts/emblem.gd")
 
@@ -12,6 +13,8 @@ signal start_requested(cfg: Dictionary)
 
 var root: Control
 var match_chat: PanelContainer
+var save_button: Button
+var load_button: Button
 var overlay: Control
 var top: PanelContainer
 var bottom: PanelContainer
@@ -34,6 +37,7 @@ var info_status: Label
 var opening_hint: Label
 var coastal_status: Label
 var idle_harvester_button: Button
+var character_button: Button
 var harvest_plan_button: MenuButton
 var _opening_supply_site = null
 var queue_box: HBoxContainer
@@ -231,8 +235,14 @@ func _build_bottom() -> void:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation", 6)
 	h.add_child(info)
+	var title_row := HBoxContainer.new()
+	info.add_child(title_row)
+	character_button = _button("F2", func(): Game.ctrl.focus_character())
+	character_button.add_theme_constant_override("icon_max_width", 38)
+	character_button.hide()
+	title_row.add_child(character_button)
 	info_title = _label("", 20, Color(1, 1, 1))
-	info.add_child(info_title)
+	title_row.add_child(info_title)
 	info_sub = _label("", 13, Color(0.65, 0.75, 0.85))
 	info.add_child(info_sub)
 	var hpbox = HBoxContainer.new()
@@ -321,6 +331,7 @@ Rechtsklick mit Fabrik ausgewählt – Sammelpunkt setzen
 A – Angriffsbewegung · S – Stopp · Strg+A – alle Kampfeinheiten
 Shift+Rechtsklick – Wegpunkt anhängen · A, dann Shift+Klick – Angriffsmarsch anhängen
 V – Wachposten wählen · Strg+F – Aufstellung speichern / lösen
+F2 – zur eigenen Heldenfigur springen · D / R – Heldenbefehl wählen, dann Ziel anklicken
 Strg+1…9 – Gruppe speichern · 1…9 – Gruppe wählen (2× = Kamera hin)
 Pfeiltasten / Bildschirmrand / mittlere Maustaste – Kamera · Mausrad – Zoom · Q/E – drehen
 Leertaste – zur letzten Meldung · H – Hauptquartier · I – Leerlauf-Sammler · G – Generalsfähigkeiten · Esc – abbrechen / Menü
@@ -342,6 +353,10 @@ func _build_pause() -> void:
 	var v: VBoxContainer = p.get_child(0)
 	v.add_child(_label("Pause", 26, Color(1, 1, 1)))
 	v.add_child(_button("Weiterspielen", toggle_pause, Vector2(0, 40)))
+	save_button = _button("Spielstand speichern", _save_game, Vector2(0, 40))
+	v.add_child(save_button)
+	load_button = _button("Spielstand laden …", func(): SaveGames.open_menu(self), Vector2(0, 40))
+	v.add_child(load_button)
 	v.add_child(_button("Steuerung anzeigen", _help_from_pause, Vector2(0, 40)))
 	v.add_child(_button("Optionen …", func(): load("res://scripts/options_menu.gd").open(self), Vector2(0, 40)))
 	var sur = _button("Aufgeben", Callable(), Vector2(0, 40))
@@ -396,17 +411,41 @@ func mouse_over_ui(at := Vector2(-1.0, -1.0)) -> bool:
 func show_menu() -> void:
 	menu_layer = _dim_layer()
 	menu_layer.color = Color(0.016, 0.03, 0.055, 0.62)   # Abdunkelung: das Menü hebt sich klar von der Karte ab
-	var p = _center_panel(menu_layer, 700)
-	var v: VBoxContainer = p.get_child(0)
-	var title = _label("S T A H L F R O N T", 46, Color(1, 1, 1))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var p = _center_panel(menu_layer, 760)
+	var fit_menu := func():
+		p.custom_minimum_size.x = clampf(menu_layer.size.x * 0.78, 740, 1210)
+	menu_layer.resized.connect(fit_menu)
+	fit_menu.call_deferred()
+	var home: VBoxContainer = p.get_child(0)
+	var title = _label("STAHLFRONT", 44, Color.WHITE)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 	title.add_theme_constant_override("shadow_offset_y", 3)
-	v.add_child(title)
-	var sub = _label("Echtzeitstrategie · Drei Fraktionen · Ein Schlachtfeld", 15, Color(0.6, 0.72, 0.85))
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(sub)
-	v.add_child(HSeparator.new())
+	home.add_child(title)
+	var modes := VBoxContainer.new()
+	modes.add_theme_constant_override("separation", 12)
+	home.add_child(modes)
+	modes.add_child(_label("Kampagne", 31, Color.WHITE))
+	var campaigns := HBoxContainer.new()
+	campaigns.add_theme_constant_override("separation", 10)
+	modes.add_child(campaigns)
+	for faction in ["west", "red", "shadow"]:
+		campaigns.add_child(CampaignMenu.cover(self, faction, CampaignMenu.open.bind(self, faction)))
+	var v := VBoxContainer.new()
+	v.visible = false
+	v.add_theme_constant_override("separation", 8)
+	home.add_child(v)
+	var other_modes := HBoxContainer.new()
+	other_modes.add_theme_constant_override("separation", 8)
+	modes.add_child(other_modes)
+	other_modes.add_child(_button("Freies Gefecht", func():
+		modes.hide()
+		v.show(), Vector2(190, 44)))
+	other_modes.add_child(_button("Mehrspieler", func(): load("res://scripts/lobby.gd").open(self), Vector2(165, 44)))
+	other_modes.add_child(_button("Tutorial", func(): CampaignMenu.open(self, "tutorial"), Vector2(130, 44)))
+	for mode in other_modes.get_children():
+		mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(_label("Freies Gefecht", 25, Color.WHITE))
 	v.add_child(_label("Deine Fraktion", 16, Color(0.8, 0.88, 1.0)))
 	var fh = HBoxContainer.new()
 	fh.add_theme_constant_override("separation", 8)
@@ -526,19 +565,20 @@ func show_menu() -> void:
 	start.theme_type_variation = "PrimaryButton"
 	bh.add_child(start)
 	bh.add_child(_button("KI gegen KI zuschauen", func(): _start(true), Vector2(190, 48)))
-	bh.add_child(_button("Kampagne und Tutorial …", func(): CampaignMenu.open(self), Vector2(220, 48)))
 	bh.add_child(_button("Mehrspieler …", func(): load("res://scripts/lobby.gd").open(self), Vector2(150, 48)))
-	bh.add_child(_button("Beenden", _quit, Vector2(110, 48)))
+	bh.add_child(_button("Zurück", func():
+		v.hide()
+		modes.show(), Vector2(100, 48)))
 	var foot = HBoxContainer.new()
-	v.add_child(foot)
-	var f1 = _label("F1 im Spiel zeigt die Steuerung.", 13, Color(0.55, 0.62, 0.7))
-	f1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	foot.add_child(f1)
+	modes.add_child(foot)
+	foot.alignment = BoxContainer.ALIGNMENT_END
+	foot.add_child(_button("Spielstand laden …", func(): SaveGames.open_menu(self), Vector2(150, 34)))
 	foot.add_child(_button("Wiederholungen …", func(): load("res://scripts/replay_menu.gd").open(self), Vector2(160, 34)))
 	foot.add_child(_button("Optionen …", func(): load("res://scripts/options_menu.gd").open(self), Vector2(130, 34)))
+	foot.add_child(_button("Beenden", _quit, Vector2(100, 34)))
 
-func _open_campaign_menu() -> void:
-	CampaignMenu.open(self)
+func _open_campaign_menu(section := "") -> void:
+	CampaignMenu.open(self, section)
 
 ## Startet eine Mission aus der Kampagne bzw. dem Tutorial.
 func start_mission(id: String) -> void:
@@ -579,7 +619,16 @@ func _start(spectate: bool) -> void:
 
 func _map_summary(sp = null) -> String:
 	var s: Dictionary = Maps.clean(sp if sp != null else _cfg["map"])
-	return "%s · %d m · Wasser %d %% · Inseln %d %% · %s" % [s["name"], s["size"], int(s["water"] * 100), int(s["islands"] * 100), Maps.LAYOUT_NAMES[s["layout"]]]
+	return "%s · %s" % [s.name, Maps.LAYOUT_NAMES[s.layout]]
+
+func _map_slider_text(key: String, value: float) -> String:
+	if key == "size":
+		if value <= 320:
+			return "Kompakt"
+		if value <= 416:
+			return "Mittel"
+		return "Groß" if value <= 528 else "Weitläufig"
+	return "%d %%" % roundi(value)
 
 ## Dialog: Vorlage wählen oder mit Reglern eine eigene Karte bauen, Vorschau, Tageszeit.
 func _open_map_dialog(summary: Label) -> void:
@@ -599,7 +648,9 @@ func _open_map_dialog(summary: Label) -> void:
 	var all = Maps.presets()
 	for i in all.size():
 		var a: Dictionary = all[i]
-		pre.add_item("%02d  %s  ·  %d m  ·  %s" % [i + 1, a["name"], a["size"], Maps.LAYOUT_NAMES[a["layout"]]])
+		pre.add_item("%s  ·  %s" % [a.name, Maps.LAYOUT_NAMES[a.layout]])
+		if a.name == _cfg.map.name:
+			pre.select(i + 1)
 	pre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(pre)
 	var body = HBoxContainer.new()
@@ -633,7 +684,7 @@ func _open_map_dialog(summary: Label) -> void:
 		_cfg["map"].erase("shore_duel")
 		pre.select(0)
 		timer.start()
-	var add_slider = func(key: String, text: String, lo: float, hi: float, step: float, fmt: String):
+	var add_slider = func(key: String, text: String, lo: float, hi: float, step: float):
 		var row = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		var lab = _label(text, 14)
@@ -653,23 +704,23 @@ func _open_map_dialog(summary: Label) -> void:
 		sl.custom_minimum_size = Vector2(220, 22)
 		sl.focus_mode = Control.FOCUS_NONE
 		row.add_child(sl)
-		var vl = _label(fmt % sl.value, 14, Color(0.8, 0.88, 1.0))
+		var vl = _label(_map_slider_text(key, sl.value), 14, Color(0.8, 0.88, 1.0))
 		vl.custom_minimum_size = Vector2(70, 0)
 		row.add_child(vl)
 		right.add_child(row)
 		sl.value_changed.connect(func(val):
-			vl.text = fmt % val
+			vl.text = _map_slider_text(key, val)
 			if guard[0]:
 				return
 			_cfg["map"][key] = (val / 100.0) if hi <= 1.0 else val
 			touch.call())
-		sliders[key] = [sl, vl, fmt, hi <= 1.0]
-	add_slider.call("size", "Größe", 160.0, 336.0, 16.0, "%d m")
-	add_slider.call("water", "Wasseranteil", 0.0, 1.0, 0.05, "%d %%")
-	add_slider.call("islands", "Inseln", 0.0, 1.0, 0.05, "%d %%")
-	add_slider.call("resources", "Rohstoffe", 0.0, 1.0, 0.05, "%d %%")
-	add_slider.call("hills", "Hügel", 0.0, 1.0, 0.05, "%d %%")
-	add_slider.call("forest", "Wald", 0.0, 1.0, 0.05, "%d %%")
+		sliders[key] = [sl, vl, hi <= 1.0]
+	add_slider.call("size", "Größe", Maps.SIZE_MIN, Maps.SIZE_MAX, 16.0)
+	add_slider.call("water", "Wasseranteil", 0.0, 1.0, 0.05)
+	add_slider.call("islands", "Inseln", 0.0, 1.0, 0.05)
+	add_slider.call("resources", "Rohstoffe", 0.0, 1.0, 0.05)
+	add_slider.call("hills", "Hügel", 0.0, 1.0, 0.05)
+	add_slider.call("forest", "Wald", 0.0, 1.0, 0.05)
 	var lrow = HBoxContainer.new()
 	lrow.add_theme_constant_override("separation", 10)
 	var llab = _label("Gewässerform", 14)
@@ -740,39 +791,30 @@ func _open_map_dialog(summary: Label) -> void:
 	drow.add_child(dob)
 	right.add_child(drow)
 	right.add_child(_label("Nachts sehen Einheiten und Gebäude weniger weit.", 13, Color(0.6, 0.68, 0.78)))
-	# Vorlage übernehmen
-	pre.item_selected.connect(func(i):
-		if i == 0:
-			return
+	var show_spec := func():
 		guard[0] = true
-		_cfg["map"] = Maps.preset(i)
 		for key in sliders:
 			var e: Array = sliders[key]
-			var val: float = float(_cfg["map"][key]) * (100.0 if e[3] else 1.0)
+			var val: float = float(_cfg["map"][key]) * (100.0 if e[2] else 1.0)
 			e[0].value = val
-			e[1].text = e[2] % val
+			e[1].text = _map_slider_text(key, val)
 		lob.select(int(_cfg["map"]["layout"]))
 		sd.value = int(_cfg["map"]["seed"])
 		guard[0] = false
-		refresh.call())
+		refresh.call()
+	pre.item_selected.connect(func(i):
+		if i > 0:
+			_cfg["map"] = Maps.preset(i)
+			show_spec.call())
 	var bh = HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 10)
 	v.add_child(bh)
 	bh.add_child(_button("Zufällige Karte", func():
 		var rs = {"name": "Zufallskarte", "size": [192, 240, 288][randi() % 3], "water": randf(), "islands": randf(), "resources": randf_range(0.2, 0.9),
 			"hills": randf(), "forest": randf(), "layout": randi() % 4, "seed": randi() % 100000}
-		guard[0] = true
 		_cfg["map"] = Maps.clean(rs)
 		pre.select(0)
-		for key in sliders:
-			var e: Array = sliders[key]
-			var val: float = float(_cfg["map"][key]) * (100.0 if e[3] else 1.0)
-			e[0].value = val
-			e[1].text = e[2] % val
-		lob.select(int(_cfg["map"]["layout"]))
-		sd.value = int(_cfg["map"]["seed"])
-		guard[0] = false
-		refresh.call(), Vector2(180, 44)))
+		show_spec.call(), Vector2(180, 44)))
 	var ok = _button("Fertig", func():
 		summary.text = _map_summary()
 		terr.free()
@@ -839,11 +881,22 @@ func add_message(text: String, col: Color) -> void:
 func toggle_pause() -> void:
 	if end_layer != null or menu_layer != null:
 		return
+	var saves = root.get_node_or_null("Spielstaende")
+	if saves != null:
+		saves.queue_free()
+		return
 	pause_panel.visible = not pause_panel.visible
+	save_button.visible = SaveGames.available()
+	load_button.visible = not Game.lockstep.online and not Game.lockstep.replaying
+	save_button.text = "Spielstand speichern"
 	get_tree().paused = pause_panel.visible and not Game.lockstep.online   # im Mehrspieler läuft die Partie weiter
 	_surrender_armed = false
 	var sur: Button = pause_panel.get_meta("sur")
 	sur.text = "Aufgeben"
+
+func _save_game() -> void:
+	var path := SaveGames.save(get_tree().current_scene)
+	save_button.text = "Gespeichert" if not path.is_empty() else "Speichern fehlgeschlagen – erneut versuchen"
 
 func toggle_help() -> void:
 	help_panel.visible = not help_panel.visible
@@ -902,6 +955,11 @@ func _process(delta: float) -> void:
 		_update_queue()
 		if not Game.spectator:
 			_refresh_logistics()
+			var character = Game.ctrl.next_character()
+			character_button.visible = character != null
+			if character != null:
+				character_button.icon = _icon(character.character_id)
+				character_button.tooltip_text = "%s auswählen und anzeigen (F2)" % Defs.units[character.character_id].name
 		if not Game.spectator and not _opening_complete:
 			opening_hint.text = _opening_hint(p["faction"])
 			opening_hint.visible = not opening_hint.text.is_empty()
@@ -952,6 +1010,10 @@ func _update_info() -> void:
 		prod_bar.visible = false
 		return
 	var owner_txt: String = "Eigene Einheit" if o.owner_id == Game.human else "Spieler %d · %s" % [o.owner_id + 1, Game.players[o.owner_id]["name"]]
+	if Game.players[o.owner_id].team > 0:
+		if o.owner_id != Game.human and Game.allied(Game.human, o.owner_id):
+			owner_txt = "Verbündet · %s" % Game.players[o.owner_id].name
+		owner_txt += " · Team %d" % Game.players[o.owner_id].team
 	if sel.size() > 1:
 		var counts = {}
 		var hp = 0.0
@@ -959,7 +1021,8 @@ func _update_info() -> void:
 		for u in sel:
 			if not is_instance_valid(u):
 				continue
-			counts[u.def["name"]] = counts.get(u.def["name"], 0) + 1
+			var title: String = Defs.units[u.character_id].name if u.is_unit and not u.character_id.is_empty() else u.def.name
+			counts[title] = counts.get(title, 0) + 1
 			hp += u.hp
 			mhp += u.max_hp
 		info_title.text = "%d Einheiten" % sel.size()
@@ -971,7 +1034,7 @@ func _update_info() -> void:
 		_set_hp(hp, mhp)
 		prod_bar.visible = false
 		return
-	info_title.text = o.def["name"]
+	info_title.text = Defs.units[o.character_id].name if o.is_unit and not o.character_id.is_empty() else o.def.name
 	_set_hp(o.hp, o.max_hp)
 	prod_bar.visible = false
 	if o.is_unit:
@@ -1124,6 +1187,8 @@ func _icon(id: String, building := false) -> Texture2D:
 	if _icon_cache.has(id):
 		return _icon_cache[id]
 	var path := "res://models/icons/%s.png" % id
+	if Heroes.PORTRAITS.has(id):
+		path = "res://models/story/%s.jpg" % Heroes.PORTRAITS[id]
 	var tex: Texture2D
 	if ResourceLoader.exists(path):
 		tex = load(path)
@@ -1230,6 +1295,8 @@ func _style_action(button: Button, text: String, kind: String, id: String, facti
 	caption.offset_top = -27
 	caption.offset_bottom = -5
 	var key: String = {"stop": "S", "attackmove": "A", "guard": "V", "ability": "D"}.get(kind, "")
+	if kind == "ability" and not id.is_empty():
+		key = Heroes.ABILITY[id].key
 	if not key.is_empty():
 		var cap := _label(key, 12, Color("#ede3ce"))
 		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1292,6 +1359,8 @@ func _rebuild_grid() -> void:
 		var hero = c.selected_hero()
 		if hero != null:
 			_add_cmd(String(Heroes.ability_of(hero)["name"]), "ability", "")
+			var secondary: String = Heroes.SECONDARY[hero.def.ability]
+			_add_cmd(Heroes.ABILITY[secondary].name, "ability", secondary)
 		var has_h = false
 		for u in c.selected_units():
 			if u.def["role"] == "harvester":
@@ -1404,12 +1473,12 @@ func _refresh_grid() -> void:
 				var h = Game.ctrl.selected_hero()
 				if h == null:
 					continue
-				var ab: Dictionary = Heroes.ability_of(h)
+				var ab: Dictionary = Heroes.ability_of(h, e.id)
 				var left: float = Heroes.cooldown_left(h)
 				btn.disabled = left > 0.0
 				(e["badge"] as Label).text = ("%d" % int(ceil(left))) if left > 0.0 else ""
 				(e["cost"] as Label).text = "bereit" if left <= 0.0 else ""
-				btn.tooltip_text = "%s (Taste D) – Abklingzeit %d s\n%s\n\nKnopf oder D drücken, dann das Ziel anklicken." % [ab["name"], int(ab["cooldown"]), ab["desc"]]
+				btn.tooltip_text = "%s (%s) · %s\nDanach sind beide Heldenbefehle %d s lang gesperrt." % [ab.name, ab.key, ab.desc, int(ab.cooldown)]
 		# nicht verfügbar: Symbol abgedunkelt und entsättigt, Kosten rot
 		var dis: bool = btn.disabled
 		if e["icon"] != null:
@@ -1449,7 +1518,7 @@ func _on_cmd(kind: String, id: String) -> void:
 		"formation":
 			c.toggle_formation()
 		"ability":
-			c.begin_ability()
+			c.begin_ability(id)
 		"same":
 			var us: Array = c.selected_units()
 			if not us.is_empty():
@@ -1583,7 +1652,8 @@ func _draw_overlay() -> void:
 	for o in Game.units + Game.buildings:
 		if not o.alive or not o.visible:
 			continue
-		var show: bool = o.selected or o == c.hover or (o.hp < o.max_hp and o.owner_id == Game.human) or (o.is_building and not o.complete)
+		var marked: bool = o.is_unit and not o.target_marks.is_empty() and o.target_marks.values().any(func(end): return end > Game.time)
+		var show: bool = marked or o.selected or o == c.hover or (o.hp < o.max_hp and o.owner_id == Game.human) or (o.is_building and not o.complete)
 		if not show:
 			continue
 		var h: float = (o.height + 1.0) if o.is_building else (o.body.position.y + float(o.model["height"]) * float(o.def["scale"]) + 0.6)
@@ -1595,6 +1665,9 @@ func _draw_overlay() -> void:
 			continue
 		var w: float = 34.0 if o.is_unit and not o.is_vehicle else (48.0 if o.is_unit else 70.0)
 		var f: float = clamp(o.hp / o.max_hp, 0.0, 1.0)
+		if marked:
+			overlay.draw_arc(sp + Vector2(0, -14), 6, 0, TAU, 18, Heroes.C_MIRA, 2, true)
+			overlay.draw_line(sp + Vector2(-9, -14), sp + Vector2(9, -14), Heroes.C_MIRA, 1, true)
 		overlay.draw_rect(Rect2(sp.x - w / 2 - 1, sp.y - 1, w + 2, 6), Color(0, 0, 0, 0.75))
 		overlay.draw_rect(Rect2(sp.x - w / 2, sp.y, w * f, 4), _hp_col(f))
 		if o.is_unit and o.max_shield > 0.0:
@@ -1762,6 +1835,8 @@ func _on_match_end(won: bool) -> void:
 	var p = _center_panel(end_layer, 650)
 	var v: VBoxContainer = p.get_child(0)
 	var title = "SIEG" if won else "NIEDERLAGE"
+	if Game.players[Game.human].team > 0:
+		title = "%s · TEAM %d" % [title, Game.players[Game.human].team]
 	if Game.spectator:
 		title = "GEFECHT BEENDET"
 	v.add_child(_label(title, 40, Color(0.5, 1.0, 0.6) if won else Color(1.0, 0.4, 0.35)))
@@ -1776,7 +1851,8 @@ func _on_match_end(won: bool) -> void:
 	for t in ["Spieler", "Abschüsse", "Verluste", "Gebäude", "Einnahmen"]:
 		g.add_child(_label(t, 13, Color(0.6, 0.7, 0.8)))
 	for pl in Game.players:
-		g.add_child(_label("%s%s" % [pl["name"], " (Du)" if pl["id"] == Game.human and not Game.spectator else ""], 14, pl["color"].lightened(0.3)))
+		var team := " · Team %d" % pl.team if pl.team > 0 else ""
+		g.add_child(_label("%s%s%s" % [pl["name"], team, " (Du)" if pl["id"] == Game.human and not Game.spectator else ""], 14, pl["color"].lightened(0.3)))
 		g.add_child(_label(str(pl["kills"]), 14))
 		g.add_child(_label(str(pl["losses"]), 14))
 		g.add_child(_label(str(pl["built"]), 14))

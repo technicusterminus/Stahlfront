@@ -28,8 +28,17 @@ static func open(h) -> void:
 		list.add_child(row)
 		var secs := int(d["ticks"]) / 60
 		var who: Array = d["cfg"]["net"]["factions"].map(func(f): return NAMES.get(f, f))
+		var teams: Array = d["cfg"]["net"].get("teams", [])
+		var sides := {}
+		for i in who.size():
+			var team := int(teams[i]) if i < teams.size() else 0
+			var key := team if team > 0 else -i - 1
+			if not sides.has(key):
+				sides[key] = []
+			sides[key].append(who[i])
+		var matchup: Array = sides.values().map(func(side): return " + ".join(side))
 		var old: bool = String(d["version"]) != Replay.version()
-		var l = h._label("%s · %d:%02d · %s%s" % [String(d["date"]), secs / 60, secs % 60, " gegen ".join(who), "  (andere Spielfassung)" if old else ""], 14)
+		var l = h._label("%s · %d:%02d · %s%s" % [String(d["date"]), secs / 60, secs % 60, " gegen ".join(matchup), "  (andere Spielfassung)" if old else ""], 14)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
 		var b = h._button("Abspielen", func():

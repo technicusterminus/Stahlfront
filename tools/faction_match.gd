@@ -1,6 +1,8 @@
 extends SceneTree
 ## godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --arena=bridge --faction=red --opponent=west --aiseed=41 --speed=8
 ## Spielt 15 Minuten oder bis zum Sieg. --swap-starts tauscht ausschließlich die Startpositionen.
+## --verlauf gibt Armee, Einkommen, Produktion und die protokollierten Verluste beider Seiten aus.
+## --nachhut prüft den letzten Sichtkontakt einer Angriffswelle bei erhaltener eigener Basis.
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -32,6 +34,9 @@ func _run() -> void:
 	var ai_seed := int(args.get("aiseed", 41))
 	current_scene.start_match({"map": map, "faction": first, "enemy_factions": [second],
 		"enemies": 1, "difficulty": 1, "spectate": true, "ai_seed": ai_seed, "swap_starts": swapped})
+	if args.has("nachhut"):
+		quit(await _last_contact(game, first, second))
+		return
 	while game.time < 900.0 and not game.game_over:
 		await physics_frame
 	var winner := "offen"
@@ -41,4 +46,70 @@ func _run() -> void:
 				winner = p.faction
 	print("DUELL ", JSON.stringify({"arena": arena, "first": first, "second": second, "swapped": swapped,
 		"seed": ai_seed, "seconds": roundi(game.time), "winner": winner}))
+	if args.has("verlauf"):
+		game.sample_battle_review(true)
+		print("VERLAUF ", JSON.stringify({"samples": game.battle_review.snapshots, "events": game.battle_review.events}))
 	quit()
+
+func _last_contact(game, first: String, second: String) -> int:
+	var ai = current_scene.get_node("AI_0")
+	ai.set_physics_process(false)
+	current_scene.get_node("AI_1").set_physics_process(false)
+	# Nach der Eröffnung sind die ersten Sammelpunkte der Fraktionen abgelaufen.
+	game.time = 420.0
+	for b in game.buildings.duplicate():
+		if b.owner_id == 1:
+			b.take_damage(b.hp, 0, null)
+	for u in game.units.duplicate():
+		u.die(-1, null)
+	var truck_cell: Vector2i = game.nearest_free(game.world_to_cell(game.players[1].start))
+	var truck_pos: Vector3 = game.cell_center(truck_cell)
+	var truck = game.spawn_unit(second + "_harv", 1, truck_pos)
+	truck.set_physics_process(false)
+	var tank
+	for i in 8:
+		var offset := Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 8.0) * 52.0
+		var pos: Vector3 = game.cell_center(game.nearest_free(game.world_to_cell(truck_pos + offset)))
+		var path: Array = game.find_path(pos, truck_pos)
+		if game.flat_dist(pos, truck_pos) > 45.0 and not path.is_empty() and game.world_to_cell(path.back()) == truck_cell:
+			tank = game.spawn_unit(first + "_tank", 0, pos)
+			break
+	if tank == null or ai._spotted_units().has(truck):
+		push_error("Nachhut-Test braucht einen befahrbaren Weg und einen anfangs ungesehenen Lkw.")
+		return 2
+	ai.attackers.append(tank)
+	ai._military()
+	if tank.target == truck or (tank.order == "attackmove" and game.flat_dist(tank.dest, truck_pos) < 3.0):
+		push_error("Nachhut greift einen ungesehenen Lkw an.")
+		return 1
+	var guard_cell: Vector2i = game.nearest_free(game.world_to_cell(game.players[0].start))
+	var guard = game.spawn_unit(first + "_inf", 0, game.cell_center(guard_cell))
+	guard.cmd_guard(guard.position)
+	# Der Bautrupp meldet den Lkw. Der Panzer ist noch außerhalb seiner eigenen Sichtweite.
+	var scout_pos: Vector3 = game.cell_center(game.nearest_free(truck_cell + Vector2i(2, 0)))
+	game.spawn_unit(first + "_dozer", 0, scout_pos)
+	var escort = game.spawn_unit(second + "_inf", 1, truck_pos)
+	escort.set_physics_process(false)
+	var contacts: Array = ai._spotted_units()
+	if not contacts.has(truck) or not contacts.has(escort):
+		push_error("Der Bautrupp muss Lkw und Begleitschutz sehen.")
+		return 2
+	ai._military()
+	if tank.target != null:
+		push_error("Freier Panzer verlässt für den bewachten Lkw die Gefechtsplanung.")
+		return 1
+	escort.die(0, null)
+	var start: float = game.time
+	ai._military()
+	var assigned: bool = tank.target == truck
+	var next_order: float = start + 1.2
+	while game.time < start + 45.0 and not game.game_over:
+		if game.time >= next_order:
+			ai._military()
+			next_order += 1.2
+		await physics_frame
+	var won: bool = game.game_over and game.players[0].alive and not game.players[1].alive
+	var guarding: bool = guard.order == "guard"
+	print("NACHHUT ", JSON.stringify({"partei": first, "karte": game.map_spec.name, "wache": guarding,
+		"zielbefehl": assigned, "sieg": won, "sekunden": snappedf(game.time - start, 0.1)}))
+	return 0 if assigned and guarding and won else 1

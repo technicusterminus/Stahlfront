@@ -20,51 +20,51 @@ const C_LENA := Color(1.0, 0.65, 0.55)
 const C_BRANDT := Color(0.8, 0.9, 0.75)
 const C_ALDANE := Color(0.9, 0.75, 0.55)
 const PORT_SITES := [
-	{"name": "hafenstadt", "kind": "town", "style": "mixed", "ruin": 0.05, "at": ["mid", -70, 8], "r": 22, "seed": 11},
-	{"name": "kaianlage", "kind": "port", "at": ["mid", 70, -10], "r": 16, "seed": 12},
+	{"name": "hafenstadt", "label": "Hafenstadt", "kind": "town", "style": "mixed", "ruin": 0.05, "at": ["mid", -70, 8], "r": 22, "seed": 11},
+	{"name": "kaianlage", "label": "Kaianlage", "kind": "port", "at": ["mid", 70, -10], "r": 16, "seed": 12},
 ]
 const EISENKAMM_SITES := [
-	{"name": "bergdorf", "kind": "village", "ruin": 0.35, "at": ["mid", 60, 4], "r": 15, "seed": 21},
+	{"name": "bergdorf", "label": "Bergdorf", "kind": "village", "ruin": 0.35, "at": ["mid", 60, 4], "r": 15, "seed": 21},
 	{"name": "messmast_1", "kind": "mast", "at": ["mid", -34, 6], "seed": 22},
 	{"name": "messmast_2", "kind": "mast", "at": ["mid", 15, -33], "seed": 24},
 	{"name": "messmast_3", "kind": "mast", "at": ["en", -4, 4], "seed": 25},
 	{"name": "kaverne", "kind": "tunnel", "collapsed": false, "rot": 1.2, "at": ["mid", 95, -45], "seed": 26},
-	{"name": "lager", "kind": "camp", "at": ["mid", -60, -26], "r": 10, "seed": 23},
+	{"name": "lager", "label": "Lager", "kind": "camp", "at": ["mid", -60, -26], "r": 10, "seed": 23},
 ]
 const PASS_SITES := [
-	{"name": "passdorf", "kind": "village", "ruin": 0.5, "at": ["mid", -74, 28], "r": 12, "seed": 31},
-	{"name": "messmast", "kind": "mast", "at": ["mid", 46, 26], "seed": 32},
+	{"name": "passdorf", "label": "Passdorf", "kind": "village", "ruin": 0.5, "at": ["mid", -74, 28], "r": 12, "seed": 31},
+	{"name": "messmast", "label": "Messmast", "kind": "mast", "at": ["mid", 46, 26], "seed": 32},
 ]
 const PASS_R_SITES := [
-	{"name": "passdorf", "kind": "village", "ruin": 0.5, "at": ["mid", -74, 28], "r": 12, "seed": 31},
-	{"name": "messmast", "kind": "mast", "at": ["mid", 46, 26], "seed": 32},
+	{"name": "passdorf", "label": "Passdorf", "kind": "village", "ruin": 0.5, "at": ["mid", -74, 28], "r": 12, "seed": 31},
+	{"name": "messmast", "label": "Messmast", "kind": "mast", "at": ["mid", 46, 26], "seed": 32},
 	{"name": "tunnel", "kind": "tunnel", "collapsed": true, "at": ["mid", -12, 7], "seed": 33},
 ]
 const BRIDGE_SITES := [
-	{"name": "sudbrucke", "kind": "bridge", "at": ["mid", 0, 0], "r": 12, "seed": 1},
-	{"name": "dorf_nord", "kind": "village", "ruin": 0.2, "at": ["mid", -93, -63], "r": 14, "seed": 41},
+	{"name": "sudbrucke", "label": "Südbrücke", "kind": "bridge", "at": ["mid", 0, 0], "r": 12, "seed": 1},
+	{"name": "dorf_nord", "label": "Norddorf", "kind": "village", "ruin": 0.2, "at": ["mid", -93, -63], "r": 14, "seed": 41},
 	{"name": "dorf_sued", "kind": "village", "ruin": 0.4, "at": ["mid", 104, 69], "r": 14, "seed": 42},
 ]
 const LAZARETT_SITES := [
-	{"name": "lazarett", "kind": "lazarett", "at": ["mid", 43, 12], "r": 14, "seed": 51},
-	{"name": "feldlager", "kind": "camp", "at": ["mid", 54, -30], "r": 10, "seed": 52},
+	{"name": "lazarett", "label": "Feldlazarett", "kind": "lazarett", "at": ["mid", 43, 12], "r": 14, "seed": 51},
+	{"name": "feldlager", "label": "Feldlager", "kind": "camp", "at": ["mid", 54, -30], "r": 10, "seed": 52},
 ]
 const KESSEL_SITES := [
-	{"name": "kesselwerk", "kind": "industry", "ruin": 0.15, "at": ["mid", 0, -98], "r": 22, "n": 6, "seed": 61},
-	{"name": "arbeitersiedlung", "kind": "village", "ruin": 0.2, "at": ["mid", -90, 34], "r": 13, "seed": 62},
+	{"name": "kesselwerk", "label": "Kesselwerk", "kind": "industry", "ruin": 0.15, "at": ["mid", 0, -98], "r": 22, "n": 6, "seed": 61},
+	{"name": "arbeitersiedlung", "label": "Arbeitersiedlung", "kind": "village", "ruin": 0.2, "at": ["mid", -90, 34], "r": 13, "seed": 62},
 ]
 const SCHIENEN_SITES := [
-	{"name": "messmast_1", "kind": "mast", "at": ["mid", -20, 15], "seed": 71},
+	{"name": "messmast_1", "label": "Westlicher Messmast", "kind": "mast", "at": ["mid", -20, 15], "seed": 71},
 	{"name": "messmast_2", "kind": "mast", "at": ["mid", 14, -18], "seed": 73},
 	{"name": "messmast_3", "kind": "mast", "at": ["mid", 38, -28], "seed": 74},
-	{"name": "bahnhof", "kind": "industry", "ruin": 0.6, "at": ["mid", -14, -64], "r": 14, "n": 4, "furnace": false, "seed": 72},
+	{"name": "bahnhof", "label": "Bahnhof", "kind": "industry", "ruin": 0.6, "at": ["mid", -14, -64], "r": 14, "n": 4, "furnace": false, "seed": 72},
 ]
 const AURELIA_SITES := [
-	{"name": "kuppel", "kind": "dome", "at": ["mid", 0, 45], "r": 14, "ruin": 0.5, "seed": 1},
+	{"name": "kuppel", "label": "Prisma-Kuppel", "kind": "dome", "at": ["mid", 0, 45], "r": 14, "ruin": 0.5, "seed": 1},
 	{"name": "glasviertel", "kind": "town", "style": "modern", "ruin": 0.85, "at": ["mid", -44, 87], "r": 26, "seed": 2},
 	{"name": "ostviertel", "kind": "town", "style": "mixed", "ruin": 0.8, "at": ["mid", 69, 26], "r": 24, "seed": 3},
 	{"name": "altstadt", "kind": "town", "style": "old", "ruin": 0.75, "at": ["mid", 0, 92], "r": 22, "seed": 4},
-	{"name": "metro_west", "kind": "tunnel", "collapsed": false, "rot": 0.6, "at": ["mid", -100, 20], "seed": 5},
+	{"name": "metro_west", "label": "Westlicher Metrozugang", "kind": "tunnel", "collapsed": false, "rot": 0.6, "at": ["mid", -100, 20], "seed": 5},
 	{"name": "metro_ost", "kind": "tunnel", "collapsed": false, "rot": -0.6, "at": ["mid", 100, 20], "seed": 6},
 ]
 const C_REYES := Color(0.65, 0.9, 1.0)
@@ -165,8 +165,8 @@ static func _expedition(id: String, next: String, faction: String, enemy: String
 	if id == "r5":
 		goal = ["site:ziel", 1, -11]
 	var sites := [
-		{"name": "kontakt", "kind": contact_kind, "at": ["mid", -29, 24], "r": 8, "ruin": 0.4, "seed": 23},
-		{"name": "ziel", "kind": goal_kind, "at": ["mid", 28, -20], "r": 9, "ruin": 0.25, "seed": 37},
+		{"name": "kontakt", "label": contact_name, "kind": contact_kind, "at": ["mid", -29, 24], "r": 8, "ruin": 0.4, "seed": 23},
+		{"name": "ziel", "label": goal_name, "kind": goal_kind, "at": ["mid", 28, -20], "r": 9, "ruin": 0.25, "seed": 37},
 	]
 	if faction == "shadow":
 		for site in sites:

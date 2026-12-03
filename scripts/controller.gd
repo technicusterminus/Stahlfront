@@ -11,6 +11,7 @@ signal selection_changed
 var selection: Array = []
 var groups = {}
 var mode = ""            # "", "place", "attackmove", "power", "super"
+var ability_choice := ""
 var place_id = ""
 var place_ok = ""
 var place_center = Vector2i.ZERO
@@ -180,6 +181,13 @@ func _update_cursor() -> void:
 		"guard":
 			shape = Input.CURSOR_CROSS
 			hint = "Wachposten wählen · Rechtsklick bricht ab"
+		"ability":
+			shape = Input.CURSOR_CROSS
+			var hero = selected_hero()
+			var ability := Heroes.ability_of(hero, ability_choice)
+			if not ability.is_empty():
+				var reason := Heroes.why_not(hero, hover, ability_choice)
+				hint = "%s · %s" % [ability.name, reason if reason != "" else "Linksklick zum Einsatz"]
 		"power", "super":
 			shape = Input.CURSOR_CROSS
 			hint = "Ziel anklicken (Rechtsklick oder Esc bricht ab)"
@@ -187,7 +195,7 @@ func _update_cursor() -> void:
 			if hover_house >= 0:
 				shape = Input.CURSOR_POINTING_HAND
 				hint = "Rechtsklick: Haus besetzen (%d/%d)" % [Strongholds.inside(hover_house).size(), Strongholds.CAP]
-			elif hover != null and not own(hover) and not hover.is_depot and not selected_units().is_empty():
+			elif hover != null and not hover.is_depot and Game.enemies(Game.human, hover.owner_id) and not selected_units().is_empty():
 				shape = Input.CURSOR_CROSS
 			elif hover != null:
 				shape = Input.CURSOR_POINTING_HAND
@@ -262,6 +270,7 @@ func cancel_mode() -> void:
 		ghost.queue_free()
 		ghost = null
 	mode = ""
+	ability_choice = ""
 	place_id = ""
 	power_data = null
 	super_bld = null
@@ -283,17 +292,41 @@ func selected_hero():
 			return u
 	return null
 
-func begin_ability() -> void:
+func next_character():
+	var first = null
+	var after_selected := false
+	for u in Game.units:
+		if not u.alive or not own(u) or u.character_id.is_empty():
+			continue
+		if first == null:
+			first = u
+		if after_selected:
+			return u
+		after_selected = selection.size() == 1 and selection[0] == u
+	return first
+
+func focus_character() -> void:
+	if Game.game_over or (Game.mission != null and (not Game.mission.started or Game.mission._cine)):
+		return
+	var u = next_character()
+	if u != null:
+		cancel_mode()
+		set_selection([u])
+		Game.cam.look_at_pos(u.position)
+
+func begin_ability(choice := "") -> void:
 	var h = selected_hero()
-	if h == null:
+	var ability := Heroes.ability_of(h, choice)
+	if ability.is_empty():
 		return
 	var left: float = Heroes.cooldown_left(h)
 	if left > 0.0:
-		Game.notify("%s: noch %d s bis zum nächsten Einsatz." % [Heroes.ability_of(h)["name"], int(ceil(left))], Color(1, 0.75, 0.4))
+		Game.notify("%s: noch %d s bis zum nächsten Einsatz." % [ability.name, int(ceil(left))], Color(1, 0.75, 0.4))
 		return
 	cancel_mode()
 	mode = "ability"
-	Game.notify("%s: Ziel anklicken (Rechtsklick bricht ab)." % Heroes.ability_of(h)["name"], Color(1.0, 0.85, 0.4))
+	ability_choice = choice
+	Game.notify("%s: Ziel anklicken (Rechtsklick bricht ab)." % ability.name, Color(1.0, 0.85, 0.4))
 
 func begin_attackmove() -> void:
 	if selected_units().is_empty():
@@ -377,12 +410,12 @@ func _mouse_button(mb: InputEventMouseButton) -> void:
 				"ability":
 					var h = selected_hero()
 					if h != null:
-						var why: String = Heroes.why_not(h, hover)
+						var why: String = Heroes.why_not(h, hover, ability_choice)
 						if why != "":
 							Game.notify(why, Color(1, 0.6, 0.4))
-						else:
-							Game.issue(["ability", Game.nid(h), Game.nid(hover)])
-							FX.marker(hover.position, Color(1.0, 0.82, 0.3))
+							return
+						Game.issue(["ability", Game.nid(h), Game.nid(hover), ability_choice])
+						FX.marker(hover.position, Color(1.0, 0.82, 0.3))
 					cancel_mode()
 					return
 				"power":
@@ -711,6 +744,10 @@ func _key(k: InputEventKey) -> void:
 				Game.issue(["stop", Game.nids(selected_units())])
 		KEY_D:
 			begin_ability()
+		KEY_R:
+			var hero = selected_hero()
+			if hero != null:
+				begin_ability(Heroes.SECONDARY[hero.def.ability])
 		KEY_A:
 			if k.ctrl_pressed:
 				var arr: Array = Game.units.filter(func(u): return own(u) and u.def["role"] == "combat")
@@ -728,6 +765,8 @@ func _key(k: InputEventKey) -> void:
 		KEY_F1:
 			if Game.hud != null:
 				Game.hud.toggle_help()
+		KEY_F2:
+			focus_character()
 		KEY_G:
 			if Game.hud != null:
 				Game.hud.toggle_powers()

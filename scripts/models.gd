@@ -323,10 +323,11 @@ static func load_custom(dir: String, names: Array, col: Color) -> Dictionary:
 		var inst: Node3D = scene.instantiate()
 		var root = Node3D.new()
 		root.add_child(inst)
-		_soldier = dir == "units" and (String(n).ends_with("inf") or String(n).ends_with("inf_at") or String(n).ends_with("worker"))
+		var regular_soldier := dir == "units" and (String(n).ends_with("inf") or String(n).ends_with("inf_at") or String(n).ends_with("worker"))
+		_soldier = regular_soldier or (dir == "units" and String(n).ends_with("_hero"))
 		_teamcolor(inst, col)
 		_soldier = false
-		if dir == "units" and (String(n).ends_with("inf") or String(n).ends_with("inf_at") or String(n).ends_with("worker")):
+		if regular_soldier:
 			_individualize(inst)
 		var out = {"root": root, "turret": null, "muzzle": Vector3(0, 1.2, 1.0), "rotor": null,
 			"tail_rotor": null, "spin": null, "height": 2.0, "smoke": [], "custom": true}
@@ -558,7 +559,7 @@ static func _build_unit(model: String, col: Color, faction: String) -> Dictionar
 	var out = {"root": root, "turret": null, "muzzle": Vector3(0, 1.2, 1.0), "rotor": null, "height": 2.0}
 	var pc = paint(col)
 	match model:
-		"inf", "inf_at", "worker":
+		"inf", "inf_at", "worker", "hero":
 			_inf(root, col, faction, model, out)
 		"tank", "laser_tank", "flame_tank", "scorpion":
 			_tank(root, pc, model, out)

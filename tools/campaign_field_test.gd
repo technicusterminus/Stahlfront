@@ -12,7 +12,12 @@ func _run() -> void:
 		push_error("Der Feldtest braucht --missionauto und --missionexit ohne --missionplay.")
 		quit(2)
 		return
-	seed(41)
+	var scenario_seed := 41
+	for arg in args:
+		if arg.begins_with("--seed="):
+			scenario_seed = int(arg.trim_prefix("--seed="))
+	seed(scenario_seed)
+	print("FELDTEST Seed ", scenario_seed)
 	change_scene_to_file("res://scenes/main.tscn")
 	await scene_changed
 	for frame in 120:
@@ -20,24 +25,59 @@ func _run() -> void:
 			break
 		await process_frame
 	var runner = game.mission
-	if runner == null or not runner.m.has("auto") or not runner._objs[0].get("act", false):
+	if runner == null or not runner.m.has("auto") or not runner._objs.any(func(o): return o.get("act", false)):
 		push_error("Ein erweitertes Kapitel wählen (r4–r7 oder s1–s7).")
 		quit(2)
 		return
+	var first: Dictionary = runner._objs[0]
+	if first.get("act", false) or not first.has("mark"):
+		push_error("Das Kapitel beginnt ohne spielbaren Handlungsauftrag.")
+		quit(1)
+		return
+	print("ERSTER AUFTRAG %s: %s – %s" % [runner.m.id, first.id, first.text])
+	for o in runner._objs:
+		if not o.get("act", false) or o.c.t != "bld_dead":
+			continue
+		var destination: Vector3 = runner._objective_destination(o)
+		if not runner.bld_tags.get(o.c.tag, []).any(func(b): return b.alive and b.position.is_equal_approx(destination)):
+			push_error("Kein angreifbares Gebäude am markierten Vorposten: %s" % o.c.tag)
+			quit(1)
+			return
 	var builder = load("res://scripts/mission_act_bot.gd").new()
 	var last_id := ""
+	var convoy_checked := false
 	var ordered_at := 0.0
 	var next_order := 0.0
+	var next_snapshot := 90.0
 	while not runner.finished:
 		await process_frame
 		var t: float = game.time - runner.t0
 		if not runner.started or t < next_order:
 			continue
 		next_order = t + 2.0
+		if t >= next_snapshot:
+			next_snapshot += 90.0
+			var pending: Array = runner._objs.filter(func(o): return not runner.done.has(o.id) and not o.get("optional", false))
+			if not pending.is_empty():
+				var objective: Dictionary = pending.front()
+				var destination: Vector3 = runner._objective_destination(objective)
+				var party: Array = runner._objective_party(objective.c)
+				var distances := []
+				for unit in party:
+					distances.append(int(game.flat_dist(unit.position, destination)))
+				print("FELDTEST %s t=%d Ziel %s · Zielabstand %s" % [runner.m.id, int(t), objective.id, distances])
 		if t > 1800.0:
 			push_error("Zeitlimit bei %s, offene Ziele %s" % [runner.m.id, runner._objs.filter(func(o): return not runner.done.has(o.id)).map(func(o): return o.id)])
 			quit(1)
 			return
+		if not convoy_checked and runner._convoy_button != null and runner._convoy_button.is_visible_in_tree():
+			runner._convoy_button.pressed.emit()
+			if game.ctrl.selected_units() != runner._alive("transport"):
+				push_error("Die Auswahl der Transportkolonne ist unvollständig.")
+				quit(1)
+				return
+			convoy_checked = true
+			print("KOLONNE AUSGEWÄHLT ", runner.m.id, " t=", int(t))
 		if builder.tick(runner, t):
 			continue
 		for goal in runner._objs:
@@ -60,7 +100,9 @@ func _escort(game, runner, goal: Dictionary, elapsed: float) -> void:
 		var tag := String(goal.mark_tag if goal.has("mark_tag") else goal.c.c.tag)
 		var targets: Array = runner._alive(tag)
 		if not targets.is_empty():
-			game.issue(["attack", game.nids(troops), game.nid(targets[0])])
+			var fresh_order := troops.filter(func(u): return u.order != "attack" or u.target != targets[0])
+			if not fresh_order.is_empty():
+				game.issue(["attack", game.nids(fresh_order), game.nid(targets[0])])
 		return
 	if not goal.has("mark"):
 		return
@@ -68,8 +110,5 @@ func _escort(game, runner, goal: Dictionary, elapsed: float) -> void:
 	if not troops.is_empty():
 		game.ctrl._formation_move(troops, destination, true)
 	if elapsed >= 8.0:
-		var moving: Array = heroes
-		if runner.m.id == "r7":
-			moving = runner._alive("ilja" if goal.id == "done" else "funke")
-		for u in moving:
+		for u in runner._objective_party(goal.c):
 			game.issue(["move", [game.nid(u)], [destination], false])

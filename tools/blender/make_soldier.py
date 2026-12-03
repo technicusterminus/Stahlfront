@@ -3,7 +3,7 @@
 Aufruf:
   blender -b -P tools/blender/make_soldier.py -- <projektordner> [fraktion] [variante]
   fraktion: west | red | shadow | all (Standard: all)
-  variante: inf | inf_at | worker | all (Standard: all)
+  variante: inf | inf_at | worker | hero | all (Standard: all)
 Ergebnis: models/units/<fraktion>_<variante>.glb. Optional: --preview für Vorschaubilder.
 
 Konventionen: vorne = Blender -Y, Z oben, Ursprung zwischen den Füßen.
@@ -16,7 +16,7 @@ from mathutils import Vector, Euler
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 root_dir = argv[0] if argv else os.getcwd()
 FACTIONS = ["west", "red", "shadow"] if len(argv) < 2 or argv[1] == "all" else [argv[1]]
-VARIANTS = ["inf", "inf_at", "worker"] if len(argv) < 3 or argv[2] == "all" else [argv[2]]
+VARIANTS = ["inf", "inf_at", "worker", "hero"] if len(argv) < 3 or argv[2] == "all" else [argv[2]]
 SCALE = 1.3   # im Spiel etwas größer für Lesbarkeit aus der RTS-Kamera
 FPS = 24
 
@@ -378,11 +378,81 @@ def make_head(name, scale, mat_skin, mat_lip, keep=None, smooth=0):
             p.use_smooth = True
     return ob
 
+def hero_shawl(faction, cloth, border):
+    """Drapierte Stoffbahnen mit einem am Saum eingewebten Streifen."""
+    shadow = faction == "shadow"
+    verts, faces = [], []
+    sides = 40
+    for row, t in enumerate((0.0, 0.23, 0.83, 0.9, 1.0)):
+        for i in range(sides):
+            a = math.tau * i / sides
+            x, y = math.cos(a), math.sin(a)
+            fold = 0.016 * math.cos(8 * a + t) * t
+            width = 0.142 + min(t / 0.45, 1.0) * (0.24 if shadow else 0.12)
+            depth = 0.135 + t * (0.19 if shadow else 0.10)
+            drop = (0.42 + 0.23 * x + 0.09 * y) if shadow else (0.15 + 0.085 * y)
+            verts.append((x * (width + fold), y * (depth + fold), 1.56 - t * drop + t * 0.014 * math.cos(5 * a)))
+            if row:
+                k, j = (row - 1) * sides + i, (row - 1) * sides + (i + 1) % sides
+                faces.append((k, k + sides, j + sides, j))
+    mesh = bpy.data.meshes.new("WovenMantle")
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(cloth)
+    mesh.materials.append(border)
+    for p in mesh.polygons:
+        p.use_smooth = True
+        p.material_index = int(p.index // sides == 2)
+    ob = bpy.data.objects.new("AshaMantle" if shadow else "MiraCollar", mesh)
+    bpy.context.collection.objects.link(ob)
+    return ob
+
+def hero_gear(faction, M):
+    parts = []
+    def piece(bone, kind, name, pos, size, mat, **kwargs):
+        parts.append((prim(kind, name, pos, size, mat, **kwargs), bone))
+
+    if faction == "red":
+        band = material("KarpowBandana", (0.52, 0.053, 0.028))
+        copper = material("KarpowCopper", (0.48, 0.23, 0.085), 0.62, 0.44)
+        piece("head", "sphere", "FunkeBandana", (0, 0.012, 1.768), (0.265, 0.28, 0.19), band)
+        piece("head", "sphere", "BandKnot", (0.04, 0.146, 1.73), (0.103, 0.095, 0.08), band)
+        piece("head", "sphere", "BandTails", (0.077, 0.165, 1.67), (0.09, 0.042, 0.19), band, rot=(0.1, -0.4, 0))
+        for x in (-0.063, 0.063):
+            piece("head", "cube", "GoggleRim", (x, -0.099, 1.79), (0.12, 0.088, 0.081), M["gear"], bevel=0.025)
+            piece("head", "cube", "AmberLens", (x, -0.142, 1.795), (0.094, 0.019, 0.052), copper, bevel=0.012)
+        for x in (-0.118, 0.118):
+            piece("chest", "cyl", "FunkeTank", (x, 0.198, 1.32), (0.204, 0.205, 0.52), copper, bevel=0.035)
+            for z in (1.18, 1.47):
+                piece("chest", "cyl", "TankBand", (x, 0.198, z), (0.217, 0.218, 0.044), M["gear"])
+        piece("hand.R", "cube", "TorchBody", (-0.065, -0.34, 1.1), (0.1, 0.45, 0.105), M["gun"], bevel=0.022)
+        piece("hand.R", "cyl", "TorchBell", (-0.065, -0.63, 1.10), (0.12, 0.12, 0.21), copper, rot=(math.pi/2, 0, 0))
+        return parts
+
+    hair = material("DarkHair", (0.027, 0.021, 0.023), rough=0.56)
+    cap = make_head("MiraBob" if faction == "west" else "AshaHair", 1.09, hair, None,
+                    keep=lambda x, y, z: z > 0.42 or (y > -0.13 and z > -0.56) or (abs(x) > 0.79 and z > -0.22), smooth=1)
+    parts.append((cap, "head"))
+    parts.append((hero_shawl(faction, M["cloth"], M["gear"] if faction == "west" else M["mark"]), "chest"))
+    if faction == "west":
+        for x in (-0.108, 0.108):
+            piece("head", "sphere", "BobSide", (x, 0.018, 1.66), (0.079, 0.194, 0.224), hair)
+        piece("hand.R", "cube", "MiraRifle", (-0.057, -0.36, 1.1), (0.077, 0.61, 0.096), M["armor"], bevel=0.018)
+        piece("hand.R", "cyl", "LongBarrel", (-0.057, -0.88, 1.114), (0.044, 0.044, 0.52), M["gun"], rot=(math.pi/2, 0, 0))
+        piece("hand.R", "cyl", "Optic", (-0.057, -0.406, 1.18), (0.078, 0.078, 0.214), M["visor"], rot=(math.pi/2, 0, 0))
+    else:
+        piece("head", "sphere", "AshaChignon", (0, 0.15, 1.636), (0.147, 0.135, 0.138), hair)
+        piece("spine", "cube", "DispatchSatchel", (-0.189, 0.065, 0.98), (0.119, 0.241, 0.207), M["scarf"], bevel=0.033)
+        piece("spine", "cube", "SatchelClasp", (-0.25, 0.053, 1.005), (0.015, 0.049, 0.04), M["gold"], bevel=0.004)
+        piece("hand.R", "cube", "AshaSidearm", (-0.069, -0.245, 1.076), (0.047, 0.215, 0.058), M["gun"], bevel=0.01)
+    return parts
+
 def gear(faction, variant, rig, M):
     objs = []
     masked = faction == "shadow"
     # Kopfbedeckung
-    if masked:
+    if variant == "hero":
+        objs.extend(hero_gear(faction, M))
+    elif masked:
         objs.append((prim("sphere", "Headscarf", (0, 0.016, 1.779), (0.262, 0.274, 0.176), M["cloth"]), "head"))
         for z, tilt in ((1.758, 0.11), (1.788, -0.11)):
             objs.append((prim("sphere", "HeadscarfFold", (0, 0.013, z), (0.264, 0.276, 0.078), M["cloth"], rot=(0, tilt, 0)), "head"))
@@ -437,7 +507,7 @@ def gear(faction, variant, rig, M):
         objs.append((prim("sphere", "Ear", (sx * 2.5, 0.012, 1.682), (0.016, 0.034, 0.05), M["skin"]), "head"))
         objs.append((prim("sphere", "EarInner", (sx * 2.38, 0.008, 1.682), (0.008, 0.02, 0.032), M["skin_dark"]), "head"))
     objs.append((prim("sphere", "AdamsApple", (0, -0.045, 1.52), (0.022, 0.024, 0.026), M["skin"]), "head"))
-    if not masked:
+    if not masked and variant != "hero":
         if faction == "west":
             # kurzer Seitenscheitel: Schale über Stirn, Scheitel und Hinterkopf
             hair = make_head("Hair", 1.045, M["hair"], None, keep=lambda x, y, z: z > 0.5 or (y > -0.05 and z > -0.25) or (abs(x) > 0.7 and z > 0.15), smooth=1)
@@ -500,7 +570,8 @@ def gear(faction, variant, rig, M):
                 angle = (elbow - wrist).to_track_quat("Z", "Y").to_euler()
                 objs.append((prim("cube", "ForearmGuard", forearm, (0.061, 0.095, 0.16), M["armor"], rot=angle, bevel=0.018), "forearm." + side))
         pack_size = (0.27, 0.17, 0.34) if variant == "inf_at" else (0.24, 0.115, 0.28)
-        objs.append((prim("cube", "Pack", (0, 0.167, 1.305), pack_size, M["pack"], bevel=0.027), "chest"))
+        if variant != "hero":
+            objs.append((prim("cube", "Pack", (0, 0.167, 1.305), pack_size, M["pack"], bevel=0.027), "chest"))
         for sx in (-0.11, 0.11):
             objs.append((prim("cube", "UtilityPouch", (sx, -0.156, 1.158), (0.087, 0.072, 0.084), M["gear"], bevel=0.012), "chest"))
             objs.append((prim("cube", "PouchFlap", (sx, -0.184, 1.184), (0.09, 0.028, 0.034), M["pack"], bevel=0.007), "chest"))
@@ -713,6 +784,9 @@ def soldier_materials(faction, variant):
               "shadow": ((0.44, 0.35, 0.24), (0.55, 0.47, 0.33), (0.3, 0.26, 0.18))}[faction]
         M["hard"] = material("HardHat", wk[1], 0.1, 0.4)
         M["hiviz"] = material("HiViz", wk[2], 0.0, 0.7)
+    if variant == "hero" and faction == "west":
+        M["armor"] = material("MiraCeramic", (0.72, 0.77, 0.79), 0.12, 0.52)
+        M["iris_blue"] = M["iris_brown"]
     uniform = M["team"] if variant != "worker" else material("Overall", {"west": (0.72, 0.75, 0.8), "red": (0.27, 0.3, 0.22), "shadow": (0.44, 0.35, 0.24)}[faction], 0.0, 0.85)
     if variant == "worker":
         M["team"] = uniform   # Saum, Taschen, Manschetten in Arbeitskleidung, nicht in Teamfarbe

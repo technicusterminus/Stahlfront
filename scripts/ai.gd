@@ -45,6 +45,7 @@ var free_match := true
 var opening_training := {}
 var opening_rally = null
 var west_facing_red := false
+var west_land_skirmish := false
 var logistics_guards: Array = []
 var _logistics_response_at := -99.0
 var _next_field_attempt := 0.0
@@ -71,12 +72,15 @@ func setup(p: int, test_seed = null, skirmish := true) -> void:
 				base = ["supply", "factory", "barracks"] + base.slice(5)
 	free_match = skirmish
 	shore_duel = (Game.map_spec.get("shore_duel", false) or Game.coastal_control != null) and Game.players.size() == 2
+	west_land_skirmish = free_match and Game.faction_openings and faction == "west" and not shore_duel
 	if shore_duel:
 		base.erase("dock")
 		base.insert(base.find("factory") + 1, "dock")
 	for r in base:
 		var id: String = faction + "_" + r
 		if Defs.buildings.has(id):
+			if west_land_skirmish and r == "power" and "power" in order_list:
+				continue
 			order_list.append(r)
 	if Game.difficulty == 0:
 		order_list.erase("super")
@@ -290,12 +294,36 @@ func _next_role() -> String:
 	if Defs.factions[faction]["uses_power"] and p["power_use"] > p["power_prod"] - 1 and _count_role("power") <= _count_role("power", false):
 		if _count_role("barracks") > 0 or p["power_use"] > p["power_prod"]:
 			return "power"
+	if west_land_skirmish:
+		var barracks = _first_building("barracks")
+		var factory = _first_building("factory")
+		if barracks != null and factory != null:
+			var tank: Dictionary = Defs.units.west_tank
+			var steel: float = tank.res.steel
+			var supply: Dictionary = Defs.buildings.west_supply
+			# Jedes Nachschubzentrum verhüttet 2 Eisen und 1 Öl zu einem Stahl.
+			if (_count_role("supply") == 1 and p.res.steel < steel and p.res.iron >= 2 * steel and p.res.oil >= steel
+					and _credits() >= supply.cost + Defs.units.west_harv.cost + tank.cost and Game.afford_why(pid, supply).is_empty()):
+				return "supply"
+			var cost: Dictionary = Defs.buildings.west_barracks
+			if (_count_role("barracks") == 1 and barracks.queue.size() >= 2 and factory.queue.size() >= 2
+					and _credits() >= cost.cost + 2 * tank.cost and Game.afford_why(pid, cost).is_empty()):
+				return "barracks"
 	var have = {}
 	for r in order_list:
 		have[r] = have.get(r, 0) + 1
 		if shadow_midgame and r == "supply" and have[r] > 1 and expansion_site == null:
 			continue
 		if _count_role(r) < have[r]:
+			if west_land_skirmish and r != "power":
+				# Beide Baudrohnen können gleichzeitig bauen. Bereits bestellte
+				# Verbraucher und Reaktoren zählen für das nächste Gebäude mit.
+				var headroom: int = p.power_prod - p.power_use
+				for b in _mine_buildings():
+					if not b.complete:
+						headroom += int(b.def.power)
+				if headroom + int(Defs.buildings[faction + "_" + r].power) < 0:
+					return "power"
 			return r
 	return ""
 
@@ -657,7 +685,7 @@ func _repick_target() -> void:
 	var best = -1
 	var bs = -1.0
 	for q in Game.players:
-		if q["id"] != pid and q["alive"]:
+		if q["alive"] and Game.enemies(pid, q["id"]):
 			var s = float(Game.player_strength(q["id"])) * rng.randf_range(0.7, 1.3)
 			if s > bs:
 				bs = s
@@ -743,7 +771,7 @@ func _spotted_units() -> Array:
 				break
 	return spotted
 
-func _attack_spotted_unit(unit, contacts: Array) -> void:
+func _attack_spotted_unit(unit, contacts: Array, scout_depots := true) -> void:
 	var best = null
 	var nearest := INF
 	for enemy in contacts:
@@ -757,7 +785,7 @@ func _attack_spotted_unit(unit, contacts: Array) -> void:
 			best = enemy
 	if best != null:
 		unit.cmd_attack(best)
-	elif not Game.depots.is_empty():
+	elif scout_depots and unit.order == "idle" and not Game.depots.is_empty():
 		# Ohne Sichtkontakt suchen die Angreifer an unterschiedlichen Rohstoffvorkommen weiter.
 		unit.cmd_move(Game.depots[_next_scout_depot % Game.depots.size()].position, true)
 		_next_scout_depot += 1
@@ -765,6 +793,14 @@ func _attack_spotted_unit(unit, contacts: Array) -> void:
 func _military() -> void:
 	var p: Dictionary = Game.players[pid]
 	var army = _army()
+	# Nach dem Verlust beider Basen kann eine neue Angriffswelle nicht mehr
+	# auf Verstärkung warten. Sichtmeldungen erreichen auch marschierende Trupps.
+	if free_match and not army.is_empty() and not Game.buildings.any(func(b): return b.alive and (b.owner_id == pid or Game.enemies(pid, b.owner_id))):
+		var contacts := _spotted_units()
+		for u in army:
+			if u.weapon != null and u.garrison < 0 and not is_instance_valid(u.target):
+				_attack_spotted_unit(u, contacts)
+		return
 	attackers = attackers.filter(func(u): return is_instance_valid(u) and u.alive)
 	_defend_logistics(army, p)
 	# Verteidigung
@@ -852,10 +888,14 @@ func _military() -> void:
 							best = b
 			if best != null:
 				u.cmd_move(best.position, true)
-			elif shadow_midgame:
+			elif shadow_midgame or (free_match and u.weapon != null and u.garrison < 0):
 				if contacts == null:
 					contacts = _spotted_units()
-				_attack_spotted_unit(u, contacts)
+					# Nach dem Angriff unbewachte Nachzügler verfolgen. Bei sichtbaren
+					# Kampftruppen gilt die Gefechtsplanung der jeweiligen Fraktion.
+					if not shadow_midgame and contacts.any(func(t): return t.weapon != null):
+						contacts.clear()
+				_attack_spotted_unit(u, contacts, shadow_midgame)
 	# Sammelpunkt vor der Basis
 	for u in home:
 		if u.order == "idle" and Game.flat_dist(u.position, hq_pos) > 50.0 and u.target == null:

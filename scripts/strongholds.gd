@@ -31,7 +31,7 @@ static func why_not(idx: int, pid: int) -> String:
 	if idx < 0 or idx >= Game.strongholds.size():
 		return "Kein Haus"
 	var us := inside(idx)
-	if not us.is_empty() and us[0].owner_id != pid:
+	if not us.is_empty() and not Game.allied(us[0].owner_id, pid):
 		return "Das Haus ist vom Gegner besetzt."
 	return "Das Haus ist voll." if us.size() >= CAP else ""
 
