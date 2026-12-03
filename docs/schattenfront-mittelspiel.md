@@ -170,3 +170,9 @@ Nach Verlust der eigenen und aller gegnerischen Gebäude bekommen jetzt auch fre
 | 307 | Rot 10:42 | Rot 11:40 |
 
 In allen 14 Läufen bestand die Schattenfront die Fünf-Minuten-Prüfung für Überleben, Werkstatt und einen Treffer gegen den Nachschub. Bis 30:00 gewann sie acht Gefechte, die Rote Allianz vier. Zwei blieben offen. Im direkten Vorher-Nachher-Vergleich mit denselben Anlagen wurde Seed 101 auf der Standardseite von offen zu einem Sieg in 25:15. Seed 73 auf der Standardseite blieb bei 9:15. Die älteren Testreihen weiter oben wurden vor Einführung der Anlagen gespielt.
+
+## Sichtmeldungen nach dem Verlust der gegnerischen Basis
+
+Bei Seed 137 von der getauschten Seite führte die Suche mit der gesamten mobilen Reserve zu einem offenen Gefecht nach 30:00. Auf Stand `5b7069f` übernimmt ein freier Angreifer die Meldung eines unbewachten Nachzüglers. Bei Sichtkontakt mit bewaffneten Gegnern gilt die Gefechtsplanung seiner Partei. Im erneuten Lauf gewann Rot bei Seed 137 von der getauschten Seite wieder in 10:32. Die Standardstarts von Seed 73 und 101 endeten mit einem Sieg der Schattenfront in 9:15 und 25:15. [Direkter Vergleich der KI-Fassungen und Feldtest mit Begleitschutz](vergleich-generals.md#nach-dem-fall-der-letzten-gegnerischen-basis)
+
+Die vollständige Wiederholung auf `5b7069f` umfasste alle sieben Seeds von beiden Startseiten bei achtfachem Spieltempo. Alle 14 Partien bestanden die Eröffnungsprüfung bis Minute fünf und wiederholten Sieger und Spielzeiten der Tabelle im vorigen Abschnitt. Acht Siege gingen an die Schattenfront, vier an die Rote Allianz. Offen blieben Seed 101 von der getauschten Seite und Seed 137 von der Standardseite bei jeweils 30:00. Zum Wiederholen dient `godot --headless --fixed-fps 30 --script res://tools/shadow_opening.gd -- --map=41 --opening=bridge --opponent=red --aiseed=101 --speed=8 --endgame --verify-opening`. Für den Rückkampf wird `--swap-starts` ergänzt.
