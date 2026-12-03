@@ -1,6 +1,7 @@
 extends SceneTree
 ## godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --arena=bridge --faction=red --opponent=west --aiseed=41 --speed=8
 ## Spielt 15 Minuten oder bis zum Sieg. --swap-starts tauscht ausschließlich die Startpositionen.
+## --verlauf gibt Armee, Einkommen, Produktion und die protokollierten Verluste beider Seiten aus.
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -41,4 +42,7 @@ func _run() -> void:
 				winner = p.faction
 	print("DUELL ", JSON.stringify({"arena": arena, "first": first, "second": second, "swapped": swapped,
 		"seed": ai_seed, "seconds": roundi(game.time), "winner": winner}))
+	if args.has("verlauf"):
+		game.sample_battle_review(true)
+		print("VERLAUF ", JSON.stringify({"samples": game.battle_review.snapshots, "events": game.battle_review.events}))
 	quit()

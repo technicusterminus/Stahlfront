@@ -4,13 +4,15 @@ Vergleichsmaßstab ist das ursprüngliche PC-Spiel. Das Handbuch von Electronic 
 
 | Priorität | Disziplin | Einordnung und nächster Nachweis |
 |---|---|---|
-| 1 | Gefechte und Balance | Stahlfront hat drei unterschiedliche Eröffnungen, Land-, Luft- und Seestreitkräfte, Gelände und Wetter. Am deutlichsten fällt der Westbund auf. Überprüft werden sein Produktionsaufbau und die Wirkung früher Angriffe auf offenen Karten. Ein Vergleich der Balance beider Spiele braucht auch Partien zwischen Menschen. |
-| 2 | Kampagne und Bedienung | Stahlfront erzählt 21 zusammenhängende Kapitel. Der Ausbau von elf Kapiteln bringt mehr Entscheidungen. Zu prüfen sind die Verständlichkeit beim ersten Spielen, die Abwechslung der Basisaufbauten und das Fortsetzen einer unterbrochenen Mission. Generäle bietet Spielstände während der Mission. |
+| 1 | Gefechte und Balance | Gegen die Schattenfront verlor der Westbund auf Weites Land vor dem Umbau sechs von sechs KI-Gefechten bei normalem Tempo. Der neue Ausbau bringt ihn früher mit Bodenverbänden ins Gefecht. Für die Balancebewertung zählen außerdem weitere Karten, gegnerische Strategien und Partien zwischen Menschen. |
+| 2 | Kampagne und Bedienung | Die drei Feldzüge mit 21 Kapiteln liegen direkt im Hauptmenü. Der Kapitelstand führt zum nächsten freigeschalteten Einsatz. Bei einer Unterbrechung mitten in der Mission bietet Generäle einen Vorteil durch frei anlegbare Spielstände. Für Stahlfront fehlen außerdem Beobachtungen von Erstspielern zur Verständlichkeit und Abwechslung. |
 | 3 | Mehrspieler | Stahlfront unterstützt zwei bis vier LAN-Plätze, KI-Gegner, Nachrichten während der Partie und Mehrspieler-Wiederholungen. Beim gemeinsamen Spiel in festen Teams führt Generäle. Ein Teamspiel braucht gemeinsame Sicht, korrekte Zielauswahl und eine gemeinsame Siegbedingung. |
 | 4 | Lesbarkeit, Helden, Filme und Musik | Stahlfront hat fraktionseigene Oberflächen und Musik, Tag und Nacht, sowie drei spielbare Helden. Für die Helden fehlen eigene Modelle. Ob man Helden, Ziele und Gefahren auf normaler Zoomstufe schneller erkennt und Funksprüche auch mitten im Gefecht besser versteht, muss ein direkter Bild- und Hörvergleich zeigen. |
 | 5 | Umfang und Grundspiel | 43 Gefechtskarten, Schiffe, Basisbau, Forschung und Generalsfähigkeiten geben Stahlfront viel Spielraum. Für den Vergleich zählt auch, wie häufig besondere Mechaniken in einer gewöhnlichen Partie tatsächlich eine Entscheidung verändern. |
 
 ## Was sich im Spiel geändert hat
+
+Beim Kampagneneinstieg ist die Partei in Stahlfront schon auf dem ersten Bildschirm wählbar. Ein zweiter Klick auf „Feldzug beginnen“ öffnet die Einsatzbesprechung. Der UI-Test hat diesen Weg bis zu Ashas erstem Kapitel durchlaufen. In Generäle führt der Weg laut Originalhandbuch zunächst ins Einzelspielermenü, dann zur Partei und zum Schwierigkeitsgrad. In der PC-Demo von EA Pacific enthält die originale Menüdatei `MainMenu.wnd` entsprechende Schaltflächen für Einzelspieler, Fraktionen, Training und drei Schwierigkeitsgrade. Für diese Gegenprobe wurden die Menüdaten der Demo gelesen. [Stahlfront-Hauptmenü](review/kampagnenstart.jpg) · [EA-Handbuch, Solo Play](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=13)
 
 - Das Missionsfenster zeigt offene Ziele und den Fortschritt beim Aufstellen einer Armee, bei Geldzielen und zeitgebundenen Aufträgen. Ein Klick auf ein markiertes Ziel bringt den Einsatzort oder den aktuell verfolgten Trupp ins Bild. Im ersten Tutorial behielt der ausgewählte Bautrupp beim Klick sowohl Auswahl als auch Befehl. Bereits erledigte Ziele haben einen eigenen aufklappbaren Verlauf. Die Uhr am Lazarett in Westbund-Kapitel 5 läuft ab dem auslösenden Ereignis.
 - Bei den elf ausgebauten Kapiteln endet die Basisverteidigung mit dem letzten ausgeschalteten Angreifer. Zwischen den Wellen zeigt das Spiel die Ankunft der nächsten Gruppe an. Nach deren Eintreffen stehen die Überlebenden im Zieltext und ein Gegner ist auf der Karte markiert.
@@ -75,6 +77,29 @@ Auf Stand `3be3f00` wurde das ganze Raster mit Ölpumpen, Feldlazarett, Reparatu
 
 Rot gewinnt sechs, Schatten vier, West drei Partien. Fünf bleiben offen. Auf offenem Land verliert der Westbund alle vier Begegnungen. Auf der Goldbucht gewinnt er drei von vier. Für die Balance hat damit die Eröffnung auf offenem Land Vorrang vor einer fraktionsweiten Änderung. Die Tests laufen mit achtfacher Spielgeschwindigkeit. Die Erträge und Befehlsintervalle neutraler Anlagen hängen in dieser Fassung teilweise vom Physiktakt ab. Für die Balance bei normaler Geschwindigkeit braucht es eigene Messungen.
 
+### Westbund im normalen Spieltempo
+
+Die Gegenprobe auf Stand `ed3ece5` verwendet denselben KI-Seed 41 und `--speed=1`. Auf Weites Land verlor West gegen die Schattenfront in 7:46 und 7:24. Auf der Goldbucht verlor West den Standardstart in 9:21 und gewann den getauschten Start in 9:29. Das zeigt bereits am Küstenduell, warum die Ergebnisse einer beschleunigten Partie allein für eine Balanceentscheidung zu wenig sind.
+
+Auf Weites Land hatten beide Westbund-Starts nach zwei Minuten drei fertige Reaktoren für einen Stromverbrauch von 8 bei einer Produktion von 35. In Kaserne und Waffenfabrik standen jeweils zwei Aufträge an. Der Westbund hatte noch 10.390 bzw. 10.615 Credits. Eine Minute später war die Waffenfabrik auf beiden Seiten leer. Beim Standardstart lagen 24.960 Credits, 740 Eisen, 830 Öl und 25 Stahl im Lager. Ein Falke-Kampfpanzer braucht 30 Stahl. Die einzige Schmelze im Nachschubzentrum lieferte einen Stahl pro Spielsekunde. West hatte nach drei Minuten auf beiden Startseiten noch vier Sammler und 28 bewaffnete Einheiten, Schatten 66 bzw. 63. Die reine Zahl der Einheiten berücksichtigt ihre unterschiedlichen Kosten und Fähigkeiten nicht.
+
+Der Westbund baut in Landgefechten den ersten Reaktor für seine Produktionsgebäude. Danach bestimmen die Verbraucher einschließlich laufender Bauaufträge den weiteren Strombedarf. Fehlt Stahl für einen Kampfpanzer, obwohl Eisen, Öl und genügend Geld bereitliegen, bestellt die KI ein zweites Nachschubzentrum. Sind Kaserne und Waffenfabrik ausgelastet und zwei weitere Panzer finanzierbar, kann sie eine zweite Kaserne bauen. Beide Entscheidungen nutzen dieselben Preise, Rohstoffe und Bauzeiten wie ein menschlicher Spieler.
+
+Bei Seed 41 standen auf der Standardseite nach zwei Minuten zwei Kasernen und zwei Nachschubzentren, bei einem Strombedarf von 12 und einer Erzeugung von 15. Nach drei Minuten hatte West 41 bewaffnete Einheiten auf der Standardseite und 39 auf der Gegenseite. Im bisherigen Stand waren es jeweils 28. Allein die bedarfsgerechte Reaktorplanung ließ West auf beiden Seiten verlieren. Mit einer zusätzlichen Kaserne verlor West in 10:19 und 9:37. Erst der kombinierte Ausbau einschließlich der Stahlproduktion führte bei diesem Seed auf beiden Startseiten zum Sieg.
+
+| Karte und KI-Seed | Standardseite vorher | Standardseite mit Ausbau | Getauschte Seite vorher | Getauschte Seite mit Ausbau |
+|---|---|---|---|---|
+| Weites Land 17 | Schatten 8:26 | West 8:04 | Schatten 8:12 | West 10:15 |
+| Weites Land 41 | Schatten 7:46 | West 7:04 | Schatten 7:24 | West 8:00 |
+| Weites Land 101 | Schatten 9:02 | West 8:50 | Schatten 7:46 | Schatten 13:04 |
+| Goldbucht 41 | Schatten 9:21 | Schatten 9:21 | West 9:29 | West 9:29 |
+
+Auf Weites Land gewinnt der Westbund fünf der sechs Gefechte gegen die Schattenfront. Vorher verlor er alle sechs. Bei Seed 101 von der getauschten Seite gewinnt die Schattenfront auch mit dem Ausbau. Die ausgewiesene Küstenpartie besitzt einen eigenen Flottenaufbau. Eine Vorfassung mit geänderter Küsten-Stromplanung kostete West dort den Sieg von der getauschten Seite. In der veröffentlichten Fassung behält die Flotten-KI ihre Baufolge. Beide Küstenduelle wiederholten das Ergebnis und die Spielzeit der Ausgangsfassung.
+
+Die Gegenprobe gegen die Rote Allianz auf Weites Land lief ebenfalls in normalem Tempo mit Seed 41. West gewann den Standardstart in 7:34, Rot den getauschten Start in 13:31. Das ergibt für diesen Gegner zwei verschiedene Sieger auf derselben Karte. Für eine allgemeine Siegquote ist die Stichprobe zu klein.
+
+Auf der Südbrücke wurden zusätzlich die beiden früheren Rückschritte der Schattenfront gegen Rot im bisherigen Prüfprofil (`--speed=8 --endgame --verify-opening --verify-win`) wiederholt. Seed 73 gewann auf der Standardseite in 9:15, Seed 101 in 25:15. Die [vollständige Messreihe für beide Startseiten](schattenfront-mittelspiel.md#endgefecht-mit-neutralen-anlagen) enthält alle sieben Seeds.
+
 ### Aufrufe und Bedingungen
 
 Die Feldtests verwenden Godot 4.7.2 und 30 feste Bilder pro Sekunde. Der Kampagnentest startet über die normale Missionsauswahl mit vorgegebener Kapitelkennung. Der Testspieler baut und bezahlt seine Armee, gibt Gruppenbefehle und eskortiert die benannten Figuren. Schaden und Wege werden regulär simuliert. `--missionexit` hält den persönlichen Kampagnenfortschritt aus dem Test heraus. Die historische Tabelle der wesentlich kürzeren Kapitel beschreibt die frühere Fassung. [Früherer Spielbericht](kampagnen-spieltest.md)
@@ -92,6 +117,7 @@ Für die Gefechte gelten KI-Schwierigkeit Mittel, KI-Seed 41 und 15 Minuten Spie
 ```powershell
 godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --map=41 --arena=bridge --faction=west --opponent=red --aiseed=41 --speed=8
 godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --map=41 --arena=bridge --faction=west --opponent=red --aiseed=41 --speed=8 --swap-starts
+godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --map=30 --arena=land --faction=west --opponent=shadow --aiseed=41 --speed=1 --verlauf
 godot --headless --fixed-fps 30 --script res://tools/music_cues_smoke.gd -- --autostart --faction=red
 ```
 
