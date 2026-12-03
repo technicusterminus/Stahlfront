@@ -1,10 +1,10 @@
 extends RefCounted
-## Testspieler für den ersten Akt der langen Kapitel (--missionplay): baut, bildet aus, verteidigt und greift an.
+## Testspieler für die Gefechtsabschnitte der langen Kapitel.
 ## Er zahlt alles regulär und gibt Befehle über Game.issue, also auf demselben Weg wie Mausklicks.
 
 var _t := 0.0
 
-## true, solange ein Ziel des ersten Akts offen ist.
+## Übernimmt nur den aktuell sichtbaren Gefechtsauftrag.
 func tick(r, t: float) -> bool:
 	var goal = null
 	for o in r._objs:
@@ -58,29 +58,27 @@ func tick(r, t: float) -> bool:
 			"supply":
 				if r._mine(func(u): return u.def["role"] == "harvester").size() < 5:
 					_train(b, fac + "_harv")
-	if army.is_empty():
-		return true
 	var id: String = String(goal["id"])
-	if id.begins_with("a1_camp"):
+	if id in ["convoy_meet", "convoy_home"]:
+		var cargo: Array = r._alive("transport")
+		var destination: Vector3 = r._pos(goal.mark)
+		if not cargo.is_empty():
+			Game.issue(["move", Game.nids(cargo), _ring(destination, cargo.size()), false])
+		if not army.is_empty():
+			Game.ctrl._formation_move(army, destination, true)
+	elif army.is_empty():
+		return true
+	elif id.begins_with("a1_camp"):
 		var tg: Array = r.bld_tags.get(String(goal["c"]["tag"]), []).filter(func(b): return is_instance_valid(b) and b.alive)
 		if not tg.is_empty():
 			Game.issue(["move", Game.nids(army), _ring(tg[0].position, army.size()), true])
-	elif id == "a1_trucks":
-		var tr: Array = r._alive("a1_truck")
+	elif id == "intercept":
+		var tr: Array = r._alive("transport")
 		if not tr.is_empty():
 			Game.issue(["attack", Game.nids(army), Game.nid(tr[0])])
-	elif id == "a1_hold" or id == "a1_army":
-		var foe = null
-		for u in Game.units:
-			if u.alive and u.owner_id == 1 and Game.flat_dist(u.position, home) < 60.0:
-				foe = u
-				break
-		if foe == null and goal.has("waves") and t - float(r.flags["a1_wave"]) >= float(goal["waves"][-1]):
-			var remaining: Array = r._alive(goal["mark_tag"])
-			if not remaining.is_empty():
-				foe = remaining[0]
-		if foe != null:
-			Game.issue(["move", Game.nids(army), _ring(foe.position, army.size()), true])
+	elif id == "a1_hold":
+		var destination: Vector3 = r._objective_destination(goal)
+		Game.issue(["move", Game.nids(army), _ring(destination, army.size()), true])
 	return true
 
 func _ring(p: Vector3, n: int) -> Array:

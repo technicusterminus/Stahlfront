@@ -16,14 +16,14 @@ In Stahlfront zeigen die drei illustrierten Feldzüge schon im Hauptmenü, welch
 
 In der deutschen Steam-Fassung von Generäle führte der getestete Weg vom Hauptmenü über „Einzelspieler“, „IBG“ und „Mittel“ zur ersten Mission in Kobey Village. Die Einsatzbesprechung nutzt bereits die Ladezeit. Die Karte markiert den Ort, drei Bilder stellen Gebäude und Einheiten vor, und drei kurze Zeilen erklären Ausgangslage und Auftrag. Anschließend zeigt eine Schwarzweißszene den Fahrzeugkonvoi auf der Missionskarte und blendet Orts- und Operationsnamen ein. Beim Auffinden einer Kampagne hat Stahlfront für mich einen Vorteil. Beim direkten Vergleich fiel auf, wie früh Generäle Ort, Einheiten und Auftrag miteinander verbindet. [EA-Handbuch, Solo Play](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=13)
 
-Auf Stahlfronts Einsatzkarte erscheinen jetzt der eigene Start und zwei benannte Orte auf dem Gelände der geladenen Mission. Auf der Südbrücke liegt der erste Auftrag am Brückenzugang. Der goldene Ring zeigt seine Position, die nummerierten Punkte bezeichnen Brücke und Norddorf. Vor dem ersten Befehl sind außerdem die fünf eigenen Einheitentypen mit ihren tatsächlichen Stückzahlen zu sehen. In Ashas erstem Kapitel steht der unmittelbar spielbare Auftrag, die Nachschubversorgung aufzubauen, vor der Geschichte der Feuerstellen. Die elf weiteren Ziele lassen sich gemeinsam aufklappen. [Einsatzbesprechung auf der Südbrücke](review/einsatzbesprechung-suedbruecke.jpg)
+Auf Stahlfronts Einsatzkarte erscheinen der eigene Start und benannte Orte auf dem Gelände der geladenen Mission. Auf der Südbrücke liegt der erste Auftrag am Brückenzugang. Der goldene Ring zeigt seine Position, die nummerierten Punkte bezeichnen Brücke und Norddorf. Vor dem ersten Befehl sind die fünf eigenen Einheitentypen mit ihren tatsächlichen Stückzahlen zu sehen. Bei Asha zeigt die Karte die erste Feuerstelle. [Einsatzbesprechung auf der Südbrücke](review/einsatzbesprechung-suedbruecke.jpg)
 
 Der Starttest hat für alle 21 Kampagnenkapitel und vier Tutorials die Geländeansicht, die eigenen Einheiten und die Zieltexte mit der geladenen Mission abgeglichen. Anschließend hat er die weiteren Ziele per Klick geöffnet und die Mission gestartet. Für die Prüfung eines einzelnen Kapitels genügt `godot --headless --fixed-fps 30 --script res://tools/mission_briefing_smoke.gd -- --mission=c4`. Mit `--schmal` prüft derselbe Ablauf auch den kleineren Bildschirm. Die Schwierigkeit nach Missionsbeginn wird in den Gefechtstests weiter unten untersucht.
 
-Die auffälligste spielerische Wiederholung liegt direkt hinter der Besprechung. R4 bis R7 und S1 bis S7 beginnen alle mit demselben Nachschubauftrag. Im getesteten Generäle-Einsatz in Kobey Village übernahm der Spieler nach dem Konvoi-Intro bereits kämpfende Einheiten. Gerade für Ashas Spurensuche und Funkes Brückenbau bietet die jeweilige Geschichte einen eigenen ersten Spielzug.
+In Kobey Village übernahm ich nach dem Konvoi-Intro bereits kämpfende Einheiten. In Stahlfront stand dagegen in elf Kapiteln derselbe Nachschubauftrag zwischen der Einführung und der ersten spielbaren Szene. Jetzt beginnt jedes dieser Kapitel direkt bei seinen Figuren. Nach dem Intro sind etwa Jago am Eingang zur Kuppel oder Asha und Lena auf dem Weg zum ersten Beweiskasten ausgewählt.
 
 - Das Missionsfenster zeigt offene Ziele und den Fortschritt beim Aufstellen einer Armee, bei Geldzielen und zeitgebundenen Aufträgen. Ein Klick auf ein markiertes Ziel bringt den Einsatzort oder den aktuell verfolgten Trupp ins Bild. Im ersten Tutorial behielt der ausgewählte Bautrupp beim Klick sowohl Auswahl als auch Befehl. Bereits erledigte Ziele haben einen eigenen aufklappbaren Verlauf. Die Uhr am Lazarett in Westbund-Kapitel 5 läuft ab dem auslösenden Ereignis.
-- Bei den elf ausgebauten Kapiteln endet die Basisverteidigung mit dem letzten ausgeschalteten Angreifer. Zwischen den Wellen zeigt das Spiel die Ankunft der nächsten Gruppe an. Nach deren Eintreffen stehen die Überlebenden im Zieltext und ein Gegner ist auf der Karte markiert.
+- Die Verteidigung an Brücke, Tunnel oder Lager endet mit dem letzten ausgeschalteten Angreifer. Zwischen den Wellen zeigt das Spiel die Zeit bis zur nächsten Gruppe. Ein Klick auf den Auftrag zeigt den betroffenen Ort und bei einem laufenden Angriff die Gegner. In den Transportmissionen lassen sich die eigenen Wagen direkt über das Missionsfenster auswählen.
 - Im LAN erreicht eine Nachricht mit Enter alle menschlichen Teilnehmer. Taktikbefehle und Kameradrehung sind beim Tippen gesperrt. Im Test mit vier Godot-Prozessen konnte jeder Teilnehmer alle vier Nachrichten im Verlauf lesen. Bei Takt 120 meldeten alle dieselbe Prüfsumme.
 - Beim tatsächlichen Abschuss einer Superwaffe und bei der Ankündigung der Basisverteidigung setzt die Gefechtsmusik der eigenen Fraktion ein. Gesprochener Missionsfunk senkt die laufende Musik um 7 dB ab. Nach der Stimme kehrt der Musikpegel zurück. Der Audiotest prüft Abschuss, Absenkung und Rückkehr für jede Fraktion. Die Stücke verwenden die bisherigen Aufnahmen.
 
@@ -45,19 +45,29 @@ Die Bilder zeigen die Einleitungen zu Kapitel 1, 3 und 6 jeder Partei im laufend
 
 ### Kampagnenergebnisse
 
-Alle elf Durchläufe erreichten die Siegmeldung. Angegeben ist die Spielzeit beim letzten Pflichtziel. Es gelten die regulären Einheitenwerte der Mission. In R7, S6 und S7 warten Figuren während des ersten Akts unter dem im Kapitel vorgesehenen Schutz. Der Testspieler gewährt ihnen im Einsatz keine zusätzlichen Lebenspunkte und versetzt sie nicht. Ein menschlicher Erstspieler wird für Orientierung und Befehle andere Zeiten brauchen.
+Nach der Einsatzbesprechung und dem Intro ist der erste Figurenauftrag sofort spielbar. Die Tabelle misst die Zeit bis zu seinem Abschluss und bis zum letzten Pflichtziel. Sie vergleicht die Fassung mit vorgeschaltetem Basisbau (Stand `b94d386`) mit den neuen Einstiegen. Beide Messreihen verwenden den Feldtest mit Seed 41 und vierfacher Simulationsgeschwindigkeit. Angegeben sind Minuten und Sekunden auf der Spieluhr.
 
-| Rote Allianz | Letztes Ziel | Schattenfront | Letztes Ziel |
-|---|---:|---|---:|
-| R4 · Der lange Marsch | 10:08 | S1 · Was übrig blieb | 6:58 |
-| R5 · Die Frequenz | 11:50 | S2 · Das Pochen | 7:42 |
-| R6 · Die Nacht von Aurelia | 11:08 | S3 · Der Pass | 8:07 |
-| R7 · Der Schlaf | 9:20 | S4 · Die Werkstatt | 10:03 |
-| | | S5 · Die Wahrheit unter den Füßen | 11:25 |
-| | | S6 · Die Nacht von Aurelia | 10:16 |
-| | | S7 · Das Feuer | 8:07 |
+| Kapitel und erster Handlungsauftrag | Auftrag zuvor erreicht | Auftrag jetzt erreicht | Letztes Ziel zuvor | Letztes Ziel jetzt |
+|---|---:|---:|---:|---:|
+| R4 · Funke erreicht das Viadukt | 7:59 | 1:05 | 10:08 | 7:24 |
+| R5 · Nastja am ersten Mast | 7:00 | 0:57 | 11:50 | 6:28 |
+| R6 · Wolkow an der Hauptbrücke | 8:38 | 1:46 | 11:08 | 9:19 |
+| R7 · Funke im ersten Tunnelabschnitt | 6:59 | 0:16 | 9:20 | 6:37 |
+| S1 · Asha an der ersten Feuerstelle | 5:37 | 1:02 | 6:58 | 5:19 |
+| S2 · Karga an der Horchstelle | 5:40 | 0:46 | 7:42 | 3:18 |
+| S3 · Asha an der ersten Spur | 6:16 | 0:35 | 8:07 | 4:18 |
+| S4 · Jago am Generator | 7:47 | 2:05 | 10:03 | 5:54 |
+| S5 · Asha und Lena am Beweiskasten | 7:08 | 0:52 | 11:25 | 8:07 |
+| S6 · Asha am Westtunnel | 7:20 | 0:39 | 10:16 | 7:14 |
+| S7 · Jago an der Feuerstelle | 7:02 | 0:12 | 8:07 | 4:57 |
 
-In S6 erreichte Asha den Tunnel bei 7:20. Zuvor sprang der Auftrag bei 7:34 zur Kreuzung, während die Patrouille noch kämpfte. Bei 7:45 fiel Asha. Jetzt hält der Auftrag die Eskorte am Ausgang, markiert die Patrouille und wartet auf den Ausgang des Gefechts. Der Testspieler räumte den Ausgang bei 7:46. Die gleiche Regel sichert danach den Übergang von der Kreuzung zur Kuppel.
+Alle elf Kapitel erreichten die Siegmeldung. Der mittlere Zeitpunkt (Median) für den ersten abgeschlossenen Figurenauftrag sank von 7:02 auf 0:52. Die gesamte Spielzeit wurde in mehreren Kapiteln kürzer. Insbesondere Kargas Evakuierung bleibt mit 3:18 ein kurzer Einsatz. Für die Schwierigkeit und das Tempo beim ersten menschlichen Durchspielen stehen Vergleichswerte aus.
+
+Bei Nastja bleibt der Entsatz am zweiten Mast, bis die dortigen Angreifer ausgeschaltet sind. Erst dann fahren die drei markierten Funkwagen los. In Aurelia wartet der nächste Angriff, bis Wolkows Begleiter an der Kreuzung eingetroffen sind. Am alten Bahnhof bekommt die Eskorte Zeit, während Asha und Lena ihre Beweise heraustragen. Kargas Wagen starten an der erreichbaren Horchstelle. Vom früher erprobten Aufstellpunkt am Dorfrand fanden sie keinen Weg zum Sammelplatz.
+
+Bei der Schattenfront verlangt der Tunnelauftrag in S6 nach wie vor, dass die markierte Patrouille geschlagen wird, bevor Asha weitergeht. Der gleiche Schutz vor einem verfrühten Zielwechsel gilt an der Kreuzung. Die Zeiten entstehen durch reguläre Spielbefehle, Laufwege und Gefechte.
+
+Bei Gefechten um Vorposten meldet Godots Renderer ohne Bildausgabe vereinzelt fehlendes Material. Das frühere R6-Protokoll enthält dieselbe Meldung. Die Feldtests werten das letzte Pflichtziel, die Siegmeldung und den Rückgabewert aus. Die Darstellung der betroffenen Gebäude im Gefecht bleibt hier ungeprüft.
 
 ### Gefechtsergebnisse
 

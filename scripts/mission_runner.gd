@@ -27,6 +27,7 @@ var _layer: CanvasLayer
 var _obj_box: VBoxContainer
 var _obj_labels := {}
 var _obj_history: MenuButton
+var _convoy_button: Button
 var _radio_panel: PanelContainer
 var _radio_who: Label
 var _radio_text: Label
@@ -311,7 +312,11 @@ func _objective_amount(c: Dictionary) -> int:
 		"credits":
 			return floori(Game.players[0]["credits"])
 	var role: String = c.get("role", "combat")
-	return _mine(func(u): return u.def["role"] == role and (not c.has("flying") or u.flying == c["flying"]) and (not c.has("naval") or u.naval == c["naval"])).size()
+	var units := _mine(func(u): return u.def["role"] == role and (not c.has("flying") or u.flying == c["flying"]) and (not c.has("naval") or u.naval == c["naval"]))
+	if c.has("at"):
+		var center := _pos(c.at)
+		units = units.filter(func(u): return Game.flat_dist(u.position, center) <= c.r)
+	return units.size()
 
 func _alive(tag: String) -> Array:
 	return tags.get(tag, []).filter(func(u): return is_instance_valid(u) and u.alive)
@@ -486,12 +491,14 @@ func _spawn_units(a: Dictionary) -> void:
 			u.weapon["dmg"] = float(u.weapon["dmg"]) * float(a["dmg"])
 		if side == "neutral" or a.get("truce", false):
 			u.set_meta("truce", true)
+		if u.has_meta("truce") or a.get("unarmed", false):
 			u.weapon = null
 		if a.has("tag"):
 			tags[a["tag"]] = tags.get(a["tag"], []) + [u]
 			tag_total[a["tag"]] = int(tag_total.get(a["tag"], 0)) + 1
-		if a.get("attack", false):
-			u.cmd_move(Game.players[0]["start"] + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)), true)
+		if a.has("attack_at") or a.get("attack", false):
+			var destination: Vector3 = _pos(a.attack_at) if a.has("attack_at") else Game.players[0]["start"]
+			u.cmd_move(destination + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)), true)
 		if a.has("attack_tag"):
 			var tg = _alive(a["attack_tag"])
 			if tg.is_empty() and owner == 1:
@@ -922,9 +929,14 @@ func _process(delta: float) -> void:
 		_finish(true, "")
 
 func _objective_destination(o: Dictionary) -> Vector3:
+	if o.get("c", {}).get("t", "") == "bld_dead":
+		for building in bld_tags.get(o.c.tag, []):
+			if is_instance_valid(building) and building.alive:
+				return building.position
 	if o.has("mark_tag"):
 		var tracked := _alive(o.mark_tag)
-		return Vector3.INF if tracked.is_empty() else tracked[0].position
+		if not tracked.is_empty():
+			return tracked[0].position
 	return _pos(o.mark) if o.has("mark") else Vector3.INF
 
 func _focus_objective(o: Dictionary) -> void:
@@ -1031,6 +1043,13 @@ func _build_ui() -> void:
 		row.custom_minimum_size = Vector2(330, 0)
 		_obj_box.add_child(row)
 		_obj_labels[o.id] = row
+	if _objs.any(func(o): return o.c.t == "tag_reach" and o.c.get("n", 1) > 1):
+		_convoy_button = Button.new()
+		_convoy_button.flat = true
+		_convoy_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_convoy_button.hide()
+		_convoy_button.pressed.connect(_select_convoy)
+		_obj_box.add_child(_convoy_button)
 	_obj_history = MenuButton.new()
 	_obj_history.flat = true
 	_obj_history.focus_mode = Control.FOCUS_NONE
@@ -1139,14 +1158,28 @@ func _refresh_objectives() -> void:
 	panel.visible = started and not finished and not _cine
 	_obj_history.visible = not done.is_empty()
 	_obj_history.text = "Erledigte Ziele (%d)  ▾" % done.size()
+	if _convoy_button != null:
+		_convoy_button.hide()
 	for o in _objs:
 		var row = _obj_labels[o.id]
 		row.visible = not done.has(o.id) and _visible(o)
 		if not row.visible:
 			continue
 		if row is Button:
-			row.disabled = o.has("mark_tag") and _alive(o.mark_tag).is_empty()
+			row.disabled = not _objective_destination(o).is_finite()
 		row.text = ("⌖  " if row is Button and not row.disabled else "☐  ") + String(o.text) + _objective_progress(o)
+		if _convoy_button != null and o.c.t == "tag_reach" and o.c.get("n", 1) > 1:
+			var convoy := _objective_party(o.c)
+			if not convoy.is_empty():
+				_convoy_button.text = "%s auswählen (%d)" % [convoy[0].def.name, convoy.size()]
+				_convoy_button.set_meta("tag", o.c.tag)
+				_convoy_button.show()
+
+func _select_convoy() -> void:
+	var convoy := _objective_party({"t": "tag_reach", "tag": _convoy_button.get_meta("tag")})
+	if not convoy.is_empty():
+		Game.ctrl.set_selection(convoy)
+		Game.cam.look_at_pos(convoy[0].position)
 
 func _fill_objective_history() -> void:
 	var popup := _obj_history.get_popup()
@@ -1165,6 +1198,10 @@ func _objective_progress(o: Dictionary) -> String:
 				return "\nWelle %d/%d in %s" % [i + 1, waves.size(), _clock(float(waves[i]) - elapsed)]
 		return "\nLetzte Welle · Verbliebene Angreifer: %d" % _alive(c.tag).size()
 	match String(c.t):
+		"all":
+			for part in c.c:
+				if part.t == "count" and part.has("at"):
+					return "  (%d/%d vor Ort)" % [mini(_objective_amount(part), int(part.n)), int(part.n)]
 		"since":
 			if flags.has(c.f):
 				return "  (%s)" % _clock(float(c.s) - (Game.time - float(flags[c.f])))
@@ -1269,8 +1306,28 @@ func _begin_play() -> void:
 	started = true
 	t0 = Game.time
 	kills0 = int(Game.players[0]["kills"])
+	if not _objs.is_empty() and m.get("kind", "") == "campaign":
+		var party := _objective_party(_objs[0].c)
+		if not party.is_empty():
+			Game.cam.look_at_pos(party[0].position)
+			Game.ctrl.set_selection(party)
 	Audio.sfx("place")
 	_refresh_objectives()
+
+## Figuren, die der Spieler für ein benanntes Wegziel selbst bewegen kann.
+func _objective_party(condition: Dictionary) -> Array:
+	var party := []
+	for c in condition.c if condition.t == "all" else [condition]:
+		var tag: String = ""
+		if c.t == "reach" and String(c.get("who", "")).begins_with("tag:"):
+			tag = c.who.trim_prefix("tag:")
+		elif c.t == "tag_reach":
+			tag = c.tag
+		if not tag.is_empty():
+			for unit in _alive(tag):
+				if unit.owner_id == Game.human and not unit.has_meta("truce") and not party.has(unit):
+					party.append(unit)
+	return party
 
 func _show_end(won: bool, text: String) -> void:
 	var dim = ColorRect.new()

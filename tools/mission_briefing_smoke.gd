@@ -108,5 +108,15 @@ func _run() -> void:
 	if paused or runner._briefing != null or not (runner.started or runner._cine):
 		_fail("Klick hat die Mission nicht gestartet.")
 		return
+	if runner._cine:
+		runner._end_cine()
+	if runner.m.kind == "campaign":
+		var party: Array = runner._objective_party(first.c)
+		if not party.is_empty() and game.ctrl.selected_units() != party:
+			_fail("Die für den ersten Wegauftrag benötigten Figuren sind nicht ausgewählt.")
+			return
+		if not party.is_empty() and game.flat_dist(game.cam.position, party[0].position) > 1.0:
+			_fail("Die Kamera zeigt die erste Spielfigur nicht.")
+			return
 	print("BESPRECHUNG OK ", runner.m.id, " | Orte ", sites, " | Einheitentypen ", own.size(), " | Ziele ", runner._objs.size())
 	quit()
