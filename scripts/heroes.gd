@@ -1,6 +1,6 @@
 extends RefCounted
 ## Spielbare Helden: je Fraktion eine Figur aus der Rahmenhandlung (docs/story/), einmalig, aus der Kaserne.
-## Jeder Held hat eine aktive Fähigkeit (Taste D, dann Ziel anklicken) mit Abklingzeit und eigene Sprachzeilen.
+## D und R wählen zwei Zielbefehle mit gemeinsamer Abklingzeit.
 ##   Mira Tanaka (Westbund)        Kopfschuss: Infanterie fällt sofort, Fahrzeuge nehmen schweren Schaden
 ##   Dmitri „Funke“ Karpow (Rot)    Sprengladung an Gebäude oder Fahrzeug, zündet nach 5 s; repariert Fahrzeuge in der Nähe
 ##   Asha Karim (Schattenfront)     Überzeugen: ein feindliches Fahrzeug wechselt nach kurzem Zureden die Seite
@@ -13,6 +13,12 @@ const C_FUNKE := Color(1.0, 0.85, 0.45)
 const C_ASHA := Color(0.75, 0.95, 0.7)
 const CAST := {"mira": "west_hero", "funke": "red_hero", "asha": "shadow_hero"}
 const PORTRAITS := {"west_hero": "p_mira", "red_hero": "p_funke", "shadow_hero": "p_asha"}
+const SECONDARY := {"headshot": "mark", "charge": "repair", "persuade": "divert"}
+const MARK_SECONDS := 12.0
+const MARK_BONUS := 0.4
+const REPAIR_HP := 300.0
+const DIVERT_LIMIT := 500.0
+const DIVERT_SECONDS := 4.0
 
 static func character_for(d: Dictionary, story_tag: String) -> String:
 	if d.hero:
@@ -29,6 +35,12 @@ const ABILITY := {
 		"desc": "Funke legt eine Ladung an ein Gebäude oder Fahrzeug. Nach 5 s: 1400 Schaden am Ziel und Druckwelle ringsum."},
 	"persuade": {"name": "Überzeugen", "key": "D", "cooldown": 60.0, "range": 14.0,
 		"desc": "Asha redet 3 s auf die Besatzung eines feindlichen Fahrzeugs ein. Danach kämpft es für die Schattenfront. Nicht bei Helden und Flugzeugen."},
+	"mark": {"name": "Zielmarke", "key": "R", "cooldown": 24.0, "range": 40.0,
+		"desc": "12 s lang bevorzugt der Verband das markierte Bodenfahrzeug bei der freien Zielwahl. Eigene und verbündete Treffer verursachen 40 % mehr Schaden."},
+	"repair": {"name": "Notreparatur", "key": "R", "cooldown": 30.0, "range": 6.0,
+		"desc": "Funke stellt an einem eigenen oder verbündeten Bodenfahrzeug sofort bis zu 300 Trefferpunkte wieder her."},
+	"divert": {"name": "Umleitung", "key": "R", "cooldown": 40.0, "range": 8.0,
+		"desc": "Ein gegnerisches Nachschubgebäude wählen. Bleibt Asha 4 s dort, wechseln bis zu 500 vorhandene Credits die Seite."},
 }
 
 static func radio(who: String, _col: Color, text: String) -> Array:
@@ -66,25 +78,38 @@ static func _log_on() -> bool:
 static func is_hero(u) -> bool:
 	return u != null and is_instance_valid(u) and bool(u.def.get("hero", false))
 
-static func ability_of(u) -> Dictionary:
+static func ability_of(u, choice := "") -> Dictionary:
 	if not is_hero(u):
 		return {}
 	var id: String = u.def.get("ability", "")
-	return ABILITY.get(id, {})
+	if choice == "" or choice == id:
+		return ABILITY.get(id, {})
+	return ABILITY[choice] if choice == SECONDARY.get(id) else {}
 
 ## Restliche Abklingzeit in Sekunden (0 = bereit).
 static func cooldown_left(u) -> float:
 	return maxf(0.0, float(u.ability_ready_t) - Game.time)
 
 ## Taugt dieses Ziel für die Fähigkeit? Leerer Text = ja, sonst der Grund.
-static func why_not(u, t) -> String:
+static func why_not(u, t, choice := "") -> String:
 	if not is_hero(u) or not u.alive:
 		return "Kein Held ausgewählt"
+	if ability_of(u, choice).is_empty():
+		return "Diese Figur beherrscht den Befehl nicht"
+	if u.garrison >= 0:
+		return "Zuerst das Gebäude verlassen"
 	if cooldown_left(u) > 0.0:
 		return "Noch %d s bis zum nächsten Einsatz" % int(ceil(cooldown_left(u)))
-	if t == null or not is_instance_valid(t) or not t.alive or not Game.enemies(u.owner_id, t.owner_id):
+	return _target_error(u, t, u.def.ability if choice == "" else choice)
+
+static func _target_error(u, t, id: String) -> String:
+	if id == "repair":
+		if not is_instance_valid(t) or not t.alive or not t.is_unit or not t.is_vehicle or t.flying or t.naval or not Game.allied(u.owner_id, t.owner_id):
+			return "Eigenes oder verbündetes Bodenfahrzeug wählen"
+		return "Fahrzeug ist bereits vollständig repariert" if t.hp >= t.max_hp else ""
+	if not is_instance_valid(t) or not t.alive or t.is_depot or not Game.enemies(u.owner_id, t.owner_id):
 		return "Feindliches Ziel anklicken"
-	match String(u.def["ability"]):
+	match id:
 		"headshot":
 			if not t.is_unit:
 				return "Nur Einheiten"
@@ -98,15 +123,24 @@ static func why_not(u, t) -> String:
 				return "Nur feindliche Bodenfahrzeuge und Schiffe"
 			if is_hero(t):
 				return "Helden lassen sich nicht überzeugen"
+		"mark":
+			if not t.is_unit or not t.is_vehicle or t.flying or t.naval:
+				return "Feindliches Bodenfahrzeug wählen"
+			if t.marked_for(u.owner_id):
+				return "Ziel ist bereits für dein Team markiert"
+		"divert":
+			if not t.is_building or not t.complete or t.def.role != "supply":
+				return "Fertiges gegnerisches Nachschubgebäude wählen"
 	if t.is_unit and not t.detectable_from(u.position):
 		return "Ziel ist getarnt"
 	return ""
 
 ## Befehl vom Spieler oder der KI: Fähigkeit auf ein Ziel. Liefert leeren Text bei Erfolg, sonst den Grund.
-static func order(u, t) -> String:
-	var why := why_not(u, t)
+static func order(u, t, choice := "") -> String:
+	var why := why_not(u, t, choice)
 	if why != "":
 		return why
+	u.ability_option = choice
 	u.ability_target = t
 	u.ability_state = "approach"
 	return ""
@@ -117,10 +151,10 @@ static func tick(u, delta: float) -> void:
 	match String(u.ability_state):
 		"approach":
 			var t = u.ability_target
-			if why_not(u, t) != "":
+			if why_not(u, t, u.ability_option) != "":
 				u.ability_state = ""
 				return
-			var rng: float = float(ability_of(u)["range"])
+			var rng: float = float(ability_of(u, u.ability_option)["range"])
 			var d: float = Game.flat_dist(u.position, t.position) - (t.radius if t.is_building else 0.0)
 			if d > rng:
 				if u.order != "move" or Game.flat_dist(u.dest, t.position) > 3.0:
@@ -129,14 +163,22 @@ static func tick(u, delta: float) -> void:
 			u.cmd_move(u.position)
 			_fire(u, t)
 		"channel":
-			# Asha redet: bleibt sie stehen und das Ziel in Reichweite, läuft es über
 			var t = u.ability_target
-			if t == null or not is_instance_valid(t) or not t.alive or Game.flat_dist(u.position, t.position) > float(ability_of(u)["range"]) + 4.0:
+			var id: String = u.def.ability if u.ability_option == "" else u.ability_option
+			if u.garrison >= 0 or _target_error(u, t, id) != "" or Game.flat_dist(u.position, t.position) > ABILITY[id].range + (t.radius if t.is_building else 0.0) + 4.0:
 				u.ability_state = ""
 				return
 			if Game.time >= float(u.ability_t):
 				u.ability_state = ""
-				_convert(t, u.owner_id)
+				if id == "divert":
+					var amount := minf(DIVERT_LIMIT, floorf(maxf(0.0, Game.players[t.owner_id].credits)))
+					Game.players[t.owner_id].credits -= amount
+					Game.players[u.owner_id].credits += amount
+					Game.players[u.owner_id].income += amount
+					Game.notify_player(u.owner_id, "Asha hat %d Credits umgeleitet." % int(amount), C_ASHA)
+					Game.notify_player(t.owner_id, "%d Credits am Nachschubdepot verloren." % int(amount), C_FUNKE)
+				else:
+					_convert(t, u.owner_id)
 
 static func _say(u, kind: String) -> void:
 	var l: Dictionary = lines().get(u.def["id"], {})
@@ -149,12 +191,15 @@ static func _say(u, kind: String) -> void:
 		Audio.hero_line(String(pick[1]), u.position)
 
 static func _fire(u, t) -> void:
-	var a: Dictionary = ability_of(u)
+	var id: String = u.def.ability if u.ability_option == "" else u.ability_option
+	var a: Dictionary = ABILITY[id]
 	u.ability_ready_t = Game.time + float(a["cooldown"])
-	_say(u, "ability")
+	if a.key == "D":
+		_say(u, "ability")
 	if _log_on():
 		print("HELD ", u.def["id"], " setzt ", a["name"], " ein gegen ", t.def["id"], " bei t=", int(Game.time))
-	match String(u.def["ability"]):
+	u.ability_state = ""
+	match id:
 		"headshot":
 			var from: Vector3 = u.muzzle_pos()
 			FX.muzzle(from, Color(1, 0.9, 0.6), 1.2)
@@ -162,13 +207,25 @@ static func _fire(u, t) -> void:
 			Audio.at("shot_shell", from, 0.7)
 			var dmg := 9999.0 if t.def["armor"] == "inf" else (320.0 if t.def["armor"] == "light" else 200.0)
 			t.take_damage(dmg, u.owner_id, u)
-			u.ability_state = ""
 		"charge":
 			var pos: Vector3 = t.position
 			FX.weld(pos + Vector3(0, 1.0, 0))
 			Game.notify_player(t.owner_id, "Sprengladung an %s!" % t.def["name"], Color(1, 0.5, 0.3))
-			u.ability_state = ""
 			Game.lockstep.after(5.0, &"_charge_hit", [Game.nid(t), pos, u.owner_id])
+		"mark":
+			t.target_marks[u.owner_id] = Game.time + MARK_SECONDS
+			FX.marker(t.position, C_MIRA)
+			Game.notify_player(t.owner_id, "%s trägt Miras Zielmarke." % t.def.name, C_MIRA)
+		"repair":
+			var amount := minf(REPAIR_HP, t.max_hp - t.hp)
+			t.hp += amount
+			FX.weld(t.aim_point())
+			Game.notify_player(u.owner_id, "%s repariert (+%d TP)." % [t.def.name, int(amount)], C_FUNKE)
+		"divert":
+			u.ability_state = "channel"
+			u.ability_t = Game.time + DIVERT_SECONDS
+			FX.sparkle(t.aim_point(), C_ASHA)
+			Game.notify_player(t.owner_id, "Asha leitet am %s Nachschub um!" % t.def.name, C_ASHA)
 		"persuade":
 			u.ability_state = "channel"
 			u.ability_t = Game.time + 3.0
@@ -205,26 +262,61 @@ static func _passive(u, delta: float) -> void:
 				if randf() < delta * 0.8:
 					FX.weld(o.aim_point())
 
-## KI: Fähigkeit einsetzen, wenn sich ein gutes Ziel bietet.
-static func ai_use(u) -> void:
-	if cooldown_left(u) > 0.0 or u.ability_state != "":
+static func _secondary_value(u, t, choice: String) -> float:
+	match choice:
+		"mark":
+			var direct := 320.0 if t.def.armor == "light" else 200.0
+			# Selbst wenn der ganze Verband trifft, kann nur ein Teil des Zielzustands Bonusschaden sein.
+			if (t.hp + t.shield) * MARK_BONUS / (1.0 + MARK_BONUS) <= direct:
+				return -INF
+			var bonus := 0.0
+			for ally in Game.units_near(t.position, 55.0):
+				if ally == u or not Game.allied(u.owner_id, ally.owner_id) or not ally.can_target(t):
+					continue
+				var weapon: Dictionary = ally.weapon
+				var gap := maxf(0.0, Game.flat_dist(ally.position, t.position) - float(weapon.range))
+				if gap > 0.0 and (ally.order not in ["attackmove", "attack"] or (ally.target != t and Game.flat_dist(ally.dest, t.position) >= Game.flat_dist(ally.position, t.position))):
+					continue
+				var firing_time := MARK_SECONDS - maxf(ally.cd, gap / maxf(0.1, ally.def.speed))
+				var factor: float = Defs.DMG_MOD[weapon.type].get(t.def.armor, 0.0)
+				bonus += maxf(firing_time, 0.0) * weapon.dmg * weapon.burst * factor * MARK_BONUS / weapon.rof
+				if bonus > direct:
+					return float(t.def.cost) + direct
+		"repair":
+			var missing: float = t.max_hp - t.hp
+			if missing >= minf(180.0, t.max_hp * 0.4):
+				return 2.4 * float(t.def.cost) * minf(REPAIR_HP, missing) / t.max_hp
+		"divert":
+			return DIVERT_LIMIT
+	return -INF
+
+## Der Zielwert vergleicht beide Befehle, bevor die gemeinsame Abklingzeit beginnt.
+static func ai_use(u, allow_secondary := true) -> void:
+	if cooldown_left(u) > 0.0 or u.ability_state != "" or u.garrison >= 0:
 		return
 	var best = null
-	var best_s := -1e9
+	var best_score := -INF
+	var choice := ""
+	var secondary: String = SECONDARY[u.def.ability]
 	var r: float = 40.0 if u.def["ability"] == "headshot" else 26.0
-	for o in Game.units_near(u.position, r):
-		if why_not(u, o) != "":
-			continue
-		var s: float = float(o.def["cost"]) - Game.flat_dist(u.position, o.position) * 8.0
-		if s > best_s:
-			best_s = s
-			best = o
-	if u.def["ability"] == "charge":
+	var candidates := Game.units_near(u.position, r)
+	if u.def.ability in ["charge", "persuade"]:
 		for b in Game.buildings:
-			if b.alive and Game.flat_dist(u.position, b.position) < r and why_not(u, b) == "":
-				var s: float = float(b.def["cost"]) * 0.8 - Game.flat_dist(u.position, b.position) * 8.0
-				if s > best_s:
-					best_s = s
-					best = b
+			if b.alive and Game.flat_dist(u.position, b.position) < r:
+				candidates.append(b)
+	for t in candidates:
+		var distance_cost: float = Game.flat_dist(u.position, t.position) * 8.0
+		if _target_error(u, t, u.def.ability) == "":
+			var value: float = t.def.cost * (0.8 if t.is_building else 1.0) - distance_cost
+			if value > best_score:
+				best_score = value
+				best = t
+				choice = ""
+		if allow_secondary and _target_error(u, t, secondary) == "":
+			var value := _secondary_value(u, t, secondary) - distance_cost
+			if value > best_score:
+				best_score = value
+				best = t
+				choice = secondary
 	if best != null:
-		order(u, best)
+		order(u, best, choice)

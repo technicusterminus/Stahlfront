@@ -2,12 +2,14 @@
 
 Vergleichsmaßstab ist das ursprüngliche PC-Spiel. Das Handbuch von Electronic Arts beschreibt unter anderem die drei Parteien, Kontrollgruppen, Wegpunkte, Formationen, das Speichern im laufenden Einzelspielergefecht, Teams und Wiederholungen. Seine Beschreibung des damaligen Mehrspielers belegt den Funktionsumfang der Originalfassung. [Originalhandbuch](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf)
 
+Im Gesamturteil liegt Generäle für mich noch vorn. Besonders ins Gewicht fallen der inszenierte Übergang aus der Einsatzbesprechung in die erste spielbare Szene und der größere Mehrspielerumfang. Bei der Auswahl von Schauplätzen und Spielbedingungen hat Stahlfront mit 43 Gefechtskarten, steuerbaren Schiffen, Wetter und Tageswechsel einen Vorteil. Die jüngsten Verbesserungen betreffen vor allem den Einstieg in die Feldzüge und die taktische Rolle der drei Helden. Für die Balance zwischen Menschen und die Verständlichkeit von Ton und Bild in dichten Gefechten fehlen vergleichbare Spielbeobachtungen.
+
 | Priorität | Disziplin | Einordnung und nächster Nachweis |
 |---|---|---|
 | 1 | Gefechte und Balance | Gegen die Schattenfront verlor der Westbund auf Weites Land vor dem Umbau sechs von sechs KI-Gefechten bei normalem Tempo. Der neue Ausbau bringt ihn früher mit Bodenverbänden ins Gefecht. Für die Balancebewertung zählen außerdem weitere Karten, gegnerische Strategien und Partien zwischen Menschen. |
 | 2 | Kampagne und Bedienung | Die drei Feldzüge mit 21 Kapiteln liegen direkt im Hauptmenü. Beide Spiele erlauben mehrere Spielstände mitten im Einsatz. Für die Bewertung von Schwierigkeit und Abwechslung in Stahlfront fehlen Beobachtungen von Erstspielern. [EA-Handbuch, Spielstände](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=25) |
 | 3 | Mehrspieler | Feste Teams sind in beiden Spielen möglich. Stahlfront unterstützt zwei bis vier LAN-Plätze mit gemeinsamer Sicht und gemeinsamem Sieg. Generäle bot schon in der Originalfassung bis zu acht LAN-Plätze und eine Online-Spielersuche. [EA-Handbuch, Systemanforderungen und Mehrspieler](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=4) |
-| 4 | Lesbarkeit, Helden, Filme und Musik | Stahlfronts drei Helden tragen eigene Ausrüstung und lassen sich über ihr Porträt oder F2 aufrufen. Bei den taktischen Optionen einer einzelnen Figur liegt Generäle vorn. Wie schnell Spieler beide Spiele auf üblicher Kamerahöhe lesen und Funksprüche im Gefecht verstehen, bleibt offen. |
+| 4 | Lesbarkeit, Helden, Filme und Musik | Alle drei Stahlfront-Helden haben zwei aktive Befehle. Black Lotus bietet im ursprünglichen Generäle drei verschiedene Ziele für einen Einsatz. Wie schnell Spieler die Figuren und Gefahren auf normaler Kamerahöhe erkennen und den Funk verstehen, bleibt offen. |
 | 5 | Umfang und Grundspiel | 43 Gefechtskarten, Schiffe, Basisbau, Forschung und Generalsfähigkeiten geben Stahlfront viel Spielraum. Für den Vergleich zählt auch, wie häufig besondere Mechaniken in einer gewöhnlichen Partie tatsächlich eine Entscheidung verändern. |
 
 ## Was sich im Spiel geändert hat
@@ -39,17 +41,23 @@ Bei ausgeschalteter Farbkorrektur blieb die Fassade dunkel. Erst kühles, diffus
 
 ![Mira mit hellem Brustpanzer und Zielfernrohr, Funke mit Werkstattbrille und zwei Tanks, Asha mit Schultertuch und Tasche](review/heldenmodelle.jpg)
 
-Ein Klick auf das Porträt oder F2 wählt die eigene Figur aus und bringt sie ins Bild. Ein laufender Marschbefehl bleibt erhalten. In der Kaserne dient dasselbe Porträt zur Ausbildung. Der goldene Ring und die Markierung über dem Kopf helfen beim Wiederfinden auf der Karte. [Asha im Gefecht mit bereiter Fähigkeit „Überzeugen“](review/asha-im-gefecht.jpg)
+Ein Klick auf das Porträt oder F2 wählt die eigene Figur aus und bringt sie ins Bild. Ein laufender Marschbefehl bleibt erhalten. D und R teilen sich eine Wartezeit. Wer Funke zur Notreparatur ruft, verzichtet für 30 Sekunden auf seine Sprengladung. Ein ungültiger Zielklick lässt die Zielwahl offen. [Ashas beide Befehle im Gefechtsmenü](review/asha-im-gefecht.jpg)
 
-| Figur | Ergebnis im freien Gefecht |
-|---|---|
-| Mira Tanaka | D und ein Klick auf einen gegnerischen Infanteristen schalteten ihn sofort aus. |
-| Dmitri „Funke“ Karpow | Die Kaserne bildete genau einen Funke aus. Der angeklickte Panzer blieb bis kurz vor Ablauf der fünf Sekunden einsatzbereit und wurde mit der Explosion zerstört. Ein regulärer Infanterieauftrag lieferte weiterhin zwei Soldaten. |
-| Asha Karim | Der gegnerische Panzer blieb während des Zuredens unter feindlicher Kontrolle. Nach drei Sekunden gehörte er der Schattenfront. |
+| Figur | D | R | Entscheidung der KI im Feldtest |
+|---|---|---|---|
+| Mira Tanaka | Ein Kopfschuss schaltete den gegnerischen Infanteristen sofort aus. | Ein verbündeter Treffer am markierten Bodenfahrzeug verursachte 140 statt 100 Schaden. Nach zwölf Sekunden waren es wieder 100. | Allein wählte Mira den Schuss. Mit zwei verbündeten Panzern in Schussweite markierte sie das Ziel. |
+| Dmitri „Funke“ Karpow | Seine Ladung zerstörte den gegnerischen Panzer nach fünf Sekunden. | Die Notreparatur gab einem beschädigten verbündeten Panzer 300 Trefferpunkte zurück. | Funke ließ einen intakten Panzer in Ruhe. Am selben Panzer mit 340 fehlenden Trefferpunkten wählte er die Reparatur. |
+| Asha Karim | Die gegnerische Besatzung wechselte nach drei Sekunden die Seite. | Nach vier Sekunden am Nachschubgebäude wechselten 173 von 173,5 vorhandenen Credits die Seite. Die Obergrenze beträgt 500. | Am Depot wählte Asha die Umleitung. Als ein gegnerischer Kampfpanzer danebenstand, wählte sie die Besatzung. |
 
 Zum Wiederholen dient `godot --headless --fixed-fps 30 --script res://tools/hero_field_test.gd -- --fraktion=west`, für die anderen Parteien mit `red` und `shadow`. Der Test stellt Kaserne, Nachschubgebäude und Ausbildungsressourcen bereit. Er prüft auch die Abklinganzeige und das Verschwinden des Porträts nach dem Tod. Zwei vor der Modelländerung gespeicherte Einsätze (R4 und S1) ließen sich mit Funkes und Ashas neuer Ausrüstung fortsetzen. In Westbund-Kapitel 6 blieb Mira nach dem Speichern und einem vollständigen Neustart über F2 erreichbar.
 
-Stahlfronts drei ausgebildete Figuren haben je eine aktive Spezialfähigkeit. Bei Generäle kann Black Lotus je nach Lage ein Gebäude übernehmen, ein Fahrzeug stören oder Geld entwenden. Das eröffnet schon beim Wählen des Ziels mehrere taktische Absichten. Dieser Vergleich ihrer Fähigkeiten stützt sich auf das Originalhandbuch. [EA-Handbuch, Black Lotus](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=35)
+Im Verbandsgefecht auf Weites Land trafen Mira und drei Falke-Panzer (3.810 Credits) auf zwei Kolosse (4.000 Credits). Nur mit Kopfschuss verlor der Westbund nach 40,7 Sekunden. Rot behielt 17 % der anfänglichen Gruppen-Trefferpunkte. Mit beiden Befehlen markierte Mira in Sekunde 3 einen Koloss und nutzte in Sekunde 27 den Kopfschuss. Rot gewann nach 42,2 Sekunden mit 7 % der anfänglichen Trefferpunkte. Beide Durchläufe nutzten denselben Start. Zum Wiederholen dient `godot --headless --fixed-fps 30 -- --autostart --map=30 --seed=41 --aiseed=41 --noevents "--duel=west_hero+west_tank*3/red_heavy*2"`. Der Zusatz `--duelprimary` schaltet für den Vergleichslauf nur den D-Befehl frei.
+
+Für den Vergleich mit Black Lotus wurden die Befehle direkt aus der installierten Steam-Fassung des Grundspiels gelesen. Ihre Befehlsgruppe in `INI.big` enthält auf Platz 1 die Gebäudeübernahme, auf Platz 3 die Fahrzeugstörung und auf Platz 5 den Gelddiebstahl. Black Lotus bietet damit eine breitere Auswahl als Asha. Das Originalhandbuch beschreibt dieselben drei Einsatzmöglichkeiten. Ein direkter Spieltest beider Figuren unter Zeitdruck steht aus. [EA-Handbuch, Black Lotus](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=35)
+
+Für den Spielstandtest `--fall=helden` in `tools/save_match_smoke.gd` wird während einer laufenden Umleitung gespeichert. Beim nächsten Programmstart mit `--laden` sind Ashas Depot und Miras Zielmarke noch vorhanden. Nach der restlichen Wartezeit werden genau 500 Credits umgebucht. Mit `--laden --abbrechen` erhält Asha stattdessen einen Stoppbefehl. In diesem Durchlauf behalten beide Seiten ihr Geld.
+
+Im LAN-Test schickte der Gastgeber Miras Zielmarke und Funkes Reparatur. Der Gast gab Ashas Umleitung in Auftrag. Beide Spielinstanzen meldeten 140 Schaden, 300 reparierte Trefferpunkte und Endkonten von 4.500 und 5.500 Credits. Die Prüfsummen stimmten bei Takt 120, 240 und 360 überein. Zum Nachspielen dienen zwei Instanzen mit `--headless --script res://tools/hero_lan_test.gd --`, für den Gastgeber mit `--host=26431 --faction=west --map=30 --seed=41 --netlog` und für den Gast mit `--join=127.0.0.1:26431 --faction=shadow --netlog`.
 
 ### Eine unterbrochene Partie fortsetzen
 

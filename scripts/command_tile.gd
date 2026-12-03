@@ -140,8 +140,26 @@ func _draw() -> void:
 				draw_colored_polygon(chev, signal_color.lightened(0.3) if y == 2 else _metal)
 				_outline(chev, _highlight)
 		"ability":
-			_star(Vector2(24, 19), 16.0, 6.5, _metal)
-			_gem(Vector2(24, 19), 7.0, signal_color.lightened(0.4))
+			match resource_kind:
+				"mark":
+					draw_arc(Vector2(24, 19), 13, 0, TAU, 28, _highlight, 2.5, true)
+					for d in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
+						draw_line(Vector2(24, 19) + d * 7, Vector2(24, 19) + d * 17, _metal, 3, true)
+					_gem(Vector2(24, 19), 3, signal_color)
+				"repair":
+					draw_rect(Rect2(8, 10, 32, 23), _metal.darkened(0.2))
+					draw_polyline(PackedVector2Array([Vector2(17, 10), Vector2(17, 6), Vector2(30, 6), Vector2(30, 10)]), _highlight, 2, true)
+					draw_line(Vector2(24, 15), Vector2(24, 28), _highlight, 4)
+					draw_line(Vector2(17, 21), Vector2(31, 21), _highlight, 4)
+				"divert":
+					for y in [27, 22, 17]:
+						draw_circle(Vector2(15, y), 8, _metal)
+						draw_arc(Vector2(15, y), 8, 0, TAU, 18, _highlight, 1.5, true)
+					draw_polyline(PackedVector2Array([Vector2(25, 21), Vector2(36, 21), Vector2(36, 9)]), _highlight, 3, true)
+					draw_colored_polygon(PackedVector2Array([Vector2(30, 12), Vector2(36, 4), Vector2(42, 12)]), _highlight)
+				_:
+					_star(Vector2(24, 19), 16.0, 6.5, _metal)
+					_gem(Vector2(24, 19), 7.0, signal_color.lightened(0.4))
 		"fire_super":
 			draw_arc(Vector2(24, 19), 16, 0, TAU, 32, signal_color, 2, true)
 			_star(Vector2(24, 19), 14.0, 4.0, Color("#f2aa78"))

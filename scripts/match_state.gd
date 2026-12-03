@@ -90,6 +90,10 @@ static func capture(main) -> Dictionary:
 		else:
 			item.merge({"state": _fields(o, UNIT), "refs": _refs(o, LINKS), "wings": Game.nids(o._wings),
 				"stealth": o.stealthed, "body": o.body.transform})
+			if not o.ability_state.is_empty() and not o.ability_option.is_empty():
+				item["ability_option"] = o.ability_option
+			if not o.target_marks.is_empty():
+				item["target_marks"] = o.target_marks.duplicate()
 			for key in ["truce", "guard_weapon"]:
 				if o.has_meta(key):
 					item[key] = o.get_meta(key)
@@ -212,6 +216,8 @@ static func restore(main, state: Dictionary) -> void:
 		else:
 			o = Game.spawn_unit(item.type, item.owner, item.state.transform.origin, story_tags.get(item.id, ""))
 			_apply(o, item.state, UNIT)
+			o.ability_option = item.get("ability_option", "")
+			o.target_marks = item.get("target_marks", {}).duplicate()
 			o.body.transform = item.body
 			o.body.visible = o.garrison < 0
 			o._set_stealth(item.stealth)

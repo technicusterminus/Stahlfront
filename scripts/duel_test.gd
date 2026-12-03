@@ -11,6 +11,7 @@ const Heroes = preload("res://scripts/heroes.gd")
 ## --duelcam=<abstand>: Kamera folgt der Seite A in diesem Abstand, --duelyaw=<grad> dreht sie.
 ## --duelselect: Seite A ist ausgewählt (zeigt die Auswahlkreise auf den Bildern).
 ## --duelshot=<name>: Bildschirmfotos nach 1,5 / 4 / 7 s jeder Paarung als shots/<name>_<paarung>_<s>.png.
+## --duelprimary beschränkt die Helden im Vergleichslauf auf ihren D-Befehl.
 
 const MAX_T := 120.0
 var matchups: Array = []
@@ -34,6 +35,7 @@ var cam_yaw := 0.0
 var shot_name := ""
 var shots_left: Array = []
 var select_a := false
+var allow_secondary := true
 
 func setup(spec: String) -> void:
 	for a in OS.get_cmdline_user_args():
@@ -43,6 +45,8 @@ func setup(spec: String) -> void:
 			cam_yaw = deg_to_rad(float(a.trim_prefix("--duelyaw=")))
 		elif a == "--duelselect":
 			select_a = true
+		elif a == "--duelprimary":
+			allow_secondary = false
 		elif a.begins_with("--duelshot="):
 			shot_name = a.trim_prefix("--duelshot=")
 	for m in spec.split(",", false):
@@ -91,7 +95,7 @@ func _process(delta: float) -> void:
 			# Helden setzen ihre Fähigkeit ein wie die KI
 			for u in side_a + side_b:
 				if u.def["hero"]:
-					Heroes.ai_use(u)
+					Heroes.ai_use(u, allow_secondary)
 			# wer nichts mehr zu tun hat, rückt auf den Rest der Gegenseite vor
 			for pair in [[side_a, side_b], [side_b, side_a]]:
 				if pair[1].is_empty():

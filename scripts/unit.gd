@@ -48,6 +48,8 @@ var burst_pos = Vector3.ZERO
 var xp = 0.0
 var ability_ready_t := 0.0   # Helden: ab wann die Fähigkeit wieder bereit ist
 var ability_target = null
+var ability_option := ""    # leer bei älteren Spielständen und beim Standardbefehl
+var target_marks := {}      # Spieler der markierenden Mira -> Ablaufzeit
 var ability_state := ""      # "", "approach" (läuft hin), "channel" (Asha redet)
 var ability_t := 0.0
 var rank = 0
@@ -254,6 +256,12 @@ func dmg_mult() -> float:
 func detectable_from(p: Vector3) -> bool:
 	return not stealthed or Game.flat_dist(position, p) < (10.0 if def["submerged"] else 7.0)
 
+func marked_for(pid: int) -> bool:
+	for source in target_marks:
+		if Game.time < float(target_marks[source]) and Game.allied(pid, source):
+			return true
+	return false
+
 ## Kurzbeschreibung der aktiven Fraktionseffekte (fuer die Infoleiste).
 func trait_text() -> String:
 	var parts: Array = []
@@ -449,6 +457,11 @@ func can_target(t) -> bool:
 	return weapon["ground"]
 
 func status_text() -> String:
+	if ability_state == "channel":
+		var remaining := ceili(maxf(0.0, ability_t - Game.time))
+		return ("%s · %d s" % ["Leitet Nachschub um" if ability_option == "divert" else "Überzeugt Besatzung", remaining])
+	if ability_state == "approach":
+		return "Unterwegs zum Ziel für %s" % Heroes.ability_of(self, ability_option).name
 	match order:
 		"enter":
 			return "Geht ins Haus"
@@ -1193,6 +1206,8 @@ func _animate_chassis(delta: float) -> void:
 func take_damage(amount: float, attacker_pid: int, attacker) -> void:
 	if not alive:
 		return
+	if not target_marks.is_empty() and marked_for(attacker_pid):
+		amount *= 1.0 + Heroes.MARK_BONUS
 	if shield > 0.0:
 		var absorbed = min(shield, amount)
 		shield -= absorbed

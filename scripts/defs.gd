@@ -125,15 +125,15 @@ func _west() -> void:
 	U("west_hero", {"name": "Mira Tanaka", "cost": 1500, "time": 20.0, "hp": 420.0, "speed": 7.0, "armor": "inf", "model": "hero",
 		"built_at": "barracks", "scale": 1.2, "sight": 34.0, "stealth": true, "hero": true, "ability": "headshot", "prereq": ["supply"],
 		"weapon": W("bullet", 55.0, 30.0, 1.8),
-		"desc": "Heldin: Scharfschützin mit 30 m Reichweite, getarnt im Stand. Fähigkeit Kopfschuss (D)."})
+		"desc": "Im Stand getarnt. Kopfschuss (D) gegen eine Einheit oder Zielmarke (R) für den Verband."})
 	U("red_hero", {"name": "Dmitri „Funke“ Karpow", "cost": 1500, "time": 20.0, "hp": 650.0, "speed": 6.8, "armor": "inf", "model": "hero",
 		"built_at": "barracks", "scale": 1.2, "sight": 24.0, "hero": true, "ability": "charge", "prereq": ["supply"],
 		"weapon": W("flame", 24.0, 9.0, 0.45, {"splash": 2.5}),
-		"desc": "Held: Pionier mit Flammenwerfer, repariert Fahrzeuge in der Nähe. Fähigkeit Sprengladung (D)."})
+		"desc": "Pionier mit Flammenwerfer und passiver Fahrzeugreparatur. Sprengladung (D) oder Notreparatur (R)."})
 	U("shadow_hero", {"name": "Asha Karim", "cost": 1400, "time": 20.0, "hp": 460.0, "speed": 7.4, "armor": "inf", "model": "hero",
 		"built_at": "barracks", "scale": 1.2, "sight": 28.0, "stealth": true, "hero": true, "ability": "persuade", "prereq": ["supply"],
 		"weapon": W("bullet", 16.0, 20.0, 0.5),
-		"desc": "Heldin: getarnt im Stand, zieht feindliche Fahrzeuge auf ihre Seite. Fähigkeit Überzeugen (D)."})
+		"desc": "Im Stand getarnt. Eine Besatzung überzeugen (D) oder am gegnerischen Depot Nachschub umleiten (R)."})
 	U("west_dunebuggy", {"name": "Sandviper-Buggy", "cost": 600, "time": 6.0, "hp": 300.0, "speed": 13.0, "model": "dunebuggy", "built_at": "factory", "scale": 1.3, "sight": 30.0,
 		"radius": 1.5, "steer": 3.6, "offroad": true, "raider": true,
 		"weapon": W("bullet", 12.0, 16.0, 0.25), "desc": "Dünenbuggy mit Überrollkäfig und schwerem MG im Drehring. Schnell, weitsichtig, mit Schild: Aufklärer und Jäger von Nachschub, Bautrupps und Infanterie."})

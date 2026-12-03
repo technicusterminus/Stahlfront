@@ -331,7 +331,7 @@ Rechtsklick mit Fabrik ausgewählt – Sammelpunkt setzen
 A – Angriffsbewegung · S – Stopp · Strg+A – alle Kampfeinheiten
 Shift+Rechtsklick – Wegpunkt anhängen · A, dann Shift+Klick – Angriffsmarsch anhängen
 V – Wachposten wählen · Strg+F – Aufstellung speichern / lösen
-F2 – zur eigenen Heldenfigur springen · D – die Fähigkeit eines ausgebildeten Helden einsetzen
+F2 – zur eigenen Heldenfigur springen · D / R – Heldenbefehl wählen, dann Ziel anklicken
 Strg+1…9 – Gruppe speichern · 1…9 – Gruppe wählen (2× = Kamera hin)
 Pfeiltasten / Bildschirmrand / mittlere Maustaste – Kamera · Mausrad – Zoom · Q/E – drehen
 Leertaste – zur letzten Meldung · H – Hauptquartier · I – Leerlauf-Sammler · G – Generalsfähigkeiten · Esc – abbrechen / Menü
@@ -1295,6 +1295,8 @@ func _style_action(button: Button, text: String, kind: String, id: String, facti
 	caption.offset_top = -27
 	caption.offset_bottom = -5
 	var key: String = {"stop": "S", "attackmove": "A", "guard": "V", "ability": "D"}.get(kind, "")
+	if kind == "ability" and not id.is_empty():
+		key = Heroes.ABILITY[id].key
 	if not key.is_empty():
 		var cap := _label(key, 12, Color("#ede3ce"))
 		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1357,6 +1359,8 @@ func _rebuild_grid() -> void:
 		var hero = c.selected_hero()
 		if hero != null:
 			_add_cmd(String(Heroes.ability_of(hero)["name"]), "ability", "")
+			var secondary: String = Heroes.SECONDARY[hero.def.ability]
+			_add_cmd(Heroes.ABILITY[secondary].name, "ability", secondary)
 		var has_h = false
 		for u in c.selected_units():
 			if u.def["role"] == "harvester":
@@ -1469,12 +1473,12 @@ func _refresh_grid() -> void:
 				var h = Game.ctrl.selected_hero()
 				if h == null:
 					continue
-				var ab: Dictionary = Heroes.ability_of(h)
+				var ab: Dictionary = Heroes.ability_of(h, e.id)
 				var left: float = Heroes.cooldown_left(h)
 				btn.disabled = left > 0.0
 				(e["badge"] as Label).text = ("%d" % int(ceil(left))) if left > 0.0 else ""
 				(e["cost"] as Label).text = "bereit" if left <= 0.0 else ""
-				btn.tooltip_text = "%s (Taste D) – Abklingzeit %d s\n%s\n\nKnopf oder D drücken, dann das Ziel anklicken." % [ab["name"], int(ab["cooldown"]), ab["desc"]]
+				btn.tooltip_text = "%s (%s) · %s\nDanach sind beide Heldenbefehle %d s lang gesperrt." % [ab.name, ab.key, ab.desc, int(ab.cooldown)]
 		# nicht verfügbar: Symbol abgedunkelt und entsättigt, Kosten rot
 		var dis: bool = btn.disabled
 		if e["icon"] != null:
@@ -1514,7 +1518,7 @@ func _on_cmd(kind: String, id: String) -> void:
 		"formation":
 			c.toggle_formation()
 		"ability":
-			c.begin_ability()
+			c.begin_ability(id)
 		"same":
 			var us: Array = c.selected_units()
 			if not us.is_empty():
@@ -1648,7 +1652,8 @@ func _draw_overlay() -> void:
 	for o in Game.units + Game.buildings:
 		if not o.alive or not o.visible:
 			continue
-		var show: bool = o.selected or o == c.hover or (o.hp < o.max_hp and o.owner_id == Game.human) or (o.is_building and not o.complete)
+		var marked: bool = o.is_unit and not o.target_marks.is_empty() and o.target_marks.values().any(func(end): return end > Game.time)
+		var show: bool = marked or o.selected or o == c.hover or (o.hp < o.max_hp and o.owner_id == Game.human) or (o.is_building and not o.complete)
 		if not show:
 			continue
 		var h: float = (o.height + 1.0) if o.is_building else (o.body.position.y + float(o.model["height"]) * float(o.def["scale"]) + 0.6)
@@ -1660,6 +1665,9 @@ func _draw_overlay() -> void:
 			continue
 		var w: float = 34.0 if o.is_unit and not o.is_vehicle else (48.0 if o.is_unit else 70.0)
 		var f: float = clamp(o.hp / o.max_hp, 0.0, 1.0)
+		if marked:
+			overlay.draw_arc(sp + Vector2(0, -14), 6, 0, TAU, 18, Heroes.C_MIRA, 2, true)
+			overlay.draw_line(sp + Vector2(-9, -14), sp + Vector2(9, -14), Heroes.C_MIRA, 1, true)
 		overlay.draw_rect(Rect2(sp.x - w / 2 - 1, sp.y - 1, w + 2, 6), Color(0, 0, 0, 0.75))
 		overlay.draw_rect(Rect2(sp.x - w / 2, sp.y, w * f, 4), _hp_col(f))
 		if o.is_unit and o.max_shield > 0.0:

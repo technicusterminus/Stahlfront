@@ -1,6 +1,6 @@
 extends SceneTree
 ## Zwei getrennte Programmstarts pro Fall. Die Aufnahmen liegen im Importverzeichnis des Projekts.
-## --fall=s1|r4|c4|c6|t1|gefecht|kueste|vierer und beim zweiten Start zusätzlich --laden.
+## --fall=s1|r4|c4|c6|t1|gefecht|kueste|vierer|helden und beim zweiten Start zusätzlich --laden.
 
 var game
 var saves
@@ -31,7 +31,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fall="):
 			sample = arg.trim_prefix("--fall=")
-	if sample not in ["s1", "r4", "c4", "c6", "t1", "gefecht", "kueste", "vierer"]:
+	if sample not in ["s1", "r4", "c4", "c6", "t1", "gefecht", "kueste", "vierer", "helden"]:
 		quit(2)
 		return
 	saves.directory = "res://.godot/spielstandtest/" + sample
@@ -46,7 +46,7 @@ func _run() -> void:
 	quit(1 if errors else 0)
 
 func _save_game() -> void:
-	if sample in ["gefecht", "kueste", "vierer"]:
+	if sample in ["gefecht", "kueste", "vierer", "helden"]:
 		game.hud._cfg.map = load("res://scripts/maps.gd").preset(41 if sample == "kueste" else 30)
 		game.hud._cfg.ai_seed = 41
 		game.hud._cfg.coastal_control = sample == "kueste"
@@ -92,6 +92,18 @@ func _save_game() -> void:
 		current_scene.get_node("SkirmishEvents")._spawn_event()
 	if sample == "kueste":
 		_check(game.coastal_control != null, "Küstenkontrolle fehlt")
+	if sample == "helden":
+		current_scene.get_node("AI_1").process_mode = Node.PROCESS_MODE_DISABLED
+		var base: Vector2i = game.world_to_cell(game.players[0].start)
+		var depot = game.spawn_building("red_supply", 1, base + Vector2i(9, 5), true)
+		var asha = game.spawn_unit("shadow_hero", 0, depot.position + Vector3(depot.radius + 1, 0, 0))
+		var mira = game.spawn_unit("west_hero", 0, asha.position + Vector3(3, 0, 0))
+		var tank = game.spawn_unit("red_tank", 1, asha.position + Vector3(6, 0, 0))
+		game.issue(["ability", game.nid(mira), game.nid(tank), "mark"])
+		game.issue(["ability", game.nid(asha), game.nid(depot), "divert"])
+		for i in 45:
+			await physics_frame
+		_check(tank.marked_for(0) and asha.ability_state == "channel", "Kein laufender Heldenbefehl zum Speichern")
 	if sample == "c4":
 		game.set_rain(0.0)
 		_check(game.terrain.road_cells.find(1) >= 0, "Fahrbahn der Südbrücke fehlt")
@@ -168,7 +180,20 @@ func _load_game() -> void:
 	if sample == "c4":
 		var road: int = game.terrain.road_cells.find(1)
 		_check(road >= 0 and is_equal_approx(game.astar.get_point_weight_scale(Vector2i(road % game.GRID, road / game.GRID)), 1.0), "Straßengewicht nach Regenende falsch")
-	if sample == "gefecht":
+	if sample == "helden":
+		var asha = game.units.filter(func(u): return u.def.id == "shadow_hero").front()
+		var tank = game.units.filter(func(u): return u.def.id == "red_tank").front()
+		var allied_money: float = game.players[0].credits
+		var enemy_money: float = game.players[1].credits
+		var cancel := OS.get_cmdline_user_args().has("--abbrechen")
+		_check(asha.ability_state == "channel" and asha.ability_option == "divert" and asha.ability_target.def.role == "supply" and tank.marked_for(0), "Aktiver Befehl, Depot oder Zielmarke nach dem Laden verloren")
+		if cancel:
+			game.issue(["stop", [game.nid(asha)]])
+		while game.time < asha.ability_t + 1.0:
+			await physics_frame
+		var amount := 0.0 if cancel else 500.0
+		_check(game.players[0].credits == allied_money + amount and game.players[1].credits == enemy_money - amount, "Falsche Buchung nach dem Laden")
+	elif sample == "gefecht":
 		_check(is_equal_approx(game.rain_target, 0.85), "Wetterwechsel beim Laden verloren")
 		var site = game.buildings.filter(func(b): return b.def.role == "supply" and b.owner_id == 0).front()
 		for i in 3600:

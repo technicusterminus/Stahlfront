@@ -257,7 +257,7 @@ Jede Waffe hat gegen jede Panzerungsklasse (Infanterie, leicht, schwer, Luft, Ge
 | Zum Hauptquartier | **H** |
 | Zum nächsten untätigen Sammler springen und ihn auswählen | **I** |
 | Zu Mira, Funke oder Asha springen und die Figur auswählen | **F2** oder Porträt neben dem Einheitennamen |
-| Fähigkeit eines ausgebildeten Helden einsetzen | **D**, dann das gegnerische Ziel anklicken |
+| Fähigkeit eines ausgebildeten Helden einsetzen | **D** oder **R**, dann das Ziel anklicken. Beide Befehle teilen sich die Abklingzeit. |
 | Generalsfähigkeiten | **G** |
 | Hilfe / Menü | **F1** / **Esc** |
 
@@ -499,7 +499,7 @@ powershell -File tools/balance_test.ps1 -Godot <pfad\zu\godot_console.exe> -Seed
 **Offen:**
 
 - **Balance:** Der [Fünf-Minuten-Vergleich der Schattenfront](docs/schattenfront-auftakt.md) prüft den ersten Überfall. Der [Mittelspiel-Vergleich](docs/schattenfront-mittelspiel.md) verfolgt Expansion, Fahrzeugbau und Folgeangriffe auf denselben drei Karten bis zur Entscheidung oder bis Minute 15.
-- Mira, Funke und Asha tragen im Gefecht und in ihren Kampagneneinsätzen eigene Ausrüstung. In der Kaserne ausgebildet, hat jede Figur eine aktive Fähigkeit. Mira schaltet Infanterie mit einem gezielten Schuss aus, Funke legt eine Sprengladung mit fünf Sekunden Verzögerung und Asha bewegt eine Fahrzeugbesatzung in drei Sekunden zum Seitenwechsel. [Die drei Helden im Bild](docs/review/heldenmodelle.jpg)
+- Mira, Funke und Asha tragen im Gefecht und in ihren Kampagneneinsätzen eigene Ausrüstung. Ausgebildet in der Kaserne kann Mira einen Gegner direkt treffen oder ein Fahrzeug für ihren Verband markieren. Funke legt eine Sprengladung oder repariert einen eigenen oder verbündeten Panzer. Asha bewegt eine Besatzung zum Seitenwechsel oder leitet Credits aus einem gegnerischen Nachschubgebäude um. [Die drei Helden im Bild](docs/review/heldenmodelle.jpg)
 - **Upgrades:** Im Vergleich über je 24 KI-Partien stieg das Überleben des Westbunds mit Upgrades von 10 auf 15, Rot von 9 auf 11, Schattenfront sank von 11 auf 10. Die Streuung ist groß, abgestimmt wurde daraus noch nichts.
 - **Häuser:** Wirkung auf Balance und Kampagne noch nicht gemessen.
 - **Kampagne.** 21 Kapitel in drei Feldzügen. Die früheren Durchläufe mit verwundbaren Figuren dokumentiert der [Spielbericht](docs/kampagnen-spieltest.md). Den Stand nach dem Ausbau der elf Kapitel und die offenen Vergleichspunkte beschreibt der [Vergleich mit Generäle](docs/vergleich-generals.md).

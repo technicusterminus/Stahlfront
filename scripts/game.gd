@@ -797,6 +797,8 @@ func find_target(pid: int, pos: Vector3, r: float, air: bool, ground: bool, min_
 			continue
 		# Bewaffnete Ziele bevorzugen
 		var score = d - (4.0 if u.def["weapon"] != null else 0.0)
+		if not u.target_marks.is_empty() and u.marked_for(pid):
+			score -= 7.0
 		if score < bd:
 			bd = score
 			best = u
@@ -1265,11 +1267,13 @@ func exec_cmd(pid: int, cmd: Array) -> void:
 			var sw = _own_building(pid, int(cmd[1]))
 			if sw != null:
 				powers.fire_super(sw, cmd[2])
-		"ability":    # [ability, held, ziel]
+		"ability":    # [ability, held, ziel, optional: Fähigkeitskennung]
+			if cmd.size() not in [3, 4] or (cmd.size() == 4 and not cmd[3] is String):
+				return
 			var hs := _own_units(pid, [cmd[1]])
 			var ht = obj(int(cmd[2]))
 			if not hs.is_empty() and ht != null:
-				var why2: String = load("res://scripts/heroes.gd").order(hs[0], ht)
+				var why2: String = load("res://scripts/heroes.gd").order(hs[0], ht, cmd[3] if cmd.size() == 4 else "")
 				if why2 != "" and pid == human:
 					notify(why2, Color(1, 0.6, 0.4))
 		"surrender":
