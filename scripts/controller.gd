@@ -283,6 +283,28 @@ func selected_hero():
 			return u
 	return null
 
+func next_character():
+	var first = null
+	var after_selected := false
+	for u in Game.units:
+		if not u.alive or not own(u) or u.character_id.is_empty():
+			continue
+		if first == null:
+			first = u
+		if after_selected:
+			return u
+		after_selected = selection.size() == 1 and selection[0] == u
+	return first
+
+func focus_character() -> void:
+	if Game.game_over or (Game.mission != null and (not Game.mission.started or Game.mission._cine)):
+		return
+	var u = next_character()
+	if u != null:
+		cancel_mode()
+		set_selection([u])
+		Game.cam.look_at_pos(u.position)
+
 func begin_ability() -> void:
 	var h = selected_hero()
 	if h == null:
@@ -728,6 +750,8 @@ func _key(k: InputEventKey) -> void:
 		KEY_F1:
 			if Game.hud != null:
 				Game.hud.toggle_help()
+		KEY_F2:
+			focus_character()
 		KEY_G:
 			if Game.hud != null:
 				Game.hud.toggle_powers()

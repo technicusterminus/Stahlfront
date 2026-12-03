@@ -11,6 +11,16 @@ const FX = preload("res://scripts/fx.gd")
 const C_MIRA := Color(0.85, 0.8, 1.0)
 const C_FUNKE := Color(1.0, 0.85, 0.45)
 const C_ASHA := Color(0.75, 0.95, 0.7)
+const CAST := {"mira": "west_hero", "funke": "red_hero", "asha": "shadow_hero"}
+const PORTRAITS := {"west_hero": "p_mira", "red_hero": "p_funke", "shadow_hero": "p_asha"}
+
+static func character_for(d: Dictionary, story_tag: String) -> String:
+	if d.hero:
+		return d.id
+	var character: String = CAST.get(story_tag, "")
+	if character == String(d.faction) + "_hero" and d.model == "inf":
+		return character
+	return ""
 
 const ABILITY := {
 	"headshot": {"name": "Kopfschuss", "key": "D", "cooldown": 18.0, "range": 40.0,

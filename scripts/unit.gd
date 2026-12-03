@@ -11,6 +11,7 @@ var is_unit = true
 var is_building = false
 var is_depot = false
 var def: Dictionary
+var character_id := ""
 var owner_id = 0
 var hp = 100.0
 var max_hp = 100.0
@@ -116,8 +117,9 @@ var _hangar_t = 0.0
 var _wings: Array = []   # vom Träger gestartete Drohnen
 var _stealth_shown = false
 
-func setup(d: Dictionary, pid: int) -> void:
+func setup(d: Dictionary, pid: int, story_tag := "") -> void:
 	def = d
+	character_id = Heroes.character_for(d, story_tag)
 	owner_id = pid
 	max_hp = d["hp"]
 	hp = max_hp
@@ -126,7 +128,7 @@ func setup(d: Dictionary, pid: int) -> void:
 	weapon = d["weapon"]
 	is_vehicle = d["armor"] != "inf"
 	var col: Color = Game.players[pid]["color"]
-	model = Models.build_unit(d["model"], col, d["faction"])
+	model = Models.build_unit("hero" if not character_id.is_empty() else d.model, col, d.faction)
 	body = model["root"]
 	body.scale = Vector3.ONE * float(d["scale"])
 	add_child(body)
@@ -157,12 +159,12 @@ func setup(d: Dictionary, pid: int) -> void:
 
 func _make_ring() -> void:
 	var col := Game.selection_color(owner_id)
-	if def["hero"]:
+	if not character_id.is_empty():
 		col = Color(1.0, 0.82, 0.3)
 		ring_r *= 1.25
 	ring = SelRing.make(ring_r, col, false, ring_rz)
 	add_child(ring)
-	if def["hero"]:
+	if not character_id.is_empty():
 		_hero_mark()
 
 ## Helden: goldene Raute über dem Kopf, damit man sie aus RTS-Höhe sofort findet.

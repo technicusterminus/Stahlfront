@@ -629,9 +629,9 @@ func selection_color(pid: int) -> Color:
 
 # ---------------------------------------------------------------- Objekte
 
-func spawn_unit(def_id: String, pid: int, pos: Vector3):
+func spawn_unit(def_id: String, pid: int, pos: Vector3, story_tag := ""):
 	var u = UnitScript.new()
-	u.setup(Defs.units[def_id], pid)
+	u.setup(Defs.units[def_id], pid, story_tag)
 	units_root.add_child(u)
 	u.place_at(pos)
 	units.append(u)

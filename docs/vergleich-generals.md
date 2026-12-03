@@ -7,7 +7,7 @@ Vergleichsmaßstab ist das ursprüngliche PC-Spiel. Das Handbuch von Electronic 
 | 1 | Gefechte und Balance | Gegen die Schattenfront verlor der Westbund auf Weites Land vor dem Umbau sechs von sechs KI-Gefechten bei normalem Tempo. Der neue Ausbau bringt ihn früher mit Bodenverbänden ins Gefecht. Für die Balancebewertung zählen außerdem weitere Karten, gegnerische Strategien und Partien zwischen Menschen. |
 | 2 | Kampagne und Bedienung | Die drei Feldzüge mit 21 Kapiteln liegen direkt im Hauptmenü. Beide Spiele erlauben mehrere Spielstände mitten im Einsatz. Für die Bewertung von Schwierigkeit und Abwechslung in Stahlfront fehlen Beobachtungen von Erstspielern. [EA-Handbuch, Spielstände](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=25) |
 | 3 | Mehrspieler | Feste Teams sind in beiden Spielen möglich. Stahlfront unterstützt zwei bis vier LAN-Plätze mit gemeinsamer Sicht und gemeinsamem Sieg. Generäle bot schon in der Originalfassung bis zu acht LAN-Plätze und eine Online-Spielersuche. [EA-Handbuch, Systemanforderungen und Mehrspieler](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=4) |
-| 4 | Lesbarkeit, Helden, Filme und Musik | Stahlfront hat fraktionseigene Oberflächen und Musik, Tag und Nacht, sowie drei spielbare Helden. Für die Helden fehlen eigene Modelle. Ob man Helden, Ziele und Gefahren auf normaler Zoomstufe schneller erkennt und Funksprüche auch mitten im Gefecht besser versteht, muss ein direkter Bild- und Hörvergleich zeigen. |
+| 4 | Lesbarkeit, Helden, Filme und Musik | Stahlfronts drei Helden tragen eigene Ausrüstung und lassen sich über ihr Porträt oder F2 aufrufen. Bei den taktischen Optionen einer einzelnen Figur liegt Generäle vorn. Wie schnell Spieler beide Spiele auf üblicher Kamerahöhe lesen und Funksprüche im Gefecht verstehen, bleibt offen. |
 | 5 | Umfang und Grundspiel | 43 Gefechtskarten, Schiffe, Basisbau, Forschung und Generalsfähigkeiten geben Stahlfront viel Spielraum. Für den Vergleich zählt auch, wie häufig besondere Mechaniken in einer gewöhnlichen Partie tatsächlich eine Entscheidung verändern. |
 
 ## Was sich im Spiel geändert hat
@@ -34,6 +34,22 @@ In Kobey Village übernahm ich nach dem Konvoi-Intro bereits kämpfende Einheite
 Bei ausgeschalteter Farbkorrektur blieb die Fassade dunkel. Erst kühles, diffuses Umgebungslicht machte Türen, Dachflächen und Infanterie auf der Schattenseite erkennbar. Es blendet mit der Tageszeit ein. Das Bild zeigt denselben Kameraausschnitt in R5 auf einer AMD Radeon PRO mit Godots Forward+-Renderer. Im mittleren Bildbereich sank der Anteil fast schwarzer Pixel von 32,9 auf 1,6 Prozent. Im OpenGL-Kompatibilitätsrenderer sank er von 92,2 auf 24,5 Prozent. Gemessen wurde jeder vierte Pixel pro Achse zwischen 35 und 65 Prozent der Bildbreite und 30 und 68 Prozent der Bildhöhe, mit einer Schwelle von 8 auf einer Helligkeitsskala von 0 bis 255. Die spielmechanische Sichtweite folgt weiterhin der Tageszeit und dem Regen.
 
 ## Tests wiederholen
+
+### Die drei Helden im Gefecht
+
+![Mira mit hellem Brustpanzer und Zielfernrohr, Funke mit Werkstattbrille und zwei Tanks, Asha mit Schultertuch und Tasche](review/heldenmodelle.jpg)
+
+Ein Klick auf das Porträt oder F2 wählt die eigene Figur aus und bringt sie ins Bild. Ein laufender Marschbefehl bleibt erhalten. In der Kaserne dient dasselbe Porträt zur Ausbildung. Der goldene Ring und die Markierung über dem Kopf helfen beim Wiederfinden auf der Karte. [Asha im Gefecht mit bereiter Fähigkeit „Überzeugen“](review/asha-im-gefecht.jpg)
+
+| Figur | Ergebnis im freien Gefecht |
+|---|---|
+| Mira Tanaka | D und ein Klick auf einen gegnerischen Infanteristen schalteten ihn sofort aus. |
+| Dmitri „Funke“ Karpow | Die Kaserne bildete genau einen Funke aus. Der angeklickte Panzer blieb bis kurz vor Ablauf der fünf Sekunden einsatzbereit und wurde mit der Explosion zerstört. Ein regulärer Infanterieauftrag lieferte weiterhin zwei Soldaten. |
+| Asha Karim | Der gegnerische Panzer blieb während des Zuredens unter feindlicher Kontrolle. Nach drei Sekunden gehörte er der Schattenfront. |
+
+Zum Wiederholen dient `godot --headless --fixed-fps 30 --script res://tools/hero_field_test.gd -- --fraktion=west`, für die anderen Parteien mit `red` und `shadow`. Der Test stellt Kaserne, Nachschubgebäude und Ausbildungsressourcen bereit. Er prüft auch die Abklinganzeige und das Verschwinden des Porträts nach dem Tod. Zwei vor der Modelländerung gespeicherte Einsätze (R4 und S1) ließen sich mit Funkes und Ashas neuer Ausrüstung fortsetzen. In Westbund-Kapitel 6 blieb Mira nach dem Speichern und einem vollständigen Neustart über F2 erreichbar.
+
+Stahlfronts drei ausgebildete Figuren haben je eine aktive Spezialfähigkeit. Bei Generäle kann Black Lotus je nach Lage ein Gebäude übernehmen, ein Fahrzeug stören oder Geld entwenden. Das eröffnet schon beim Wählen des Ziels mehrere taktische Absichten. Dieser Vergleich ihrer Fähigkeiten stützt sich auf das Originalhandbuch. [EA-Handbuch, Black Lotus](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=35)
 
 ### Eine unterbrochene Partie fortsetzen
 

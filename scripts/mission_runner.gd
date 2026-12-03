@@ -481,7 +481,7 @@ func _spawn_units(a: Dictionary) -> void:
 	for i in int(a.get("n", 1)):
 		var p = base + Vector3(mission_rng.randf_range(-spread, spread), 0, mission_rng.randf_range(-spread, spread))
 		var c = Game.nearest_free(Game.world_to_cell(p), 14, naval)
-		var u = Game.spawn_unit(id, owner, Game.cell_center(c))
+		var u = Game.spawn_unit(id, owner, Game.cell_center(c), a.get("tag", ""))
 		u.heading = 0.0
 		made.append(u)
 		if a.has("speed") or a.has("name"):

@@ -190,6 +190,11 @@ static func restore(main, state: Dictionary) -> void:
 	Game._by_nid.clear()
 	Game.players = state.people.duplicate(true)
 	var by_id := {}
+	var story_tags := {}
+	var saved_tags: Dictionary = state.get("mission", {}).get("tags", {})
+	for tag in preload("res://scripts/heroes.gd").CAST:
+		for id in saved_tags.get(tag, []):
+			story_tags[id] = tag
 	for i in Game.depots.size():
 		var d = Game.depots[i]
 		var record: Dictionary = state.depots[i]
@@ -205,7 +210,7 @@ static func restore(main, state: Dictionary) -> void:
 			if o.complete:
 				o._show_damage(false)
 		else:
-			o = Game.spawn_unit(item.type, item.owner, item.state.transform.origin)
+			o = Game.spawn_unit(item.type, item.owner, item.state.transform.origin, story_tags.get(item.id, ""))
 			_apply(o, item.state, UNIT)
 			o.body.transform = item.body
 			o.body.visible = o.garrison < 0

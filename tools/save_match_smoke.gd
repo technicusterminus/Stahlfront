@@ -1,6 +1,6 @@
 extends SceneTree
 ## Zwei getrennte Programmstarts pro Fall. Die Aufnahmen liegen im Importverzeichnis des Projekts.
-## --fall=s1|r4|c4|t1|gefecht|kueste|vierer und beim zweiten Start zusätzlich --laden.
+## --fall=s1|r4|c4|c6|t1|gefecht|kueste|vierer und beim zweiten Start zusätzlich --laden.
 
 var game
 var saves
@@ -31,7 +31,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fall="):
 			sample = arg.trim_prefix("--fall=")
-	if sample not in ["s1", "r4", "c4", "t1", "gefecht", "kueste", "vierer"]:
+	if sample not in ["s1", "r4", "c4", "c6", "t1", "gefecht", "kueste", "vierer"]:
 		quit(2)
 		return
 	saves.directory = "res://.godot/spielstandtest/" + sample
@@ -152,6 +152,13 @@ func _load_game() -> void:
 	if not compared:
 		_check(false, "Spielstand nicht wiederhergestellt")
 		return
+	if sample in ["c6", "r4", "s1"]:
+		var tag: String = {"c6": "mira", "r4": "funke", "s1": "asha"}[sample]
+		var character = game.mission.tags[tag][0]
+		var model_id: String = load("res://scripts/heroes.gd").CAST[tag]
+		_check(character.body.get_child(0).scene_file_path == "res://models/units/%s.glb" % model_id, "Modell der Kampagnenfigur fehlt")
+		game.ctrl.focus_character()
+		_check(game.ctrl.selection.has(character) and not character.def.hero, "Kampagnenrolle oder Figurenwahl verloren")
 	if sample == "c4":
 		_check(game.ctrl.formation_locked(game.ctrl.selected_units()), "Formation nach dem Laden getrennt")
 		var airborne: Array = game.fx_root.get_children().filter(func(o): return o.get_script() == load("res://scripts/projectile.gd"))

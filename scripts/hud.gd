@@ -37,6 +37,7 @@ var info_status: Label
 var opening_hint: Label
 var coastal_status: Label
 var idle_harvester_button: Button
+var character_button: Button
 var harvest_plan_button: MenuButton
 var _opening_supply_site = null
 var queue_box: HBoxContainer
@@ -234,8 +235,14 @@ func _build_bottom() -> void:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation", 6)
 	h.add_child(info)
+	var title_row := HBoxContainer.new()
+	info.add_child(title_row)
+	character_button = _button("F2", func(): Game.ctrl.focus_character())
+	character_button.add_theme_constant_override("icon_max_width", 38)
+	character_button.hide()
+	title_row.add_child(character_button)
 	info_title = _label("", 20, Color(1, 1, 1))
-	info.add_child(info_title)
+	title_row.add_child(info_title)
 	info_sub = _label("", 13, Color(0.65, 0.75, 0.85))
 	info.add_child(info_sub)
 	var hpbox = HBoxContainer.new()
@@ -324,6 +331,7 @@ Rechtsklick mit Fabrik ausgewählt – Sammelpunkt setzen
 A – Angriffsbewegung · S – Stopp · Strg+A – alle Kampfeinheiten
 Shift+Rechtsklick – Wegpunkt anhängen · A, dann Shift+Klick – Angriffsmarsch anhängen
 V – Wachposten wählen · Strg+F – Aufstellung speichern / lösen
+F2 – zur eigenen Heldenfigur springen · D – die Fähigkeit eines ausgebildeten Helden einsetzen
 Strg+1…9 – Gruppe speichern · 1…9 – Gruppe wählen (2× = Kamera hin)
 Pfeiltasten / Bildschirmrand / mittlere Maustaste – Kamera · Mausrad – Zoom · Q/E – drehen
 Leertaste – zur letzten Meldung · H – Hauptquartier · I – Leerlauf-Sammler · G – Generalsfähigkeiten · Esc – abbrechen / Menü
@@ -947,6 +955,11 @@ func _process(delta: float) -> void:
 		_update_queue()
 		if not Game.spectator:
 			_refresh_logistics()
+			var character = Game.ctrl.next_character()
+			character_button.visible = character != null
+			if character != null:
+				character_button.icon = _icon(character.character_id)
+				character_button.tooltip_text = "%s auswählen und anzeigen (F2)" % Defs.units[character.character_id].name
 		if not Game.spectator and not _opening_complete:
 			opening_hint.text = _opening_hint(p["faction"])
 			opening_hint.visible = not opening_hint.text.is_empty()
@@ -1008,7 +1021,8 @@ func _update_info() -> void:
 		for u in sel:
 			if not is_instance_valid(u):
 				continue
-			counts[u.def["name"]] = counts.get(u.def["name"], 0) + 1
+			var title: String = Defs.units[u.character_id].name if u.is_unit and not u.character_id.is_empty() else u.def.name
+			counts[title] = counts.get(title, 0) + 1
 			hp += u.hp
 			mhp += u.max_hp
 		info_title.text = "%d Einheiten" % sel.size()
@@ -1020,7 +1034,7 @@ func _update_info() -> void:
 		_set_hp(hp, mhp)
 		prod_bar.visible = false
 		return
-	info_title.text = o.def["name"]
+	info_title.text = Defs.units[o.character_id].name if o.is_unit and not o.character_id.is_empty() else o.def.name
 	_set_hp(o.hp, o.max_hp)
 	prod_bar.visible = false
 	if o.is_unit:
@@ -1173,6 +1187,8 @@ func _icon(id: String, building := false) -> Texture2D:
 	if _icon_cache.has(id):
 		return _icon_cache[id]
 	var path := "res://models/icons/%s.png" % id
+	if Heroes.PORTRAITS.has(id):
+		path = "res://models/story/%s.jpg" % Heroes.PORTRAITS[id]
 	var tex: Texture2D
 	if ResourceLoader.exists(path):
 		tex = load(path)
