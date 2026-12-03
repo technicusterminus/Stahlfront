@@ -9,7 +9,6 @@ signal match_ended(won: bool)
 var mission = null
 var pending_mission := ""
 var pending_menu := false
-var pending_load := ""      # Spielstand, den die neu geladene Szene einsetzt (savegame.gd)
 var mission_faction := "west"
 var strongholds: Array = []   # besetzbare Häuser, siehe strongholds.gd
 var sites := {}

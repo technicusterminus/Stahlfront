@@ -89,8 +89,6 @@ Du startest mit einem Hauptquartier, 5.000 Credits und einem Bautrupp. Die Schat
 5. **Superwaffe:** Forschung, dann das Superwaffen-Gebäude (5.000 Credits). Nach der Aufladezeit wählst du ein Ziel.
 6. **Sieg:** Zerstöre alle Gebäude und Einheiten der Gegner.
 
-**Speichern und Laden:** Im freien Gefecht speichert **F5** schnell, **F9** lädt den Schnellstand. Das Pausenmenü legt zusätzlich Spielstände mit Datum an, „Spiel laden …“ gibt es im Pausen- und im Hauptmenü. Nicht möglich in Missionen, im Mehrspieler, in Wiederholungen und bei Küstenkontrolle. Fliegende Geschosse, laufende Zünder und ein offenes Kartenereignis gehen beim Laden verloren. Dateien: `user://spielstaende`. Test: `--saveat=SEK` und `--load=test`.
-
 **Häuser besetzen:** Infanterie auswählen und mit Rechtsklick ein Haus anklicken. Bis zu sechs Schützen gehen hinein. Sie nehmen nur ein Viertel des Schadens normaler Waffen und schießen 5 m weiter. Feuer und Gift wirken im Haus stärker (×1,4), Artillerie und Bomben zu 60 %. Ein Marschbefehl holt die Truppe heraus. Auf den meisten Gefechtskarten stehen zwölf Häuser, fair um die Mitte verteilt; kleine oder enge Karten können leer bleiben. In den Missionen sind die Stadthäuser besetzbar. Häuser selbst gehen nicht kaputt.
 
 **Upgrades:** Kaserne, Fabrik und Forschungsgebäude erforschen dauerhafte Verbesserungen für alle eigenen Einheiten, auch die vorhandenen. Je Gebäude läuft eine Forschung, die Produktion geht weiter. Rechtsklick bricht ab und erstattet alles. *(T)* = braucht das Forschungsgebäude.

@@ -1,5 +1,4 @@
 extends Node
-const SaveGame = preload("res://scripts/savegame.gd")
 ## Einstieg: baut Welt, Licht, Gelände, Kamera, Oberfläche und startet Gefechte.
 ## Testschalter (nach "--"): --autostart --demo --faction=red --enemies=2 --difficulty=2
 ##   --seed=N --speed=N --quit=SEK --shot=PFAD --shotdelay=SEK --camat=X,Z --revealall --rain=0..1
@@ -98,22 +97,6 @@ func _ready() -> void:
 		nm.name = "NetMatch"
 		add_child(nm)
 		nm.setup(self, args)
-	elif Game.pending_load != "" or args.has("load"):
-		# Spielstand laden: aus dem Spiel heraus oder als Test mit --load=<Name>
-		var lp: String = Game.pending_load if Game.pending_load != "" else SaveGame.path_of(String(args["load"]))
-		Game.pending_load = ""
-		var sd: Dictionary = SaveGame.load_file(lp)
-		if sd.is_empty():
-			print("SPIELSTAND nicht lesbar: ", lp)
-			cam.orbit = true
-			Game.spectator = true
-			Game.update_fog()
-			hud.show_menu()
-		else:
-			var scfg: Dictionary = sd["cfg"].duplicate(true)
-			scfg["map"] = sd["map"]
-			start_match(scfg)
-			SaveGame.restore(self, sd)
 	elif args.has("autostart") or args.has("demo") or args.has("uitest"):
 		var cfg := {"faction": args.get("faction", "west"), "enemies": int(args.get("enemies", "1")),
 			"difficulty": int(args.get("difficulty", "1")), "spectate": args.has("demo"),
@@ -164,14 +147,6 @@ func _ready() -> void:
 		_ui_test()
 	if args.has("shot"):
 		_take_shot(args["shot"], float(args.get("shotdelay", "6")))
-	if args.has("savekeys") and not Game.has_meta("keys_done"):
-		Game.set_meta("keys_done", true)
-		_save_keys()
-	elif args.has("savekeys"):
-		(func(): hud.toggle_pause(); SaveGame.open_menu(hud)).call_deferred()
-		_delayed_png(6.0, "ui_load.png")
-	if args.has("saveat"):
-		_save_at(float(args["saveat"]))
 	if args.has("quit"):
 		_quit_after(float(args["quit"]))
 	if args.has("duel"):
@@ -501,10 +476,7 @@ func _environment() -> void:
 	wx.name = "Weather"
 	add_child(wx)
 
-var match_cfg: Dictionary = {}   # Einstellungen der laufenden Partie (für Spielstände)
-
 func start_match(cfg: Dictionary) -> void:
-	match_cfg = cfg.duplicate(true)
 	if cfg.has("map"):
 		var want: Dictionary = Maps.clean(cfg["map"])
 		if want != map_spec:
@@ -1115,25 +1087,6 @@ func _take_shot(path: String, delay: float) -> void:
 	var img = get_viewport().get_texture().get_image()
 	img.save_png(path)
 	print("SHOT ", path)
-
-## Testschalter --savekeys: drückt F5, wartet, drückt F9 (Szene wird neu geladen); danach öffnet die neue Szene das Lademenü.
-func _save_keys() -> void:
-	for k in [KEY_F5, KEY_F9]:
-		await get_tree().create_timer(5.0, true, false, true).timeout
-		print("TASTE %s bei t=%.1f" % [OS.get_keycode_string(k), Game.time])
-		var e := InputEventKey.new()
-		e.keycode = k
-		e.physical_keycode = k
-		e.pressed = true
-		Input.parse_input_event(e)
-
-## Testschalter --saveat=SEK: zur Spielzeit als "test" speichern und die Prüfsumme melden.
-func _save_at(t: float) -> void:
-	while Game.time < t:
-		await get_tree().physics_frame
-	var s0: int = Game.lockstep.checksum()
-	var why: String = SaveGame.save(self, "test")
-	print("SPIELSTAND gespeichert: t=%.2f Summe %d Einheiten %d Gebäude %d %s" % [Game.time, s0, Game.units.size(), Game.buildings.size(), why])
 
 func _quit_after(sec: float) -> void:
 	await get_tree().create_timer(sec, true, false, false).timeout
