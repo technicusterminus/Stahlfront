@@ -978,6 +978,10 @@ func _update_info() -> void:
 		prod_bar.visible = false
 		return
 	var owner_txt: String = "Eigene Einheit" if o.owner_id == Game.human else "Spieler %d · %s" % [o.owner_id + 1, Game.players[o.owner_id]["name"]]
+	if Game.players[o.owner_id].team > 0:
+		if o.owner_id != Game.human and Game.allied(Game.human, o.owner_id):
+			owner_txt = "Verbündet · %s" % Game.players[o.owner_id].name
+		owner_txt += " · Team %d" % Game.players[o.owner_id].team
 	if sel.size() > 1:
 		var counts = {}
 		var hp = 0.0
@@ -1788,6 +1792,8 @@ func _on_match_end(won: bool) -> void:
 	var p = _center_panel(end_layer, 650)
 	var v: VBoxContainer = p.get_child(0)
 	var title = "SIEG" if won else "NIEDERLAGE"
+	if Game.players[Game.human].team > 0:
+		title = "%s · TEAM %d" % [title, Game.players[Game.human].team]
 	if Game.spectator:
 		title = "GEFECHT BEENDET"
 	v.add_child(_label(title, 40, Color(0.5, 1.0, 0.6) if won else Color(1.0, 0.4, 0.35)))
@@ -1802,7 +1808,8 @@ func _on_match_end(won: bool) -> void:
 	for t in ["Spieler", "Abschüsse", "Verluste", "Gebäude", "Einnahmen"]:
 		g.add_child(_label(t, 13, Color(0.6, 0.7, 0.8)))
 	for pl in Game.players:
-		g.add_child(_label("%s%s" % [pl["name"], " (Du)" if pl["id"] == Game.human and not Game.spectator else ""], 14, pl["color"].lightened(0.3)))
+		var team := " · Team %d" % pl.team if pl.team > 0 else ""
+		g.add_child(_label("%s%s%s" % [pl["name"], team, " (Du)" if pl["id"] == Game.human and not Game.spectator else ""], 14, pl["color"].lightened(0.3)))
 		g.add_child(_label(str(pl["kills"]), 14))
 		g.add_child(_label(str(pl["losses"]), 14))
 		g.add_child(_label(str(pl["built"]), 14))

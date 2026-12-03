@@ -130,7 +130,7 @@ func _ready_for(t: int) -> bool:
 # ---------------------------------------------------------------- Takt
 
 func _physics_process(delta: float) -> void:
-	if Game.game_over and not online:
+	if Game.game_over and not online and not replaying:
 		return
 	if replaying:
 		if not _match_on:
@@ -299,6 +299,7 @@ func checksum() -> int:
 		h = _mix(h, int(round(b.research_t * 16.0)))
 	for p in Game.players:
 		h = _mix(h, p["upgrades"].size())
+		h = _mix(h, p.team)
 		h = _mix(h, int(round(float(p["credits"]) * 4.0)))
 		for k in ["iron", "oil", "gold", "steel", "wood"]:
 			h = _mix(h, int(round(float(p["res"].get(k, 0.0)) * 4.0)))

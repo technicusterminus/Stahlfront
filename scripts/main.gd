@@ -512,6 +512,7 @@ func start_match(cfg: Dictionary) -> void:
 		starts_used.reverse()
 	var builder_pos := Vector3.ZERO
 	var ef: Array = cfg.get("enemy_factions", [])
+	var teams: Array = net.get("teams", [])
 	for i in starts_used.size():
 		var s: Vector2 = starts_used[i]
 		var f: String = mine if i == 0 else facs[(facs.find(mine) + i) % 3]
@@ -522,15 +523,19 @@ func start_match(cfg: Dictionary) -> void:
 			f = String(net["factions"][i]) if i < net["factions"].size() else f
 			is_ai = bool(net.get("ai", false)) or not (net["humans"] as Array).has(i)
 		var p = Game.add_player(f, is_ai, Vector3(s.x, 0, s.y))
+		if i < teams.size():
+			p.team = clampi(int(teams[i]), 0, 4)
 		if not net.is_empty() and i < (net.get("names", []) as Array).size():
 			p["name"] = String(net["names"][i])
+	for p in Game.players:
+		var f: String = p.faction
 		var hq_id: String = f + "_hq"
-		var c = Game.world_to_cell(Vector3(s.x, 0, s.y))
+		var c = Game.world_to_cell(p.start)
 		var hq = Game.spawn_building(hq_id, p["id"], c, true)
 		var exit: Vector3 = hq.position + Vector3(0, 0, 8)
 		var dz = Game.spawn_unit(Defs.dozer_of(f), p["id"], Game.cell_center(Game.nearest_free(Game.world_to_cell(exit))))
 		dz.heading = 0.0
-		if i == Game.human:
+		if p.id == Game.human:
 			builder_pos = dz.position
 		if f == "shadow":
 			var dz2 = Game.spawn_unit(Defs.dozer_of(f), p["id"], Game.cell_center(Game.nearest_free(Game.world_to_cell(exit + Vector3(3, 0, 0)))))
@@ -560,9 +565,11 @@ func start_match(cfg: Dictionary) -> void:
 		cam.dist = cam.dist_target
 		cam.look_at_pos(Vector3(float(xz[0]), 0, float(xz[1])))
 	Game.last_alert_pos = st
-	Game.explore(st, 48.0)
-	var hbay: Vector2 = Game.terrain.bay_center(Vector2(st.x, st.z))
-	Game.explore(Vector3(hbay.x, 0, hbay.y), 18.0)
+	for p in Game.players:
+		if Game.allied(Game.human, p.id):
+			Game.explore(p.start, 48.0)
+			var bay: Vector2 = Game.terrain.bay_center(Vector2(p.start.x, p.start.z))
+			Game.explore(Vector3(bay.x, 0, bay.y), 18.0)
 	Game.mission = null
 	var runner = null
 	if cfg.has("mission"):

@@ -126,16 +126,20 @@ func _capture(s: Dictionary, dt: float) -> void:
 		if not u.is_vehicle:
 			inf[u.owner_id] = true
 	var pid := -1
-	if inf.size() == 1 and others.size() == 1:
-		pid = inf.keys()[0]
-	if pid < 0 or pid == int(s["owner"]):
+	if not inf.is_empty():
+		pid = int(s.by) if inf.has(s.by) else int(inf.keys()[0])
+		if others.keys().any(func(other): return Game.enemies(pid, other)):
+			pid = -1
+	var owner := int(s.owner)
+	if pid < 0 or (Game.allied(pid, owner) and Game.players[owner].alive):
 		s["t"] = maxf(0.0, float(s["t"]) - dt)
 		if float(s["t"]) <= 0.0:
 			s["by"] = -1
 		return
 	if pid != int(s["by"]):
+		if not Game.allied(pid, int(s["by"])):
+			s["t"] = 0.0
 		s["by"] = pid
-		s["t"] = 0.0
 	s["t"] = float(s["t"]) + dt
 	if float(s["t"]) < NEED:
 		return
@@ -161,11 +165,11 @@ func _benefit(sec: float) -> void:
 				Game.players[o]["income"] += 10.0 * sec
 			"hospital":
 				for u in Game.units:
-					if u.alive and u.owner_id == o and not u.is_vehicle and u.hp < u.max_hp and Game.time - float(u.last_hit_t) > 5.0:
+					if u.alive and Game.allied(u.owner_id, o) and not u.is_vehicle and u.hp < u.max_hp and Game.time - float(u.last_hit_t) > 5.0:
 						u.hp = minf(u.max_hp, u.hp + u.max_hp * 0.02 * sec)
 			"repair":
 				for u in Game.units_near(s["pos"], 14.0):
-					if u.owner_id == o and u.is_vehicle and not u.flying and u.hp < u.max_hp and Game.time - float(u.last_hit_t) > 3.0:
+					if Game.allied(u.owner_id, o) and u.is_vehicle and not u.flying and u.hp < u.max_hp and Game.time - float(u.last_hit_t) > 3.0:
 						u.hp = minf(u.max_hp, u.hp + u.max_hp * 0.05 * sec)
 
 ## Computergegner: bis zu drei untätige Infanteristen nehmen die nächste freie oder gegnerische Anlage ein.
@@ -178,7 +182,7 @@ func _ai_send() -> void:
 		var bd := 1e9
 		for s in sites:
 			var d: float = Game.flat_dist(s["pos"], p["start"])
-			if int(s["owner"]) != pid and d < bd:
+			if (not Game.allied(pid, s.owner) or not Game.players[s.owner].alive) and d < bd:
 				bd = d
 				goal = s
 		if goal == null:
@@ -210,7 +214,7 @@ func _process(delta: float) -> void:
 		(s["flag_mat"] as StandardMaterial3D).albedo_color = Color(0.8, 0.8, 0.78) if o < 0 else Game.players[o]["color"]
 		if s.has("arm") and o >= 0:
 			(s["arm"] as Node3D).rotation.x = sin(_anim * 1.5) * 0.22
-		if s["kind"] == "radio" and o == Game.human and not Game.spectator:
+		if s["kind"] == "radio" and Game.allied(o, Game.human) and Game.players[o].alive and not Game.spectator:
 			s["see"] = float(s.get("see", 0.0)) - delta
 			if float(s["see"]) <= 0.0:
 				s["see"] = 1.0

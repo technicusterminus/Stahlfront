@@ -82,7 +82,7 @@ func setup(d: Dictionary, pid: int, center: Vector2i, c: Array) -> void:
 	_make_ring()
 
 func _make_ring() -> void:
-	var col := Color(0.4, 1.0, 0.5) if owner_id == Game.human else Color(1.0, 0.38, 0.32)
+	var col := Game.selection_color(owner_id)
 	ring = SelRing.make(half * 1.08, col, true)
 	ring.position.y = 0.25
 	add_child(ring)
@@ -133,7 +133,7 @@ func finish(instant: bool) -> void:
 	Game.recalc_power(owner_id)
 	if def["role"] == "super":
 		super_t = Defs.factions[def["faction"]]["super"]["charge"]
-		if owner_id != Game.human and not Game.spectator:
+		if Game.enemies(owner_id, Game.human) and not Game.spectator:
 			Game.notify("Warnung: Ein Gegner hat eine Superwaffe errichtet (%s)." % def["name"], Color(1, 0.4, 0.3))
 	if not instant:
 		Game.players[owner_id]["built"] += 1
@@ -303,7 +303,7 @@ func _spawn_one(uid: String, offset: Vector3) -> void:
 	u.heading = 0.0
 	if ud["hero"]:
 		load("res://scripts/heroes.gd")._say(u, "ready")
-		if owner_id != Game.human and not Game.spectator:
+		if Game.enemies(owner_id, Game.human) and not Game.spectator:
 			Game.notify("Feindlicher Held im Feld: %s." % ud["name"], Color(1.0, 0.7, 0.35))
 	if owner_id == Game.human and not Game.spectator:
 		Audio.sfx("ready", -2.0)
@@ -354,7 +354,7 @@ func _physics_process(delta: float) -> void:
 		if super_t <= 0.0:
 			super_ready = true
 			Game.notify_player(owner_id, "%s ist bereit! Auswählen und Ziel anklicken." % def["name"], Color(1, 0.85, 0.3))
-			if owner_id != Game.human and not Game.spectator:
+			if Game.enemies(owner_id, Game.human) and not Game.spectator:
 				Game.notify("Warnung: Eine feindliche Superwaffe ist feuerbereit!", Color(1, 0.35, 0.3))
 	if def["role"] == "tech" and def["faction"] == "shadow":
 		_income_t += delta

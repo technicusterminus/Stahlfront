@@ -269,11 +269,13 @@ Im freien Gefecht beginnt die Kamera zwischen Startbasis und nächstem Nachschub
 
 ## Mehrspieler
 
-Im Hauptmenü öffnet **Mehrspieler …** die Lobby für das lokale Netz. Ein Rechner wählt **Spiel eröffnen** und zeigt seine IP-Adresse an. Bis zu drei andere tragen diese Adresse ein und wählen **Beitreten**. Freie Plätze kann der Eröffner mit KI-Gegnern füllen. Jeder spielt gegen jeden. Alle wählen Name und Fraktion, die Lobby hat einen Chat. Karte, Tageszeit und Schwierigkeit kommen aus dem Hauptmenü des Eröffners. Alle Rechner brauchen dieselbe Spielfassung, sonst lehnt die Lobby ab. Port: 24680 (UDP).
+Im Hauptmenü öffnet **Mehrspieler …** die Lobby für das lokale Netz. Ein Rechner wählt **Spiel eröffnen** und zeigt seine IP-Adresse an. Bis zu drei andere tragen diese Adresse ein und wählen **Beitreten**. Alle wählen ihren Namen und ihre Fraktion. Karte, Tageszeit und Schwierigkeit kommen vom Eröffner. Die Verbindung verwendet UDP-Port 24680 und erfordert dieselbe Spielfassung auf allen Rechnern.
+
+Für ein Teamgefecht gibt der Eröffner verbündeten Plätzen dieselbe Teamnummer. Für ein Duell oder ein freies Gefecht bleibt **Ohne Team** gewählt. Freie Plätze lassen sich mit KI besetzen. So können etwa zwei Freunde gegen zwei KI-Gegner antreten. Verbündete teilen die Sicht ihrer Truppen und ihrer Aufklärung. Hellblaue Markierungen auf der Übersichtskarte zeigen den Partner. Jeder verwaltet seine eigenen Rohstoffe und befehligt seine eigenen Truppen.
 
 Während der Partie öffnet **Enter** den Chat für alle menschlichen Mitspieler. **Enter** sendet die Nachricht, **Esc** verwirft sie. Der Verlauf enthält die letzten 40 Nachrichten.
 
-**Wenn jemand geht oder verliert:** Wer die Partie verlässt, gibt damit auf, und die anderen spielen weiter. Wer besiegt ist, sieht das Ergebnis. Sein Rechner rechnet weiter mit, bis er die Partie verlässt. Geht der Eröffner, endet die Verbindung für alle, und jeder Rechner spielt allein weiter.
+Wer als Gast geht, gibt seinen Platz auf. Wer seine letzte Einheit und sein letztes Gebäude verliert, kann weiter über die Sicht des Partners zuschauen. Gewinnt der Partner, bekommt auch der ausgeschiedene Mitspieler den Teamsieg. Das Team verliert, sobald sein letzter Platz ausscheidet. Verlässt der Eröffner die Partie, endet die Verbindung und jeder Rechner spielt allein weiter.
 
 **Wiederholungen:** Mehrspieler-Partien werden von selbst aufgezeichnet (`user://wiederholungen`). Das Hauptmenü zeigt sie unter **Wiederholungen …**. Beim Abspielen ist die ganze Karte sichtbar, das Tempo reicht von Pause bis achtfach. Gespeichert sind nur die Befehle, das Spiel rechnet die Partie neu (`scripts/replay.gd`). Darum laufen Aufnahmen nur mit derselben Spielfassung. Einzelspieler-Gefechte werden nicht aufgezeichnet.
 
@@ -498,7 +500,7 @@ powershell -File tools/balance_test.ps1 -Godot <pfad\zu\godot_console.exe> -Seed
 - **Häuser:** Wirkung auf Balance und Kampagne noch nicht gemessen.
 - **Kampagne.** 21 Kapitel in drei Feldzügen. Die früheren Durchläufe mit verwundbaren Figuren dokumentiert der [Spielbericht](docs/kampagnen-spieltest.md). Den Stand nach dem Ausbau der elf Kapitel und die offenen Vergleichspunkte beschreibt der [Vergleich mit Generäle](docs/vergleich-generals.md).
 - **Musik.** Die drei Fraktionen haben eigene Stücke für Aufbau und Gefecht. Angriffsankündigungen in der Kampagne und abgefeuerte Superwaffen lösen die Gefechtsmusik aus. Während gesprochenen Missionsfunks sinkt der Musikpegel um 7 dB. Chor und Blechbläser sind synthetisch. Ein direkter Hörvergleich steht aus.
-- **Mehrspieler.** Zwei bis vier Plätze im lokalen Netz, KI-Gegner, Chat im Gefecht und Mehrspieler-Wiederholungen. Teams, Internetvermittlung und Wiederholungen von Einzelspieler-Gefechten sind offen.
+- **Mehrspieler.** Zwei bis vier Plätze im lokalen Netz, feste Teams, KI-Mitspieler und -Gegner, öffentlicher Gefechtschat und Mehrspieler-Wiederholungen. Internetvermittlung und Wiederholungen von Einzelspieler-Gefechten sind offen.
 - **Plattformen:** nur unter Windows 11 getestet.
 
 ---

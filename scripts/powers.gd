@@ -50,7 +50,8 @@ func use(pid: int, pw: Dictionary, pos: Vector3) -> void:
 	match pw["id"]:
 		"reveal":
 			Game.reveals.append({"pos": pos, "radius": pw["radius"], "until": Game.time + 40.0, "pid": pid})
-			FX.ring(pos, Color(0.4, 0.8, 1.0), pw["radius"], 1.5)
+			if Game.allied(pid, Game.human) or Game.spectator or Game.lockstep.replaying or Game.is_visible_cell(pos):
+				FX.ring(pos, Color(0.4, 0.8, 1.0), pw["radius"], 1.5)
 		"cash":
 			p["credits"] += pw["value"]
 			Game.notify_player(pid, "+%d Credits aus der Staatsreserve." % int(pw["value"]), Color(1, 0.85, 0.3))
@@ -128,7 +129,7 @@ func fire_super(b, pos: Vector3) -> void:
 	b.super_ready = false
 	b.super_t = sw["charge"]
 	Music.combat_alert()
-	if pid != Game.human and not Game.spectator:
+	if Game.enemies(pid, Game.human) and not Game.spectator:
 		Game.notify("Achtung: %s wurde abgefeuert! (Leertaste springt hin)" % sw["name"], Color(1, 0.3, 0.25))
 		Game.last_alert_pos = pos
 	match sw["type"]:

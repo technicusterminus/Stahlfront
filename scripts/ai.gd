@@ -685,7 +685,7 @@ func _repick_target() -> void:
 	var best = -1
 	var bs = -1.0
 	for q in Game.players:
-		if q["id"] != pid and q["alive"]:
+		if q["alive"] and Game.enemies(pid, q["id"]):
 			var s = float(Game.player_strength(q["id"])) * rng.randf_range(0.7, 1.3)
 			if s > bs:
 				bs = s

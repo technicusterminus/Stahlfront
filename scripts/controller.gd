@@ -187,7 +187,7 @@ func _update_cursor() -> void:
 			if hover_house >= 0:
 				shape = Input.CURSOR_POINTING_HAND
 				hint = "Rechtsklick: Haus besetzen (%d/%d)" % [Strongholds.inside(hover_house).size(), Strongholds.CAP]
-			elif hover != null and not own(hover) and not hover.is_depot and not selected_units().is_empty():
+			elif hover != null and not hover.is_depot and Game.enemies(Game.human, hover.owner_id) and not selected_units().is_empty():
 				shape = Input.CURSOR_CROSS
 			elif hover != null:
 				shape = Input.CURSOR_POINTING_HAND

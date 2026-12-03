@@ -156,7 +156,7 @@ func setup(d: Dictionary, pid: int) -> void:
 	_anim_t = Game.rng.randf() * 10.0   # gemeinsamer Zufall: Wippen fließt in Mündungs- und Zielpunkt ein (Lockstep)
 
 func _make_ring() -> void:
-	var col := Color(0.4, 1.0, 0.5) if owner_id == Game.human else Color(1.0, 0.38, 0.32)
+	var col := Game.selection_color(owner_id)
 	if def["hero"]:
 		col = Color(1.0, 0.82, 0.3)
 		ring_r *= 1.25
@@ -1249,9 +1249,12 @@ func die(killer_pid: int, killer) -> void:
 	Game.remove_object(self)
 	Game.on_killed(self, killer_pid, killer)
 	if def["hero"] and not Game.spectator:
-		var own_h: bool = owner_id == Game.human
-		Game.notify(("%s ist gefallen. In der Kaserne lässt sich ein neuer Einsatz vorbereiten." if own_h else "Feindlicher Held %s ist gefallen!") % def["name"],
-			Color(1, 0.45, 0.35) if own_h else Color(0.7, 1.0, 0.6))
+		if owner_id == Game.human:
+			Game.notify("%s ist gefallen. In der Kaserne lässt sich ein neuer Einsatz vorbereiten." % def["name"], Color(1, 0.45, 0.35))
+		elif Game.allied(owner_id, Game.human):
+			Game.notify("Verbündeter Held %s ist gefallen." % def["name"], Color(1, 0.7, 0.35))
+		elif Game.enemies(owner_id, Game.human):
+			Game.notify("Feindlicher Held %s ist gefallen!" % def["name"], Color(0.7, 1.0, 0.6))
 	var ap = aim_point()
 	if is_vehicle:
 		var size: float = (1.3 if not flying else 1.5) * float(def["scale"])

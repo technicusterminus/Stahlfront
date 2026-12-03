@@ -6,7 +6,7 @@ Vergleichsmaßstab ist das ursprüngliche PC-Spiel. Das Handbuch von Electronic 
 |---|---|---|
 | 1 | Gefechte und Balance | Gegen die Schattenfront verlor der Westbund auf Weites Land vor dem Umbau sechs von sechs KI-Gefechten bei normalem Tempo. Der neue Ausbau bringt ihn früher mit Bodenverbänden ins Gefecht. Für die Balancebewertung zählen außerdem weitere Karten, gegnerische Strategien und Partien zwischen Menschen. |
 | 2 | Kampagne und Bedienung | Die drei Feldzüge mit 21 Kapiteln liegen direkt im Hauptmenü. Der Kapitelstand führt zum nächsten freigeschalteten Einsatz. Bei einer Unterbrechung mitten in der Mission bietet Generäle einen Vorteil durch frei anlegbare Spielstände. Für Stahlfront fehlen außerdem Beobachtungen von Erstspielern zur Verständlichkeit und Abwechslung. |
-| 3 | Mehrspieler | Stahlfront unterstützt zwei bis vier LAN-Plätze, KI-Gegner, Nachrichten während der Partie und Mehrspieler-Wiederholungen. Beim gemeinsamen Spiel in festen Teams führt Generäle. Ein Teamspiel braucht gemeinsame Sicht, korrekte Zielauswahl und eine gemeinsame Siegbedingung. |
+| 3 | Mehrspieler | Feste Teams sind in beiden Spielen möglich. Stahlfront unterstützt zwei bis vier LAN-Plätze mit gemeinsamer Sicht und gemeinsamem Sieg. Generäle bot schon in der Originalfassung bis zu acht LAN-Plätze und eine Online-Spielersuche. [EA-Handbuch, Systemanforderungen und Mehrspieler](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=4) |
 | 4 | Lesbarkeit, Helden, Filme und Musik | Stahlfront hat fraktionseigene Oberflächen und Musik, Tag und Nacht, sowie drei spielbare Helden. Für die Helden fehlen eigene Modelle. Ob man Helden, Ziele und Gefahren auf normaler Zoomstufe schneller erkennt und Funksprüche auch mitten im Gefecht besser versteht, muss ein direkter Bild- und Hörvergleich zeigen. |
 | 5 | Umfang und Grundspiel | 43 Gefechtskarten, Schiffe, Basisbau, Forschung und Generalsfähigkeiten geben Stahlfront viel Spielraum. Für den Vergleich zählt auch, wie häufig besondere Mechaniken in einer gewöhnlichen Partie tatsächlich eine Entscheidung verändern. |
 
@@ -34,6 +34,31 @@ In Kobey Village übernahm ich nach dem Konvoi-Intro bereits kämpfende Einheite
 Bei ausgeschalteter Farbkorrektur blieb die Fassade dunkel. Erst kühles, diffuses Umgebungslicht machte Türen, Dachflächen und Infanterie auf der Schattenseite erkennbar. Es blendet mit der Tageszeit ein. Das Bild zeigt denselben Kameraausschnitt in R5 auf einer AMD Radeon PRO mit Godots Forward+-Renderer. Im mittleren Bildbereich sank der Anteil fast schwarzer Pixel von 32,9 auf 1,6 Prozent. Im OpenGL-Kompatibilitätsrenderer sank er von 92,2 auf 24,5 Prozent. Gemessen wurde jeder vierte Pixel pro Achse zwischen 35 und 65 Prozent der Bildbreite und 30 und 68 Prozent der Bildhöhe, mit einer Schwelle von 8 auf einer Helligkeitsskala von 0 bis 255. Die spielmechanische Sichtweite folgt weiterhin der Tageszeit und dem Regen.
 
 ## Tests wiederholen
+
+### Teamgefechte im lokalen Netz
+
+In der Viererpartie spielten Platz 1 und 3 gegen Platz 2 und 4. Zuerst gab Platz 1 auf. Sein Partner behielt die Kontrolle über seine Truppen und gewann später für beide, als auch der letzte Gegner aufgab. In der zweiten Partie gewannen zwei verbündete KIs nach der Aufgabe beider menschlicher Plätze. Im Duell ohne Team reichte die erste Aufgabe zum Einzelsieg. Diese kurzen, vorgegebenen Spielenden prüfen die Siegbedingung. Die Spielstärke der KI wird in den Gefechtstests weiter unten gemessen.
+
+Der Test öffnet die normale Lobby. Er prüft die Zuordnung der Plätze, den Schutz verbündeter Truppen vor der automatischen Zielauswahl und den Zugriff auf fremde Einheiten. Der Westbund schaltet seine Aufklärungsdrohne frei und setzt sie per Klick auf die Minikarte ein. Alle Rechner erhalten den Befehl. Das aufgeklärte Gebiet sieht nur die Seite des Westbunds. Jede Aufnahme enthält die Teamaufstellung, die Aufklärung und die Aufgaben in derselben Reihenfolge.
+
+| Aufstellung | Geprüfte Spielinstanzen | Übereinstimmende Prüfsummen je Instanz | Wiederholung des Eröffners |
+|---|---:|---:|---|
+| Vier Spielerplätze, zwei Teams | 4 | 4 | Bis Takt 546 identisch |
+| Zwei Spielerplätze gegen zwei KIs | 2 | 3 | Bis Takt 424 identisch |
+| Zwei Spielerplätze ohne Team | 2 | 2 | Bis Takt 304 identisch |
+
+Die Messung lief mit Godot 4.7.2 auf einem Windows-Rechner. Die Instanzen kommunizierten über die lokale Netzwerkverbindung. Bei der Zerstörung von Einheiten oder Gebäuden meldete der Renderer ohne Bildausgabe fehlende Materialien. Die Darstellung der Zerstörung auf mehreren Rechnern wurde in diesem Test nicht geprüft.
+
+Zum Wiederholen den Eröffner starten und nach der Ausgabe `TEAMLobby bereit` in drei weiteren Terminals je einen Gast starten. Für zwei Menschen gegen zwei KIs an beide Befehle `--bots` anhängen und nur einen Gast starten. Für das Duell entsprechend `--solo` verwenden. Die Testgäste verbinden sich mit der lokalen Adresse desselben Rechners.
+
+```sh
+godot --headless --max-fps 60 --script res://tools/team_match_smoke.gd -- --lobby=manuell --netlog --teamhost
+godot --headless --max-fps 60 --script res://tools/team_match_smoke.gd -- --lobby=manuell --netlog --teamjoin
+```
+
+Jeder Platz gibt mit `TEAMTEST OK` den Pfad seiner Aufnahme aus. Mit `godot --headless -- --replay=PFAD --replayspeed=8` lässt sich die Partie bis zum letzten aufgezeichneten Takt nachrechnen. Stimmen die gespeicherten Prüfsummen beim Abspielen überein, erscheint `REPLAY ENDE Takt … identisch`.
+
+Auf Weites Land prüft `godot --headless --fixed-fps 30 --script res://tools/team_outposts_smoke.gd` die Anlagen mit Infanterie aller drei Fraktionen. Ein Gegner blockiert die Einnahme des Lazaretts. Zieht er ab, können zwei Verbündete sich beim Erobern ablösen. Das Lazarett heilt danach die Infanterie beider Partner. Der Test prüft außerdem, wer ein bereits besetztes Haus betreten darf.
 
 ### Filmkamera und Spielersicht
 
