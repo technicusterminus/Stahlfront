@@ -15,6 +15,7 @@ const Maps = preload("res://scripts/maps.gd")
 
 var args = {}
 var map_spec = {}
+var match_config := {}
 var starts_all: Array = []
 var world: Node3D
 var sun: DirectionalLight3D
@@ -72,7 +73,9 @@ func _ready() -> void:
 	add_child(world)
 	Game.world = world
 	_environment()
-	map_spec = Maps.clean(_spec_from_args())
+	var saved := Game.pending_save
+	Game.pending_save = {}
+	map_spec = Maps.clean(saved.cfg.map if not saved.is_empty() else _spec_from_args())
 	_build_world(map_spec)
 	var cam = CameraScript.new()
 	cam.name = "Camera"
@@ -91,7 +94,9 @@ func _ready() -> void:
 	hud.start_requested.connect(start_match)
 	if args.has("speed"):
 		Engine.time_scale = float(args["speed"])
-	if args.has("host") or args.has("join"):
+	if not saved.is_empty():
+		start_match(saved.cfg, saved)
+	elif args.has("host") or args.has("join"):
 		# Mehrspieler ohne Lobby (Test): Host wartet auf einen Gast, dann starten beide (scripts/net_match.gd)
 		var nm = load("res://scripts/net_match.gd").new()
 		nm.name = "NetMatch"
@@ -477,11 +482,13 @@ func _environment() -> void:
 	wx.name = "Weather"
 	add_child(wx)
 
-func start_match(cfg: Dictionary) -> void:
+func start_match(cfg: Dictionary, saved := {}) -> void:
 	if cfg.has("map"):
 		var want: Dictionary = Maps.clean(cfg["map"])
 		if want != map_spec:
 			_build_world(want)
+	match_config = cfg.duplicate(true)
+	match_config.map = map_spec.duplicate(true)
 	if cfg.has("hour"):
 		Game.daynight.configure(float(cfg["hour"]), float(cfg.get("daycycle", 0.0)))
 	if args.has("hour") and args.has("mission"):
@@ -624,7 +631,7 @@ func start_match(cfg: Dictionary) -> void:
 			ai.setup(p["id"], cfg.get("ai_seed"), runner == null)
 	if runner != null:
 		# Das Missionssetup setzt den Prozessmodus der vorhandenen KI-Knoten und führt dann die Startaktionen aus.
-		runner.setup(load("res://scripts/missions.gd").by_id(String(cfg["mission"])), self)
+		runner.setup(load("res://scripts/missions.gd").by_id(String(cfg["mission"])), self, not saved.is_empty())
 	if runner == null and Game.coastal_control == null and not args.has("duel") and not args.has("noevents") and net.is_empty():
 		var evn = load("res://scripts/skirmish_events.gd").new()
 		evn.name = "SkirmishEvents"
@@ -639,6 +646,9 @@ func start_match(cfg: Dictionary) -> void:
 		Game.explore(Vector3(0, 0, 0), 400.0)
 	Game.update_fog()
 	Game.hud.on_match_started()
+	if not saved.is_empty():
+		preload("res://scripts/match_state.gd").restore(self, saved)
+		return
 	if runner != null:
 		runner.begin()
 	if args.has("showcase"):

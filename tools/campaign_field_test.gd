@@ -12,7 +12,12 @@ func _run() -> void:
 		push_error("Der Feldtest braucht --missionauto und --missionexit ohne --missionplay.")
 		quit(2)
 		return
-	seed(41)
+	var scenario_seed := 41
+	for arg in args:
+		if arg.begins_with("--seed="):
+			scenario_seed = int(arg.trim_prefix("--seed="))
+	seed(scenario_seed)
+	print("FELDTEST Seed ", scenario_seed)
 	change_scene_to_file("res://scenes/main.tscn")
 	await scene_changed
 	for frame in 120:

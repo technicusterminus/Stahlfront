@@ -203,34 +203,38 @@ static func _r5(maps: Dictionary) -> Dictionary:
 			_hold("hold1", "m1", 14.0, "Halte die Stellung, bis der Anfang gesichert ist."),
 			_reach("mast2", "Erreiche den zweiten Mast vor dem Löschtrupp, oder halte ihn auf (gelbe Markierung).", ["mid", 17, -21], "tag:nastja", [
 				{"do": "flag", "f": "m2"}, _banner("MAST 2 – DIE MITTE DER SEQUENZ", Color(1.0, 0.45, 0.35)), {"do": "sfx", "name": "siren"},
-				radio("Nastja Petrowa", C_NASTJA, "Marschall, hier hat jemand gelöscht, und zwar gestern. Ich lese noch einen Rest. Haltet mir die Leute vom Leib, die gleich kommen.", 8.0)]),
-			_hold("hold2", "m2", 20.0, "Sichere die Sequenz für den Entsatz am zweiten Mast.", [
-				{"do": "flag", "f": "aid_station"},
 				_me("inf", 2, ["mid", 22, -24], "army", 2.0), _me("at", 2, ["mid", 22, -24], "army", 2.0),
+				radio("Nastja Petrowa", C_NASTJA, "Marschall, hier hat jemand gelöscht, und zwar gestern. Ich lese noch einen Rest. Haltet mir die Leute vom Leib, die gleich kommen.", 8.0)]),
+			_hold("hold2", "m2", 20.0, "Decke Nastja mit der Vorhut, bis der Panzer und die Sanitäter eintreffen.", [
+				{"do": "flag", "f": "aid_station"},
 				_me("tank", 1, ["mid", 17, -26], "army", 2.0),
 				_banner("VERSTÄRKUNG UND SANITÄT AM ZWEITEN MAST", Color(0.6, 1.0, 0.7)),
-				radio("Ilja Wolkow", C_WOLKOW, "Nastja, der Entsatz ist da. Die Sanitäter versorgen dich am Mast. Danach begleitet dich der Trupp zum Bahnhof.", 6.0)]),
+				radio("Ilja Wolkow", C_WOLKOW, "Nastja, der Entsatz ist da. Die Sanitäter versorgen dich am Mast. Danach begleitet dich der Trupp zum Bahnhof.", 6.0)]).merged({"mark_tag": "mastwache"}),
 			{"id": "secure_mast", "mark_tag": "mastwache", "text": "Schütze Nastja am zweiten Mast. Schalte mit dem Entsatz die markierten Angreifer aus.",
 				"c": {"t": "tag_dead", "tag": "mastwache", "n": 6}},
-			_reach("bahnhof", "Zum alten Bahnhof, dem dritten Punkt (gelbe Markierung).", ["mid", -14, -50], "tag:nastja", [
+			_reach("bahnhof", "Erreiche mit Nastja und mindestens drei Begleitern den alten Bahnhof.", ["mid", -14, -50], "tag:nastja", [
 				{"do": "flag", "f": "m3"}, _banner("DER BAHNHOF – DIE UNTERSCHRIFT", Color(0.6, 0.85, 1.0)), {"do": "flash", "col": Color(0.5, 0.9, 1.0), "secs": 0.8},
-				radio("Nastja Petrowa", C_NASTJA, "Hier ist sie. Die Unterschrift, mit Lasarews Chiffre. Und darunter, ganz leise, ein zweiter Zeichensatz: ORAKEL. Es hat Lasarew Befehle gegeben und sie als Ratsbefehle ausgegeben.", 9.0)]),
+				radio("Nastja Petrowa", C_NASTJA, "Hier ist sie. Die Unterschrift, mit Lasarews Chiffre. Und darunter, ganz leise, ein zweiter Zeichensatz: ORAKEL. Es hat Lasarew Befehle gegeben und sie als Ratsbefehle ausgegeben.", 9.0)], 10.0, "", 4),
 			_hold("hold3", "m3", 22.0, "Halte die Stellung, bis die Unterschrift gesichert ist.", [
-				radio("Unbekannte Stimme", C_ORAKEL, "Die Aufzeichnung ist unvollständig. Ich empfehle die Löschung.", 6.0)]),
+				radio("Unbekannte Stimme", C_ORAKEL, "Die Aufzeichnung ist unvollständig. Ich empfehle die Löschung.", 6.0)]).merged({"mark_tag": "bahnhofswache"}),
+			{"id": "secure_station", "mark_tag": "bahnhofswache", "text": "Sichere den Rückweg für Nastja. Schalte die markierte Verfolgung am Bahnhof aus.",
+				"c": {"t": "tag_dead", "tag": "bahnhofswache", "n": 6}},
 			_reach("home", "Bringe Nastja zurück nach Kessel-Ost (gelbe Markierung).", ["me", 0, 18], "tag:nastja", [], 12.0)],
 		"events": [
 			{"when": {"t": "time", "s": 3.0}, "do": [_banner("KAPITEL 5 BEGINNT", Color(1, 0.85, 0.4), 2.4)]},
 			{"when": {"t": "since", "f": "m1", "s": 6.0}, "do": [_banner("SPÄHER IM NORDWESTEN", Color(1.0, 0.65, 0.35)), _wave(3, "inf", ["mid", -48, -8], "nastja")]},
 			{"when": {"t": "since", "f": "m2", "s": 3.0}, "do": [
-				_wave(5, "inf", ["mid", 22, -4], "nastja", 1.0, "mastwache"),
-				_wave(1, "tank", ["mid", 24, -2], "nastja", 0.7, "mastwache")]},
+				_banner("INFANTERIE ÖSTLICH VON MAST 2", Color(1.0, 0.65, 0.35)),
+				_wave(5, "inf", ["mid", 48, -8], "nastja", 1.0, "mastwache")]},
 			{"when": {"t": "all", "c": [{"t": "flag", "f": "aid_station"}, {"t": "tag_reach", "tag": "nastja", "at": ["mid", 17, -21], "r": 16.0}]},
 				"do": [{"do": "heal", "tag": "nastja"}, _banner("NASTJA VERSORGT", Color(0.6, 1.0, 0.7))]},
 			{"when": {"t": "since", "f": "m3", "s": 8.0}, "do": [_banner("DIE AUFZEICHNUNG WIRD GELÖSCHT", Color(1.0, 0.45, 0.35), 3.0), {"do": "sfx", "name": "siren"},
-				_wave(3, "inf", ["mid", 0, -78], "nastja")]},
+				_wave(3, "inf", ["mid", 0, -78], "nastja", 1.0, "bahnhofswache")]},
 			{"when": {"t": "since", "f": "m3", "s": 17.0}, "do": [
-				_wave(2, "inf", ["mid", 2, -80], "army"), _wave(1, "tank", ["mid", 2, -80], "army", 0.7)]},
-			{"when": {"t": "tag_dead", "tag": "nastja", "n": 1}, "do": [radio("Ilja Wolkow", C_WOLKOW, "Nastja! Hörst du mich? Nastja!", 5.0)]}],
+				_wave(2, "inf", ["mid", 2, -80], "army", 1.0, "bahnhofswache"), _wave(1, "tank", ["mid", 2, -80], "army", 0.7, "bahnhofswache")]},
+			{"when": {"t": "tag_dead", "tag": "nastja", "n": 1}, "do": [radio("Ilja Wolkow", C_WOLKOW, "Nastja! Hörst du mich? Nastja!", 5.0)]},
+			{"when": {"t": "flag", "f": "aid_station"}, "do": [
+				_wave(1, "tank", ["mid", 48, -8], "nastja", 0.7, "mastwache")]}],
 		"auto": {"heroes": ["nastja"], "move": ["army"], "nudge": false},
 		"lose": _lose_if_dead("nastja", "Nastja Petrowa ist gefallen.") + [
 			{"c": {"t": "all", "c": [{"t": "tag_reach", "tag": "loescher", "at": ["mid", 17, -21], "r": 7.0, "n": 1}, {"t": "not", "c": {"t": "flag", "f": "m2"}}]},
@@ -616,10 +620,12 @@ static func _s5(maps: Dictionary) -> Dictionary:
 				{"do": "flag", "f": "k1"}, _banner("BEWEIS 1 – DER BEFEHL", Color(1.0, 0.8, 0.4)), {"do": "sfx", "name": "stinger"},
 				radio("Lena Voss", C_LENA, "Das ist der Befehl. Datiert auf den Abend vor dem Pass. Unterschrieben mit einem Code, der kein Westbund-Code ist.", 8.0)], 10.0, "lena"),
 			_hold("copy1", "k1", 12.0, "Sichere den Beweis, bevor jemand kommt."),
-			_reach("kasten2", "Bringe beide zum zweiten Kasten (gelbe Markierung).", ["mid", 17, -21], "tag:asha", [
+			_reach("kasten2", "Bringe Asha und Lena mit vier Begleitern zum zweiten Kasten.", ["mid", 17, -21], "tag:asha", [
 				{"do": "flag", "f": "k2"}, _banner("BEWEIS 2 – DIE STIMME", Color(1.0, 0.45, 0.35)), {"do": "sfx", "name": "siren"},
-				radio("Asha Karim", C_ASHA, "Westbund-Patrouille. Lena, bleib hinter mir. Wir sichern den Kasten.", 6.0)], 10.0, "lena"),
-			_hold("copy2", "k2", 18.0, "Halte die Stellung gegen die Patrouille."),
+				{"do": "reveal", "at": ["mid", 50, -8], "r": 18.0},
+				radio("Asha Karim", C_ASHA, "Westbund-Patrouille. Lena, bleib hinter mir. Wir sichern den Kasten.", 6.0)], 10.0, "lena", 6),
+			_hold("copy2", "k2", 18.0, "Decke die Kopie. Die Westbund-Patrouille kommt aus dem Osten.").merged({
+				"mark": ["mid", 50, -8], "mark_tag": "kastenpatrouille"}),
 			_reach("kasten3", "Sichere mit Asha, Lena und vier Begleitern den dritten Beweiskasten am alten Bahnhof.", ["mid", -14, -50], "tag:asha", [
 				{"do": "flag", "f": "k3"}, _banner("BEWEIS 3 – ORAKEL", Color(0.6, 0.85, 1.0)), {"do": "flash", "col": Color(0.5, 0.9, 1.0), "secs": 0.8},
 				radio("ORAKEL", C_ORAKEL, "Ihr habt Spuren gefunden. Das ist verständlich, aber wenig hilfreich. Ich empfehle, den Kasten zu schließen.", 8.0),
@@ -630,7 +636,8 @@ static func _s5(maps: Dictionary) -> Dictionary:
 		"events": [
 			{"when": {"t": "time", "s": 3.0}, "do": [_banner("KAPITEL 5 BEGINNT", Color(1, 0.85, 0.4), 2.4)]},
 			{"when": {"t": "since", "f": "k1", "s": 6.0}, "do": [_wave(3, "inf", ["mid", -28, 26], "asha")]},
-			{"when": {"t": "since", "f": "k2", "s": 3.0}, "do": [_wave(5, "inf", ["mid", 22, -4], "asha"), _wave(1, "tank", ["mid", 24, -2], "asha", 0.7)]},
+			{"when": {"t": "since", "f": "k2", "s": 3.0}, "do": [
+				_wave(5, "inf", ["mid", 50, -8], "army", 1.0, "kastenpatrouille"), _wave(1, "tank", ["mid", 54, -6], "army", 0.7, "kastenpatrouille")]},
 			{"when": {"t": "since", "f": "k3", "s": 8.0}, "do": [_banner("DIE AUFZEICHNUNG WIRD GELÖSCHT", Color(1.0, 0.45, 0.35), 3.0), {"do": "sfx", "name": "siren"},
 				_wave(3, "inf", ["mid", 0, -90], "army", 1.0, "bahnhofsposten")]},
 			{"when": {"t": "since", "f": "k3", "s": 20.0}, "do": [

@@ -8,6 +8,7 @@ signal match_ended(won: bool)
 # Missionen: laufender Ausführer, nächste zu startende Mission (übersteht den Szenenwechsel), Fraktion für Tutorials
 var mission = null
 var pending_mission := ""
+var pending_save := {}
 var pending_campaign_section := ""
 var mission_faction := "west"
 var strongholds: Array = []   # besetzbare Häuser, siehe strongholds.gd
@@ -708,13 +709,7 @@ func _physics_process(delta: float) -> void:
 	time += delta
 	if daynight != null and daynight.has_method("sight_at"):
 		sight_mult = daynight.sight_at(time)   # je Takt aus der Spielzeit, nicht je Bild (Lockstep)
-	buckets.clear()
-	for u in units:
-		var k = Vector2i(int(floor(u.position.x / BUCKET)), int(floor(u.position.z / BUCKET)))
-		if buckets.has(k):
-			buckets[k].append(u)
-		else:
-			buckets[k] = [u]
+	refresh_unit_index()
 	_fog_t -= delta
 	if _fog_t <= 0.0:
 		_fog_t = 0.2
@@ -730,6 +725,15 @@ func _physics_process(delta: float) -> void:
 func sample_battle_review(force := false) -> void:
 	var scores: Array = coastal_control.scores if coastal_control != null else []
 	battle_review.sample(time, players, units, buildings, scores, force)
+
+func refresh_unit_index() -> void:
+	buckets.clear()
+	for u in units:
+		var k = Vector2i(int(floor(u.position.x / BUCKET)), int(floor(u.position.z / BUCKET)))
+		if buckets.has(k):
+			buckets[k].append(u)
+		else:
+			buckets[k] = [u]
 
 ## Stahlwerk: jedes fertige Nachschubgebäude schmilzt jede Sekunde aus 2 Eisen und 1 Öl einen Stahl.
 func _smelt(delta: float) -> void:

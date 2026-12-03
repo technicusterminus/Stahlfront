@@ -5,6 +5,7 @@ const Heroes = preload("res://scripts/heroes.gd")
 ## Benutzeroberfläche: Kopfleiste, Kommandoleiste, Minikarte, Meldungen, Menüs.
 
 const MinimapScript = preload("res://scripts/minimap.gd")
+const SaveGames = preload("res://scripts/save_games.gd")
 const UITheme = preload("res://scripts/ui_theme.gd")
 const EmblemScript = preload("res://scripts/emblem.gd")
 
@@ -12,6 +13,8 @@ signal start_requested(cfg: Dictionary)
 
 var root: Control
 var match_chat: PanelContainer
+var save_button: Button
+var load_button: Button
 var overlay: Control
 var top: PanelContainer
 var bottom: PanelContainer
@@ -342,6 +345,10 @@ func _build_pause() -> void:
 	var v: VBoxContainer = p.get_child(0)
 	v.add_child(_label("Pause", 26, Color(1, 1, 1)))
 	v.add_child(_button("Weiterspielen", toggle_pause, Vector2(0, 40)))
+	save_button = _button("Spielstand speichern", _save_game, Vector2(0, 40))
+	v.add_child(save_button)
+	load_button = _button("Spielstand laden …", func(): SaveGames.open_menu(self), Vector2(0, 40))
+	v.add_child(load_button)
 	v.add_child(_button("Steuerung anzeigen", _help_from_pause, Vector2(0, 40)))
 	v.add_child(_button("Optionen …", func(): load("res://scripts/options_menu.gd").open(self), Vector2(0, 40)))
 	var sur = _button("Aufgeben", Callable(), Vector2(0, 40))
@@ -557,6 +564,7 @@ func show_menu() -> void:
 	var foot = HBoxContainer.new()
 	modes.add_child(foot)
 	foot.alignment = BoxContainer.ALIGNMENT_END
+	foot.add_child(_button("Spielstand laden …", func(): SaveGames.open_menu(self), Vector2(150, 34)))
 	foot.add_child(_button("Wiederholungen …", func(): load("res://scripts/replay_menu.gd").open(self), Vector2(160, 34)))
 	foot.add_child(_button("Optionen …", func(): load("res://scripts/options_menu.gd").open(self), Vector2(130, 34)))
 	foot.add_child(_button("Beenden", _quit, Vector2(100, 34)))
@@ -865,11 +873,22 @@ func add_message(text: String, col: Color) -> void:
 func toggle_pause() -> void:
 	if end_layer != null or menu_layer != null:
 		return
+	var saves = root.get_node_or_null("Spielstaende")
+	if saves != null:
+		saves.queue_free()
+		return
 	pause_panel.visible = not pause_panel.visible
+	save_button.visible = SaveGames.available()
+	load_button.visible = not Game.lockstep.online and not Game.lockstep.replaying
+	save_button.text = "Spielstand speichern"
 	get_tree().paused = pause_panel.visible and not Game.lockstep.online   # im Mehrspieler läuft die Partie weiter
 	_surrender_armed = false
 	var sur: Button = pause_panel.get_meta("sur")
 	sur.text = "Aufgeben"
+
+func _save_game() -> void:
+	var path := SaveGames.save(get_tree().current_scene)
+	save_button.text = "Gespeichert" if not path.is_empty() else "Speichern fehlgeschlagen – erneut versuchen"
 
 func toggle_help() -> void:
 	help_panel.visible = not help_panel.visible

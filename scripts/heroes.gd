@@ -154,18 +154,11 @@ static func _fire(u, t) -> void:
 			t.take_damage(dmg, u.owner_id, u)
 			u.ability_state = ""
 		"charge":
-			var at = t
 			var pos: Vector3 = t.position
 			FX.weld(pos + Vector3(0, 1.0, 0))
 			Game.notify_player(t.owner_id, "Sprengladung an %s!" % t.def["name"], Color(1, 0.5, 0.3))
 			u.ability_state = ""
-			var pid: int = u.owner_id
-			Game.lockstep.after(5.0, func():
-				var p: Vector3 = at.position if is_instance_valid(at) and at.alive else pos
-				if is_instance_valid(at) and at.alive:
-					at.take_damage(1400.0, pid, null)
-				Game.damage_area(p, 7.0, 260.0, "demolition", pid)
-				FX.explosion(p + Vector3(0, 1.0, 0), 3.2))
+			Game.lockstep.after(5.0, &"_charge_hit", [Game.nid(t), pos, u.owner_id])
 		"persuade":
 			u.ability_state = "channel"
 			u.ability_t = Game.time + 3.0

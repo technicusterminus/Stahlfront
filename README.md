@@ -259,6 +259,8 @@ Jede Waffe hat gegen jede Panzerungsklasse (Infanterie, leicht, schwer, Luft, Ge
 | Generalsfähigkeiten | **G** |
 | Hilfe / Menü | **F1** / **Esc** |
 
+Während einer Einzelspielermission oder eines freien Gefechts legt **Esc → Spielstand speichern** einen neuen Stand an. Ältere Stände bleiben erhalten. Unter **Spielstand laden** im Haupt- oder Pausenmenü findest du sie mit Kapitel- oder Kartenname, Spielzeit und Datum. Nach dem Laden kannst du den nächsten Befehl geben, auch wenn beim Speichern gerade ein Bauauftrag, eine Ausbildung oder ein Nachschubabwurf lief.
+
 Beim Platzieren eines Gebäudes zeigt ein Phantom, ob der Platz gültig ist; Shift hält den Modus für mehrere Bauten.
 
 Ein Rechtsklick auf einen sammelbaren Rohstoff in der oberen Leiste gibt den ausgewählten Sammlern den Auftrag. Ohne Auswahl erhält ihn ein untätiger Sammler. Die Rohstoff-Tooltips zeigen, wie viele Sammler bereits damit beschäftigt sind.

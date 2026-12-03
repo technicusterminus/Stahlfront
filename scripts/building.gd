@@ -480,12 +480,12 @@ func _defend(delta: float) -> void:
 # ---------------------------------------------------------------- Schaden
 
 ## Ruß, Brände und Lichter passend zum Leben; gilt beim Treffer wie bei der Reparatur.
-func _show_damage() -> void:
+func _show_damage(announce := true) -> void:
 	var frac: float = hp / max_hp
 	Wreck.damage_look(body, frac)
 	var st: int = Wreck.stage(frac)
 	if st != _dmg_fx:
-		if st == 2 and _dmg_fx < 2:
+		if announce and st == 2 and _dmg_fx < 2:
 			Game.notify_player(owner_id, "%s ist schwer beschädigt und arbeitet langsamer." % def["name"], Color(1.0, 0.7, 0.4))
 		_dmg_fx = st
 		Wreck.update_stage(self, st)

@@ -161,12 +161,7 @@ func _spawn_event() -> void:
 		"drop":
 			Game.notify("Nachschubabwurf! Ein Flugzeug wirft eine Kiste ab. Wer sie zuerst erreicht, bekommt 1500 Credits.", Color(1.0, 0.85, 0.4))
 			ev["landed"] = false
-			Game.powers._fly_plane(Color(0.75, 0.75, 0.7), pos, 0.0, func(_x = null):
-				if ev.is_empty() or ev["kind"] != "drop":
-					return
-				ev["landed"] = true
-				ev["node"] = _crate(pos)
-				FX.explosion(pos + Vector3(0, 0.5, 0), 0.4))
+			Game.powers._fly_plane(Color(0.75, 0.75, 0.7), pos, 0.0, &"supply_drop", [])
 		"relic":
 			Game.notify("Prisma-Echo! Ein Splitter leuchtet auf. Wer 25 s lang allein danebensteht, gewinnt Sicht, Heilung und einen Generalspunkt.", Color(0.55, 0.95, 1.0))
 			ev["node"] = _relic(pos)
@@ -174,6 +169,27 @@ func _spawn_event() -> void:
 			Game.notify("Söldnerlager entdeckt! Wer 6 s lang allein im Lager steht, wirbt zwei Fahrzeuge an.", Color(1.0, 0.75, 0.4))
 			ev["node"] = _camp(pos)
 	_log("START %s bei %s" % [kind, str(Vector2(pos.x, pos.z).round())])
+
+func land_drop(pos: Vector3) -> void:
+	if ev.is_empty() or ev.kind != "drop":
+		return
+	ev.landed = true
+	ev.node = _crate(pos)
+	FX.explosion(pos + Vector3(0, 0.5, 0), 0.4)
+
+func restore_event(state: Dictionary) -> void:
+	ev = state
+	if ev.is_empty():
+		return
+	Game.set_meta("event_marks", [ev.pos])
+	match ev.kind:
+		"drop":
+			if ev.landed:
+				ev.node = _crate(ev.pos)
+		"relic":
+			ev.node = _relic(ev.pos)
+		"mercs":
+			ev.node = _camp(ev.pos)
 
 ## Ort: von jedem Hauptquartier aus erreichbar (die Kartenmitte ist oft ein See), möglichst gleich weit
 ## von allen Basen entfernt und nicht direkt neben einem Gebäude.

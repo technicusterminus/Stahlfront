@@ -1,0 +1,226 @@
+extends SceneTree
+## Zwei getrennte Programmstarts pro Fall. Die Aufnahmen liegen im Importverzeichnis des Projekts.
+## --fall=s1|r4|c4|t1|gefecht|kueste|vierer und beim zweiten Start zusätzlich --laden.
+
+var game
+var saves
+var sample: String
+var errors := 0
+var compared := false
+var expected: Dictionary
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _check(ok: bool, description: String) -> void:
+	if not ok:
+		errors += 1
+		push_error("SPIELSTAND %s: %s" % [sample, description])
+
+func _button(parent: Node, label: String) -> Button:
+	for button in parent.find_children("*", "Button", true, false):
+		if button.text.begins_with(label) and button.is_visible_in_tree():
+			return button
+	return null
+
+func _run() -> void:
+	seed(41)
+	game = root.get_node("Game")
+	saves = load("res://scripts/save_games.gd")
+	sample = "s1"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--fall="):
+			sample = arg.trim_prefix("--fall=")
+	if sample not in ["s1", "r4", "c4", "t1", "gefecht", "kueste", "vierer"]:
+		quit(2)
+		return
+	saves.directory = "res://.godot/spielstandtest/" + sample
+	if sample == "vierer":
+		Engine.time_scale = 4.0
+	change_scene_to_file("res://scenes/main.tscn")
+	await scene_changed
+	if OS.get_cmdline_user_args().has("--laden"):
+		await _load_game()
+	else:
+		await _save_game()
+	quit(1 if errors else 0)
+
+func _save_game() -> void:
+	if sample in ["gefecht", "kueste", "vierer"]:
+		game.hud._cfg.map = load("res://scripts/maps.gd").preset(41 if sample == "kueste" else 30)
+		game.hud._cfg.ai_seed = 41
+		game.hud._cfg.coastal_control = sample == "kueste"
+		if sample == "vierer":
+			game.hud._cfg.enemies = 3
+		game.hud._start(false)
+	else:
+		game.hud.start_mission(sample)
+	for i in 240:
+		await process_frame
+		if game.running:
+			break
+	if game.mission != null:
+		var runner = game.mission
+		_check(not saves.available(), "Speichern vor dem Einsatz möglich")
+		runner._start_mission()
+		if runner._cine:
+			runner._end_cine()
+		if sample in ["s1", "r4"]:
+			var objective: Dictionary = runner._objs[0]
+			var party: Array = runner._objective_party(objective.c)
+			var goal: Vector3 = runner._objective_destination(objective)
+			for u in party:
+				game.issue(["move", [game.nid(u)], [goal], false])
+			for i in 4200:
+				await physics_frame
+				if runner.done.has(objective.id):
+					break
+			_check(runner.done.has(objective.id), "Erster Handlungsauftrag vor dem Speichern noch offen")
+	if sample == "gefecht":
+		game.set_rain(0.85)
+		var hq = game.buildings[0]
+		var dz = game.units[0]
+		game.issue(["train", game.nid(hq), dz.def.id])
+		var depot = game.nearest_supply_depot(hq.position)
+		var site = game.suggest_supply_site("west_supply", 0, depot)
+		game.issue(["place", "west_supply", site, [game.nid(dz)]])
+		game.issue(["unlock", "paradrop"])
+		game.issue(["power", "paradrop", dz.position])
+		_check(not hq.queue.is_empty() and dz.build_target != null and not game.lockstep._jobs.is_empty(), "Bau, Produktion oder geplanter Abwurf fehlt")
+		game.ctrl.set_selection([dz])
+		game.ctrl.groups[2] = [dz]
+		current_scene.get_node("SkirmishEvents")._spawn_event()
+	if sample == "kueste":
+		_check(game.coastal_control != null, "Küstenkontrolle fehlt")
+	if sample == "c4":
+		game.set_rain(0.0)
+		_check(game.terrain.road_cells.find(1) >= 0, "Fahrbahn der Südbrücke fehlt")
+	if sample == "vierer":
+		while game.time < 300.0 and not game.game_over:
+			await physics_frame
+		if game.game_over:
+			_check(false, "Partie vor der fünften Minute beendet")
+			return
+		_check(game.players.size() == 4 and game.buildings.size() > 4 and game.units.size() > 10, "KI-Aufbau nach fünf Minuten fehlt")
+	for i in 12:
+		await physics_frame
+	if sample == "c4":
+		var squad: Array = game.units.filter(func(u): return u.owner_id == 0 and u.weapon != null).slice(0, 2)
+		game.ctrl.set_selection(squad)
+		game.ctrl.toggle_formation()
+		var target = game.buildings.filter(func(b): return b.owner_id == 1).front()
+		var weapon: Dictionary = root.get_node("Defs").units.west_tank.weapon
+		var shot = load("res://scripts/projectile.gd").new()
+		game.fx_root.add_child(shot)
+		shot.launch(squad[0], 0, weapon, squad[0].position, target, target.position, 19.0)
+		_check(game.ctrl.formation_locked(squad), "Keine gemeinsame Aufstellung")
+	game.hud.toggle_pause()
+	_check(paused and game.hud.save_button.visible, "Speichern im Pausemenü fehlt")
+	game.hud.save_button.pressed.emit()
+	var entries: Array = saves.list_files()
+	if entries.is_empty() or game.hud.save_button.text != "Gespeichert":
+		_check(false, "Keine neue Datei")
+		return
+	var data: Dictionary = saves.read_state(entries[0].path)
+	if data.is_empty():
+		_check(false, "Datei konnte nicht eingelesen werden")
+		return
+	_check(data.tick == game.lockstep.tick and is_equal_approx(data.game.time, game.time), "Spieluhr falsch")
+	print("SPEICHERN %s Takt %d · %d Objekte · %s" % [sample, data.tick, data.objects.size(), "OK" if errors == 0 else "FEHLER"])
+
+func _load_game() -> void:
+	var entries: Array = saves.list_files()
+	if entries.is_empty():
+		_check(false, "Kein Spielstand im Hauptmenü")
+		return
+	var saved: Dictionary = saves.read_state(entries[0].path)
+	var open = _button(game.hud.menu_layer, "Spielstand laden")
+	if open == null or saved.is_empty():
+		_check(false, "Hauptmenü oder Spielstand fehlt")
+		return
+	open.pressed.emit()
+	var choice = _button(game.hud.root.get_node("Spielstaende"), entries[0].title)
+	if choice == null:
+		_check(false, "Eintrag im Lademenü fehlt")
+		return
+	expected = saved
+	game.message.connect(func(msg, _col):
+		if msg == "Spielstand geladen.":
+			_compare(expected))
+	choice.pressed.emit()
+	await scene_changed
+	if not compared:
+		_check(false, "Spielstand nicht wiederhergestellt")
+		return
+	if sample == "c4":
+		_check(game.ctrl.formation_locked(game.ctrl.selected_units()), "Formation nach dem Laden getrennt")
+		var airborne: Array = game.fx_root.get_children().filter(func(o): return o.get_script() == load("res://scripts/projectile.gd"))
+		_check(not airborne.is_empty() and airborne[0].src != null and airborne[0].target != null, "Geschoss hat Werfer oder Ziel verloren")
+	var before: float = game.time
+	var own: Array = game.units.filter(func(u): return u.owner_id == 0)
+	if sample == "c4":
+		var road: int = game.terrain.road_cells.find(1)
+		_check(road >= 0 and is_equal_approx(game.astar.get_point_weight_scale(Vector2i(road % game.GRID, road / game.GRID)), 1.0), "Straßengewicht nach Regenende falsch")
+	if sample == "gefecht":
+		_check(is_equal_approx(game.rain_target, 0.85), "Wetterwechsel beim Laden verloren")
+		var site = game.buildings.filter(func(b): return b.def.role == "supply" and b.owner_id == 0).front()
+		for i in 3600:
+			await physics_frame
+			if site.complete and game.buildings[0].queue.is_empty() and game.time > before + 3.0:
+				break
+		_check(game.units.filter(func(u): return u.owner_id == 0 and u.def.id == "west_inf").size() == 6, "Abwurf von sechs Fallschirmjägern blieb aus")
+		_check(site.complete and game.buildings[0].queue.is_empty(), "Bau und Ausbildung wurden nicht abgeschlossen")
+	elif sample == "s1":
+		var runner = game.mission
+		var second: Dictionary = runner._objs[1]
+		for u in runner._objective_party(second.c):
+			game.issue(["move", [game.nid(u)], [runner._objective_destination(second)], false])
+		for i in 4800:
+			await physics_frame
+			if runner.done.has(second.id):
+				break
+		_check(runner.done.has(second.id), "Zweite Feuerstelle nach dem Laden nicht erreicht")
+	else:
+		for i in 10:
+			await physics_frame
+	var unit = own[0]
+	game.issue(["move", [game.nid(unit)], [unit.position + Vector3(6, 0, 6)], false])
+	_check(unit.order == "move", "Marschbefehl nach dem Laden fehlgeschlagen")
+	_check(game.time > before and game.running, "Nach dem Laden steht die Simulation")
+	if sample == "gefecht":
+		await _reload_from_pause(entries[0].path)
+	print("LADEN %s Takt %d · Befehle und Spieluhr %s" % [sample, saved.tick, "OK" if errors == 0 else "FEHLER"])
+
+func _reload_from_pause(original: String) -> void:
+	var hud = game.hud
+	hud.toggle_pause()
+	hud.save_button.pressed.emit()
+	var latest: Dictionary = saves.list_files()[0]
+	_check(latest.path != original and not saves.read_state(original).is_empty(), "Der vorige Stand wurde überschrieben")
+	var bytes := FileAccess.get_file_as_bytes(latest.path)
+	bytes[-1] ^= 1
+	var broken: String = saves.directory.path_join("unterbrochener-test.tmp")
+	var file := FileAccess.open(broken, FileAccess.WRITE)
+	file.store_buffer(bytes)
+	file.close()
+	hud.load_button.pressed.emit()
+	var menu = hud.root.get_node("Spielstaende")
+	var status = menu.find_children("*", "Label", true, false).back()
+	saves._load_entry(broken, hud, status)
+	_check(paused and game.pending_save.is_empty() and status.text.contains("beschädigt"), "Beschädigte Datei hat das laufende Gefecht verdrängt")
+	DirAccess.remove_absolute(broken)
+	expected = saves.read_state(latest.path)
+	compared = false
+	var entry = _button(menu, latest.title)
+	if entry == null:
+		_check(false, "Spielstand im Pausemenü fehlt")
+		return
+	entry.pressed.emit()
+	await scene_changed
+	_check(compared and not paused, "Gefecht aus dem Pausemenü nicht fortgesetzt")
+
+func _compare(saved: Dictionary) -> void:
+	compared = true
+	var now: Dictionary = load("res://scripts/match_state.gd").capture(current_scene)
+	for k in ["people", "next_id", "rng", "tick", "jobs", "seq", "depots", "formations", "shots", "ai", "groups", "selection", "fog", "visible", "camera", "ground", "review", "day", "game", "objects", "mission", "outposts", "events", "coast"]:
+		_check(now.get(k) == saved.get(k), "Abweichung bei " + k)

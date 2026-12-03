@@ -5,7 +5,7 @@ Vergleichsmaßstab ist das ursprüngliche PC-Spiel. Das Handbuch von Electronic 
 | Priorität | Disziplin | Einordnung und nächster Nachweis |
 |---|---|---|
 | 1 | Gefechte und Balance | Gegen die Schattenfront verlor der Westbund auf Weites Land vor dem Umbau sechs von sechs KI-Gefechten bei normalem Tempo. Der neue Ausbau bringt ihn früher mit Bodenverbänden ins Gefecht. Für die Balancebewertung zählen außerdem weitere Karten, gegnerische Strategien und Partien zwischen Menschen. |
-| 2 | Kampagne und Bedienung | Die drei Feldzüge mit 21 Kapiteln liegen direkt im Hauptmenü. Der Kapitelstand führt zum nächsten freigeschalteten Einsatz. Bei einer Unterbrechung mitten in der Mission bietet Generäle einen Vorteil durch frei anlegbare Spielstände. Für Stahlfront fehlen außerdem Beobachtungen von Erstspielern zur Verständlichkeit und Abwechslung. |
+| 2 | Kampagne und Bedienung | Die drei Feldzüge mit 21 Kapiteln liegen direkt im Hauptmenü. Beide Spiele erlauben mehrere Spielstände mitten im Einsatz. Für die Bewertung von Schwierigkeit und Abwechslung in Stahlfront fehlen Beobachtungen von Erstspielern. [EA-Handbuch, Spielstände](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=25) |
 | 3 | Mehrspieler | Feste Teams sind in beiden Spielen möglich. Stahlfront unterstützt zwei bis vier LAN-Plätze mit gemeinsamer Sicht und gemeinsamem Sieg. Generäle bot schon in der Originalfassung bis zu acht LAN-Plätze und eine Online-Spielersuche. [EA-Handbuch, Systemanforderungen und Mehrspieler](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=4) |
 | 4 | Lesbarkeit, Helden, Filme und Musik | Stahlfront hat fraktionseigene Oberflächen und Musik, Tag und Nacht, sowie drei spielbare Helden. Für die Helden fehlen eigene Modelle. Ob man Helden, Ziele und Gefahren auf normaler Zoomstufe schneller erkennt und Funksprüche auch mitten im Gefecht besser versteht, muss ein direkter Bild- und Hörvergleich zeigen. |
 | 5 | Umfang und Grundspiel | 43 Gefechtskarten, Schiffe, Basisbau, Forschung und Generalsfähigkeiten geben Stahlfront viel Spielraum. Für den Vergleich zählt auch, wie häufig besondere Mechaniken in einer gewöhnlichen Partie tatsächlich eine Entscheidung verändern. |
@@ -34,6 +34,28 @@ In Kobey Village übernahm ich nach dem Konvoi-Intro bereits kämpfende Einheite
 Bei ausgeschalteter Farbkorrektur blieb die Fassade dunkel. Erst kühles, diffuses Umgebungslicht machte Türen, Dachflächen und Infanterie auf der Schattenseite erkennbar. Es blendet mit der Tageszeit ein. Das Bild zeigt denselben Kameraausschnitt in R5 auf einer AMD Radeon PRO mit Godots Forward+-Renderer. Im mittleren Bildbereich sank der Anteil fast schwarzer Pixel von 32,9 auf 1,6 Prozent. Im OpenGL-Kompatibilitätsrenderer sank er von 92,2 auf 24,5 Prozent. Gemessen wurde jeder vierte Pixel pro Achse zwischen 35 und 65 Prozent der Bildbreite und 30 und 68 Prozent der Bildhöhe, mit einer Schwelle von 8 auf einer Helligkeitsskala von 0 bis 255. Die spielmechanische Sichtweite folgt weiterhin der Tageszeit und dem Regen.
 
 ## Tests wiederholen
+
+### Eine unterbrochene Partie fortsetzen
+
+Im Pausemenü legt „Spielstand speichern“ einen eigenen Stand an. Im Haupt- oder Pausemenü zeigt „Spielstand laden“ Kapitel oder Karte, Spielzeit und Datum. Der Test beendet das Spiel nach dem Speichern vollständig. Beim nächsten Start wählt er die Datei im Hauptmenü, gleicht den Zustand unmittelbar nach dem Laden mit der Datei ab und gibt neue Befehle.
+
+| Situation | Beobachtung nach dem Neustart |
+|---|---|
+| Schattenfront, Kapitel 1 | Asha hatte die erste Feuerstelle bereits erreicht. Von dort ließ sie sich zur zweiten schicken und erfüllte den nächsten Auftrag. |
+| Rote Allianz, Kapitel 4 | Funkes erster Auftrag am Viadukt blieb erledigt. Die Mission nahm den nächsten Marschbefehl an. |
+| Westbund, Kapitel 4 | Zwei ausgewählte Einheiten behielten ihre gemeinsame Formation. Bei einem fliegenden Geschoss stimmten Position, Schütze und Ziel überein. |
+| Freies Gefecht | Bau und Ausbildung endeten regulär. Der vor dem Speichern angeforderte Abwurf lieferte sechs Fallschirmjäger. |
+| Freies Gefecht gegen drei KIs | Nach fünf Spielminuten enthielt die Datei 284 Einheiten und Gebäude. Nach dem Neustart stimmten ihre Zustände, die Wirtschaft aller vier Parteien und die laufenden Entscheidungen der drei KIs mit der Datei überein. |
+| Erstes Tutorial und Küstenkontrolle | Die Missionsziele im Tutorial sowie Punkte und Besitz der Küstenposten stimmten mit der jeweiligen Datei überein. Die Spieluhr lief in beiden Fällen weiter. |
+
+Im freien Gefecht sichert der Test nach dem Abwurf einen zweiten Stand. Er prüft, dass die erste Datei weiterhin lesbar ist und sich die zweite aus der Pause öffnen lässt. Bei einer beschädigten Kopie zeigt das Spiel eine Fehlermeldung und lässt die aktuelle Partie in der Pause.
+
+Zum Wiederholen die beiden Befehle nacheinander ausführen. Als Fall stehen `s1`, `r4`, `c4`, `t1`, `gefecht`, `kueste` und `vierer` zur Wahl. Die Testdateien liegen im lokalen Importverzeichnis des Projekts. Eine bereits gesprochene Funkzeile erscheint nach dem Laden für ihre verbleibende Zeit als Untertitel. Die Messung prüft Spielzustand und Befehle. Sie bewertet weder die Tonwiedergabe noch kurzlebige Rauch- und Lichteffekte.
+
+```sh
+godot --headless --fixed-fps 30 --script res://tools/save_match_smoke.gd -- --fall=s1
+godot --headless --fixed-fps 30 --script res://tools/save_match_smoke.gd -- --fall=s1 --laden
+```
 
 ### Teamgefechte im lokalen Netz
 
@@ -70,7 +92,7 @@ Die Bilder zeigen die Einleitungen zu Kapitel 1, 3 und 6 jeder Partei im laufend
 
 ### Kampagnenergebnisse
 
-Nach der Einsatzbesprechung und dem Intro ist der erste Figurenauftrag sofort spielbar. Die Tabelle misst die Zeit bis zu seinem Abschluss und bis zum letzten Pflichtziel. Sie vergleicht die Fassung mit vorgeschaltetem Basisbau (Stand `b94d386`) mit den neuen Einstiegen. Beide Messreihen verwenden den Feldtest mit Seed 41 und vierfacher Simulationsgeschwindigkeit. Angegeben sind Minuten und Sekunden auf der Spieluhr.
+Nach der Einsatzbesprechung und dem Intro ist der erste Figurenauftrag sofort spielbar. Die Tabelle misst die Zeit bis zu seinem Abschluss und bis zum letzten Pflichtziel. Sie vergleicht die Fassung mit vorgeschaltetem Basisbau (Stand `b94d386`) mit den neuen Einstiegen auf Stand `ac7facf`. Beide Messreihen verwenden den Feldtest mit Seed 41 und vierfacher Simulationsgeschwindigkeit. Angegeben sind Minuten und Sekunden auf der Spieluhr.
 
 | Kapitel und erster Handlungsauftrag | Auftrag zuvor erreicht | Auftrag jetzt erreicht | Letztes Ziel zuvor | Letztes Ziel jetzt |
 |---|---:|---:|---:|---:|
@@ -88,7 +110,16 @@ Nach der Einsatzbesprechung und dem Intro ist der erste Figurenauftrag sofort sp
 
 Alle elf Kapitel erreichten die Siegmeldung. Der mittlere Zeitpunkt (Median) für den ersten abgeschlossenen Figurenauftrag sank von 7:02 auf 0:52. Die gesamte Spielzeit wurde in mehreren Kapiteln kürzer. Insbesondere Kargas Evakuierung bleibt mit 3:18 ein kurzer Einsatz. Für die Schwierigkeit und das Tempo beim ersten menschlichen Durchspielen stehen Vergleichswerte aus.
 
-Bei Nastja bleibt der Entsatz am zweiten Mast, bis die dortigen Angreifer ausgeschaltet sind. Erst dann fahren die drei markierten Funkwagen los. In Aurelia wartet der nächste Angriff, bis Wolkows Begleiter an der Kreuzung eingetroffen sind. Am alten Bahnhof bekommt die Eskorte Zeit, während Asha und Lena ihre Beweise heraustragen. Kargas Wagen starten an der erreichbaren Horchstelle. Vom früher erprobten Aufstellpunkt am Dorfrand fanden sie keinen Weg zum Sammelplatz.
+Im Feldtest der Spielstand-Fassung erreichten alle elf Kapitel mit Seed 41 wieder den Sieg. Beim ersten Durchlauf war Nastja am zweiten Mast kurz vor dem Eintreffen der Sanitäter gefallen. Jetzt trifft die Vorhut bei Nastjas Ankunft ein. Die gegnerische Infanterie rückt sichtbar aus dem Osten an, der gegnerische Panzer folgt mit dem Eintreffen des Entsatzes. Am Bahnhof kann der Spieler die Verfolger anklicken und den Rückweg freikämpfen. Bei Asha und Lena löste ihre Ankunft am zweiten Kasten zuvor den Überfall aus, selbst wenn die Eskorte noch unterwegs war. Jetzt beginnt die Kopie mit vier Begleitern vor Ort, und die heranrückende Patrouille wird markiert.
+
+| Letztes Pflichtziel erreicht | Seed 41 | Seed 73 | Seed 101 |
+|---|---:|---:|---:|
+| Rote Allianz 5 · Nastja zurück in Kessel-Ost | 6:28 | 6:37 | 6:28 |
+| Schattenfront 5 · Asha und Lena zurück bei der Runde | 8:36 | 8:09 | 8:42 |
+
+Alle sechs Durchläufe endeten mit der Siegmeldung. Wiederholbar etwa mit `godot --headless --fixed-fps 30 --script res://tools/campaign_field_test.gd -- --mission=s5 --missionauto --missionexit --speed=4 --seed=73`.
+
+In Aurelia wartet der nächste Angriff, bis Wolkows Begleiter an der Kreuzung eingetroffen sind. Am alten Bahnhof bekommt die Eskorte Zeit, während Asha und Lena ihre Beweise heraustragen. Kargas Wagen starten an der erreichbaren Horchstelle. Vom früher erprobten Aufstellpunkt am Dorfrand fanden sie keinen Weg zum Sammelplatz.
 
 Bei der Schattenfront verlangt der Tunnelauftrag in S6 nach wie vor, dass die markierte Patrouille geschlagen wird, bevor Asha weitergeht. Der gleiche Schutz vor einem verfrühten Zielwechsel gilt an der Kreuzung. Die Zeiten entstehen durch reguläre Spielbefehle, Laufwege und Gefechte.
 

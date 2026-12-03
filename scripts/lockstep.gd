@@ -35,7 +35,7 @@ var tick := 0                # nächster auszuführender Takt
 var _bundles := {}           # Takt -> {Spielernummer: Array[Befehl]}
 var _outbox: Array = []      # eigene Befehle für den nächsten Versand
 var _sent_upto := -1         # bis zu welchem Takt eigene Bündel verschickt sind
-var _jobs: Array = []        # [Takt, Reihenfolge, Callable]
+var _jobs: Array = []        # [Takt, Reihenfolge, Aktion, Argumente]
 var _job_seq := 0
 var _sums := {}              # Takt -> {Spielernummer: Prüfsumme}
 var _gone := {}              # Spielernummer -> Takt, ab dem er ausgeschieden ist
@@ -253,11 +253,11 @@ func end_match() -> void:
 
 # ---------------------------------------------------------------- Zeitplaner im Spieltakt
 
-## cb nach sec Spielsekunden aufrufen, gezählt in Simulationstakten (hält mit an, wenn auf das Netz gewartet wird).
-func after(sec: float, cb: Callable) -> void:
+## Eine Gefechtsaktion nach der angegebenen Spielzeit im Simulationstakt ausführen.
+func after(sec: float, action: StringName, args: Array) -> void:
 	var ticks := maxi(1, int(round(sec * float(TPS))))
 	_job_seq += 1
-	_jobs.append([tick + ticks, _job_seq, cb])
+	_jobs.append([tick + ticks, _job_seq, action, args])
 
 func _run_jobs() -> void:
 	if _jobs.is_empty():
@@ -274,9 +274,7 @@ func _run_jobs() -> void:
 	_jobs = keep
 	due.sort_custom(func(a, b): return a[1] < b[1])
 	for j in due:
-		var cb: Callable = j[2]
-		if cb.is_valid():
-			cb.call()
+		Game.powers.run_scheduled(j[2], j[3])
 
 # ---------------------------------------------------------------- Prüfsumme
 

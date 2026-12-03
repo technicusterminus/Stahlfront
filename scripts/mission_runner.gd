@@ -13,6 +13,7 @@ var result_won := false   # Ausgang der Mission, sobald finished (für die Musik
 var t0 := 0.0
 var kills0 := 0
 var flags := {}
+var mission_rng := RandomNumberGenerator.new()
 var done := {}
 var fired := {}
 var tags := {}
@@ -46,6 +47,7 @@ const PORTRAITS := {
 }
 var _radio_queue: Array = []
 var _radio_left := 0.0
+var _current_line := {}
 var _win_since := -1.0   # alle Ziele erfüllt: Sieg erst, wenn der Funk ausgesprochen hat (höchstens 60 s)
 var _briefing: Control = null
 # Filmsequenzen (Intro, Outro): Zeitleiste aus Aktionen mit "t", Letterbox, Kamerafahrt, Titel
@@ -73,7 +75,7 @@ var _flash: ColorRect
 var _cam_edge := true
 var _cine_end_pending := false
 
-func setup(mission: Dictionary, main_node) -> void:
+func setup(mission: Dictionary, main_node, restoring := false) -> void:
 	m = mission
 	main = main_node
 	Game.mission = self
@@ -90,6 +92,9 @@ func setup(mission: Dictionary, main_node) -> void:
 	if m.get("ai", "off") == "off":
 		_set_ai(false)
 	_build_ui()
+	if restoring:
+		return
+	mission_rng.seed = randi()
 	for a in m.get("setup", []):
 		_do(a)
 
@@ -350,7 +355,7 @@ func _do(a: Dictionary) -> void:
 		"convoy":
 			var spread: float = float(a.get("spread", 6.0))
 			for u in _alive(a["tag"]):
-				var destination := _pos(a["to"]) + Vector3(randf_range(-spread, spread), 0, randf_range(-spread, spread))
+				var destination := _pos(a["to"]) + Vector3(mission_rng.randf_range(-spread, spread), 0, mission_rng.randf_range(-spread, spread))
 				if a.has("via"):
 					u.cmd_move(_pos(a["via"]))
 					u.march_to(destination, false, true, 0.0)
@@ -402,7 +407,7 @@ func _do(a: Dictionary) -> void:
 			var tgs: Array = _alive(a["target"])
 			if not tgs.is_empty():
 				for u in _alive(a["tag"]):
-					var tt = tgs[randi() % tgs.size()]
+					var tt = tgs[mission_rng.randi() % tgs.size()]
 					if u.can_target(tt):
 						u.cmd_attack(tt)
 					else:
@@ -474,7 +479,7 @@ func _spawn_units(a: Dictionary) -> void:
 	var made: Array = []
 	var naval: bool = Defs.units[id]["naval"]
 	for i in int(a.get("n", 1)):
-		var p = base + Vector3(randf_range(-spread, spread), 0, randf_range(-spread, spread))
+		var p = base + Vector3(mission_rng.randf_range(-spread, spread), 0, mission_rng.randf_range(-spread, spread))
 		var c = Game.nearest_free(Game.world_to_cell(p), 14, naval)
 		var u = Game.spawn_unit(id, owner, Game.cell_center(c))
 		u.heading = 0.0
@@ -498,14 +503,14 @@ func _spawn_units(a: Dictionary) -> void:
 			tag_total[a["tag"]] = int(tag_total.get(a["tag"], 0)) + 1
 		if a.has("attack_at") or a.get("attack", false):
 			var destination: Vector3 = _pos(a.attack_at) if a.has("attack_at") else Game.players[0]["start"]
-			u.cmd_move(destination + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)), true)
+			u.cmd_move(destination + Vector3(mission_rng.randf_range(-4, 4), 0, mission_rng.randf_range(-4, 4)), true)
 		if a.has("attack_tag"):
 			var tg = _alive(a["attack_tag"])
 			if tg.is_empty() and owner == 1:
 				# die gemeinte Truppe ist gefallen: auf die übrigen Kampfeinheiten losgehen statt stehen zu bleiben
 				tg = _mine(func(x): return x.def["role"] == "combat" and not x.flying and not x.has_meta("truce"))
 			if not tg.is_empty():
-				u.cmd_move(tg[randi() % tg.size()].position, true)
+				u.cmd_move(tg[mission_rng.randi() % tg.size()].position, true)
 	if side == "me" and a.get("do") != "actor":
 		Game.explore(base, 20.0)
 
@@ -1222,13 +1227,7 @@ func _radio_tick(delta: float) -> void:
 			_radio_panel.visible = false
 	if _radio_left <= 0.0 and not _radio_queue.is_empty() and (started or _cine):
 		var r: Dictionary = _radio_queue.pop_front()
-		_radio_who.text = String(r["who"]).to_upper() + "  ·  Funk"
-		_radio_who.add_theme_color_override("font_color", r["col"])
-		_radio_text.text = String(r["text"])
-		var tex = _portrait(String(PORTRAITS.get(String(r["who"]), "")))
-		_radio_pic.texture = tex
-		_radio_frame.visible = tex != null
-		_radio_frame.add_theme_stylebox_override("panel", _style(Color(0.0, 0.0, 0.0, 0.7), r["col"]))
+		_show_radio_line(r)
 		var secs: float = float(r["secs"])
 		_radio_left = secs if secs > 0.0 else clamp(3.0 + String(r["text"]).length() / 16.0, 4.0, 11.0)
 		var spoken: float = Audio.line(String(r["text"]))
@@ -1252,6 +1251,24 @@ func _radio_tick(delta: float) -> void:
 		_radio_panel.reset_size()
 		get_tree().create_timer(0.08).timeout.connect(_radio_panel.reset_size)
 		Audio.sfx("ui_click", 0.0, 1.3)
+
+func _show_radio_line(r: Dictionary) -> void:
+	_current_line = r
+	_radio_who.text = String(r.who).to_upper() + "  ·  Funk"
+	_radio_who.add_theme_color_override("font_color", r.col)
+	_radio_text.text = r.text
+	var tex = _portrait(String(PORTRAITS.get(String(r.who), "")))
+	_radio_pic.texture = tex
+	_radio_frame.visible = tex != null
+	_radio_frame.add_theme_stylebox_override("panel", _style(Color(0.0, 0.0, 0.0, 0.7), r.col))
+
+func resume_play() -> void:
+	started = true
+	_refresh_objectives()
+	if _radio_left > 0.0 and not _current_line.is_empty():
+		_show_radio_line(_current_line)
+		_radio_panel.position.y = 78.0
+		_radio_panel.show()
 
 func _portrait(id: String) -> Texture2D:
 	if id == "":
