@@ -1,4 +1,5 @@
 extends CanvasLayer
+const SaveGame = preload("res://scripts/savegame.gd")
 const Upgrades = preload("res://scripts/upgrades.gd")
 const CommandTile = preload("res://scripts/command_tile.gd")
 const Heroes = preload("res://scripts/heroes.gd")
@@ -342,6 +343,8 @@ func _build_pause() -> void:
 	var v: VBoxContainer = p.get_child(0)
 	v.add_child(_label("Pause", 26, Color(1, 1, 1)))
 	v.add_child(_button("Weiterspielen", toggle_pause, Vector2(0, 40)))
+	v.add_child(_button("Spiel speichern (F5)", save_game.bind(false), Vector2(0, 40)))
+	v.add_child(_button("Spiel laden …", func(): SaveGame.open_menu(self), Vector2(0, 40)))
 	v.add_child(_button("Steuerung anzeigen", _help_from_pause, Vector2(0, 40)))
 	v.add_child(_button("Optionen …", func(): load("res://scripts/options_menu.gd").open(self), Vector2(0, 40)))
 	var sur = _button("Aufgeben", Callable(), Vector2(0, 40))
@@ -534,6 +537,7 @@ func show_menu() -> void:
 	var f1 = _label("F1 im Spiel zeigt die Steuerung.", 13, Color(0.55, 0.62, 0.7))
 	f1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(f1)
+	foot.add_child(_button("Spiel laden …", func(): SaveGame.open_menu(self), Vector2(140, 34)))
 	foot.add_child(_button("Wiederholungen …", func(): load("res://scripts/replay_menu.gd").open(self), Vector2(160, 34)))
 	foot.add_child(_button("Optionen …", func(): load("res://scripts/options_menu.gd").open(self), Vector2(130, 34)))
 
@@ -835,6 +839,13 @@ func add_message(text: String, col: Color) -> void:
 	tw.tween_callback(l.queue_free)
 
 # ---------------------------------------------------------------- Umschalter
+
+## quick: fester Schnellstand (F5), sonst ein neuer Spielstand mit Datum.
+func save_game(quick: bool) -> void:
+	var why: String = SaveGame.save(get_tree().current_scene, SaveGame.QUICK if quick else "")
+	Game.notify("Spiel gespeichert." if why == "" else why, Color(0.7, 1.0, 0.6) if why == "" else Color(1, 0.6, 0.4))
+	if pause_panel.visible and why == "":
+		toggle_pause()
 
 func toggle_pause() -> void:
 	if end_layer != null or menu_layer != null:

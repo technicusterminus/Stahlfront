@@ -1,4 +1,5 @@
 extends Node
+const SaveGame = preload("res://scripts/savegame.gd")
 const Strongholds = preload("res://scripts/strongholds.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 ## Spielereingaben: Auswahl, Befehle, Bauplatzierung, Zielmodi, Kontrollgruppen.
@@ -674,6 +675,14 @@ func _key(k: InputEventKey) -> void:
 			cancel_mode()
 		elif Game.hud != null:
 			Game.hud.toggle_pause()
+		return
+	if code == KEY_F5:
+		Game.hud.save_game(true)
+		return
+	if code == KEY_F9:
+		var why: String = SaveGame.why_not() if Game.lockstep.online or Game.lockstep.replaying else SaveGame.request(SaveGame.path_of(SaveGame.QUICK))
+		if why != "":
+			Game.notify(why, Color(1, 0.6, 0.4))
 		return
 	if code == KEY_F8:
 		Audio.toggle()
