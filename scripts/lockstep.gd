@@ -386,7 +386,18 @@ func join(address: String, port: int) -> String:
 	return ""
 
 func _on_server_gone() -> void:
-	_on_peer_gone(1)
+	if not _match_on or not online or replaying:
+		return
+	# Nach server_disconnected ist die ENet-Identität nicht mehr verfügbar.
+	online = false
+	_waiting = false
+	stalled_note = ""
+	peers.clear()
+	peer = null
+	multiplayer.set_deferred("multiplayer_peer", null)
+	Game.running = not Game.game_over
+	_close_record()
+	peer_lost.emit("Verbindung zum Eröffner verloren – die Partie läuft allein weiter.")
 
 # ---------------------------------------------------------------- Lobby-Nachrichten
 
@@ -440,14 +451,6 @@ func _on_peer_gone(id: int) -> void:
 					t += 1
 				_drop(int(pid), t)
 				_rpc_drop.rpc(int(pid), t)
-	elif id == 1:
-		# ohne Host gibt es keine Verbindung zu den anderen mehr: die Partie läuft allein weiter
-		_match_on = false
-		online = false
-		_match_on = true
-		Game.running = not Game.game_over
-		_close_record()
-		peer_lost.emit("Verbindung zum Eröffner verloren – die Partie läuft allein weiter.")
 
 ## Host: allen dieselben Einstellungen schicken, jedem mit seiner Platznummer; guest_ids in Platzreihenfolge (Platz 1, 2, 3).
 func start_all(cfg: Dictionary, guest_ids: Array) -> void:
