@@ -64,5 +64,35 @@ func _init() -> void:
 	var sapper := Dummy.new()
 	Tactics.press(sapper, 90.0, "shell")
 	check("Kanone hält nicht nieder", sapper.suppress, 0.0)
+	_check_feedback.call_deferred()
+
+func _check_feedback() -> void:
+	change_scene_to_file("res://scenes/main.tscn")
+	await scene_changed
+	var game = root.get_node("Game")
+	current_scene.start_match({"map": load("res://scripts/maps.gd").preset(41), "faction": "west",
+		"enemy_factions": ["red"], "enemies": 1, "difficulty": 1, "ai_seed": 41, "spectate": false})
+	var start: Vector3 = game.players[0].start
+	var tank = game.spawn_unit("west_tank", 0, start)
+	var enemy = game.spawn_unit("red_tank", 1, start + Vector3(0, 0, -10))
+	tank.heading = 0.0
+	enemy.position.y = tank.position.y
+	game.apply_damage(tank, 20.0, "shell", 1, enemy)
+	game.ctrl.set_selection([tank])
+	game.hud._update_info()
+	check("Hecktreffer im HUD", float(game.hud.info_status.text.contains("+35 % Schaden")), 1.0)
+	enemy.position = tank.position + Vector3(0, 4, 10)
+	game.apply_damage(tank, 20.0, "shell", 1, enemy)
+	game.hud._update_info()
+	check("Höhenvorteil im HUD", float(game.hud.info_status.text.contains("+15 % Schaden")), 1.0)
+	var soldier = game.spawn_unit("west_inf", 0, start + Vector3(4, 0, 0))
+	game.apply_damage(soldier, soldier.max_hp * 0.45, "bullet", 1)
+	game.ctrl.set_selection([soldier])
+	game.hud._update_info()
+	check("Niederhalten im HUD", float(game.hud.info_status.text.contains("Niedergehalten")), 1.0)
+	game.time += 3.0
+	Tactics.relax(soldier, 3.0, game.time)
+	game.hud._update_info()
+	check("Entwarnung im HUD", float(not game.hud.info_status.text.contains("Niedergehalten")), 1.0)
 	print("TACTICS %s" % ("ok" if fails == 0 else "%d Fehler" % fails))
 	quit(1 if fails else 0)

@@ -1041,6 +1041,9 @@ func _update_info() -> void:
 		var rk: String = Defs.RANK_NAMES[o.rank]
 		info_sub.text = "%s · %s" % [owner_txt, rk]
 		var st: String = o.status_text()
+		var tactics: String = o.tactics_status()
+		if not tactics.is_empty():
+			st += "\n" + tactics
 		var tt: String = o.trait_text()
 		if tt != "":
 			st += "\n" + tt
@@ -1653,7 +1656,8 @@ func _draw_overlay() -> void:
 		if not o.alive or not o.visible:
 			continue
 		var marked: bool = o.is_unit and not o.target_marks.is_empty() and o.target_marks.values().any(func(end): return end > Game.time)
-		var show: bool = marked or o.selected or o == c.hover or (o.hp < o.max_hp and o.owner_id == Game.human) or (o.is_building and not o.complete)
+		var pinned: bool = o.is_unit and o.pinned and (o.owner_id == Game.human or o.selected or o == c.hover)
+		var show: bool = marked or pinned or o.selected or o == c.hover or (o.hp < o.max_hp and o.owner_id == Game.human) or (o.is_building and not o.complete)
 		if not show:
 			continue
 		var h: float = (o.height + 1.0) if o.is_building else (o.body.position.y + float(o.model["height"]) * float(o.def["scale"]) + 0.6)
@@ -1670,6 +1674,11 @@ func _draw_overlay() -> void:
 			overlay.draw_line(sp + Vector2(-9, -14), sp + Vector2(9, -14), Heroes.C_MIRA, 1, true)
 		overlay.draw_rect(Rect2(sp.x - w / 2 - 1, sp.y - 1, w + 2, 6), Color(0, 0, 0, 0.75))
 		overlay.draw_rect(Rect2(sp.x - w / 2, sp.y, w * f, 4), _hp_col(f))
+		if pinned:
+			var icon_at: Vector2 = sp + Vector2(0, -25 if marked else -14)
+			var chevron := PackedVector2Array([icon_at + Vector2(-5, -2), icon_at + Vector2(0, 3), icon_at + Vector2(5, -2)])
+			overlay.draw_polyline(chevron, Color(0.16, 0.09, 0.03), 4.0, true)
+			overlay.draw_polyline(chevron, Color(1.0, 0.76, 0.32), 2.0, true)
 		if o.is_unit and o.max_shield > 0.0:
 			overlay.draw_rect(Rect2(sp.x - w / 2 - 1, sp.y - 5, w + 2, 4), Color(0, 0, 0, 0.75))
 			overlay.draw_rect(Rect2(sp.x - w / 2, sp.y - 4, w * o.shield / o.max_shield, 2), Color(0.4, 0.85, 1.0))

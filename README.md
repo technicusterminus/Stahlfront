@@ -234,6 +234,8 @@ Jede Waffe hat gegen jede Panzerungsklasse (Infanterie, leicht, schwer, Luft, Ge
 - **Höhe:** Wer mindestens 2,5 m höher steht als sein Ziel, trifft 15 % härter. Von unten bergauf sind es 10 % weniger. Flieger sind ausgenommen.
 - **Niederhalten:** Infanterie unter Gewehr-, MG-, Flammen- oder Artilleriefeuer duckt sich, sobald sie in kurzer Zeit etwa 40 % ihrer Lebenspunkte verliert. Sie bewegt sich dann 40 % langsamer und schießt seltener, bis das Feuer drei bis fünf Sekunden lang aussetzt. Die Statuszeile zeigt „Niedergehalten“. Helden und Truppen in Häusern lassen sich nicht niederhalten.
 
+Über niedergehaltener eigener Infanterie erscheint ein orangefarbener Winkel. Bei einer ausgewählten Einheit zeigt die Statuszeile für kurze Zeit, um wie viel die Position den Schaden des letzten Treffers verändert hat.
+
 **Luftwaffe:** Hubschrauber schweben. **Flächenflieger** (Jäger, Bomber, Gleiter, Sprühflieger) können nicht schweben: Sie fliegen mit Wendekreis und Querneigung Angriffsschleifen und kreisen um Ziel oder Wachpunkt.
 
 ---

@@ -57,6 +57,8 @@ var rank = 0
 var last_hit_t = -99.0
 var suppress := 0.0      # Druck durch Beschuss (scripts/tactics.gd)
 var pinned := false      # niedergehalten: langsamer, längere Feuerpause
+var last_position_mod := 1.0
+var last_position_hit := -99.0
 var stuck_t = 0.0
 var _progress_point := Vector3.INF
 var _best_distance := INF
@@ -459,6 +461,14 @@ func can_target(t) -> bool:
 	if t.flying:
 		return weapon["air"]
 	return weapon["ground"]
+
+func tactics_status() -> String:
+	if pinned:
+		return "Niedergehalten · langsamer, längere Feuerpause"
+	if Game.time - last_position_hit < 2.5 and not is_equal_approx(last_position_mod, 1.0):
+		var change := roundi((last_position_mod - 1.0) * 100.0)
+		return "Letzter Treffer · durch Position %s%d %% Schaden" % ["+" if change > 0 else "", change]
+	return ""
 
 func status_text() -> String:
 	if pinned:

@@ -829,8 +829,11 @@ func apply_damage(t, dmg: float, wtype: String, attacker_pid: int, attacker = nu
 		return
 	if t.is_unit and t.garrison >= 0:
 		mod *= Strongholds.cover(wtype)
-	mod *= Tactics.position_mod(t, attacker, wtype)   # Flanke und Höhe (scripts/tactics.gd)
+	var position_mod := Tactics.position_mod(t, attacker, wtype)
+	mod *= position_mod
 	if t.is_unit:
+		t.last_position_mod = position_mod
+		t.last_position_hit = time
 		Tactics.press(t, dmg * mod, wtype)
 	t.take_damage(dmg * mod, attacker_pid, attacker)
 
