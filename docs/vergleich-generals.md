@@ -289,6 +289,17 @@ Vier Paare vollständiger Goldbucht-Gefechte verglichen die truck-spezifische Ab
 
 In der Stichprobe sank die Summe früher Lkw-Verluste von 21 auf 15. Die Verbesserung konzentriert sich auf den Standardstart gegen Schattenfront. Gegen Rot von der Gegenseite häuften sich die Verluste. West gewann in beiden Fassungen drei Partien. Wiederholbar mit `godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --arena=coast --faction=west --opponent=red --aiseed=41 --speed=8 --noevents --nachschubschild`. Für die Referenz `--no-convoy-shields` ergänzen. Für die Gegenprobe `--swap-starts` bzw. `--opponent=shadow` verwenden.
 
+Die Gegenprobe gegen Rot vom getauschten Start trennte Standortwahl und Schutz. Bei gleichen Einstellungen und Seed 41 ergab sie:
+
+| Änderung | Lkw-Verluste vor 8:00 | Relaisverluste vor 8:00 | Ausgang |
+|---|---:|---:|---|
+| Bisherige Platzierung, kein Lkw-Schild | 3 | 0 | West 10:29 |
+| Bisherige Platzierung, Lkw-Schild | 1 | 1 | Rot 12:31 |
+| Routennaher Standort, kein Lkw-Schild | 6 | 4 | Rot 11:29 |
+| Routennaher Standort, Lkw-Schild | 8 | 4 | Rot 11:01 |
+
+Mit beiden Änderungen fielen zwischen 6:30 und 7:04 vier Relais. Das erste zerstörte ein Panzerfaust-Trupp, die drei weiteren Raketen-Schnellboote. Eine Versuchsfassung wartete nach einem Verlust 45 Sekunden mit dem Wiederaufbau. Sie verlor bis 8:00 nur ein Relais und sieben Lkw, aber das Gefecht bereits bei 8:43. Die Wartezeit wurde verworfen. Für die isolierten Vergleichsläufe den Gefechtsaufruf um `--swap-starts --verlauf --fixed-relay-placement` beziehungsweise `--swap-starts --verlauf --no-truck-shield` ergänzen.
+
 ### Verladeposten der Roten Allianz
 
 Zwei eigene, nicht niedergehaltene Volksgrenadiere oder Panzerfaust-Trupps mit Wachbefehl direkt am Vorkommen halbieren die Ladezeit eines roten Nachschub-Lkw. Damit kann die Allianz Infanterie einsetzen, um einen Engpass bei kurzen Nachschubrouten zu entlasten. Der Test `tools/red_loading_smoke.gd` ergab von beiden Goldbucht-Startseiten 1,2 statt 2,4 Sekunden für die volle Ladung von 345 Credits. Ein gegnerischer Grenadier ersetzte keine eigene Wache. Unter Niederhalten einer Wache und beim Westbund-Lkw blieb es bei 2,4 Sekunden. Der Test misst den Ladevorgang, nicht die Fahrzeit oder den Effekt auf die Balance.

@@ -83,6 +83,7 @@ var game_over = false
 var coastal_control = null
 var faction_openings := false
 var convoy_shields_enabled := true
+var relay_route_placement := true
 const BattleReview = preload("res://scripts/battle_review.gd")
 var battle_review = BattleReview.new()
 const SHIELD_RELAY_RADIUS := 24.0

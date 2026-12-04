@@ -7,6 +7,7 @@ extends SceneTree
 ## --no-ai-facing lässt nur die automatische Wannendrehung weg.
 ## --verladeposten zählt beschleunigte rote Ladevorgänge; --no-loading-posts liefert die Vergleichspartie.
 ## --nachschubschild zählt geschützte Westbund-Lkw; --no-convoy-shields liefert die Vergleichspartie.
+## --fixed-relay-placement und --no-truck-shield schalten jeweils nur einen Teil der neuen Relaismechanik ab.
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -21,7 +22,8 @@ func _run() -> void:
 	var second := String(args.get("opponent", "red"))
 	var game = root.get_node("Game")
 	game.Tactics.ai_faces_threats = not args.has("no-ai-facing")
-	game.convoy_shields_enabled = not args.has("no-convoy-shields")
+	game.convoy_shields_enabled = not args.has("no-convoy-shields") and not args.has("no-truck-shield")
+	game.relay_route_placement = not args.has("no-convoy-shields") and not args.has("fixed-relay-placement")
 	var factions := ["west", "red", "shadow"]
 	if not (first in factions and second in factions) or first == second or game.running:
 		push_error("Zwei verschiedene Fraktionen im freien Gefecht auswählen.")
