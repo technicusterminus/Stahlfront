@@ -104,7 +104,19 @@ func _run() -> void:
 	truck.cmd_stop()
 	ai._economy()
 	var resumed: bool = truck.order == "harvest" and truck.h_depot == remote
+	# Ein neues Vorkommen ist der nächste Auftrag. Die aktuelle Ladung gehört zuerst ins Lager.
+	truck.cargo = 137.0
+	truck.cargo_kind = "supply"
+	truck.h_home = home
+	local_depot.supply = 1000.0
+	var income_before_redirect: float = game.players[0].income
+	game.issue(["harvest", game.nids([truck]), game.nid(local_depot), ""])
+	for frame in 90:
+		await physics_frame
+		if game.players[0].income > income_before_redirect:
+			break
+	var kept_cargo: bool = is_equal_approx(game.players[0].income - income_before_redirect, 137.0) and truck.h_depot == local_depot and truck.cargo == 0.0
 	print("KONVOI ", JSON.stringify({"ungesehen": unseen, "ausweichdepot": diverted, "abgeliefert": delivered,
 		"ertrag": earned, "lieferzeit": delivery_seconds, "wartet": waiting,
-		"geleit": covered, "getrennte_posten": separate_contacts, "weiterfahrt": resumed}))
-	quit(0 if unseen and diverted and delivered and waiting and covered and separate_contacts and resumed else 1)
+		"geleit": covered, "getrennte_posten": separate_contacts, "weiterfahrt": resumed, "ladung_behalten": kept_cargo}))
+	quit(0 if unseen and diverted and delivered and waiting and covered and separate_contacts and resumed and kept_cargo else 1)

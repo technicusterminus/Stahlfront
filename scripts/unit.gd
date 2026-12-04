@@ -428,7 +428,7 @@ func cmd_harvest(dp = null, kind := "") -> void:
 	elif kind != "" and kind != h_kind:
 		h_kind = kind
 		h_depot = null
-	h_state = "to_base" if cargo > 0 and dp == null else "to_depot"
+	h_state = "to_base" if cargo > 0 else "to_depot"
 	path.clear()
 
 func cmd_build(b) -> void:
