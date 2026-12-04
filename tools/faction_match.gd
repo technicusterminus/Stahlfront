@@ -5,6 +5,7 @@ extends SceneTree
 ## --nachhut prüft den letzten Sichtkontakt einer Angriffswelle bei erhaltener eigener Basis.
 ## --schwarzmarkt misst den ersten fertigen Markt und nachfolgende Pickup-Zuweisungen.
 ## --no-ai-facing lässt nur die automatische Wannendrehung weg.
+## --verladeposten zählt beschleunigte rote Ladevorgänge; --no-loading-posts liefert die Vergleichspartie.
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -45,8 +46,32 @@ func _run() -> void:
 	var first_assignment := -1
 	var market_pickups := 0
 	var next_market_sample := 0.0
+	var loading_report := args.has("verladeposten") and first == "red"
+	if args.has("no-loading-posts") and first == "red":
+		current_scene.get_node("AI_0").use_loading_posts = false
+	var first_load := -1
+	var started_loads := 0
+	var last_loading := {}
+	var income_300 := -1
+	var income_480 := -1
 	while game.time < 900.0 and not game.game_over:
 		await physics_frame
+		if loading_report:
+			if income_300 < 0 and game.time >= 300.0:
+				income_300 = int(game.players[0].income)
+			if income_480 < 0 and game.time >= 480.0:
+				income_480 = int(game.players[0].income)
+			var active := {}
+			for truck in game.units:
+				if truck.owner_id != 0 or truck.def.id != "red_harv" or not truck.alive or truck.order != "harvest" or truck.h_state != "loading":
+					continue
+				var id: int = game.nid(truck)
+				active[id] = true
+				if not last_loading.has(id) and truck.h_timer <= 1.2:
+					started_loads += 1
+					if first_load < 0:
+						first_load = roundi(game.time)
+			last_loading = active
 		if market_report and game.time >= next_market_sample:
 			next_market_sample = game.time + 1.0
 			if first_market < 0 and game.buildings.any(func(b): return b.alive and b.complete and b.def.id == "shadow_tech"):
@@ -65,6 +90,9 @@ func _run() -> void:
 		"seed": ai_seed, "seconds": roundi(game.time), "winner": winner}))
 	if market_report:
 		print("MARKTWIRTSCHAFT ", JSON.stringify({"markt_ab_s": first_market, "pickup_ab_s": first_assignment, "pickups_max": market_pickups}))
+	if loading_report:
+		print("VERLADEPOSTEN ", JSON.stringify({"erste_ladung_s": first_load, "ladungen": started_loads,
+			"einkommen_5_min": income_300, "einkommen_8_min": income_480}))
 	if args.has("verlauf"):
 		game.sample_battle_review(true)
 		print("VERLAUF ", JSON.stringify({"samples": game.battle_review.snapshots, "events": game.battle_review.events}))

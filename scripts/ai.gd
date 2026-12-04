@@ -48,6 +48,7 @@ var west_facing_red := false
 var west_land_skirmish := false
 var logistics_guards: Array = []
 var loading_guards: Array = []
+var use_loading_posts := true
 var _logistics_response_at := -99.0
 var _next_field_attempt := 0.0
 var _next_scout_depot := 0
@@ -235,7 +236,7 @@ func _economy() -> void:
 						continue
 				building.queue_unit(Defs.harv_of(faction))
 				break
-	if free_match and Game.faction_openings and faction == "red":
+	if use_loading_posts and free_match and Game.faction_openings and faction == "red":
 		_staff_red_loading_post()
 
 func _staff_red_loading_post() -> void:

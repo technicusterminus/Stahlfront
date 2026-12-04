@@ -278,7 +278,18 @@ Zwei eigene, nicht niedergehaltene Volksgrenadiere oder Panzerfaust-Trupps mit W
 
 Im Routenversuch stand derselbe Lkw jeweils 45 Spielsekunden im Einsatz. Beide Wachen standen seitlich vom Fahrweg, die Gegner-KI war aus. Beim kurzen Weg lieferte der Lkw auf beiden Goldbucht-Startseiten 12.420 statt 6.210 Credits. Mit einem Lager nahe der Basis (27,9 bzw. 41,7 Geländeeinheiten Luftlinie) brachte er 2.070 statt 1.725 bzw. 1.380 statt 1.035 Credits. Das entspricht auf beiden längeren Wegen einer zusätzlichen Fahrt. Die Versuche decken die Ausgaben für Wachen und die Wirkung gegnerischer Angriffe nicht ab. Aufruf wie oben mit `--measure-route`, für den Weg zur Basis zusätzlich `--long-route`.
 
-Die Rote KI kann im freien Gefecht zwei verfügbare Infanteristen aus der Reserve an einer kurzen Nachschubroute einsetzen. Sie wählt zwei erreichbare Standorte seitlich des Fahrwegs und gibt die Wachen bei einem gemeldeten Angriff wieder frei. Die Probe mit `tools/red_loading_smoke.gd -- --demo --map=41 --faction=red --opponent=west --ai-post` bestätigte Besetzung und Freigabe auf beiden Startseiten. Der Einfluss auf vollständige KI-Gefechte ist offen.
+Die Rote KI kann im freien Gefecht zwei verfügbare Infanteristen aus der Reserve an einer kurzen Nachschubroute einsetzen. Sie wählt zwei erreichbare Standorte seitlich des Fahrwegs und gibt die Wachen bei einem gemeldeten Angriff wieder frei. Die Probe mit `tools/red_loading_smoke.gd -- --demo --map=41 --faction=red --opponent=west --ai-post` bestätigte Besetzung und Freigabe auf beiden Startseiten.
+
+Vier Paare vollständiger Goldbucht-Gefechte verglichen dieselbe KI mit und ohne Verladeposten. Seed 41, mittlere Schwierigkeit, achtfaches Tempo und keine Gefechtsereignisse. Das Einkommen umfasst sämtliche Einnahmen der Roten Allianz bis Minute acht. Die Ladespalte zählt begonnene beschleunigte Ladungen im gesamten Gefecht.
+
+| Gegner | Start Rot | Beschleunigte Ladungen | Einkommen bei 8:00 ohne → mit | Ausgang ohne → mit |
+|---|---|---:|---:|---|
+| Schattenfront | Standard | 0 | 49.335 → 49.335 | Rot 8:49 → Rot 8:49 |
+| Schattenfront | Getauscht | 6 | 56.234 → 57.694 | Schattenfront 10:29 → offen bei 15:00 |
+| Westbund | Standard | 44 | 55.064 → 52.439 | Offen bei 15:00 → offen bei 15:00 |
+| Westbund | Getauscht | 125 | 56.119 → 58.524 | West 14:11 → offen bei 15:00 |
+
+Beschleunigte Ladungen sind ein direkter Beleg für die Nutzung. Das Gesamteinkommen kann trotz des Ladebonus sinken, wenn sich das Gefecht anders entwickelt. Für einen allgemeinen Balanceeffekt fehlen weitere Seeds und Karten. Wiederholbar mit `godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --arena=coast --faction=red --opponent=west --aiseed=41 --speed=8 --noevents --verladeposten`. Für die Referenz `--no-loading-posts`, für den Rückkampf `--swap-starts` ergänzen und für die andere Paarung `--opponent=shadow` wählen.
 
 ### Der Schwarzmarkt als Nachschublager
 
