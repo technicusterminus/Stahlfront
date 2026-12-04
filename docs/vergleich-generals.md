@@ -218,6 +218,12 @@ Im freien Küstenduell gegen Rot zeigt sich eine frühere Schwäche des Westbund
 
 Auf der Südbrücke gewann bei denselben Einstellungen der Westbund auf der Standardseite in 10:37 und von der Gegenseite in 10:23. Die Gefechtsprotokolle auf `1e514d1` und `5b7069f` stimmten auch hier für beide Startseiten überein. In dieser Stichprobe wechseln beide Siege mit der Karte zur jeweils anderen Partei. Für die Paarung Schattenfront gegen Rote Allianz lief eine gesonderte [Südbrücken-Serie über sieben Seeds und beide Startseiten](schattenfront-mittelspiel.md#sichtmeldungen-nach-dem-verlust-der-gegnerischen-basis).
 
+### Warnung bei Angriffen auf den Nachschub
+
+Wenn ein neuer Angriff auf einen eigenen Sammler oder ein Nachschubzentrum beginnt, meldet das Spiel sofort den Namen des Ziels. Die Leertaste springt zum Trefferort. Zuvor konnte ein Treffer auf eine Kampfeinheit die Warnung zwölf Sekunden lang verdrängen. In der Probe wird zuerst ein Panzer getroffen, eine Sekunde später ein Lkw. Vor der Änderung blieb der Kamerasprung beim Panzer. Jetzt verweist er auf den Lkw. Weitere gleichzeitige Treffer lassen den Kamerasprung dort. Nach einer Feuerpause löst auch das angegriffene Nachschubzentrum seine eigene Warnung aus.
+
+Wiederholbar mit `godot --headless --fixed-fps 30 --script res://tools/supply_alert_smoke.gd -- --autostart --faction=west`.
+
 ### Aufrufe und Bedingungen
 
 Die Feldtests verwenden Godot 4.7.2 und 30 feste Bilder pro Sekunde. Der Kampagnentest startet über die normale Missionsauswahl mit vorgegebener Kapitelkennung. Der Testspieler baut und bezahlt seine Armee, gibt Gruppenbefehle und eskortiert die benannten Figuren. Schaden und Wege werden regulär simuliert. `--missionexit` hält den persönlichen Kampagnenfortschritt aus dem Test heraus. Die historische Tabelle der wesentlich kürzeren Kapitel beschreibt die frühere Fassung. [Früherer Spielbericht](kampagnen-spieltest.md)

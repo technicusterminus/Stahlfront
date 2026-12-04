@@ -95,6 +95,7 @@ var sight_mult = 1.0     # nachts kleiner
 var daynight
 var last_alert_pos = Vector3.ZERO
 var _alert_t = -99.0
+const ATTACK_ALERT_INTERVAL := 12.0
 
 var astar: AStarGrid2D
 var astar_sea: AStarGrid2D
@@ -444,6 +445,7 @@ func reset_match() -> void:
 	battle_review = BattleReview.new()
 	running = false
 	time = 0.0
+	_alert_t = -99.0
 	_next_nid = 0
 	_by_nid.clear()
 	rng.seed = 1
@@ -852,13 +854,14 @@ func on_damaged(victim, attacker_pid: int) -> void:
 	var hostile := attacker_pid >= 0 and enemies(victim.owner_id, attacker_pid)
 	var role: String = victim.def["role"]
 	var logistics := role == "harvester" or role == "supply"
+	var new_supply_attack := logistics and time - float(p.get("logistics_hit_at", -99.0)) > ATTACK_ALERT_INTERVAL
 	if hostile:
 		last_combat_pos = victim.position
 		last_combat_t = time
 		if logistics:
 			p["logistics_hit_at"] = time
 			p["logistics_hit_pos"] = victim.position
-	if victim.owner_id == human and not spectator and time - _alert_t > 12.0 and hostile:
+	if victim.owner_id == human and not spectator and hostile and (new_supply_attack or time - _alert_t > ATTACK_ALERT_INTERVAL):
 		_alert_t = time
 		last_alert_pos = victim.position
 		var alert := "Wir werden angegriffen!"
