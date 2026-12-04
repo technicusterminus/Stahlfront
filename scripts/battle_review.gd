@@ -34,12 +34,16 @@ func sample(time: float, players: Array, units: Array, buildings: Array, scores:
 	else:
 		snapshots.append(entry)
 
-func record_loss(time: float, pid: int, name_of_object: String, role: String, building: bool) -> void:
-	if (building and role in KEY_BUILDINGS) or (not building and role == "harvester"):
-		events.append({
-			"time": int(time), "player": pid, "object": name_of_object,
-			"kind": "Gebäudeverlust" if building else "Sammlerverlust",
-		})
+func record_loss(time: float, pid: int, name_of_object: String, role: String, building: bool, killer_pid := -1, source = null) -> void:
+	if not ((building and role in KEY_BUILDINGS) or (not building and role == "harvester")):
+		return
+	var event := {"time": int(time), "player": pid, "object": name_of_object,
+		"kind": "Gebäudeverlust" if building else "Sammlerverlust"}
+	if killer_pid >= 0:
+		event["attacker"] = killer_pid
+		if is_instance_valid(source):
+			event["source"] = source.def["name"]
+	events.append(event)
 
 func save(map_name: String) -> String:
 	var directory := "user://gefechtsberichte"

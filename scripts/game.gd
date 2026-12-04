@@ -875,7 +875,7 @@ func on_killed(victim, killer_pid: int, killer) -> void:
 	var cost: float = victim.def.get("cost", 500)
 	players[victim.owner_id]["losses"] += 1
 	if mission == null and not game_over:
-		battle_review.record_loss(time, victim.owner_id, victim.def["name"], victim.def["role"], victim.is_building)
+		battle_review.record_loss(time, victim.owner_id, victim.def["name"], victim.def["role"], victim.is_building, killer_pid, killer)
 	if killer_pid >= 0 and killer_pid != victim.owner_id:
 		players[killer_pid]["kills"] += 1
 		add_xp(killer_pid, cost * (1.5 if victim.is_building else 1.0))

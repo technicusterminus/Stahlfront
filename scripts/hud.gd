@@ -1909,7 +1909,13 @@ func _build_battle_review(parent: VBoxContainer) -> VBoxContainer:
 		for j in range(events.size() - 1, -1, -1):
 			var e: Dictionary = events[j]
 			if e["time"] <= at:
-				lines.append("%s · P%d verlor %s" % [_clock(e["time"]), e["player"] + 1, e["object"]])
+				var line := "P%d verlor %s" % [e.player + 1, e.object]
+				if e.has("attacker"):
+					var attacker := "P%d" % [e.attacker + 1]
+					if e.has("source"):
+						attacker = "%s (%s)" % [e.source, attacker]
+					line = "%s zerstörte %s (P%d)" % [attacker, e.object, e.player + 1]
+				lines.append("%s · %s" % [_clock(e.time), line])
 				if lines.size() == 3:
 					break
 		lines.reverse()
