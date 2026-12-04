@@ -194,6 +194,7 @@ func _economy() -> void:
 	var harv = 0
 	var contacts = null
 	var supply = _first_building("supply") if free_match and Game.faction_openings and faction == "west" else null
+	var market = _first_building("tech") if free_match and faction == "shadow" else null
 	for u in _mine_units():
 		if u.def["role"] == "harvester":
 			var kind = _harvest_kind(harv)
@@ -209,6 +210,10 @@ func _economy() -> void:
 				u.cmd_harvest(null, kind)
 			elif u.order == "harvest" and u.cargo == 0.0 and u.h_state == "to_depot" and u.h_kind != kind:
 				u.cmd_harvest(null, kind)
+			if market != null and u.order == "harvest" and u.cargo == 0.0 and u.h_state == "to_depot" and is_instance_valid(u.h_depot) and u.h_depot.supply > 0.0:
+				if contacts == null:
+					contacts = _spotted_units(true)
+				_choose_shadow_unload(u, market, contacts)
 	var supplies = _count_role("supply", false)
 	var per_supply := 4 if free_match or Game.difficulty == 2 else 3
 	var want: int = mini(supplies * per_supply, 8)
@@ -229,6 +234,28 @@ func _economy() -> void:
 						continue
 				building.queue_unit(Defs.harv_of(faction))
 				break
+
+func _choose_shadow_unload(pickup, market, contacts: Array) -> void:
+	var regular = pickup.nearest_supply_center()
+	var origin: Vector3 = pickup.h_depot.position
+	var market_distance := Game.flat_dist(origin, market.position)
+	var destination = regular
+	if regular == null or market_distance + 3.0 < Game.flat_dist(origin, regular.position):
+		var route := Game.find_path(origin, market.position)
+		if not route.is_empty() and Game.flat_dist(route.back(), market.position) < market.radius + 3.2 and not _exposed_road(pickup, origin, route, contacts):
+			var regular_route := Game.find_path(origin, regular.position) if regular != null else []
+			if regular_route.is_empty() or _road_length(origin, route) + 3.0 < _road_length(origin, regular_route):
+				destination = market
+	if destination != null:
+		pickup.h_home = destination
+
+func _road_length(origin: Vector3, route: Array) -> float:
+	var length := 0.0
+	var previous := origin
+	for point: Vector3 in route:
+		length += Game.flat_dist(previous, point)
+		previous = point
+	return length
 
 ## Erst auf ein erreichbares Vorkommen desselben Rohstoffs ausweichen, sonst am Lager warten.
 func _shelter_convoy(truck, home, contacts: Array) -> bool:

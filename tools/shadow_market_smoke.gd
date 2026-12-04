@@ -9,10 +9,13 @@ func _run() -> void:
 	change_scene_to_file("res://scenes/main.tscn")
 	await scene_changed
 	var game = root.get_node("Game")
+	var ai_routes: bool = current_scene.args.has("ai-routes")
 	current_scene.start_match({"map": load("res://scripts/maps.gd").preset(41), "faction": "shadow",
-		"enemy_factions": ["red"], "enemies": 1, "difficulty": 1, "ai_seed": 41, "spectate": false,
+		"enemy_factions": ["red"], "enemies": 1, "difficulty": 1, "ai_seed": 41, "spectate": ai_routes,
 		"swap_starts": current_scene.args.has("swap-starts")})
 	current_scene.get_node("AI_1").set_physics_process(false)
+	if ai_routes:
+		current_scene.get_node("AI_0").set_physics_process(false)
 	var depot = game.nearest_supply_depot(game.players[0].start)
 	var market_site = game.suggest_supply_site("shadow_tech", 0, depot)
 	if market_site == null:
@@ -27,6 +30,27 @@ func _run() -> void:
 		return
 	var supply = game.spawn_building("shadow_supply", 0, supply_site, true)
 	var pickup = game.spawn_unit("shadow_harv", 0, market._exit_point())
+	if ai_routes:
+		var ai = current_scene.get_node("AI_0")
+		pickup.cmd_harvest(depot)
+		game.refresh_unit_index()
+		ai._economy()
+		var chosen: bool = pickup.h_home == market
+		var contacts := []
+		for i in 3:
+			contacts.append(game.spawn_unit("red_inf", 1, market.position + Vector3(i, 0, 1)))
+		game.refresh_unit_index()
+		var seen: bool = contacts.all(func(enemy): return ai._spotted_units(true).has(enemy))
+		ai._economy()
+		var avoided: bool = pickup.h_home == supply
+		pickup.h_home = market
+		pickup.cargo = 53.0
+		pickup.cmd_harvest()
+		ai._economy()
+		var keeps_delivery: bool = pickup.h_home == market and pickup.cargo == 53.0
+		print("SCHWARZMARKT-KI gewählt=", chosen, " gesichtet=", seen, " gemieden=", avoided, " beladen=", keeps_delivery)
+		quit(0 if chosen and seen and avoided and keeps_delivery else 1)
+		return
 	if current_scene.args.has("compare-routes"):
 		var results := []
 		var stock: float = depot.supply

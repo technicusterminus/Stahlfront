@@ -255,6 +255,8 @@ Mit `godot --headless --fixed-fps 30 --script res://tools/shadow_market_smoke.gd
 
 Die Messung beziffert den Vorteil der kürzeren gewählten Route. Baukosten, Forschungszeit und Angriffe auf das vorgeschobene Lager bestimmen in einer Partie, ob sich diese Platzierung lohnt.
 
+Die Schattenfront-KI kann im freien Gefecht einen vorhandenen Schwarzmarkt für leere Pickups als Abgabestelle wählen. Sie prüft, ob der Weg vom Vorkommen dorthin befahrbar und kürzer ist, und berücksichtigt gesichtete Gegner auf der Route. Auf beiden Goldbucht-Startseiten wählte sie in der Probe zunächst den Schwarzmarkt und wich beim Auftauchen dreier gesichteter Gegner auf den Umschlagplatz aus. Ein bereits beladener Pickup behielt sein Ziel. Für diese Probe beim selben Testskript `--ai-routes` anstelle von `--compare-routes` verwenden.
+
 ### Vier Küstengefechte mit Routenwahl und Gebäudeschutz
 
 Der Westbund spielt gegen die Rote Allianz auf der Goldbucht, mit mittlerer Schwierigkeit, Gefechtsereignissen und normalem Spieltempo. Dieselben zwei KI-Seeds laufen von beiden Startseiten. Die Verlustzahl umfasst alle Westbund-Lkw bis unmittelbar vor 8:00 oder bis zum früheren Partieende. Auch nachgebaute Fahrzeuge zählen. In der ersten Referenzpartie endete das Gefecht bereits bei 7:50.
