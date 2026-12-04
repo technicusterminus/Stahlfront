@@ -60,7 +60,7 @@ func reset_input(force: bool) -> void:
 
 func _ready() -> void:
 	_parse_args()
-	if Game.lockstep != null and (Game.lockstep.online or Game.lockstep.replaying):
+	if Game.lockstep != null:
 		Game.lockstep.leave()   # neue Szene (z. B. „Neues Gefecht“): eine alte Mehrspieler-Verbindung schließen
 	if args.has("fxoff"):
 		Engine.set_meta("fxoff", String(args["fxoff"]))
@@ -119,6 +119,7 @@ func _ready() -> void:
 			cfg["ai_seed"] = int(args["aiseed"])
 		cfg["coastal_control"] = args.has("coastal-control")
 		cfg["classic_opening"] = args.has("classic-opening")
+		cfg["record_solo"] = args.has("record-solo")
 		start_match(cfg)
 	else:
 		cam.orbit = true
@@ -490,6 +491,9 @@ func _environment() -> void:
 	add_child(wx)
 
 func start_match(cfg: Dictionary, saved := {}) -> void:
+	var record_solo: bool = cfg.get("record_solo", false) and saved.is_empty() and not Game.lockstep.replaying
+	if record_solo and not cfg.has("ai_seed"):
+		cfg["ai_seed"] = randi()
 	if cfg.has("map"):
 		var want: Dictionary = Maps.clean(cfg["map"])
 		if want != map_spec:
@@ -639,13 +643,18 @@ func start_match(cfg: Dictionary, saved := {}) -> void:
 	if runner != null:
 		# Das Missionssetup setzt den Prozessmodus der vorhandenen KI-Knoten und führt dann die Startaktionen aus.
 		runner.setup(load("res://scripts/missions.gd").by_id(String(cfg["mission"])), self, not saved.is_empty())
-	if runner == null and Game.coastal_control == null and not args.has("duel") and not args.has("noevents") and net.is_empty():
+	if runner == null and Game.coastal_control == null and cfg.get("skirmish_events", not args.has("duel") and not args.has("noevents")) and net.is_empty():
 		var evn = load("res://scripts/skirmish_events.gd").new()
 		evn.name = "SkirmishEvents"
 		add_child(evn)
 	Game.lockstep.begin_match()
-	if not net.is_empty() and not Game.lockstep.replaying:
-		Game.lockstep.record(cfg)
+	if not Game.lockstep.replaying and (not net.is_empty() or record_solo):
+		var recording := cfg.duplicate(true)
+		recording["map"] = map_spec.duplicate(true)
+		if record_solo:
+			recording["solo_factions"] = Game.players.map(func(p): return p.faction)
+			recording["skirmish_events"] = get_node_or_null("SkirmishEvents") != null
+		Game.lockstep.record(recording)
 	Game.running = true
 	if Game.rain_target > 0.0:
 		Game.set_rain(Game.rain_target)

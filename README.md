@@ -291,7 +291,7 @@ Während der Partie öffnet **Enter** den Chat für alle menschlichen Mitspieler
 
 Wer als Gast geht, gibt seinen Platz auf. Wer seine letzte Einheit und sein letztes Gebäude verliert, kann weiter über die Sicht des Partners zuschauen. Gewinnt der Partner, bekommt auch der ausgeschiedene Mitspieler den Teamsieg. Das Team verliert, sobald sein letzter Platz ausscheidet. Verlässt der Eröffner die Partie, endet die Verbindung und jeder Rechner spielt allein weiter.
 
-**Wiederholungen:** Mehrspieler-Partien werden von selbst aufgezeichnet (`user://wiederholungen`). Das Hauptmenü zeigt sie unter **Wiederholungen …**. Beim Abspielen ist die ganze Karte sichtbar, das Tempo reicht von Pause bis achtfach. Wähle eine Zielzeit und springe vor oder zurück. Bei einem Rücksprung baut das Spiel die Partie vom Anfang bis zur Zielzeit neu auf. Gespeichert sind nur die Befehle, das Spiel rechnet die Partie neu (`scripts/replay.gd`). Darum laufen Aufnahmen nur mit derselben Spielfassung. Einzelspieler-Gefechte werden nicht aufgezeichnet.
+**Wiederholungen:** Neu gestartete freie Einzelspielergefechte und LAN-Partien werden aufgezeichnet (`user://wiederholungen`). Das Hauptmenü zeigt sie unter **Wiederholungen …**. Beim Abspielen ist die ganze Karte sichtbar, das Tempo reicht von Pause bis achtfach. Wähle eine Zielzeit und springe vor oder zurück. Bei einem Rücksprung baut das Spiel die Partie vom Anfang bis zur Zielzeit neu auf. Die Spielfassung muss zur Aufnahme passen. Kampagnen und aus Spielständen fortgesetzte Einzelspielergefechte haben keine Wiederholungen.
 
 **Technik wie in Generals: Lockstep.** Übers Netz gehen nur Befehle, jeder Rechner rechnet die Partie selbst (`scripts/lockstep.gd`).
 - Alle Spielerbefehle (Bauen, Ausbilden, Sammelpunkt, Bewegen, Angreifen, Ernten, Stoppen, Verkaufen, Generalsfähigkeiten, Superwaffe, Heldenfähigkeit, Aufgeben) laufen als Befehlsobjekte über `Game.issue` und werden in `Game.exec_cmd` auf allen Rechnern im selben Takt ausgeführt, mit 3 Takten Vorlauf (50 ms).
@@ -514,7 +514,7 @@ powershell -File tools/balance_test.ps1 -Godot <pfad\zu\godot_console.exe> -Seed
 - **Häuser:** Wirkung auf Balance und Kampagne noch nicht gemessen.
 - **Kampagne.** 21 Kapitel in drei Feldzügen. Die früheren Durchläufe mit verwundbaren Figuren dokumentiert der [Spielbericht](docs/kampagnen-spieltest.md). Den Stand nach dem Ausbau der elf Kapitel und die offenen Vergleichspunkte beschreibt der [Vergleich mit Generäle](docs/vergleich-generals.md).
 - **Musik.** Die drei Fraktionen haben eigene Stücke für Aufbau und Gefecht. Angriffsankündigungen in der Kampagne und abgefeuerte Superwaffen lösen die Gefechtsmusik aus. Während gesprochenen Missionsfunks sinkt der Musikpegel um 7 dB. Chor und Blechbläser sind synthetisch. Ein direkter Hörvergleich steht aus.
-- **Mehrspieler.** Zwei bis vier Plätze im lokalen Netz, feste Teams, KI-Mitspieler und -Gegner, öffentlicher Gefechtschat und Mehrspieler-Wiederholungen. Internetvermittlung und Wiederholungen von Einzelspieler-Gefechten sind offen.
+- **Mehrspieler.** Zwei bis vier Plätze im lokalen Netz, feste Teams, KI-Mitspieler und -Gegner, öffentlicher Gefechtschat und Mehrspieler-Wiederholungen. Internetvermittlung ist offen.
 - **Plattformen:** nur unter Windows 11 getestet.
 
 ---

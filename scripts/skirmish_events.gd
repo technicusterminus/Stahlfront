@@ -28,7 +28,7 @@ func _log(text: String) -> void:
 	if OS.get_cmdline_user_args().has("--verbose") or OS.get_cmdline_user_args().has("--eventsoon"):
 		print("EREIGNIS ", text, " (t=%d)" % int(Game.time))
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if not Game.running or Game.game_over:
 		return
 	if ev.is_empty():

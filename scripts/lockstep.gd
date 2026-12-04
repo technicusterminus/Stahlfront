@@ -93,7 +93,7 @@ func issue(cmd: Array) -> void:
 	if replaying:
 		return   # in der Wiederholung gibt es nur die aufgezeichneten Befehle
 	if not online:
-		Game.exec_cmd(me, cmd)
+		_run_cmd(me, cmd)
 		return
 	_outbox.append(cmd)
 
@@ -136,6 +136,7 @@ func _ready_for(t: int) -> bool:
 
 func _physics_process(delta: float) -> void:
 	if Game.game_over and not online and not replaying:
+		_close_record()
 		return
 	if replaying:
 		if not _match_on:
@@ -194,16 +195,17 @@ func _physics_process(delta: float) -> void:
 			_play_ok = false
 			print("REPLAY ABWEICHUNG Takt ", tick)
 			Game.notify("Wiederholung: Der Verlauf weicht ab hier vom Original ab.", Color(1, 0.5, 0.4))
-	if online and tick % CHECK_EVERY == 0 and tick > 0:
+	if (online or not _rec.is_empty()) and tick % CHECK_EVERY == 0 and tick > 0:
 		var s := checksum()
 		if not _rec.is_empty():
 			_rec["sums"][tick] = s
-		_add_sum(tick, me, s)
-		_rpc_sum.rpc(tick, me, s)
-		if log_sums:
-			print("NETSUM %d %d %d" % [me, tick, s])
-		if log_detail:
-			_dump()
+		if online:
+			_add_sum(tick, me, s)
+			_rpc_sum.rpc(tick, me, s)
+			if log_sums:
+				print("NETSUM %d %d %d" % [me, tick, s])
+			if log_detail:
+				_dump()
 	tick += 1
 	if not _rec.is_empty():
 		_rec["ticks"] = tick

@@ -26,6 +26,8 @@ Auf einer 100-Punkte-Skala würde ich Stahlfront auf Stand `16809ca` bei **81 Pu
 
 Der nächste Vergleich bei Wiederholungen ist das vollständige freie Einzelspielergefecht mit KI. Dafür zählen derselbe Spielzustand nach Vor- und Rücksprung, nachvollziehbare KI-Entscheidungen und ein sauberer Abschluss der Aufnahme. Für eine neue Gesamtwertung fehlen vergleichbare menschliche Durchläufe der aktuellen Kampagne und Mehrspielerbalance.
 
+Neu gestartete freie Einzelspielergefechte werden inzwischen aufgezeichnet. Auf der Goldbucht reproduzierte die 32 Spielsekunden lange Aufnahme einen Baubefehl des Westbunds und den Aufbau der Roten Allianz. Bei achtfacher Wiedergabe stimmten die gespeicherten Prüfsummen bis Takt 1920. Längere Partien, in denen die Gefechtsereignisse ausgelöst werden, sind in dieser Messung offen.
+
 Die installierte deutsche Steam-Fassung des Grundspiels führt in `maps.big → maps/mapcache.ini` 23 offizielle Mehrspielerkarten. Zehn haben zwei Startplätze, neun haben vier, eine hat sechs und drei haben acht. Gezählt wurden Einträge mit `isOfficial = yes` und `isMultiplayer = yes`. Stahlfront bietet 43 Gefechtskarten zur Auswahl. Davon entstehen 40 aus zehn Landschaftstypen mit je vier Varianten. Dazu kommen Goldbucht, Mangrovenküste und Basaltinsel. Die Zahlen beschreiben die Auswahl, für die spielerischen Unterschiede zählen die Gefechte auf den jeweiligen Karten.
 
 In Stahlfront zeigen die drei illustrierten Feldzüge schon im Hauptmenü, welche Geschichten zur Wahl stehen. Im Spieltest öffneten die Wahl der Schattenfront und ein Klick auf „Feldzug beginnen“ Ashas erste Einsatzbesprechung. [Stahlfront-Hauptmenü](review/kampagnenstart.jpg)

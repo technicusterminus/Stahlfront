@@ -55,7 +55,7 @@ func setup(p: int, test_seed = null, skirmish := true) -> void:
 	pid = p
 	_t_start = Game.time
 	faction = Game.faction_of(p)
-	if Game.lockstep.online or Game.lockstep.replaying:
+	if Game.lockstep.online or (Game.lockstep.replaying and test_seed == null):
 		rng.seed = Game.rng.seed * 7919 + pid * 104729   # Mehrspieler: alle Rechner würfeln gleich
 	elif test_seed != null:
 		rng.seed = int(test_seed) * 7919 + ["west", "red", "shadow"].find(faction) * 104729 + pid

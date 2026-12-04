@@ -615,7 +615,9 @@ func _start(spectate: bool) -> void:
 		await get_tree().create_timer(0.1).timeout
 	menu_layer.queue_free()
 	menu_layer = null
-	start_requested.emit(_cfg.duplicate())
+	var cfg: Dictionary = _cfg.duplicate()
+	cfg["record_solo"] = not cfg.has("mission") and not spectate
+	start_requested.emit(cfg)
 
 func _map_summary(sp = null) -> String:
 	var s: Dictionary = Maps.clean(sp if sp != null else _cfg["map"])

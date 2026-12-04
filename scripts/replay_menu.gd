@@ -10,7 +10,7 @@ static func open(h) -> void:
 	var p = h._center_panel(layer, 760)
 	var v: VBoxContainer = p.get_child(0)
 	v.add_child(h._label("Wiederholungen", 26, Color(1, 1, 1)))
-	v.add_child(h._label("Mehrspieler-Partien werden von selbst aufgezeichnet. Abspielen geht nur mit derselben Spielfassung.", 13, Color(0.7, 0.78, 0.88)))
+	v.add_child(h._label("Freie Gefechte und LAN-Partien werden aufgezeichnet. Zum Abspielen ist dieselbe Spielfassung nötig.", 13, Color(0.7, 0.78, 0.88)))
 	var sc := ScrollContainer.new()
 	sc.custom_minimum_size = Vector2(0, 360)
 	v.add_child(sc)
@@ -27,8 +27,10 @@ static func open(h) -> void:
 		row.add_theme_constant_override("separation", 10)
 		list.add_child(row)
 		var secs := int(d["ticks"]) / 60
-		var who: Array = d["cfg"]["net"]["factions"].map(func(f): return NAMES.get(f, f))
-		var teams: Array = d["cfg"]["net"].get("teams", [])
+		var net: Dictionary = d.cfg.get("net", {})
+		var factions: Array = net.get("factions", d.cfg.get("solo_factions", []))
+		var who: Array = factions.map(func(f): return NAMES.get(f, f))
+		var teams: Array = net.get("teams", [])
 		var sides := {}
 		for i in who.size():
 			var team := int(teams[i]) if i < teams.size() else 0
@@ -48,7 +50,7 @@ static func open(h) -> void:
 		b.modulate = Color(1, 1, 1, 0.4 if old else 1.0)
 		row.add_child(b)
 	if n == 0:
-		list.add_child(h._label("Noch keine Wiederholung. Spiele eine Partie im Mehrspieler.", 15))
+		list.add_child(h._label("Noch keine Wiederholung vorhanden.", 15))
 	v.add_child(h._button("Zurück", layer.queue_free, Vector2(120, 44)))
 
 static func start(h, d: Dictionary, pause_at := -1) -> void:
@@ -57,7 +59,8 @@ static func start(h, d: Dictionary, pause_at := -1) -> void:
 		h.menu_layer = null
 	Game.lockstep.start_replay(d)
 	var cfg: Dictionary = (d["cfg"] as Dictionary).duplicate(true)
-	cfg["net"]["me"] = 0
+	if cfg.has("net"):
+		cfg["net"]["me"] = 0
 	h.start_requested.emit(cfg)
 	if pause_at == 0:
 		Game.lockstep.set_replay_speed(0)
