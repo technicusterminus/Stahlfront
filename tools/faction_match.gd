@@ -3,6 +3,7 @@ extends SceneTree
 ## Spielt 15 Minuten oder bis zum Sieg. --swap-starts tauscht ausschließlich die Startpositionen.
 ## --verlauf gibt Armee, Einkommen, Produktion und die protokollierten Verluste beider Seiten aus.
 ## --nachhut prüft den letzten Sichtkontakt einer Angriffswelle bei erhaltener eigener Basis.
+## --schwarzmarkt misst den ersten fertigen Markt und nachfolgende Pickup-Zuweisungen.
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -37,8 +38,22 @@ func _run() -> void:
 	if args.has("nachhut"):
 		quit(await _last_contact(game, first, second))
 		return
+	var market_report := args.has("schwarzmarkt")
+	var first_market := -1
+	var first_assignment := -1
+	var market_pickups := 0
+	var next_market_sample := 0.0
 	while game.time < 900.0 and not game.game_over:
 		await physics_frame
+		if market_report and game.time >= next_market_sample:
+			next_market_sample = game.time + 1.0
+			if first_market < 0 and game.buildings.any(func(b): return b.alive and b.complete and b.def.id == "shadow_tech"):
+				first_market = roundi(game.time)
+			var assigned: int = game.units.filter(func(u):
+				return u.alive and u.def.id == "shadow_harv" and u.can_unload_at(u.h_home) and u.h_home.def.id == "shadow_tech").size()
+			market_pickups = maxi(market_pickups, assigned)
+			if assigned > 0 and first_assignment < 0:
+				first_assignment = roundi(game.time)
 	var winner := "offen"
 	if game.game_over:
 		for p in game.players:
@@ -46,6 +61,8 @@ func _run() -> void:
 				winner = p.faction
 	print("DUELL ", JSON.stringify({"arena": arena, "first": first, "second": second, "swapped": swapped,
 		"seed": ai_seed, "seconds": roundi(game.time), "winner": winner}))
+	if market_report:
+		print("MARKTWIRTSCHAFT ", JSON.stringify({"markt_ab_s": first_market, "pickup_ab_s": first_assignment, "pickups_max": market_pickups}))
 	if args.has("verlauf"):
 		game.sample_battle_review(true)
 		print("VERLAUF ", JSON.stringify({"samples": game.battle_review.snapshots, "events": game.battle_review.events}))

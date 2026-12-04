@@ -29,6 +29,14 @@ func _run() -> void:
 		push_error("Ein erweitertes Kapitel wählen (r4–r7 oder s1–s7).")
 		quit(2)
 		return
+	var lost_wagons := 0
+	for arg in args:
+		if arg.begins_with("--lost-wagons="):
+			lost_wagons = int(arg.trim_prefix("--lost-wagons="))
+	if lost_wagons != 0 and (runner.m.id != "s2" or lost_wagons not in [1, 2]):
+		push_error("--lost-wagons akzeptiert in S2 den Wert 1 oder 2.")
+		quit(2)
+		return
 	var first: Dictionary = runner._objs[0]
 	if first.get("act", false) or not first.has("mark"):
 		push_error("Das Kapitel beginnt ohne spielbaren Handlungsauftrag.")
@@ -78,6 +86,17 @@ func _run() -> void:
 				return
 			convoy_checked = true
 			print("KOLONNE AUSGEWÄHLT ", runner.m.id, " t=", int(t))
+			if lost_wagons > 0:
+				var wagons: Array = runner._alive("transport")
+				var positions := wagons.map(func(wagon): return wagon.position)
+				print("FELDTEST Wagenpositionen: ", positions)
+				if positions.size() != 3 or positions[0].distance_to(positions[1]) < 10.0 or positions[0].distance_to(positions[2]) < 10.0 or positions[1].distance_to(positions[2]) < 10.0:
+					push_error("Drei räumlich getrennte Familienwagen erwartet.")
+					quit(1)
+					return
+				for wagon in wagons.slice(0, lost_wagons):
+					wagon.take_damage(10000.0, 1, null)
+				print("FELDTEST Wagen gezielt verloren: ", lost_wagons)
 		if builder.tick(runner, t):
 			continue
 		for goal in runner._objs:

@@ -1210,8 +1210,9 @@ func exec_cmd(pid: int, cmd: Array) -> void:
 			if hb == null:
 				return
 			for u in _own_units(pid, cmd[1]):
-				u.h_home = hb
-				u.cmd_harvest()
+				if u.can_unload_at(hb):
+					u.h_home = hb
+					u.cmd_harvest()
 		"garrison":   # [garrison, ids, haus]
 			for u in _own_units(pid, cmd[1]):
 				u.cmd_garrison(int(cmd[2]))

@@ -1692,7 +1692,10 @@ func _draw_overlay() -> void:
 			_ground_ring(cam, o.position, o.def["support_radius"], accent.lightened(0.3) if online else Color(0.5, 0.53, 0.59, 0.65), true)
 		if Game.faction_openings and is_instance_valid(o) and o.is_unit and o.alive and o.owner_id == Game.human and o.def["id"] == "west_drone":
 			_ground_ring(cam, o.position, Game.SHIELD_RELAY_RADIUS, Color(0.36, 0.81, 1.0, 0.72), true)
-		if is_instance_valid(o) and o.is_unit and o.alive and o.owner_id == Game.human and not o.path.is_empty() and o.order != "harvest":
+		if is_instance_valid(o) and o.is_unit and o.alive and o.owner_id == Game.human and not o.path.is_empty():
+			if o.order == "harvest":
+				_draw_harvest_route(cam, o)
+				continue
 			var a = cam.unproject_position(o.position)
 			var b = cam.unproject_position(o.path[o.path.size() - 1])
 			overlay.draw_dashed_line(a, b, Color(0.4, 1.0, 0.5, 0.35) if o.order == "move" else Color(1, 0.45, 0.35, 0.4), 1.2, 5.0)
@@ -1703,6 +1706,16 @@ func _draw_overlay() -> void:
 		var font = overlay.get_theme_default_font()
 		overlay.draw_string_outline(font, mp + Vector2(18, 30), c.hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0, 0.9))
 		overlay.draw_string(font, mp + Vector2(18, 30), c.hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.85, 0.5))
+
+func _draw_harvest_route(cam: Camera3D, unit) -> void:
+	var color := Color(1.0, 0.76, 0.34, 0.8) if unit.cargo > 0.0 else Color(0.45, 0.85, 1.0, 0.7)
+	var previous: Vector3 = unit.position
+	for point: Vector3 in unit.path:
+		if not cam.is_position_behind(previous) and not cam.is_position_behind(point):
+			overlay.draw_dashed_line(cam.unproject_position(previous), cam.unproject_position(point), color, 1.5, 6.0)
+		previous = point
+	if not cam.is_position_behind(previous):
+		overlay.draw_circle(cam.unproject_position(previous), 3.0, color)
 
 func _draw_coastal_control(cam: Camera3D) -> void:
 	var control = Game.coastal_control

@@ -564,7 +564,7 @@ func command_at(g: Vector3, obj, attack: bool, append := false) -> void:
 		for u in us:
 			if u.def["role"] == "dozer" and (not obj.complete or obj.hp < obj.max_hp):
 				bz.append(u)
-			elif u.def["role"] == "harvester" and obj.def["role"] == "supply":
+			elif u.can_unload_at(obj):
 				hh.append(u)
 			else:
 				rest.append(u)

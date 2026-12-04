@@ -430,7 +430,7 @@ func cmd_harvest(dp = null, kind := "") -> void:
 	elif kind != "" and kind != h_kind:
 		h_kind = kind
 		h_depot = null
-	h_state = "to_base" if cargo > 0 and dp == null else "to_depot"
+	h_state = "to_base" if cargo > 0 else "to_depot"
 	path.clear()
 
 func cmd_build(b) -> void:
@@ -482,13 +482,16 @@ func status_text() -> String:
 		"guard":
 			return "Bewacht Stellung" if target == null else "Verteidigt Stellung"
 		"harvest":
+			var destination: String = h_home.def["name"] if can_unload_at(h_home) else ""
 			match h_state:
 				"loading":
 					return "Lädt Nachschub"
 				"to_base":
-					return "Bringt Nachschub zur Basis (%d)" % int(cargo)
+					if destination.is_empty():
+						return "%d geladen · sucht ein Lager" % int(cargo)
+					return "%d geladen → %s" % [int(cargo), destination]
 				_:
-					return "Fährt zum Depot"
+					return "Zum Vorkommen · Lager: %s" % destination if not destination.is_empty() else "Fährt zum Vorkommen"
 		"build":
 			if build_target != null and is_instance_valid(build_target):
 				return ("Baut " if not build_target.complete else "Repariert ") + String(build_target.def["name"])
@@ -842,6 +845,10 @@ func _nearest_depot():
 			best = dp
 	return best
 
+func can_unload_at(b) -> bool:
+	return role() == "harvester" and is_instance_valid(b) and b.owner_id == owner_id and b.alive and b.complete and (
+		b.def["role"] == "supply" or (def["faction"] == "shadow" and b.def["faction"] == "shadow" and b.def["role"] == "tech"))
+
 func nearest_supply_center():
 	var best = null
 	var bd = 1e9
@@ -879,7 +886,7 @@ func _do_harvest(delta: float) -> void:
 				h_state = "to_base" if cargo > 0.0 else "to_depot"
 				path.clear()
 		"to_base":
-			if h_home == null or not is_instance_valid(h_home) or not h_home.alive:
+			if not can_unload_at(h_home):
 				if Game.time < _home_t:
 					return
 				_home_t = Game.time + 2.0

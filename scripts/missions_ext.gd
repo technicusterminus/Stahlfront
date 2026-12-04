@@ -489,11 +489,11 @@ static func _s2(maps: Dictionary) -> Dictionary:
 			_reach("h3", "Zur dritten Horchstelle, dem alten Tunnel (gelbe Markierung).", ["mid", -12, 7], "tag:karga", [
 				{"do": "flag", "f": "h3"}, _banner("HORCHSTELLE 3 – DIE TIEFE", Color(0.7, 0.9, 1.0)), {"do": "flash", "col": Color(0.5, 0.8, 1.0), "secs": 0.8},
 				radio("Mutter Karga", C_KARGA, "Hier ist es am lautesten. Es ruft uns, Kinder. Nicht mit Worten, mit Wärme. Ich bin noch nie so gerufen worden.", 8.0)]),
-			_hold("l3", "h3", 16.0, "Bleibe bei Karga, bis die Runde entschieden hat.")],
+			_hold("l3", "h3", 16.0, "Bleibe bei Karga, bis die Runde entschieden hat.").merged({"mark": ["mid", -12, 7]})],
 		"events": [
 			{"when": {"t": "time", "s": 3.0}, "do": [_banner("KAPITEL 2 BEGINNT", Color(1, 0.85, 0.4), 2.4)]},
 			{"when": {"t": "since", "f": "h2", "s": 4.0}, "do": [_wave(4, "inf", ["mid", 30, 8], "karga"), _wave(1, "tank", ["mid", 32, 6], "karga", 0.6)]},
-			{"when": {"t": "since", "f": "h3", "s": 4.0}, "do": [_wave(4, "inf", ["mid", 2, 20], "karga")]},
+			{"when": {"t": "since", "f": "h3", "s": 4.0}, "do": [_wave(2, "inf", ["mid", 2, 20], "army")]},
 			{"when": {"t": "tag_dead", "tag": "karga", "n": 1}, "do": [radio("Asha Karim", C_ASHA, "Karga! Nein!", 5.0)]}],
 		"auto": {"heroes": ["karga"], "move": ["army"]},
 		"lose": _lose_if_dead("karga", "Mutter Karga ist gefallen."),

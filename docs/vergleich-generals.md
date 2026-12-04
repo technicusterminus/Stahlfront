@@ -4,6 +4,8 @@ Vergleichsmaßstab ist das ursprüngliche PC-Spiel. Das Handbuch von Electronic 
 
 Im Gesamturteil liegt Generäle für mich noch vorn. Besonders ins Gewicht fallen der inszenierte Übergang aus der Einsatzbesprechung in die erste spielbare Szene und der größere Mehrspielerumfang. Bei der Auswahl von Schauplätzen und Spielbedingungen hat Stahlfront mit 43 Gefechtskarten, steuerbaren Schiffen, Wetter und Tageswechsel einen Vorteil. Die Feldzüge beginnen schneller mit ihren Figuren, die drei Helden haben jeweils zwei aktive Befehle und die KI verfolgt Sichtmeldungen bis zum Gefechtsende. Für die Balance zwischen Menschen und die Verständlichkeit von Ton und Bild in dichten Gefechten fehlen vergleichbare Spielbeobachtungen.
 
+Auf einer 100-Punkte-Skala würde ich Stahlfront auf Stand `16809ca` bei **81 Punkten** einordnen. Für mich tragen vor allem die Küstengefechte und die schnelleren Einstiege in die Figurenaufträge diese Wertung. Beim Original schafft schon die Wahl der Partei andere Entscheidungen, etwa wenn ein amerikanischer Chinook für einen Truppentransport seine Nachschubroute verlässt. GameStar selbst vergab in Heft 03/2003 **91 Punkte für das ursprüngliche C&C Generals** und in Heft 10/2003 **89 Punkte für die überarbeitete deutsche Fassung C&C Generäle**. [GameStars Rückblick auf beide Tests](https://www.gamestar.de/artikel/gamestar-jubilaeum-wir-feiern-15-jahre-gamestar,3004169,seite8.html)
+
 | Priorität | Disziplin | Einordnung und nächster Nachweis |
 |---|---|---|
 | 1 | Gefechte und Balance | Gegen die Schattenfront verlor der Westbund auf Weites Land vor dem Umbau sechs von sechs KI-Gefechten bei normalem Tempo. Der neue Ausbau bringt ihn früher mit Bodenverbänden ins Gefecht. Für die Balancebewertung zählen außerdem weitere Karten, gegnerische Strategien und Partien zwischen Menschen. |
@@ -134,7 +136,9 @@ Nach der Einsatzbesprechung und dem Intro ist der erste Figurenauftrag sofort sp
 | S6 · Asha am Westtunnel | 7:20 | 0:39 | 10:16 | 7:14 |
 | S7 · Jago an der Feuerstelle | 7:02 | 0:12 | 8:07 | 4:57 |
 
-Alle elf Kapitel erreichten die Siegmeldung. Der mittlere Zeitpunkt (Median) für den ersten abgeschlossenen Figurenauftrag sank von 7:02 auf 0:52. Die gesamte Spielzeit wurde in mehreren Kapiteln kürzer. Insbesondere Kargas Evakuierung bleibt mit 3:18 ein kurzer Einsatz. Für die Schwierigkeit und das Tempo beim ersten menschlichen Durchspielen stehen Vergleichswerte aus.
+Alle elf Kapitel erreichten die Siegmeldung. Der mittlere Zeitpunkt (Median) für den ersten abgeschlossenen Figurenauftrag sank von 7:02 auf 0:52. Die gesamte Spielzeit wurde in mehreren Kapiteln kürzer. Für die Schwierigkeit und das Tempo beim ersten menschlichen Durchspielen stehen Vergleichswerte aus.
+
+Kargas Evakuierung in S2 verteilt die drei Familienwagen auf getrennte Abholorte. Zwei müssen das Lager erreichen. Mit Seed 41 endete der automatisierte Lauf nach 3:12 Minuten mit einem Sieg. Nach einem gezielt herbeigeführten Wagenverlust erreichten die beiden anderen das Lager bei 1:30 und die Mission endete siegreich bei 3:14. Beim Verlust von zwei Wagen erscheint die Niederlagemeldung für zu wenige verbliebene Wagen. Die Gegenprobe verwendet den unten stehenden Kampagnenaufruf mit `--mission=s2 --lost-wagons=1` beziehungsweise `--lost-wagons=2`.
 
 Im Feldtest der Spielstand-Fassung erreichten alle elf Kapitel mit Seed 41 wieder den Sieg. Beim ersten Durchlauf war Nastja am zweiten Mast kurz vor dem Eintreffen der Sanitäter gefallen. Jetzt trifft die Vorhut bei Nastjas Ankunft ein. Die gegnerische Infanterie rückt sichtbar aus dem Osten an, der gegnerische Panzer folgt mit dem Eintreffen des Entsatzes. Am Bahnhof kann der Spieler die Verfolger anklicken und den Rückweg freikämpfen. Bei Asha und Lena löste ihre Ankunft am zweiten Kasten zuvor den Überfall aus, selbst wenn die Eskorte noch unterwegs war. Jetzt beginnt die Kopie mit vier Begleitern vor Ort, und die heranrückende Patrouille wird markiert.
 
@@ -220,7 +224,7 @@ Auf der Südbrücke gewann bei denselben Einstellungen der Westbund auf der Stan
 
 ### Nachschub und Überfälle
 
-Beim Nachschub unterscheiden sich die drei Parteien in Generäle stärker. Die installierte Steam-Fassung führt in `INI.big` den Chinook der USA mit Transportplätzen, den chinesischen Nachschub-Lkw und den IBG-Arbeiter mit jeweils eigener Steuerung. Wer den Chinook für einen Truppentransport abzieht, verzichtet während dieses Flugs auf seine Lieferung. Stahlfronts drei Sammler fahren alle über Land. Der Westbund-Lkw fasst 360 Einheiten Nachschub, der rote Lkw 300, der schnellere Schattenfront-Pickup 265. [EA-Handbuch, Chinook und Nachschub-Lkw](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=29)
+Beim Nachschub unterscheiden sich die drei Parteien in Generäle stärker. Die installierte Steam-Fassung führt in `INI.big` den Chinook der USA mit Transportplätzen, den chinesischen Nachschub-Lkw und den IBG-Arbeiter mit jeweils eigener Steuerung. Wer den Chinook für einen Truppentransport abzieht, verzichtet während dieses Flugs auf seine Lieferung. Stahlfronts drei Sammler fahren alle über Land. Der Westbund-Lkw fasst 360 Einheiten Nachschub, der rote Lkw inzwischen 345, der schnellere Schattenfront-Pickup 265. [EA-Handbuch, Chinook und Nachschub-Lkw](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=29)
 
 Wenn ein neuer Angriff auf einen eigenen Sammler oder ein Nachschubzentrum beginnt, meldet das Spiel sofort den Namen des Ziels. Die Leertaste springt zum Trefferort. Zuvor konnte ein Treffer auf eine Kampfeinheit die Warnung zwölf Sekunden lang verdrängen. In der Probe wird zuerst ein Panzer getroffen, eine Sekunde später ein Lkw. Vor der Änderung blieb der Kamerasprung beim Panzer. Jetzt verweist er auf den Lkw. Weitere gleichzeitige Treffer lassen den Kamerasprung dort. Nach einer Feuerpause löst auch das angegriffene Nachschubzentrum seine eigene Warnung aus.
 
@@ -238,6 +242,32 @@ Die erste Routenplanung führte auf der Goldbucht bei Seed 73 zu einer früheren
 
 Gerät eine eigene Produktionsstätte oder ein Schildrelais unter Beschuss, können außerdem nahe Kampftruppen den gesichteten Angreifer abfangen. In der Probe mit einem auf 175 Trefferpunkte beschädigten Hauptquartier fuhr der einzige Buggy zuvor an einem angreifenden Panzerfaust-Trupp vorbei. Die Zentrale fiel nach 14,4 Sekunden. Mit dem neuen Befehl griff der Buggy nach 1,1 Sekunden ein. Auf beiden Startseiten blieb die Zentrale mit 122 Trefferpunkten stehen. Der Angreifer fiel nach 4,7 beziehungsweise 5,0 Sekunden. Wiederholbar mit `godot --headless --fixed-fps 30 --script res://tools/production_guard_smoke.gd -- --map=41`.
 
+### Der Schwarzmarkt als Nachschublager
+
+Die Schattenfront kann ihren Schwarzmarkt als zweite Anlaufstelle für Pickups nutzen. Per Rechtsklick weist der Spieler einem Pickup den fertig gebauten Schwarzmarkt als Lager zu. Der Händler kann dadurch nahe einem Vorkommen zugleich Forschungsgebäude und Abgabestelle sein. Wird er zerstört, sucht der Pickup einen regulären Umschlagplatz. Der Test `tools/shadow_market_smoke.gd` prüft auf beiden Goldbucht-Startseiten die Zuweisung über den normalen Rechtsklick, eine Lieferung von 137 Credits, die Rückkehr zum Umschlagplatz und die Beschränkung auf Schattenfront-Pickups.
+
+Mit `godot --headless --fixed-fps 30 --script res://tools/shadow_market_smoke.gd -- --compare-routes` fährt derselbe Pickup auf der Goldbucht je 45 Spielsekunden zwischen dem Vorkommen und einem der beiden Lager. Für die andere Startseite kommt `--swap-starts` hinzu. Beide Gebäude stehen während beider Messungen. Der Pickup beginnt leer am gleichen Vorkommen. Gemessen wird ausschließlich abgelieferte Fracht bei abgeschalteter Gegner-KI.
+
+| Startseite | Umschlagplatz an der Basis, Luftlinie und Ertrag | Schwarzmarkt am Vorkommen, Luftlinie und Ertrag |
+|---|---:|---:|
+| Standard | 27,9 · 1.325 Credits | 10,3 · 4.505 Credits |
+| Getauscht | 41,7 · 795 Credits | 10,3 · 2.650 Credits |
+
+Die Messung beziffert den Vorteil der kürzeren gewählten Route. Baukosten, Forschungszeit und Angriffe auf das vorgeschobene Lager bestimmen in einer Partie, ob sich diese Platzierung lohnt.
+
+Die Schattenfront-KI kann im freien Gefecht einen vorhandenen Schwarzmarkt für leere Pickups als Abgabestelle wählen. Sie prüft, ob der Weg vom Vorkommen dorthin befahrbar und kürzer ist, und berücksichtigt gesichtete Gegner auf der Route. Auf beiden Goldbucht-Startseiten wählte sie in der Probe zunächst den Schwarzmarkt und wich beim Auftauchen dreier gesichteter Gegner auf den Umschlagplatz aus. Ein bereits beladener Pickup behielt sein Ziel. Für diese Probe beim selben Testskript `--ai-routes` anstelle von `--compare-routes` verwenden.
+
+Vier vollständige KI-Duelle auf der Goldbucht zeigen, wie oft diese Wahl aus einem regulären Basisaufbau entsteht. Seed 41, mittlere Schwierigkeit, achtfaches Tempo und keine Gefechtsereignisse. Die Messung fragt die Zuweisung einmal pro Spielsekunde ab.
+
+| Gegner | Startseite der Schattenfront | Markt fertig | Erster Pickup zugewiesen | Höchstens gleichzeitig zugewiesen | Ausgang |
+|---|---|---:|---:|---:|---|
+| Rot | Standard | 2:39 | 4:31 | 3 | Schattenfront 9:15 |
+| Rot | Getauscht | 2:17 | 3:37 | 2 | Rot 9:04 |
+| West | Standard | 2:31 | 5:35 | 1 | Schattenfront 8:11 |
+| West | Getauscht | 5:11 | Keine Zuweisung | 0 | West 12:37 |
+
+Wiederholbar mit `godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --arena=coast --faction=shadow --opponent=red --aiseed=41 --speed=8 --noevents --schwarzmarkt`. Für den Rückkampf `--swap-starts` ergänzen, für den Westbund `--opponent=west` setzen. Die Stichprobe zeigt Nutzung und Partieausgänge. Für den Einfluss der Funktion auf die Siegquote braucht es Vergleichsläufe ohne Schwarzmarkt-Zuweisung.
+
 ### Vier Küstengefechte mit Routenwahl und Gebäudeschutz
 
 Der Westbund spielt gegen die Rote Allianz auf der Goldbucht, mit mittlerer Schwierigkeit, Gefechtsereignissen und normalem Spieltempo. Dieselben zwei KI-Seeds laufen von beiden Startseiten. Die Verlustzahl umfasst alle Westbund-Lkw bis unmittelbar vor 8:00 oder bis zum früheren Partieende. Auch nachgebaute Fahrzeuge zählen. In der ersten Referenzpartie endete das Gefecht bereits bei 7:50.
@@ -250,6 +280,10 @@ Der Westbund spielt gegen die Rote Allianz auf der Goldbucht, mit mittlerer Schw
 | 73, Gegenseite | 6:02 → 6:02 | 6 → 6 | West 8:52 | West 9:21 |
 
 Die Zahl der verlorenen Lkw sank in dieser Stichprobe von 37 auf 21. Bei Seed 41 hatte West jetzt bei 6:00 auf beiden Seiten vier Sammler, vorher null und einen. Rot gewann weiterhin beide Partien. Bei Seed 73 auf der Standardseite verlor die Versuchsfassung mit reiner Routenwahl in 9:17. Eine abschnittsweise Prüfung der Eskorte allein verlängerte die Partie auf 10:05. Mit zusätzlichem Gebäudeschutz besaß West beim Zeitlimit 30 bewaffnete Einheiten und sechs Produktionsgebäude, Rot eine bewaffnete Einheit und vier Produktionsgebäude. In der Ausgangsfassung standen zu diesem Zeitpunkt 36 bewaffnete Westbund-Einheiten ohne bewaffneten Gegner auf der Karte. Auch diese Partie war offen.
+
+Der Wiederholungslauf mit der veröffentlichten KI (`404c514`) auf der Goldbucht ergab für Seed 41 vom Standardstart dieselben Verlustmeldungen und Minutenwerte wie die Messreihe. Rot gewann in 8:18. Auf der Südbrücke gewann bei denselben Einstellungen West gegen Rot von beiden Seiten, in 10:55 und 10:33. Vor der Änderung waren es 10:37 und 10:23. Auf Weites Land gewann West vom Standardstart gegen die Schattenfront in 9:13.
+
+In diesen Partien fasste der rote Lkw noch 300 Einheiten. Mit 345 Einheiten Ladung (`16809ca`) gewann Rot in einer gesonderten Reihe bei achtfachem Tempo sieben von 18 Partien gegen die Schattenfront, zuvor fünf von 18. Gegen den Westbund gewann jede Partei achtmal, zwei Partien waren nach 15 Spielminuten offen. [Ergebnisse nach Ladung und Gegner](anlagen-balance.md#nachtrag-ladung-des-roten-nachschub-lkw)
 
 Die Referenz-KI ist unter `b0ba503` verfügbar. Zum Wiederholen dient `godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --map=41 --arena=coast --faction=west --opponent=red --aiseed=41 --speed=1 --verlauf`. Für den zweiten Seed gilt `--aiseed=73`, für die Gegenseite zusätzlich `--swap-starts`. Die gesonderte [Messung über 108 Partien mit und ohne neutrale Anlagen](anlagen-balance.md) verwendet achtfaches Tempo und abgeschaltete Gefechtsereignisse.
 
