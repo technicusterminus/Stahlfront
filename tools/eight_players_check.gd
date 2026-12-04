@@ -28,6 +28,7 @@ func _run() -> void:
 		var hqs: Array = game.buildings.filter(func(b): return b.alive and b.def["role"] == "hq")
 		var unreachable := 0
 		var supply_distances := []
+		var supply_paths := []
 		var supplies := {}
 		for p in players:
 			var depot = game.nearest_supply_depot(p.start)
@@ -40,6 +41,10 @@ func _run() -> void:
 			var path = game.astar.get_id_path(from_supply, to_supply)
 			if path.is_empty():
 				unreachable += 1
+			var length := 0.0
+			for step in range(1, path.size()):
+				length += game.flat_dist(game.cell_center(path[step - 1]), game.cell_center(path[step]))
+			supply_paths.append(snappedf(length, 0.1))
 			supply_distances.append(snappedf(game.flat_dist(p.start, depot.position), 0.1))
 		var from: Vector2i = game.nearest_free(game.world_to_cell(players[0]["start"] + Vector3(0, 0, 10)))
 		for p in players.slice(1):
@@ -51,6 +56,7 @@ func _run() -> void:
 			fails += 1
 		print("ACHT %s %2d %-22s Größe %d Parteien %d Basen %d Farben %d unerreichbar %d" % ["OK  " if ok else "FEHL", i, sp["name"], int(main.map_spec["size"]), players.size(), hqs.size(), colors.size(), unreachable])
 		print("NACHSCHUB Karte %d, Vorkommen %d, Abstände %s" % [i, supplies.size(), str(supply_distances)])
+		print("WEGLÄNGEN Karte %d, %s" % [i, str(supply_paths)])
 	# zurück zum Duell: wieder die normale Karte
 	main.start_match({"map": maps.preset(2), "faction": "west", "enemies": 1, "difficulty": 1, "spectate": true})
 	await physics_frame
