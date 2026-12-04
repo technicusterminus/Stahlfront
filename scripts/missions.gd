@@ -279,23 +279,49 @@ static func ids(kind: String) -> Array:
 
 const SAVE := "user://campaign.json"
 
-static func done_list() -> Array:
+static func _progress() -> Dictionary:
 	if FileAccess.file_exists(SAVE):
 		var p = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-		if p is Dictionary and p.get("done") is Array:
-			return p["done"]
-	return []
+		if p is Dictionary:
+			return p
+	return {}
+
+static func done_list() -> Array:
+	var done = _progress().get("done")
+	return done if done is Array else []
 
 static func is_done(id: String) -> bool:
 	return done_list().has(id)
 
-static func mark_done(id: String) -> void:
-	var d = done_list()
+static func bonus_list(id: String) -> Array:
+	var bonuses = _progress().get("bonuses")
+	if bonuses is Dictionary and bonuses.get(id) is Array:
+		return bonuses[id]
+	return []
+
+static func mark_done(id: String, completed_bonuses: Array = []) -> void:
+	var progress := _progress()
+	var d = progress.get("done", [])
+	if not d is Array:
+		d = []
 	if not d.has(id):
 		d.append(id)
+	progress["done"] = d
+	if not completed_bonuses.is_empty():
+		var bonuses = progress.get("bonuses", {})
+		if not bonuses is Dictionary:
+			bonuses = {}
+		var earned = bonuses.get(id, [])
+		if not earned is Array:
+			earned = []
+		for bonus_id in completed_bonuses:
+			if not earned.has(bonus_id):
+				earned.append(bonus_id)
+		bonuses[id] = earned
+		progress["bonuses"] = bonuses
 	var f = FileAccess.open(SAVE, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"done": d}))
+		f.store_string(JSON.stringify(progress))
 
 ## Kampagnenmissionen werden nacheinander freigeschaltet, Tutorials sind immer offen.
 static func unlocked(id: String) -> bool:

@@ -146,14 +146,24 @@ static func _row(hud, layer: Control, id: String) -> Control:
 	var m: Dictionary = Missions.by_id(id)
 	var open_: bool = Missions.unlocked(id)
 	var done: bool = Missions.is_done(id)
+	var bonuses: Array = Missions.bonus_list(id)
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	var mark = ("✔  " if done else ("    " if open_ else "🔒 "))
-	var b = hud._button(mark + String(m["title"]), func():
+	var mark: String = "✔  " if done else ("    " if open_ else "🔒 ")
+	var title := mark + String(m["title"])
+	if not bonuses.is_empty():
+		title += " · Bonus"
+	var b = hud._button(title, func():
 		layer.queue_free()
 		hud.start_mission(id), Vector2(430, 40))
 	b.disabled = not open_
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if not bonuses.is_empty():
+		var results := PackedStringArray()
+		for objective in m.get("objectives", []):
+			if bonuses.has(objective.id):
+				results.append(String(objective.get("result", objective.text)))
+		b.tooltip_text = "\n".join(results)
 	row.add_child(b)
 	var first: String = String(m["brief"]).split("\n")[0]
 	if first.length() > 92:

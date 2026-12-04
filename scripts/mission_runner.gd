@@ -975,7 +975,8 @@ func _finish(won: bool, text: String) -> void:
 		get_tree().quit(0 if won else 1)
 		return
 	if won:
-		Missions.mark_done(m["id"])
+		var bonuses := _objs.filter(func(o): return o.get("optional", false) and done.has(o.id))
+		Missions.mark_done(m["id"], bonuses.map(func(o): return o.id))
 	Game.game_over = true
 	if won and m.has("outro"):
 		_play_cine(m["outro"], func(): _show_end(won, text))
