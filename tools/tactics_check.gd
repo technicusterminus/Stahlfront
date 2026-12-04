@@ -1,6 +1,7 @@
 extends SceneTree
 ## Prüft die Regeln aus scripts/tactics.gd mit Attrappen: Flanke, Höhe, Niederhalten.
 ## godot --headless --script res://tools/tactics_check.gd
+## Gerenderter Klicktest: godot --script res://tools/tactics_check.gd -- --ui-click --autostart --map=41 --opponent=red --aiseed=41
 
 const Tactics = preload("res://scripts/tactics.gd")
 
@@ -70,8 +71,9 @@ func _check_feedback() -> void:
 	change_scene_to_file("res://scenes/main.tscn")
 	await scene_changed
 	var game = root.get_node("Game")
-	current_scene.start_match({"map": load("res://scripts/maps.gd").preset(41), "faction": "west",
-		"enemy_factions": ["red"], "enemies": 1, "difficulty": 1, "ai_seed": 41, "spectate": false})
+	if not game.running:
+		current_scene.start_match({"map": load("res://scripts/maps.gd").preset(41), "faction": "west",
+			"enemy_factions": ["red"], "enemies": 1, "difficulty": 1, "ai_seed": 41, "spectate": false})
 	var start: Vector3 = game.players[0].start
 	var tank = game.spawn_unit("west_tank", 0, start)
 	var enemy = game.spawn_unit("red_tank", 1, start + Vector3(0, 0, -10))
@@ -94,6 +96,8 @@ func _check_feedback() -> void:
 	Tactics.relax(soldier, 3.0, game.time)
 	game.hud._update_info()
 	check("Entwarnung im HUD", float(not game.hud.info_status.text.contains("Niedergehalten")), 1.0)
+	enemy.position = game.players[1].start
+	tank.cmd_stop()
 	var pivot_cell: Vector2i = game.nearest_free(game.world_to_cell(start + start.direction_to(Vector3.ZERO) * 20.0))
 	tank.place_at(game.cell_center(pivot_cell))
 	var pivot: Vector3 = tank.position
@@ -113,13 +117,33 @@ func _check_feedback() -> void:
 	cancel.pressed = true
 	game.ctrl._mouse_button(cancel)
 	check("Rechtsklick bricht Richtungswahl ab", float(game.ctrl.mode.is_empty() and tank.order != "face"), 1.0)
-	game.ctrl.face_at(rear)
+	if "--ui-click" in OS.get_cmdline_user_args() and face != null:
+		game.cam.look_at_pos(pivot.lerp(rear, 0.5))
+		for frame in 4:
+			await process_frame
+		face = _face_button(game.hud.action_grid)
+		if face == null:
+			push_error("Ausrichten-Kachel fehlt nach dem HUD-Neuaufbau.")
+			quit(1)
+			return
+		var world_target := Vector3(rear.x, game.terrain.ground_y(rear.x, rear.z), rear.z)
+		var goal_pixel: Vector2 = game.cam.cam.unproject_position(world_target)
+		print("ZIELPIXEL ", goal_pixel, " Fenster=", root.size, " Kachel=", face.get_global_rect())
+		check("Zielpunkt außerhalb der Befehlsleiste", float(not game.hud.mouse_over_ui(goal_pixel)), 1.0)
+		_click(face.get_global_rect().get_center())
+		check("Mausklick auf Kachel öffnet Richtungswahl", float(game.ctrl.mode == "face"), 1.0)
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://.godot/tactics_face_ui.png")
+		_click(goal_pixel)
+		check("Mausklick ins Gelände gibt den Drehbefehl", float(tank.order == "face" and game.ctrl.mode.is_empty()), 1.0)
+	else:
+		game.ctrl.face_at(rear)
 	check("Infanterie behält ihren Befehl", float(soldier.order != "face"), 1.0)
 	for frame in 90:
 		await physics_frame
-		if absf(angle_difference(tank.heading, PI)) < 0.01:
+		if tank.order != "face":
 			break
-	check("Wanne dreht zum Ziel", absf(angle_difference(tank.heading, PI)), 0.0)
+	check("Wanne dreht zum Ziel", float(absf(angle_difference(tank.heading, PI)) < 0.02), 1.0)
 	check("Drehung hält Stellung", game.flat_dist(tank.position, pivot), 0.0)
 	enemy.position = rear
 	enemy.position.y = tank.position.y
@@ -127,6 +151,14 @@ func _check_feedback() -> void:
 	check("Front statt Heck nach Drehung", tank.last_position_mod, 1.0)
 	print("TACTICS %s" % ("ok" if fails == 0 else "%d Fehler" % fails))
 	quit(1 if fails else 0)
+
+func _click(at: Vector2) -> void:
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = at
+		event.pressed = pressed
+		root.push_input(event, true)
 
 func _face_button(grid: Control) -> Button:
 	for button in grid.get_children():

@@ -1359,7 +1359,7 @@ func _rebuild_grid() -> void:
 		if troops.any(func(u): return u.can_face()):
 			_add_cmd("Ausrichten", "face", "").tooltip_text = "Richtung im Gelände anklicken. F dreht direkt zum Mauszeiger."
 		if troops.size() > 1:
-			var label := "Formation lösen" if c.formation_locked(troops) else "Formation fixieren"
+			var label := "Formation lösen" if c.formation_locked(troops) else "Formation halten"
 			_add_cmd(label, "formation", "").tooltip_text = "Strg+F speichert die Aufstellung der Auswahl für weitere Marschbefehle oder löst sie."
 		var hero = c.selected_hero()
 		if hero != null:
