@@ -16,6 +16,16 @@ Auf einer 100-Punkte-Skala würde ich Stahlfront auf Stand `16809ca` bei **81 Pu
 
 ## Was sich im Spiel geändert hat
 
+### Aktueller Vergleich nach den Gefechts- und Replay-Änderungen
+
+| Bereich | Einschätzung auf Stand `a510012` | Beleg |
+|---|---|---|
+| Fahrzeugführung | Stahlfront hat eine eigene Stärke bei der Stellung von Bodenkampffahrzeugen. | Hecktreffer erhöhen den Positionsfaktor um 35 %. Per Kachel oder **F** kann der Spieler die Wannen am Ort drehen. Bei fester Formation richten sich die Panzer parallel aus. Das Originalhandbuch beschreibt **Strg+F** für gemeinsam marschierende Formationen. [EA-Handbuch, Teams and Formations](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=16) |
+| Wiederholungen | Stahlfront kann in Mehrspieleraufnahmen zu einer Zielzeit vor- und zurückspringen. Generäle deckt mit Aufnahmen im Einzelspieler mehr Partien ab. | Vor- und Rücksprung ergaben bei 0:12 denselben Zustand in einer lokalen LAN-Aufzeichnung. Das EA-Handbuch beschreibt automatische Wiederholungen nach erfolgreichen Solo- und Mehrspielerpartien. [EA-Handbuch, Replays](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=26) |
+| Missionsziele | Zwei Kapitel der Schattenfront haben stärkere Zusammenhänge zwischen Handlung und Spielauftrag. | Kargas dritter Familienwagen wird als Bonusziel ausgewertet. Bei Dorn ermöglicht die Ersatzteillieferung erst die Reparatur, während der die rote Vorhut angreift. Die automatisierten Tests prüfen Abschluss und Unterbrechung der Reparatur. |
+
+Der nächste Vergleich bei Wiederholungen ist das vollständige freie Einzelspielergefecht mit KI. Dafür zählen derselbe Spielzustand nach Vor- und Rücksprung, nachvollziehbare KI-Entscheidungen und ein sauberer Abschluss der Aufnahme. Für eine neue Gesamtwertung fehlen vergleichbare menschliche Durchläufe der aktuellen Kampagne und Mehrspielerbalance.
+
 Die installierte deutsche Steam-Fassung des Grundspiels führt in `maps.big → maps/mapcache.ini` 23 offizielle Mehrspielerkarten. Zehn haben zwei Startplätze, neun haben vier, eine hat sechs und drei haben acht. Gezählt wurden Einträge mit `isOfficial = yes` und `isMultiplayer = yes`. Stahlfront bietet 43 Gefechtskarten zur Auswahl. Davon entstehen 40 aus zehn Landschaftstypen mit je vier Varianten. Dazu kommen Goldbucht, Mangrovenküste und Basaltinsel. Die Zahlen beschreiben die Auswahl, für die spielerischen Unterschiede zählen die Gefechte auf den jeweiligen Karten.
 
 In Stahlfront zeigen die drei illustrierten Feldzüge schon im Hauptmenü, welche Geschichten zur Wahl stehen. Im Spieltest öffneten die Wahl der Schattenfront und ein Klick auf „Feldzug beginnen“ Ashas erste Einsatzbesprechung. [Stahlfront-Hauptmenü](review/kampagnenstart.jpg)
