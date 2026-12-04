@@ -116,6 +116,10 @@ Auf der Goldbucht richtete der Host zwei Panzer in einer festen Formation mit **
 
 Den Test `tools/face_lan_smoke.gd` zweimal starten, auf dem Host mit `--host=24731 --faction=west --seed=41 --map=41 --formation --netlog`, auf dem Gast mit `--join=127.0.0.1:24731 --faction=red --formation --netlog`. Beide Prozesse liefen in dieser Prüfung auf demselben Rechner.
 
+### Zeitsprünge in einer LAN-Aufzeichnung
+
+Zwei lokale Instanzen zeichneten ein Westbund-gegen-Rot-Gefecht auf der Goldbucht mit Seed 41 auf. Der Netzwerktest `--netscript` gab Bau-, Ausbildungs- und Sammelpunktbefehle. Mit `tools/replay_forward_smoke.gd -- --recorded` spulte die Wiedergabe auf 0:12 vor, lief bis mindestens 0:34 weiter und sprang zurück auf 0:12. Der Zustand bei Takt 720 war nach beiden Sprüngen identisch. Die beim Weiterlaufen geprüften Originalprüfsummen stimmten ebenfalls. Die Aufnahme war knapp 40 Sekunden lang.
+
 ### Filmkamera und Spielersicht
 
 Der erste Auftrag der Schattenfront zeigt, warum die Trennung wichtig ist. Während Asha von einem Westbund-Trupp erzählt, marschieren fünf Infanteristen und ein Fahrzeug auf der anderen Talseite. Vor der Änderung verdeckte der Nebel des Krieges alle sechs Darsteller. Die Filmkamera zeigt jetzt die Patrouille samt Gelände. Der Spieler muss das Tal nach der Szene weiterhin selbst erkunden. Entfernte Schauplätze erscheinen mit einem kurzen Kameraschnitt, damit der Ortswechsel während des passenden Funkspruchs abgeschlossen ist.
