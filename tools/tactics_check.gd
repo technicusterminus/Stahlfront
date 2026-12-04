@@ -132,6 +132,12 @@ func _check_feedback() -> void:
 		check("Zielpunkt außerhalb der Befehlsleiste", float(not game.hud.mouse_over_ui(goal_pixel)), 1.0)
 		_click(face.get_global_rect().get_center())
 		check("Mausklick auf Kachel öffnet Richtungswahl", float(game.ctrl.mode == "face"), 1.0)
+		var motion := InputEventMouseMotion.new()
+		motion.position = goal_pixel
+		root.push_input(motion, true)
+		await process_frame
+		await process_frame
+		check("Vorschau hat ein Gelände-Ziel", float(game.ctrl.hover_ground != null and tank.order != "face"), 1.0)
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.godot/tactics_face_ui.png")
 		_click(goal_pixel)

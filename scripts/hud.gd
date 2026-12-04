@@ -1714,11 +1714,33 @@ func _draw_overlay() -> void:
 			overlay.draw_dashed_line(a, b, Color(0.4, 1.0, 0.5, 0.35) if o.order == "move" else Color(1, 0.45, 0.35, 0.4), 1.2, 5.0)
 	_draw_coastal_control(cam)
 	_draw_opening_marks(cam)
+	if c.mode == "face" and c.hover_ground != null:
+		_draw_face_preview(cam, c.hover_ground, c.selected_units())
 	if c.hint != "":
 		var mp = c.mouse_pos()
 		var font = overlay.get_theme_default_font()
 		overlay.draw_string_outline(font, mp + Vector2(18, 30), c.hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0, 0.9))
 		overlay.draw_string(font, mp + Vector2(18, 30), c.hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.85, 0.5))
+
+func _draw_face_preview(cam: Camera3D, target: Vector3, vehicles: Array) -> void:
+	for vehicle in vehicles:
+		if not vehicle.can_face() or Game.flat_dist(vehicle.position, target) < 0.5:
+			continue
+		var start: Vector3 = vehicle.position + Vector3.UP * 0.75
+		var direction := Vector3(target.x - start.x, 0.0, target.z - start.z).normalized()
+		var tip := start + direction * maxf(6.0, vehicle.radius * 2.8)
+		if cam.is_position_behind(start) or cam.is_position_behind(tip):
+			continue
+		var from := cam.unproject_position(start)
+		var to := cam.unproject_position(tip)
+		var backward := (from - to).normalized()
+		var wing := backward.orthogonal() * 5.0
+		var shoulder := to + backward * 10.0
+		var head := PackedVector2Array([shoulder - wing, to, shoulder + wing])
+		overlay.draw_line(from, to, Color(0.12, 0.08, 0.03), 5.0, true)
+		overlay.draw_polyline(head, Color(0.12, 0.08, 0.03), 5.0, true)
+		overlay.draw_line(from, to, Color(1.0, 0.78, 0.32), 2.5, true)
+		overlay.draw_polyline(head, Color(1.0, 0.78, 0.32), 2.5, true)
 
 func _draw_harvest_route(cam: Camera3D, unit) -> void:
 	var color := Color(1.0, 0.76, 0.34, 0.8) if unit.cargo > 0.0 else Color(0.45, 0.85, 1.0, 0.7)
