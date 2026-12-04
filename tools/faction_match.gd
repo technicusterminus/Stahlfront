@@ -8,6 +8,7 @@ extends SceneTree
 ## --verladeposten zählt beschleunigte rote Ladevorgänge; --no-loading-posts liefert die Vergleichspartie.
 ## --nachschubschild zählt geschützte Westbund-Lkw; --no-convoy-shields liefert die Vergleichspartie.
 ## --fixed-relay-placement und --no-truck-shield schalten jeweils nur einen Teil der neuen Relaismechanik ab.
+## --eskortenlage protokolliert Verteidiger in der Nähe jedes Westbund-Lkw vor einem Verlust.
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -61,8 +62,31 @@ func _run() -> void:
 	var shield_report := args.has("nachschubschild") and first == "west"
 	var shielded_ids := {}
 	var next_shield_sample := 0.0
+	var convoy_observation := {}
+	var next_convoy_sample := 0.0
 	while game.time < 900.0 and not game.game_over:
 		await physics_frame
+		if args.has("eskortenlage") and game.time >= next_convoy_sample:
+			next_convoy_sample = game.time + 0.5
+			for id in convoy_observation.keys():
+				var previous: Dictionary = convoy_observation[id]
+				var truck = previous.truck
+				if not is_instance_valid(truck) or not truck.alive:
+					print("ESKORTENLAGE ", JSON.stringify(previous.report))
+					convoy_observation.erase(id)
+			for truck in game.units:
+				if truck.owner_id != 0 or truck.def.id != "west_harv" or not truck.alive:
+					continue
+				var nearby := []
+				for guard in game.units:
+					if guard.owner_id != 0 or not guard.alive or guard.weapon == null or guard.flying or guard.naval:
+						continue
+					var distance: float = game.flat_dist(guard.position, truck.position)
+					if distance <= 60.0:
+						nearby.append({"typ": guard.def.id, "abstand": snappedf(distance, 0.1),
+							"befehl": guard.order, "ziel": guard.target.def.id if is_instance_valid(guard.target) else ""})
+				convoy_observation[game.nid(truck)] = {"truck": truck, "report": {"zeit": snappedf(game.time, 0.1),
+					"ort": [snappedf(truck.position.x, 0.1), snappedf(truck.position.z, 0.1)], "verteidiger": nearby}}
 		if shield_report and game.time >= next_shield_sample:
 			next_shield_sample = game.time + 1.0
 			for truck in game.units:
