@@ -389,3 +389,5 @@ godot --headless --fixed-fps 30 --script res://tools/music_cues_smoke.gd -- --au
 ```
 
 Der LAN-Test startet mit `--script res://tools/match_chat_smoke.gd -- --lobby=host4 --netlog` auf dem ersten Rechner und `--script res://tools/match_chat_smoke.gd -- --lobby=join:127.0.0.1 --netlog` in drei weiteren Prozessen auf demselben Rechner. Er prüft Öffnen, Verwerfen, Senden, Empfang und erneutes Öffnen des Verlaufs über die Tastatureingabe.
+
+Ein Rückzugsversuch für leere Lkw nach dem ersten Treffer bestand den isolierten Konvoitest auf beiden Startseiten. Im vollständigen Goldbucht-Gefecht gegen Rot (Seed 41, getauschte Starts) stiegen die Lkw-Verluste vor 8:00 von acht auf neun. Rot gewann bereits bei 10:29 statt 11:44. Die Rückzugsregel wurde verworfen. Vier Lkw fielen in 17 Sekunden gegen Volksgrenadiere, vier weitere in acht Sekunden gegen Panzerfaust-Trupps.
