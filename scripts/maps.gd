@@ -248,11 +248,14 @@ static func layout(sp: Dictionary) -> Dictionary:
 		d[0] = q
 	if sp.get("biome") == "volcanic":
 		var crater := volcano_center(size)
-		for d in depots:
+		for depot_index in depots.size():
+			var d = depots[depot_index]
 			var point: Vector2 = d[0]
 			if point.distance_to(crater) >= 45.0:
 				continue
 			var away := (point - crater).angle()
+			var best = null
+			var best_distance := INF
 			for turn in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]:
 				var candidate := crater + Vector2.from_angle(away + float(turn) * PI / 12.0) * 47.0
 				if maxf(absf(candidate.x), absf(candidate.y)) > H - 14.0 or sea_dist(candidate, ctx) < 15.0:
@@ -263,6 +266,15 @@ static func layout(sp: Dictionary) -> Dictionary:
 						overlaps = true
 						break
 				if not overlaps:
-					d[0] = candidate
-					break
+					if eight and depot_index < starts.size() * 4 and depot_index % 4 == 0:
+						var start: Vector2 = starts[depot_index / 4]
+						var deviation: float = absf(candidate.distance_to(start) - e * 0.28)
+						if deviation < best_distance:
+							best = candidate
+							best_distance = deviation
+					else:
+						best = candidate
+						break
+			if best != null:
+				d[0] = best
 	return {"starts": starts, "depots": depots}
