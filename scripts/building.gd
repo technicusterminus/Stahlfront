@@ -284,14 +284,6 @@ func research_progress() -> float:
 
 func _exit_point() -> Vector3:
 	var p = position + Vector3(0, 0, half + 1.6)
-	if def["role"] == "supply":
-		var depot = Game.nearest_supply_depot(position)
-		if depot != null:
-			var direction: Vector3 = depot.position - position
-			direction.y = 0.0
-			if direction.length_squared() > 0.01:
-				direction = direction.normalized()
-				p = position + direction * (half + 2.5)
 	var c = Game.nearest_free(Game.world_to_cell(p))
 	return Game.cell_center(c)
 
