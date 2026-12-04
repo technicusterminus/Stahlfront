@@ -259,7 +259,7 @@ func _shadow() -> void:
 	B("shadow_airfield", {"name": "Schotterpiste", "cost": 1200, "time": 14.0, "hp": 1100.0, "size": 5, "produces": ["shadow_glider", "shadow_sprayer"], "prereq": ["factory"], "desc": "Provisorische Startbahn für Ultraleichtflieger und Sprühflugzeuge."})
 	B("shadow_defense", {"name": "Stinger-Stellung", "cost": 900, "time": 12.0, "hp": 1100.0, "prereq": ["barracks"], "sight": 24.0,
 		"weapon": W("rocket", 36.0, 24.0, 1.2, {"air": true, "burst": 2}), "desc": "Raketen gegen Boden- und Luftziele."})
-	B("shadow_tech", {"name": "Schwarzmarkt", "cost": 2000, "time": 25.0, "hp": 1400.0, "prereq": ["factory"], "desc": "Schaltet Bombardier und Superwaffe frei. Bringt 30 Credits alle 10 s."})
+	B("shadow_tech", {"name": "Schwarzmarkt", "cost": 2000, "time": 25.0, "hp": 1400.0, "prereq": ["factory"], "desc": "Schaltet Bombardier und Superwaffe frei. Bringt 30 Credits alle 10 s. Pickups können hier per Rechtsklick abladen."})
 	B("shadow_super", {"name": "Giftraketen-Silo", "cost": 5000, "time": 60.0, "hp": 2800.0, "size": 5, "prereq": ["tech"], "desc": "Superwaffe: Salve aus Giftraketen."})
 
 ## Bau-Liste für den Baumeister einer Fraktion.

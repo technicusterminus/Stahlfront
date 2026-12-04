@@ -834,6 +834,10 @@ func _nearest_depot():
 			best = dp
 	return best
 
+func can_unload_at(b) -> bool:
+	return role() == "harvester" and is_instance_valid(b) and b.owner_id == owner_id and b.alive and b.complete and (
+		b.def["role"] == "supply" or (def["faction"] == "shadow" and b.def["faction"] == "shadow" and b.def["role"] == "tech"))
+
 func nearest_supply_center():
 	var best = null
 	var bd = 1e9
@@ -871,7 +875,7 @@ func _do_harvest(delta: float) -> void:
 				h_state = "to_base" if cargo > 0.0 else "to_depot"
 				path.clear()
 		"to_base":
-			if h_home == null or not is_instance_valid(h_home) or not h_home.alive:
+			if not can_unload_at(h_home):
 				if Game.time < _home_t:
 					return
 				_home_t = Game.time + 2.0

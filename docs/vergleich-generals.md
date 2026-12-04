@@ -242,6 +242,10 @@ Die erste Routenplanung führte auf der Goldbucht bei Seed 73 zu einer früheren
 
 Gerät eine eigene Produktionsstätte oder ein Schildrelais unter Beschuss, können außerdem nahe Kampftruppen den gesichteten Angreifer abfangen. In der Probe mit einem auf 175 Trefferpunkte beschädigten Hauptquartier fuhr der einzige Buggy zuvor an einem angreifenden Panzerfaust-Trupp vorbei. Die Zentrale fiel nach 14,4 Sekunden. Mit dem neuen Befehl griff der Buggy nach 1,1 Sekunden ein. Auf beiden Startseiten blieb die Zentrale mit 122 Trefferpunkten stehen. Der Angreifer fiel nach 4,7 beziehungsweise 5,0 Sekunden. Wiederholbar mit `godot --headless --fixed-fps 30 --script res://tools/production_guard_smoke.gd -- --map=41`.
 
+### Der Schwarzmarkt als Nachschublager
+
+Die Schattenfront kann ihren Schwarzmarkt als zweite Anlaufstelle für Pickups nutzen. Per Rechtsklick weist der Spieler einem Pickup den fertig gebauten Schwarzmarkt als Lager zu. Der Händler kann dadurch nahe einem Vorkommen zugleich Forschungsgebäude und Abgabestelle sein. Wird er zerstört, sucht der Pickup einen regulären Umschlagplatz. Der Test `tools/shadow_market_smoke.gd` prüft auf beiden Goldbucht-Startseiten die Zuweisung über den normalen Rechtsklick, eine Lieferung von 137 Credits, die Rückkehr zum Umschlagplatz und die Beschränkung auf Schattenfront-Pickups.
+
 ### Vier Küstengefechte mit Routenwahl und Gebäudeschutz
 
 Der Westbund spielt gegen die Rote Allianz auf der Goldbucht, mit mittlerer Schwierigkeit, Gefechtsereignissen und normalem Spieltempo. Dieselben zwei KI-Seeds laufen von beiden Startseiten. Die Verlustzahl umfasst alle Westbund-Lkw bis unmittelbar vor 8:00 oder bis zum früheren Partieende. Auch nachgebaute Fahrzeuge zählen. In der ersten Referenzpartie endete das Gefecht bereits bei 7:50.
