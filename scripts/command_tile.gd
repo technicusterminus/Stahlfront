@@ -121,6 +121,10 @@ func _draw() -> void:
 			draw_colored_polygon(shield, _metal.darkened(0.35))
 			_outline(shield, _highlight)
 			draw_line(Vector2(24, 8), Vector2(24, 27), signal_color.lightened(0.35), 3, true)
+		"face":
+			_armor(Vector2(24, 21), _metal)
+			draw_arc(Vector2(24, 20), 16, 0.45, 5.05, 22, signal_color.lightened(0.35), 2.5, true)
+			draw_colored_polygon(PackedVector2Array([Vector2(25, 1), Vector2(36, 5), Vector2(26, 11)]), _highlight)
 		"formation":
 			for x in [10, 24, 38]:
 				for y in [11, 26]:

@@ -1297,7 +1297,7 @@ func _style_action(button: Button, text: String, kind: String, id: String, facti
 	caption.offset_right = -7
 	caption.offset_top = -27
 	caption.offset_bottom = -5
-	var key: String = {"stop": "S", "attackmove": "A", "guard": "V", "ability": "D"}.get(kind, "")
+	var key: String = {"stop": "S", "attackmove": "A", "guard": "V", "face": "F", "ability": "D"}.get(kind, "")
 	if kind == "ability" and not id.is_empty():
 		key = Heroes.ABILITY[id].key
 	if not key.is_empty():
@@ -1356,6 +1356,8 @@ func _rebuild_grid() -> void:
 		var troops: Array = c.selected_units()
 		if troops.any(func(u): return u.weapon != null):
 			_add_cmd("Bewachen", "guard", "").tooltip_text = "V und Ziel wählen. Die Einheit verteidigt den Posten und kehrt dorthin zurück."
+		if troops.any(func(u): return u.can_face()):
+			_add_cmd("Ausrichten", "face", "").tooltip_text = "Richtung im Gelände anklicken. F dreht direkt zum Mauszeiger."
 		if troops.size() > 1:
 			var label := "Formation lösen" if c.formation_locked(troops) else "Formation fixieren"
 			_add_cmd(label, "formation", "").tooltip_text = "Strg+F speichert die Aufstellung der Auswahl für weitere Marschbefehle oder löst sie."
@@ -1518,6 +1520,8 @@ func _on_cmd(kind: String, id: String) -> void:
 			c.begin_attackmove()
 		"guard":
 			c.begin_guard()
+		"face":
+			c.begin_face()
 		"formation":
 			c.toggle_formation()
 		"ability":

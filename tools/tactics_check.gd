@@ -99,7 +99,22 @@ func _check_feedback() -> void:
 	var pivot: Vector3 = tank.position
 	var rear: Vector3 = pivot + Vector3(0, 0, -10)
 	tank.heading = 0.0
-	game.issue(["face", game.nids([tank]), rear])
+	game.hud._rebuild_grid()
+	check("Infanterie ohne Ausrichten-Kachel", float(_face_button(game.hud.action_grid) == null), 1.0)
+	game.ctrl.set_selection([tank, soldier])
+	game.hud._rebuild_grid()
+	var face := _face_button(game.hud.action_grid)
+	check("Ausrichten-Kachel in gemischter Auswahl", float(face != null), 1.0)
+	if face != null:
+		face.pressed.emit()
+	check("Kachel öffnet Richtungswahl", float(game.ctrl.mode == "face"), 1.0)
+	var cancel := InputEventMouseButton.new()
+	cancel.button_index = MOUSE_BUTTON_RIGHT
+	cancel.pressed = true
+	game.ctrl._mouse_button(cancel)
+	check("Rechtsklick bricht Richtungswahl ab", float(game.ctrl.mode.is_empty() and tank.order != "face"), 1.0)
+	game.ctrl.face_at(rear)
+	check("Infanterie behält ihren Befehl", float(soldier.order != "face"), 1.0)
 	for frame in 90:
 		await physics_frame
 		if absf(angle_difference(tank.heading, PI)) < 0.01:
@@ -112,3 +127,9 @@ func _check_feedback() -> void:
 	check("Front statt Heck nach Drehung", tank.last_position_mod, 1.0)
 	print("TACTICS %s" % ("ok" if fails == 0 else "%d Fehler" % fails))
 	quit(1 if fails else 0)
+
+func _face_button(grid: Control) -> Button:
+	for button in grid.get_children():
+		if button is Button and button.tooltip_text.begins_with("Richtung im Gelände"):
+			return button
+	return null

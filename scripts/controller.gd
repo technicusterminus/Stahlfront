@@ -184,6 +184,9 @@ func _update_cursor() -> void:
 		"guard":
 			shape = Input.CURSOR_CROSS
 			hint = "Wachposten wählen · Rechtsklick bricht ab"
+		"face":
+			shape = Input.CURSOR_CROSS
+			hint = "Richtung wählen · Rechtsklick bricht ab"
 		"ability":
 			shape = Input.CURSOR_CROSS
 			var hero = selected_hero()
@@ -349,6 +352,17 @@ func guard_at(g: Vector3) -> void:
 		FX.marker(g, Color(0.4, 0.8, 1.0))
 		_say(guards, "move")
 
+func begin_face() -> void:
+	if selected_units().any(func(u): return u.can_face()):
+		cancel_mode()
+		mode = "face"
+
+func face_at(point: Vector3) -> void:
+	var vehicles := selected_units().filter(func(u): return u.can_face())
+	if not vehicles.is_empty():
+		Game.issue(["face", Game.nids(vehicles), point])
+		FX.marker(point, Color(0.9, 0.76, 0.36))
+
 func formation_locked(us: Array) -> bool:
 	if us.size() < 2 or not us[0].has_meta("march_layout"):
 		return false
@@ -409,6 +423,11 @@ func _mouse_button(mb: InputEventMouseButton) -> void:
 					if hover_ground != null:
 						guard_at(hover_ground)
 					cancel_mode()
+					return
+				"face":
+					if hover_ground != null:
+						face_at(hover_ground)
+						cancel_mode()
 					return
 				"ability":
 					var h = selected_hero()
@@ -745,10 +764,8 @@ func _key(k: InputEventKey) -> void:
 				toggle_formation()
 			else:
 				var point = ground_at(mouse_pos())
-				var vehicles := selected_units().filter(func(u): return u.can_face())
-				if point != null and not vehicles.is_empty():
-					Game.issue(["face", Game.nids(vehicles), point])
-					FX.marker(point, Color(0.9, 0.76, 0.36))
+				if point != null:
+					face_at(point)
 		KEY_I:
 			focus_idle_harvester()
 		KEY_S:
