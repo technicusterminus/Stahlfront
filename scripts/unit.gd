@@ -478,13 +478,16 @@ func status_text() -> String:
 		"guard":
 			return "Bewacht Stellung" if target == null else "Verteidigt Stellung"
 		"harvest":
+			var destination: String = h_home.def["name"] if can_unload_at(h_home) else ""
 			match h_state:
 				"loading":
 					return "Lädt Nachschub"
 				"to_base":
-					return "Bringt Nachschub zur Basis (%d)" % int(cargo)
+					if destination.is_empty():
+						return "%d geladen · sucht ein Lager" % int(cargo)
+					return "%d geladen → %s" % [int(cargo), destination]
 				_:
-					return "Fährt zum Depot"
+					return "Zum Vorkommen · Lager: %s" % destination if not destination.is_empty() else "Fährt zum Vorkommen"
 		"build":
 			if build_target != null and is_instance_valid(build_target):
 				return ("Baut " if not build_target.complete else "Repariert ") + String(build_target.def["name"])

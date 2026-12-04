@@ -20,7 +20,7 @@ func _run() -> void:
 		quit(2)
 		return
 	var market = game.spawn_building("shadow_tech", 0, market_site, true)
-	var supply_site = game.suggest_supply_site("shadow_supply", 0, depot)
+	var supply_site = game.suggest_supply_site("shadow_supply", 0, {"position": game.players[0].start})
 	if supply_site == null:
 		push_error("Kein Bauplatz für den Umschlagplatz.")
 		quit(2)
@@ -37,6 +37,7 @@ func _run() -> void:
 	game.ctrl.command_at(market.position, market, false)
 	await physics_frame
 	var assigned: bool = pickup.h_home == market
+	var route_label: bool = pickup.status_text().contains("Schwarzmarkt")
 	for frame in 90:
 		await physics_frame
 		if pickup.cargo == 0.0:
@@ -45,10 +46,13 @@ func _run() -> void:
 	market.take_damage(10000.0, 1, null)
 	pickup.cargo = 53.0
 	pickup.cmd_harvest()
-	for frame in 180:
+	var fallback_start: float = game.time
+	var income_before_fallback: float = game.players[0].income
+	for frame in 900:
 		await physics_frame
-		if pickup.h_home == supply:
+		if pickup.cargo == 0.0:
 			break
-	var fallback: bool = pickup.h_home == supply
-	print("SCHWARZMARKT Rechtsklick=", assigned, " Lieferung=", delivered, " Ersatzlager=", fallback, " nur Schattenfront=", exclusive)
-	quit(0 if assigned and delivered and fallback and exclusive else 1)
+	var fallback: bool = pickup.h_home == supply and pickup.cargo == 0.0 and is_equal_approx(game.players[0].income - income_before_fallback, 53.0)
+	print("SCHWARZMARKT Rechtsklick=", assigned, " Lieferung=", delivered, " Ersatzlager=", fallback,
+		" Ersatzlieferung_s=", snappedf(game.time - fallback_start, 0.1), " nur Schattenfront=", exclusive, " Zielanzeige=", route_label)
+	quit(0 if assigned and delivered and fallback and exclusive and route_label else 1)
