@@ -573,8 +573,13 @@ func _physics_process(delta: float) -> void:
 	_animate(delta)
 
 func _regen(delta: float) -> void:
+	if def["id"] == "west_harv" and Game.time >= _shield_link_check:
+		_shield_link_check = Game.time + 0.5
+		shield_link = Game.faction_openings and Game.has_field_support(owner_id, "relay", position)
+		max_shield = 76.0 if shield_link else 0.0
+		shield = minf(shield, max_shield)
 	if max_shield > 0.0:
-		if Game.faction_openings and not flying and not naval and Game.time >= _shield_link_check:
+		if def["id"] != "west_harv" and Game.faction_openings and not flying and not naval and Game.time >= _shield_link_check:
 			_shield_link_check = Game.time + 0.5
 			shield_link = Game.units_near(position, Game.SHIELD_RELAY_RADIUS).any(
 				func(u): return u.alive and u.owner_id == owner_id and u.def["id"] == "west_drone")

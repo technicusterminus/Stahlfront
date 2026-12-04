@@ -272,6 +272,10 @@ Die erste Routenplanung führte auf der Goldbucht bei Seed 73 zu einer früheren
 
 Gerät eine eigene Produktionsstätte oder ein Schildrelais unter Beschuss, können außerdem nahe Kampftruppen den gesichteten Angreifer abfangen. In der Probe mit einem auf 175 Trefferpunkte beschädigten Hauptquartier fuhr der einzige Buggy zuvor an einem angreifenden Panzerfaust-Trupp vorbei. Die Zentrale fiel nach 14,4 Sekunden. Mit dem neuen Befehl griff der Buggy nach 1,1 Sekunden ein. Auf beiden Startseiten blieb die Zentrale mit 122 Trefferpunkten stehen. Der Angreifer fiel nach 4,7 beziehungsweise 5,0 Sekunden. Wiederholbar mit `godot --headless --fixed-fps 30 --script res://tools/production_guard_smoke.gd -- --map=41`.
 
+### Schildnetz für den Westbund-Nachschub
+
+Ein versorgtes Schildrelais schützt im freien Gefecht jetzt auch die eigenen Logistik-Lkw. Der Schild baut sich bis auf 76 Punkte auf. Verlässt der Lkw den Relaisbereich oder fällt der Strom aus, verliert er den Schutz. Im Test `tools/west_supply_shield_smoke.gd` auf beiden Goldbucht-Startseiten überlebte ein voll abgeschirmter Lkw 400 Punkte an eingehendem Schaden mit 56 Trefferpunkten. Der ungeschützte Lkw fiel. Der Feldtest prüft den Schutzmechanismus und keine vollständige Partie.
+
 ### Verladeposten der Roten Allianz
 
 Zwei eigene, nicht niedergehaltene Volksgrenadiere oder Panzerfaust-Trupps mit Wachbefehl direkt am Vorkommen halbieren die Ladezeit eines roten Nachschub-Lkw. Damit kann die Allianz Infanterie einsetzen, um einen Engpass bei kurzen Nachschubrouten zu entlasten. Der Test `tools/red_loading_smoke.gd` ergab von beiden Goldbucht-Startseiten 1,2 statt 2,4 Sekunden für die volle Ladung von 345 Credits. Ein gegnerischer Grenadier ersetzte keine eigene Wache. Unter Niederhalten einer Wache und beim Westbund-Lkw blieb es bei 2,4 Sekunden. Der Test misst den Ladevorgang, nicht die Fahrzeit oder den Effekt auf die Balance.
