@@ -110,6 +110,12 @@ Jeder Platz gibt mit `TEAMTEST OK` den Pfad seiner Aufnahme aus. Mit `godot --he
 
 Auf Weites Land prüft `godot --headless --fixed-fps 30 --script res://tools/team_outposts_smoke.gd` die Anlagen mit Infanterie aller drei Fraktionen. Ein Gegner blockiert die Einnahme des Lazaretts. Zieht er ab, können zwei Verbündete sich beim Erobern ablösen. Das Lazarett heilt danach die Infanterie beider Partner. Der Test prüft außerdem, wer ein bereits besetztes Haus betreten darf.
 
+### Wannen ausrichten im LAN
+
+Auf der Goldbucht richtete der Host zwei Panzer in einer festen Formation mit **F** nach hinten aus. Der Zielpunkt lag nur fünf Geländeeinheiten vom Gruppenmittelpunkt entfernt. Der Test drückte die Taste während einer simulierten Wartephase, nachdem das Paket für den aktuellen Takt schon verschickt war. Beide lokalen Spielinstanzen meldeten beide Wannen bei 180 Grad am ursprünglichen Platz. Bei Takt 120 stimmten die Prüfsummen überein.
+
+Den Test `tools/face_lan_smoke.gd` zweimal starten, auf dem Host mit `--host=24731 --faction=west --seed=41 --map=41 --formation --netlog`, auf dem Gast mit `--join=127.0.0.1:24731 --faction=red --formation --netlog`. Beide Prozesse liefen in dieser Prüfung auf demselben Rechner.
+
 ### Filmkamera und Spielersicht
 
 Der erste Auftrag der Schattenfront zeigt, warum die Trennung wichtig ist. Während Asha von einem Westbund-Trupp erzählt, marschieren fünf Infanteristen und ein Fahrzeug auf der anderen Talseite. Vor der Änderung verdeckte der Nebel des Krieges alle sechs Darsteller. Die Filmkamera zeigt jetzt die Patrouille samt Gelände. Der Spieler muss das Tal nach der Szene weiterhin selbst erkunden. Entfernte Schauplätze erscheinen mit einem kurzen Kameraschnitt, damit der Ortswechsel während des passenden Funkspruchs abgeschlossen ist.
