@@ -33,10 +33,15 @@ func _run() -> void:
 		start_income.append(game.players[pid].income)
 	var departure: float = game.time
 	var times := {}
-	while game.time < departure + 90.0 and times.size() < 8:
+	var second_times := {}
+	var first_income := {}
+	while game.time < departure + 90.0 and second_times.size() < 8:
 		await physics_frame
 		for pid in 8:
 			if not times.has(pid) and game.players[pid].income > start_income[pid]:
 				times[pid] = snappedf(game.time - departure, 0.1)
-	print("LIEFERUNG Karte %d %s" % [map_id, JSON.stringify(times)])
-	quit(0 if times.size() == 8 else 1)
+				first_income[pid] = game.players[pid].income
+			elif times.has(pid) and not second_times.has(pid) and game.players[pid].income > first_income[pid]:
+				second_times[pid] = snappedf(game.time - departure, 0.1)
+	print("LIEFERUNG Karte %d erste %s zweite %s" % [map_id, JSON.stringify(times), JSON.stringify(second_times)])
+	quit(0 if second_times.size() == 8 else 1)
