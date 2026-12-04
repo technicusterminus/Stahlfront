@@ -1365,6 +1365,10 @@ func _show_end(won: bool, text: String) -> void:
 	v.add_child(_lbl(m["title"], 18, Color(0.8, 0.88, 0.98)))
 	if text != "":
 		v.add_child(_lbl(text, 15))
+	if won:
+		for objective in _objs:
+			if objective.get("optional", false) and done.has(objective.id):
+				v.add_child(_lbl("Bonusziel erfüllt · " + String(objective.get("result", objective.text)), 15, Color(1.0, 0.85, 0.4)))
 	v.add_child(_lbl("Dauer %d:%02d · Abschüsse %d · Verluste %d" % [int(Game.time - t0) / 60, int(Game.time - t0) % 60, int(Game.players[0]["kills"]) - kills0, int(Game.players[0]["losses"])], 14, Color(0.7, 0.8, 0.9)))
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)

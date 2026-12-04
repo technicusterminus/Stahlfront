@@ -13,7 +13,7 @@ const OPERATIONS := {
 	"s1": {"after": "ambush", "defend": ["me", 0, 18], "text": "Der Spähtrupp hat gefunkt. Halte die Verstärkung vom Lager der Runde fern.",
 		"waves": [[28, "inf", 6], [80, "dunebuggy", 3], [134, "inf", 8]]},
 	"s2": {"after": "l1", "escort": "Evakuierungswagen", "from": ["mid", -49, 52], "via": ["path:0.22", 0, 0], "to": ["me", 0, 20],
-		"pickup": "Drei Familienwagen warten rund um die Horchstelle. Wähle mindestens zwei und eskortiere sie zum Sammelpunkt.", "arrival": "Bring mindestens zwei Familienwagen ins eigene Lager. Wenn der Weg frei ist, rette auch den dritten.",
+		"pickup": "Drei Familienwagen warten rund um die Horchstelle. Wähle mindestens zwei und eskortiere sie zum Sammelpunkt.", "arrival": "Bring mindestens zwei Familienwagen ins eigene Lager.",
 		"pickups": [
 			["Wagen vom Passdorf", ["mid", -49, 52]],
 			["Wagen der Hirten", ["path:0.16", 0, 0]],
@@ -106,6 +106,11 @@ static func _transport(m: Dictionary, op: Dictionary, activate: Array) -> Array:
 		"text": "Es sind zu wenige Wagen übrig, um den Transport ans Ziel zu bringen."})
 	var tasks := [{"id": "convoy_meet", "act": true, "text": op.pickup, "mark": op.via,
 		"c": {"t": "tag_reach", "tag": TAG, "at": op.via, "n": 2, "r": 14.0}, "done": [guards, {"do": "combat_alert"}]}]
+	if op.has("pickups"):
+		tasks.append({"id": "convoy_all_home", "optional": true,
+			"text": "Alle drei Familienwagen ins Lager bringen.", "result": "Alle drei Familienwagen gerettet",
+			"c": {"t": "tag_reach", "tag": TAG, "at": op.to, "n": 3, "r": 14.0},
+			"done": [{"do": "banner", "text": "ALLE DREI FAMILIENWAGEN GERETTET"}]})
 	tasks.append({"id": "convoy_home", "act": true, "text": op.arrival, "mark": op.to,
 		"c": {"t": "tag_reach", "tag": TAG, "at": op.to, "n": 2, "r": 14.0}, "done": [{"do": "flag", "f": "delivered"}]})
 	if op.has("pickups"):

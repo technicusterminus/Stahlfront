@@ -8,7 +8,7 @@ var _t := 0.0
 func tick(r, t: float) -> bool:
 	var goal = null
 	for o in r._objs:
-		if not r.done.has(o["id"]):
+		if not r.done.has(o["id"]) and not o.get("optional", false):
 			goal = o
 			break
 	if goal == null or not goal.get("act", false):
