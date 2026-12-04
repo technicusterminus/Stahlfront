@@ -228,6 +228,12 @@ Gebäude: Versteck, Umschlagplatz, Ausbildungslager, Schrottwerkstatt, Schotterp
 
 Jede Waffe hat gegen jede Panzerungsklasse (Infanterie, leicht, schwer, Luft, Gebäude) einen eigenen Schadensfaktor (siehe `scripts/defs.gd`, Tabelle `DMG_MOD`). MG sind stark gegen Infanterie, Kanonen gegen Fahrzeuge, Flak gegen Luft, Artillerie und Bomben gegen Gebäude, Flammen und Gift gegen Infanterie.
 
+**Gelände und Stellung** (`scripts/tactics.gd`):
+
+- **Flanke:** Fahrzeuge sind vorn am stärksten gepanzert. Direktes Feuer von der Seite macht 15 % mehr Schaden, von hinten 35 % mehr. Artillerie, Bomben, Gift und Sprengladungen treffen überall gleich.
+- **Höhe:** Wer mindestens 2,5 m höher steht als sein Ziel, trifft 15 % härter. Von unten bergauf sind es 10 % weniger. Flieger sind ausgenommen.
+- **Niederhalten:** Infanterie unter Gewehr-, MG-, Flammen- oder Artilleriefeuer duckt sich, sobald sie in kurzer Zeit etwa 40 % ihrer Lebenspunkte verliert. Sie bewegt sich dann 40 % langsamer und schießt seltener, bis das Feuer drei bis fünf Sekunden lang aussetzt. Die Statuszeile zeigt „Niedergehalten“. Helden und Truppen in Häusern lassen sich nicht niederhalten.
+
 **Luftwaffe:** Hubschrauber schweben. **Flächenflieger** (Jäger, Bomber, Gleiter, Sprühflieger) können nicht schweben: Sie fliegen mit Wendekreis und Querneigung Angriffsschleifen und kreisen um Ziel oder Wachpunkt.
 
 ---

@@ -55,6 +55,8 @@ var ability_state := ""      # "", "approach" (läuft hin), "channel" (Asha rede
 var ability_t := 0.0
 var rank = 0
 var last_hit_t = -99.0
+var suppress := 0.0      # Druck durch Beschuss (scripts/tactics.gd)
+var pinned := false      # niedergehalten: langsamer, längere Feuerpause
 var stuck_t = 0.0
 var _progress_point := Vector3.INF
 var _best_distance := INF
@@ -459,6 +461,8 @@ func can_target(t) -> bool:
 	return weapon["ground"]
 
 func status_text() -> String:
+	if pinned:
+		return "Niedergehalten – duckt sich unter Beschuss"
 	if ability_state == "channel":
 		var remaining := ceili(maxf(0.0, ability_t - Game.time))
 		return ("%s · %d s" % ["Leitet Nachschub um" if ability_option == "divert" else "Überzeugt Besatzung", remaining])
@@ -499,6 +503,8 @@ func _physics_process(delta: float) -> void:
 	if not alive or not Game.running:
 		return
 	cd -= delta
+	if suppress > 0.0:
+		Game.Tactics.relax(self, delta, Game.time)
 	scan_t -= delta
 	repath_t -= delta
 	want = Vector3.ZERO
@@ -617,6 +623,8 @@ func _follow(delta: float) -> bool:
 		d = Game.flat_dist(position, p)
 	var dir = Vector3(p.x - position.x, 0, p.z - position.z).normalized()
 	var spd: float = float(def["speed"]) * speed_mult
+	if pinned:
+		spd *= Game.Tactics.PIN_SLOW
 	if march_speed > 0.0 and order in ["move", "attackmove"]:
 		spd = minf(spd, march_speed)
 	if not flying and not naval:
@@ -797,7 +805,7 @@ func _fire(t) -> void:
 	burst_pos = t.aim_point() if not t.is_building else t.position + Vector3(0, 1.5, 0)
 	if weapon["type"] == "artillery":
 		burst_pos = t.position
-	cd = weapon["rof"] * (0.75 if _horde_bonus() else 1.0) * (0.85 if aura else 1.0)
+	cd = weapon["rof"] * (0.75 if _horde_bonus() else 1.0) * (0.85 if aura else 1.0) * (Game.Tactics.PIN_FIRE if pinned else 1.0)
 	_last_fire_t = Game.time
 	_set_stealth(false)
 	_still_t = 0.0
@@ -1104,6 +1112,10 @@ func _animate(delta: float) -> void:
 		if tr:
 			tr.rotation.x += 30.0 * delta
 	elif not is_vehicle:
+		# Niedergehalten: Soldat duckt sich sichtbar (nur Darstellung)
+		var crouch: float = body.scale.x * (0.72 if pinned else 1.0)
+		if absf(body.scale.y - crouch) > 0.005:
+			body.scale.y = lerpf(body.scale.y, crouch, minf(1.0, 8.0 * delta))
 		var ap = model.get("anim")
 		if ap != null:
 			# Animierter Soldat: Gehen, Schießen oder Stehen

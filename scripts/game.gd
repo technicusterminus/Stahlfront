@@ -18,6 +18,7 @@ var rain_target := 0.0
 
 # Lockstep/Mehrspieler: gemeinsamer Zufall der Spiellogik (geseedet je Partie), Objektnummern über alle Rechner
 var rng := RandomNumberGenerator.new()
+const Tactics = preload("res://scripts/tactics.gd")
 var lockstep: Node = null
 var outposts: Node = null   # neutrale Anlagen (scripts/outposts.gd)
 var _next_nid := 0
@@ -828,6 +829,9 @@ func apply_damage(t, dmg: float, wtype: String, attacker_pid: int, attacker = nu
 		return
 	if t.is_unit and t.garrison >= 0:
 		mod *= Strongholds.cover(wtype)
+	mod *= Tactics.position_mod(t, attacker, wtype)   # Flanke und Höhe (scripts/tactics.gd)
+	if t.is_unit:
+		Tactics.press(t, dmg * mod, wtype)
 	t.take_damage(dmg * mod, attacker_pid, attacker)
 
 func damage_area(pos: Vector3, r: float, dmg: float, wtype: String, attacker_pid: int, attacker = null, hit_air := false) -> void:
