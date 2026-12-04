@@ -163,6 +163,8 @@ Bei Gefechten um Vorposten meldet Godots Renderer ohne Bildausgabe vereinzelt fe
 
 Dorns Werkstatt (S4) verbindet die Lieferung mit der Reparatur. Jago untersucht zuerst den Generator. Dann bringt der Spieler zwei Ersatzteilwagen zur Werkstatt. Erst ab ihrer Ankunft läuft die 22-sekündige Reparatur, anschließend öffnet sich der Auftrag für die Kavernen. Im automatisierten Durchlauf mit Seed 41 kamen die Wagen bei 3:40 an. Der Generator lief bei 4:02, die Mission endete bei 5:55 mit einem Sieg.
 
+Die Reparatur braucht Jago 22 Sekunden am Generator. Verlässt er den Bereich, springt der Zähler zurück. Der Gegenlauf mit `--mission=s4 --interrupt-repair` versetzte Jago nach Beginn der Reparatur ins Lager. Bei 3:48 war der Rücksprung verifiziert. Der Feldtest führte Jago zur Werkstatt zurück, beendete die Reparatur bei 6:15 und erreichte anschließend die Siegmeldung.
+
 ### Gefechtsergebnisse
 
 Die folgende Messreihe stammt aus der Fassung vor den einnehmbaren neutralen Anlagen. Sie lässt sich auf Stand `850603b` oder im neueren Spiel mit `--nooutposts` wiederholen. Pro Zelle stehen der Sieger von der Standardseite und der Sieger nach Tausch der Startorte, jeweils mit Spielzeit. Links in der Paarung steht Spielerplatz 0. Alle drei Paarungen spielen auf allen drei Kartentypen. Die Goldbucht läuft nach den normalen Vernichtungsregeln.

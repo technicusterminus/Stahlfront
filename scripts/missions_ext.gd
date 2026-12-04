@@ -576,8 +576,10 @@ static func _s4(maps: Dictionary) -> Dictionary:
 				{"do": "flag", "f": "rep"}, _banner("DORNS GENERATOR", Color(1.0, 0.8, 0.4)), {"do": "sfx", "name": "stinger"},
 				radio("Jago Moreau", C_JAGO, "Das ist ein Wrack, Dorn. Aber es ist ein gutes Wrack. Gib mir eine Stunde und einen Schraubenschlüssel.", 7.0),
 				radio("Ratte Dorn", C_DORN, "Beeil dich, Schrauber! Rote Vorhut im Pass, sie wollen meinen Zollposten. Meine Leute decken dich!", 6.0)], 12.0),
-			_hold("repair", "delivered", 22.0, "Halte die Werkstatt, bis Jago die Ersatzteile eingebaut hat.", [
-				_banner("DER GENERATOR LÄUFT", Color(0.6, 1.0, 0.7)), {"do": "sfx", "name": "stinger"}]),
+			{"id": "repair", "text": "Schütze Jago 22 Sekunden am Generator. Verlässt er die Werkstatt, beginnt die Reparatur von vorn.",
+				"mark": ["mid", 0, -98], "c": {"t": "station_time", "key": "s4_generator_repair", "s": 22.0,
+					"presence": {"t": "reach", "at": ["mid", 0, -98], "r": 14.0, "who": "tag:jago"}},
+				"done": [_banner("DER GENERATOR LÄUFT", Color(0.6, 1.0, 0.7)), {"do": "sfx", "name": "stinger"}]},
 			_reach("cavern", "Erkunde mit Jago die Kavernen (gelbe Markierung).", ["mid", -90, 34], "tag:jago", [
 				{"do": "flag", "f": "mother"}, _banner("DIE MÜTTER", Color(0.9, 0.5, 0.4)), {"do": "flash", "col": Color(0.8, 0.5, 0.4), "secs": 0.9},
 				radio("Jago Moreau", C_JAGO, "Giftraketen. Zwölf Stück. Hinter einem Stahltor, staubdick. Das sind die Mütter. Gebaut, um nie benutzt zu werden.", 9.0)], 12.0),
