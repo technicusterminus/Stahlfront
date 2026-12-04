@@ -37,3 +37,15 @@ godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --map=3
 ```
 
 Für die Südbrücke und die Goldbucht `--map=41 --arena=bridge` bzw. `--map=41 --arena=coast`.
+
+## Nachtrag: Ladung des roten Nachschub-Lkw
+
+Die Rote Allianz verdiente bei gleich vielen Sammlern rund ein Viertel weniger als die Schattenfront (Verlaufsmessung `--verlauf`). Der Nachschub-Lkw lädt deshalb 345 statt 300. Gemessen mit Anlagen, drei Seeds, drei Karten, beide Startseiten:
+
+| Ladung | Rot gegen Schatten | West gegen Rot |
+|---|---|---|
+| 300 (vorher) | Rot 5, Schatten 10, offen 3 | West 7, Rot 9, offen 2 |
+| 345 (jetzt) | Rot 7, Schatten 9, offen 2 | West 8, Rot 8, offen 2 |
+| 360 (verworfen) | Rot 3, Schatten 13, offen 2 | West 8, Rot 7, offen 3 |
+
+Bei 18 Partien je Zeile streuen die Ergebnisse stark; 360 schnitt trotz mehr Ladung schlechter ab. 345 ist eine vorsichtige Korrektur. Die Rote Allianz liegt gegen die Schattenfront weiter knapp zurück.
