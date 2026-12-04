@@ -34,7 +34,13 @@ func _run() -> void:
 	var events: Array = game.battle_review.events
 	var recorded: bool = events.size() == 3 and events[1].get("source") == enemy.def.name and events[2].get("attacker") == 1 and not events[2].has("source")
 	var shown: bool = lines.size() == 1 and lines[0].text.contains("%s (P2) zerstörte Logistik-Lkw (P1)" % enemy.def.name) and lines[0].text.contains("P2 zerstörte Logistik-Lkw (P1)")
-	review.find_children("*", "HSlider", true, false)[0].value = early_index
+	var slider: HSlider = review.find_children("*", "HSlider", true, false)[0]
+	var jump: OptionButton = review.find_child("Verlustauswahl", true, false)
+	jump.item_selected.emit(1)
 	var historical: bool = lines.size() == 1 and lines[0].text.contains("P1 verlor Nachschubzentrum") and not lines[0].text.contains("Logistik-Lkw")
-	print("ABSCHUSSBERICHT ", JSON.stringify({"quelle": recorded, "anzeige": shown, "frueherer_stand": historical}))
-	quit(0 if recorded and shown and historical else 1)
+	var exact: bool = int(slider.value) == early_index
+	jump.item_selected.emit(2)
+	var next_sample: bool = int(slider.value) == int(slider.max_value) and jump.get_item_text(2).begins_with("01:01")
+	print("ABSCHUSSBERICHT ", JSON.stringify({"quelle": recorded, "anzeige": shown, "frueherer_stand": historical,
+		"sprung_genau": exact, "sprung_zwischen_messpunkten": next_sample}))
+	quit(0 if recorded and shown and historical and exact and next_sample else 1)

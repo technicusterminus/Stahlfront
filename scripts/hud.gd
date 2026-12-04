@@ -1974,6 +1974,22 @@ func _build_battle_review(parent: VBoxContainer) -> VBoxContainer:
 	slider.value_changed.connect(update)
 	slider.set_value_no_signal(slider.max_value)
 	update.call(slider.value)
+	if not Game.battle_review.events.is_empty():
+		var jump := OptionButton.new()
+		jump.name = "Verlustauswahl"
+		jump.fit_to_longest_item = false
+		jump.add_item("Zu einem Verlust springen …")
+		jump.set_item_disabled(0, true)
+		for event in Game.battle_review.events:
+			jump.add_item("%s · P%d verlor %s" % [_clock(event.time), event.player + 1, event.object])
+		jump.item_selected.connect(func(index: int):
+			if index <= 0:
+				return
+			var event: Dictionary = Game.battle_review.events[index - 1]
+			var sample: int = Game.battle_review.snapshots.find_custom(func(frame): return frame.time >= event.time)
+			slider.value = sample if sample >= 0 else slider.max_value)
+		jump.tooltip_text = "Zeigt den ersten gespeicherten Stand zum Verlust oder danach."
+		box.add_child(jump)
 	var save_row := HBoxContainer.new()
 	box.add_child(save_row)
 	var saved := _label("", 13)
