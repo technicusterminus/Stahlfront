@@ -13,6 +13,9 @@ func _run() -> void:
 		quit(2)
 		return
 	var depot = game.nearest_supply_depot(game.players[0].start)
+	if "--ai-relay" in OS.get_cmdline_user_args():
+		_check_ai_relay(game, depot)
+		return
 	var site = game.suggest_supply_site("west_relay", 0, depot)
 	if site == null:
 		push_error("Kein Bauplatz für das Relais.")
@@ -41,3 +44,32 @@ func _run() -> void:
 	var power: bool = not game.has_power(0) and blackout.shield == 0.0
 	print("NACHSCHUBSCHILD geladen=", loaded, " überlebt=", survived, " Rand=", edge, " Stromausfall=", power)
 	quit(0 if loaded and survived and edge and power else 1)
+
+func _check_ai_relay(game, depot) -> void:
+	var ai = current_scene.get_node("AI_0")
+	var site = game.suggest_supply_site("west_supply", 0, depot)
+	if site == null:
+		push_error("Kein Platz für das Nachschubzentrum.")
+		quit(2)
+		return
+	var supply = game.spawn_building("west_supply", 0, site, true)
+	var factory_site = game.suggest_supply_site("west_factory", 0, {"position": game.players[0].start})
+	if factory_site == null:
+		push_error("Kein Platz für die Fabrik.")
+		quit(2)
+		return
+	game.spawn_building("west_factory", 0, factory_site, true)
+	var truck = game.spawn_unit("west_harv", 0, supply._exit_point())
+	truck.h_home = supply
+	truck.cmd_harvest(depot)
+	for i in 2:
+		game.spawn_unit("west_tank", 0, supply._exit_point() + Vector3(i * 7, 0, 0))
+	var builder = game.units.filter(func(u): return u.owner_id == 0 and u.def.role == "dozer").front()
+	var path: Array = ai._relay_route(supply)
+	game.time = 176.0
+	var ordered: bool = ai._try_field_build(builder, "")
+	var relay = builder.build_target if ordered else null
+	var passable: bool = relay != null and not path.is_empty() and not path.any(func(point): return relay.cells.has(game.world_to_cell(point)))
+	var coverage: int = path.filter(func(point): return relay != null and game.flat_dist(point, relay.position) <= relay.def.support_radius).size()
+	print("RELAIS-KI Bauauftrag=", ordered, " Route=", passable, " Abgedeckte Wegpunkte=", coverage, "/", path.size())
+	quit(0 if ordered and passable and coverage > 0 else 1)

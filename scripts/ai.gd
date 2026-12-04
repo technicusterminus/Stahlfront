@@ -567,20 +567,65 @@ func _try_field_build(builder, next_role: String) -> bool:
 		return false
 	if role == "reclaim" and nearby_army.filter(func(u): return u.is_vehicle and not u.flying).size() < 3:
 		return false
+	var cell = _field_site(id, supply, role == "relay")
+	if cell == null:
+		return false
+	Game.pay(pid, def)
+	var building = Game.spawn_building(id, pid, cell, false)
+	builder.cmd_build(building)
+	return true
+
+func _field_site(id: String, supply, logistics_relay: bool):
+	var size: int = Defs.buildings[id].size
 	var forward := Vector3(-supply.position.x, 0, -supply.position.z).normalized()
+	var route: Array[Vector3] = []
+	if logistics_relay:
+		route = _relay_route(supply)
+		if not route.is_empty():
+			forward = (route.back() - supply.position) * Vector3(1, 0, 1)
+			forward = forward.normalized()
 	var across := Vector3(-forward.z, 0, forward.x)
+	var best = null
+	var coverage := -1
 	for distance in [12.0, 16.0, 20.0]:
 		for offset in [0.0, -6.0, 6.0, -11.0, 11.0]:
 			var cell := Game.world_to_cell(supply.position + forward * distance + across * offset)
 			if not Game.can_place(id, cell, pid).is_empty():
 				continue
-			if not Game.footprint(cell, int(def["size"]) + 2).all(func(c): return Game.is_free(c)):
+			var footprint := Game.footprint(cell, size + 2)
+			if not footprint.all(func(c): return Game.is_free(c)):
 				continue
-			Game.pay(pid, def)
-			var building = Game.spawn_building(id, pid, cell, false)
-			builder.cmd_build(building)
-			return true
-	return false
+			if route.is_empty():
+				return cell
+			if route.any(func(point): return footprint.has(Game.world_to_cell(point))):
+				continue
+			var center := Game.footprint_center(cell, size)
+			var covered := route.filter(func(point): return Game.flat_dist(point, center) <= float(Defs.buildings[id].support_radius)).size()
+			if covered > coverage:
+				coverage = covered
+				best = cell
+	return best
+
+func _relay_route(supply) -> Array[Vector3]:
+	var route: Array[Vector3] = []
+	for truck in _mine_units():
+		if truck.def.id != "west_harv" or truck.order != "harvest" or not is_instance_valid(truck.h_depot) or truck.h_depot.supply <= 0.0:
+			continue
+		var home = truck.h_home if truck.can_unload_at(truck.h_home) else truck.nearest_supply_center()
+		if home != supply:
+			continue
+		var start: Vector3 = supply._exit_point()
+		var path := Game.find_path(start, truck.h_depot.position)
+		if path.is_empty() or Game.flat_dist(path.back(), truck.h_depot.position) > 4.6:
+			continue
+		route.append(start)
+		for point: Vector3 in path:
+			var segments := maxi(1, ceili(Game.flat_dist(start, point)))
+			for step in range(1, segments + 1):
+				route.append(start.lerp(point, float(step) / segments))
+			start = point
+		break
+	return route
 
 func _find_site(id: String, role: String):
 	var d: Dictionary = Defs.buildings[id]
