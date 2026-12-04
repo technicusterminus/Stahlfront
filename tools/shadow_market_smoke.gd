@@ -27,6 +27,26 @@ func _run() -> void:
 		return
 	var supply = game.spawn_building("shadow_supply", 0, supply_site, true)
 	var pickup = game.spawn_unit("shadow_harv", 0, market._exit_point())
+	if current_scene.args.has("compare-routes"):
+		var results := []
+		var stock: float = depot.supply
+		for destination in [supply, market]:
+			depot.supply = stock
+			pickup.cmd_stop()
+			pickup.cargo = 0.0
+			pickup.place_at(game.cell_center(game.nearest_free(game.world_to_cell(depot.position))))
+			game.ctrl.set_selection([pickup])
+			game.ctrl.command_at(depot.position, depot, false)
+			game.ctrl.command_at(destination.position, destination, false)
+			var start_time: float = game.time
+			var start_income: float = game.players[0].income
+			while game.time - start_time < 45.0:
+				await physics_frame
+			results.append({"lager": destination.def.name, "strecke_luftlinie": snappedf(game.flat_dist(depot.position, destination.position), 0.1),
+				"credits": int(game.players[0].income - start_income)})
+		print("ROUTENVERGLEICH ", JSON.stringify(results))
+		quit(0 if results.all(func(result): return result.credits > 0) else 1)
+		return
 	var foreign_truck = game.spawn_unit("red_harv", 0, market._exit_point())
 	var exclusive: bool = not foreign_truck.can_unload_at(market)
 	foreign_truck.die(-1, null)

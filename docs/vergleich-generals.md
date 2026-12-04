@@ -246,6 +246,15 @@ Gerät eine eigene Produktionsstätte oder ein Schildrelais unter Beschuss, kön
 
 Die Schattenfront kann ihren Schwarzmarkt als zweite Anlaufstelle für Pickups nutzen. Per Rechtsklick weist der Spieler einem Pickup den fertig gebauten Schwarzmarkt als Lager zu. Der Händler kann dadurch nahe einem Vorkommen zugleich Forschungsgebäude und Abgabestelle sein. Wird er zerstört, sucht der Pickup einen regulären Umschlagplatz. Der Test `tools/shadow_market_smoke.gd` prüft auf beiden Goldbucht-Startseiten die Zuweisung über den normalen Rechtsklick, eine Lieferung von 137 Credits, die Rückkehr zum Umschlagplatz und die Beschränkung auf Schattenfront-Pickups.
 
+Mit `godot --headless --fixed-fps 30 --script res://tools/shadow_market_smoke.gd -- --compare-routes` fährt derselbe Pickup auf der Goldbucht je 45 Spielsekunden zwischen dem Vorkommen und einem der beiden Lager. Für die andere Startseite kommt `--swap-starts` hinzu. Beide Gebäude stehen während beider Messungen. Der Pickup beginnt leer am gleichen Vorkommen. Gemessen wird ausschließlich abgelieferte Fracht bei abgeschalteter Gegner-KI.
+
+| Startseite | Umschlagplatz an der Basis, Luftlinie und Ertrag | Schwarzmarkt am Vorkommen, Luftlinie und Ertrag |
+|---|---:|---:|
+| Standard | 27,9 · 1.325 Credits | 10,3 · 4.505 Credits |
+| Getauscht | 41,7 · 795 Credits | 10,3 · 2.650 Credits |
+
+Die Messung beziffert den Vorteil der kürzeren gewählten Route. Baukosten, Forschungszeit und Angriffe auf das vorgeschobene Lager bestimmen in einer Partie, ob sich diese Platzierung lohnt.
+
 ### Vier Küstengefechte mit Routenwahl und Gebäudeschutz
 
 Der Westbund spielt gegen die Rote Allianz auf der Goldbucht, mit mittlerer Schwierigkeit, Gefechtsereignissen und normalem Spieltempo. Dieselben zwei KI-Seeds laufen von beiden Startseiten. Die Verlustzahl umfasst alle Westbund-Lkw bis unmittelbar vor 8:00 oder bis zum früheren Partieende. Auch nachgebaute Fahrzeuge zählen. In der ersten Referenzpartie endete das Gefecht bereits bei 7:50.
