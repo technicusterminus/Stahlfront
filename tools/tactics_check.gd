@@ -94,5 +94,21 @@ func _check_feedback() -> void:
 	Tactics.relax(soldier, 3.0, game.time)
 	game.hud._update_info()
 	check("Entwarnung im HUD", float(not game.hud.info_status.text.contains("Niedergehalten")), 1.0)
+	var pivot_cell: Vector2i = game.nearest_free(game.world_to_cell(start + start.direction_to(Vector3.ZERO) * 20.0))
+	tank.place_at(game.cell_center(pivot_cell))
+	var pivot: Vector3 = tank.position
+	var rear: Vector3 = pivot + Vector3(0, 0, -10)
+	tank.heading = 0.0
+	game.issue(["face", game.nids([tank]), rear])
+	for frame in 90:
+		await physics_frame
+		if absf(angle_difference(tank.heading, PI)) < 0.01:
+			break
+	check("Wanne dreht zum Ziel", absf(angle_difference(tank.heading, PI)), 0.0)
+	check("Drehung hält Stellung", game.flat_dist(tank.position, pivot), 0.0)
+	enemy.position = rear
+	enemy.position.y = tank.position.y
+	game.apply_damage(tank, 20.0, "shell", 1, enemy)
+	check("Front statt Heck nach Drehung", tank.last_position_mod, 1.0)
 	print("TACTICS %s" % ("ok" if fails == 0 else "%d Fehler" % fails))
 	quit(1 if fails else 0)

@@ -740,6 +740,12 @@ func _key(k: InputEventKey) -> void:
 		KEY_F:
 			if k.ctrl_pressed:
 				toggle_formation()
+			else:
+				var point = ground_at(mouse_pos())
+				var vehicles := selected_units().filter(func(u): return u.can_face())
+				if point != null and not vehicles.is_empty():
+					Game.issue(["face", Game.nids(vehicles), point])
+					FX.marker(point, Color(0.9, 0.76, 0.36))
 		KEY_I:
 			focus_idle_harvester()
 		KEY_S:

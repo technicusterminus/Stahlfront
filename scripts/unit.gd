@@ -406,6 +406,17 @@ func cmd_attack(t) -> void:
 	path.clear()
 	repath_t = 0.0
 
+func can_face() -> bool:
+	return is_vehicle and not flying and not naval and garrison < 0 and role() == "combat"
+
+func cmd_face(point: Vector3) -> void:
+	if not can_face() or Game.flat_dist(position, point) < 0.5:
+		return
+	cmd_stop()
+	speed_now = 0.0
+	dest = point
+	order = "face"
+
 func cmd_stop() -> void:
 	if garrison >= 0:
 		target = null
@@ -485,6 +496,8 @@ func status_text() -> String:
 			return "Im Haus – geschützt (Feuer und Gift wirken stärker)"
 		"move":
 			return "Bewegt sich"
+		"face":
+			return "Richtet die Wanne aus"
 		"attackmove":
 			return "Angriffsbewegung" if target == null else "Im Gefecht"
 		"attack":
@@ -535,6 +548,11 @@ func _physics_process(delta: float) -> void:
 				return
 		"idle":
 			_do_idle(delta)
+		"face":
+			var angle := atan2(dest.x - position.x, dest.z - position.z)
+			heading = rotate_toward(heading, angle, 2.6 * delta)
+			if absf(angle_difference(heading, angle)) < 0.01:
+				order = "idle"
 		"move":
 			if _follow(delta):
 				_finish_leg()
