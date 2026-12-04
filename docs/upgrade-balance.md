@@ -1,0 +1,26 @@
+# Upgrades im Kräfteverhältnis auf Silberkreuz
+
+Ausgangslage: Auf Silberkreuz überlebte der Westbund mit Abstand am häufigsten. Die Rote KI erforschte fast nur Volksmunition, weil Wolframkern ein Forschungszentrum voraussetzte.
+
+Änderungen: Wolframkern braucht kein Forschungszentrum mehr, Volksmunition kostet 1000 statt 1200, Schutzwesten geben 20 statt 25 % mehr Lebenspunkte.
+
+`tools/measure_balance.sh` mit `--map=2 --verbose`, Seeds 7, 31, 55, 77, 101, 123, 151, 173, jede Fraktion einmal auf Startplatz 0, 900 s, 24 Partien mit je drei KI-Parteien.
+
+| Überlebt | Westbund | Rote Allianz | Schattenfront |
+|---|---:|---:|---:|
+| vorher | 19 von 24 (79 %) | 8 (33 %) | 8 (33 %) |
+| nachher | 13 von 24 (54 %) | 11 (46 %) | 6 (25 %) |
+
+Wolframkern wurde nachher in allen 24 Partien erforscht, vorher nie. Diese ursprüngliche Messreihe aus `3a4b529` erfasst nur Silberkreuz und KI-Partien.
+
+## Gegenprobe auf Stand `7370065`
+
+Je Karte ein Paar aus unverändertem Stand und den drei genannten Upgrade-Änderungen. Drei KI-Parteien, mittlere Schwierigkeit, Gefechtsereignisse aus, Abbruchmessung bei 15:00. Wiederholbar mit `--headless --fixed-fps 30 -- --demo --enemies=2 --map=N --faction=F --aiseed=S --speed=8 --quit=900 --verbose --noevents`.
+
+| Karte | Erster Startplatz und KI-Seed | Überlebt vorher | Überlebt mit Änderungen | Ausscheiden Schattenfront vorher → mit Änderungen |
+|---|---|---|---|---|
+| Silberkreuz (2) | Westbund, 31 | Westbund | Westbund | 11:05 → 10:08 |
+| Goldbucht (41) | Rote Allianz, 41 | Rote Allianz | Westbund | 10:12 → 10:16 |
+| Mangrovenküste (42) | Schattenfront, 73 | Rote Allianz und Schattenfront | Rote Allianz | über 15:00 → 7:23 |
+
+Die rote KI schloss Wolframkern in allen drei geänderten Läufen bei 6:20 oder 6:21 ab. Im unveränderten Stand kaufte sie das Upgrade in diesen Läufen nie. Die Ergebnisse stützen keine Übernahme des Pakets. Vor allem der frühere Ausfall der Schattenfront auf zwei Karten spricht gegen die Veröffentlichung dieser drei Werte als gemeinsame Balanceänderung.
