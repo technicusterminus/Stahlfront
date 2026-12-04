@@ -97,6 +97,10 @@ func _run() -> void:
 	enemies[2].place_at(road.back())
 	game.refresh_unit_index()
 	var separate_contacts: bool = not ai._exposed_road(truck, exit_point, road, enemies)
+	enemies[0].place_at(road.back())
+	enemies[1].place_at(road.back() + Vector3(1, 0, 0))
+	game.refresh_unit_index()
+	var two_threats: bool = ai._exposed_road(truck, exit_point, road, enemies.slice(0, 2), 2)
 	for enemy in enemies:
 		enemy.die(0, null)
 	# Am Lager entscheidet der Fahrer erneut, sobald der Weg frei ist.
@@ -118,5 +122,5 @@ func _run() -> void:
 	var kept_cargo: bool = is_equal_approx(game.players[0].income - income_before_redirect, 137.0) and truck.h_depot == local_depot and truck.cargo == 0.0
 	print("KONVOI ", JSON.stringify({"ungesehen": unseen, "ausweichdepot": diverted, "abgeliefert": delivered,
 		"ertrag": earned, "lieferzeit": delivery_seconds, "wartet": waiting,
-		"geleit": covered, "getrennte_posten": separate_contacts, "weiterfahrt": resumed, "ladung_behalten": kept_cargo}))
-	quit(0 if unseen and diverted and delivered and waiting and covered and separate_contacts and resumed and kept_cargo else 1)
+		"geleit": covered, "getrennte_posten": separate_contacts, "zwei_angreifer": two_threats, "weiterfahrt": resumed, "ladung_behalten": kept_cargo}))
+	quit(0 if unseen and diverted and delivered and waiting and covered and separate_contacts and two_threats and resumed and kept_cargo else 1)
