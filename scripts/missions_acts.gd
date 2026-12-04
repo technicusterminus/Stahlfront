@@ -13,7 +13,12 @@ const OPERATIONS := {
 	"s1": {"after": "ambush", "defend": ["me", 0, 18], "text": "Der Spähtrupp hat gefunkt. Halte die Verstärkung vom Lager der Runde fern.",
 		"waves": [[28, "inf", 6], [80, "dunebuggy", 3], [134, "inf", 8]]},
 	"s2": {"after": "l1", "escort": "Evakuierungswagen", "from": ["mid", -49, 52], "via": ["path:0.22", 0, 0], "to": ["me", 0, 20],
-		"pickup": "Die Familien aus dem Passdorf warten an Kargas Horchstelle. Führe zwei ihrer drei Wagen zum Sammelpunkt.", "arrival": "Bringe mindestens zwei Wagen mit den Familien ins eigene Lager."},
+		"pickup": "Drei Familienwagen warten rund um die Horchstelle. Wähle mindestens zwei und eskortiere sie zum Sammelpunkt.", "arrival": "Bring mindestens zwei Familienwagen ins eigene Lager. Wenn der Weg frei ist, rette auch den dritten.",
+		"pickups": [
+			["Wagen vom Passdorf", ["mid", -49, 52]],
+			["Wagen der Hirten", ["mid", -66, 58]],
+			["Wagen vom Tunnel", ["mid", -27, 38]],
+		]},
 	"s3": {"after": "read2", "posts": [[0.70, ["barracks", "defense"], 8]],
 		"names": ["Öffne den Zugang zum alten Bunker. Räume den Vorposten am Pass."]},
 	"s4": {"after": "repair", "escort": "Ersatzteilwagen", "from": ["me", -6, 18], "via": ["path:0.38", 0, 0], "to": ["mid", 0, -98],
@@ -76,8 +81,15 @@ static func _transport(m: Dictionary, op: Dictionary, activate: Array) -> Array:
 	var hostile := op.has("intercept")
 	var group := {"do": "spawn", "side": "enemy" if hostile else "me", "def": "harv", "n": 3,
 		"at": op.from, "spread": 5.0, "speed": 0.4 if hostile else 0.7, "tag": TAG, "name": op.get("escort", "Funkwagen")}
-	activate.append(group)
-	activate.append({"do": "reveal", "at": op.from, "r": 22.0})
+	if op.has("pickups"):
+		for pickup in op.pickups:
+			var wagon := group.duplicate()
+			wagon.merge({"name": pickup[0], "at": pickup[1], "n": 1, "spread": 0.0}, true)
+			activate.append(wagon)
+			activate.append({"do": "reveal", "at": pickup[1], "r": 13.0})
+	else:
+		activate.append(group)
+		activate.append({"do": "reveal", "at": op.from, "r": 22.0})
 	if hostile:
 		activate.append({"do": "convoy", "tag": TAG, "to": op.to})
 		m.lose.append({"c": {"t": "tag_reach", "tag": TAG, "at": op.to, "r": 14.0, "n": 2}, "text": "Zwei Funkwagen sind mit der Übertragung entkommen."})
@@ -85,9 +97,17 @@ static func _transport(m: Dictionary, op: Dictionary, activate: Array) -> Array:
 			"mark_tag": TAG, "c": {"t": "tag_dead", "tag": TAG, "n": 2}}]
 	var guards := {"do": "spawn", "side": "enemy", "def": "inf", "n": 5, "at": ["path:0.58", 0, 0],
 		"spread": 5.0, "tag": "road_patrol", "attack_tag": TAG}
+	if op.has("pickups"):
+		guards.erase("attack_tag")
+		guards["at"] = ["path:0.32", 0, 0]
+		guards["attack_at"] = op.via
 	m.lose.append({"c": {"t": "all", "c": [{"t": "tag_dead", "tag": TAG, "n": 2}, {"t": "not", "c": {"t": "flag", "f": "delivered"}}]},
 		"text": "Es sind zu wenige Wagen übrig, um den Transport ans Ziel zu bringen."})
-	return [{"id": "convoy_meet", "act": true, "text": op.pickup, "mark": op.via,
-			"c": {"t": "tag_reach", "tag": TAG, "at": op.via, "n": 2, "r": 14.0}, "done": [guards, {"do": "combat_alert"}]},
-		{"id": "convoy_home", "act": true, "text": op.arrival, "mark": op.to,
-			"c": {"t": "tag_reach", "tag": TAG, "at": op.to, "n": 2, "r": 14.0}, "done": [{"do": "flag", "f": "delivered"}]}]
+	var tasks := [{"id": "convoy_meet", "act": true, "text": op.pickup, "mark": op.via,
+		"c": {"t": "tag_reach", "tag": TAG, "at": op.via, "n": 2, "r": 14.0}, "done": [guards, {"do": "combat_alert"}]}]
+	tasks.append({"id": "convoy_home", "act": true, "text": op.arrival, "mark": op.to,
+		"c": {"t": "tag_reach", "tag": TAG, "at": op.to, "n": 2, "r": 14.0}, "done": [{"do": "flag", "f": "delivered"}]})
+	if op.has("pickups"):
+		tasks.append({"id": "convoy_clear_road", "act": true, "text": "Schalte die Patrouille aus, bevor Karga zur nächsten Horchstelle geht.",
+			"mark_tag": guards.tag, "c": {"t": "tag_dead", "tag": guards.tag, "n": guards.n}})
+	return tasks
