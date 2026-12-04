@@ -16,6 +16,16 @@ Auf einer 100-Punkte-Skala würde ich Stahlfront auf Stand `16809ca` bei **81 Pu
 
 ## Was sich im Spiel geändert hat
 
+### Aktueller Vergleich nach den Gefechts- und Replay-Änderungen
+
+| Bereich | Einschätzung auf Stand `a510012` | Beleg |
+|---|---|---|
+| Fahrzeugführung | Stahlfront hat eine eigene Stärke bei der Stellung von Bodenkampffahrzeugen. | Hecktreffer erhöhen den Positionsfaktor um 35 %. Per Kachel oder **F** kann der Spieler die Wannen am Ort drehen. Bei fester Formation richten sich die Panzer parallel aus. Das Originalhandbuch beschreibt **Strg+F** für gemeinsam marschierende Formationen. [EA-Handbuch, Teams and Formations](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=16) |
+| Wiederholungen | Stahlfront kann in Mehrspieleraufnahmen zu einer Zielzeit vor- und zurückspringen. Generäle deckt mit Aufnahmen im Einzelspieler mehr Partien ab. | Vor- und Rücksprung ergaben bei 0:12 denselben Zustand in einer lokalen LAN-Aufzeichnung. Das EA-Handbuch beschreibt automatische Wiederholungen nach erfolgreichen Solo- und Mehrspielerpartien. [EA-Handbuch, Replays](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=26) |
+| Missionsziele | Zwei Kapitel der Schattenfront haben stärkere Zusammenhänge zwischen Handlung und Spielauftrag. | Kargas dritter Familienwagen wird als Bonusziel ausgewertet. Bei Dorn ermöglicht die Ersatzteillieferung erst die Reparatur, während der die rote Vorhut angreift. Die automatisierten Tests prüfen Abschluss und Unterbrechung der Reparatur. |
+
+Der nächste Vergleich bei Wiederholungen ist das vollständige freie Einzelspielergefecht mit KI. Dafür zählen derselbe Spielzustand nach Vor- und Rücksprung, nachvollziehbare KI-Entscheidungen und ein sauberer Abschluss der Aufnahme. Für eine neue Gesamtwertung fehlen vergleichbare menschliche Durchläufe der aktuellen Kampagne und Mehrspielerbalance.
+
 Die installierte deutsche Steam-Fassung des Grundspiels führt in `maps.big → maps/mapcache.ini` 23 offizielle Mehrspielerkarten. Zehn haben zwei Startplätze, neun haben vier, eine hat sechs und drei haben acht. Gezählt wurden Einträge mit `isOfficial = yes` und `isMultiplayer = yes`. Stahlfront bietet 43 Gefechtskarten zur Auswahl. Davon entstehen 40 aus zehn Landschaftstypen mit je vier Varianten. Dazu kommen Goldbucht, Mangrovenküste und Basaltinsel. Die Zahlen beschreiben die Auswahl, für die spielerischen Unterschiede zählen die Gefechte auf den jeweiligen Karten.
 
 In Stahlfront zeigen die drei illustrierten Feldzüge schon im Hauptmenü, welche Geschichten zur Wahl stehen. Im Spieltest öffneten die Wahl der Schattenfront und ein Klick auf „Feldzug beginnen“ Ashas erste Einsatzbesprechung. [Stahlfront-Hauptmenü](review/kampagnenstart.jpg)
@@ -116,6 +126,10 @@ Auf der Goldbucht richtete der Host zwei Panzer in einer festen Formation mit **
 
 Den Test `tools/face_lan_smoke.gd` zweimal starten, auf dem Host mit `--host=24731 --faction=west --seed=41 --map=41 --formation --netlog`, auf dem Gast mit `--join=127.0.0.1:24731 --faction=red --formation --netlog`. Beide Prozesse liefen in dieser Prüfung auf demselben Rechner.
 
+### Zeitsprünge in einer LAN-Aufzeichnung
+
+Zwei lokale Instanzen zeichneten ein Westbund-gegen-Rot-Gefecht auf der Goldbucht mit Seed 41 auf. Der Netzwerktest `--netscript` gab Bau-, Ausbildungs- und Sammelpunktbefehle. Mit `tools/replay_forward_smoke.gd -- --recorded` spulte die Wiedergabe auf 0:12 vor, lief bis mindestens 0:34 weiter und sprang zurück auf 0:12. Der Zustand bei Takt 720 war nach beiden Sprüngen identisch. Die beim Weiterlaufen geprüften Originalprüfsummen stimmten ebenfalls. Die Aufnahme war knapp 40 Sekunden lang.
+
 ### Filmkamera und Spielersicht
 
 Der erste Auftrag der Schattenfront zeigt, warum die Trennung wichtig ist. Während Asha von einem Westbund-Trupp erzählt, marschieren fünf Infanteristen und ein Fahrzeug auf der anderen Talseite. Vor der Änderung verdeckte der Nebel des Krieges alle sechs Darsteller. Die Filmkamera zeigt jetzt die Patrouille samt Gelände. Der Spieler muss das Tal nach der Szene weiterhin selbst erkunden. Entfernte Schauplätze erscheinen mit einem kurzen Kameraschnitt, damit der Ortswechsel während des passenden Funkspruchs abgeschlossen ist.
@@ -160,6 +174,12 @@ In Aurelia wartet der nächste Angriff, bis Wolkows Begleiter an der Kreuzung ei
 Bei der Schattenfront verlangt der Tunnelauftrag in S6 nach wie vor, dass die markierte Patrouille geschlagen wird, bevor Asha weitergeht. Der gleiche Schutz vor einem verfrühten Zielwechsel gilt an der Kreuzung. Die Zeiten entstehen durch reguläre Spielbefehle, Laufwege und Gefechte.
 
 Bei Gefechten um Vorposten meldet Godots Renderer ohne Bildausgabe vereinzelt fehlendes Material. Das frühere R6-Protokoll enthält dieselbe Meldung. Die Feldtests werten das letzte Pflichtziel, die Siegmeldung und den Rückgabewert aus. Die Darstellung der betroffenen Gebäude im Gefecht bleibt hier ungeprüft.
+
+Dorns Werkstatt (S4) verbindet die Lieferung mit der Reparatur. Jago untersucht zuerst den Generator. Dann bringt der Spieler zwei Ersatzteilwagen zur Werkstatt. Erst ab ihrer Ankunft läuft die 22-sekündige Reparatur, anschließend öffnet sich der Auftrag für die Kavernen. Im automatisierten Durchlauf mit Seed 41 kamen die Wagen bei 3:40 an. Der Generator lief bei 4:02, die Mission endete bei 5:55 mit einem Sieg.
+
+Die Reparatur braucht Jago 22 Sekunden am Generator. Verlässt er den Bereich, springt der Zähler zurück. Der Gegenlauf mit `--mission=s4 --interrupt-repair` versetzte Jago nach Beginn der Reparatur ins Lager. Bei 3:48 war der Rücksprung verifiziert. Der Feldtest führte Jago zur Werkstatt zurück, beendete die Reparatur bei 6:15 und erreichte anschließend die Siegmeldung.
+
+Die rote Vorhut greift jetzt die Werkstatt an, während Jago den Generator repariert. Bei Seed 41 begann der Angriff bei 3:44, die Reparatur endete bei 4:01. Bei Seed 73 waren es 3:43 und 4:00. Beide Feldtests erreichten die Siegmeldung.
 
 ### Gefechtsergebnisse
 

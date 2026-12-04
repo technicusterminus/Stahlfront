@@ -146,6 +146,10 @@ func _physics_process(delta: float) -> void:
 		if tick >= int(_play["ticks"]):
 			_replay_finish()
 			return
+		if _replay_pause_at >= 0 and tick >= _replay_pause_at:
+			set_replay_speed(0)
+			Game.running = false
+			return
 		var cmds: Array = _play["cmds"]
 		while _play_i < cmds.size() and int(cmds[_play_i][0]) <= tick:
 			Game.exec_cmd(int(cmds[_play_i][1]), cmds[_play_i][2])
@@ -219,6 +223,7 @@ func record(cfg: Dictionary) -> void:
 	_rec = {"cfg": c, "cmds": [], "sums": {}, "drops": [], "ticks": 0, "date": Time.get_datetime_string_from_system().replace("T", " ").substr(0, 16)}
 
 var _replay_paused := false
+var _replay_pause_at := -1
 
 func start_replay(d: Dictionary) -> void:
 	leave()
@@ -228,11 +233,19 @@ func start_replay(d: Dictionary) -> void:
 
 ## Tempo 0 = Pause. Die Schrittweite der Spiellogik bleibt 1/60 s: mehr Takte je Sekunde bei gleichem Zeitfaktor.
 func set_replay_speed(k: int) -> void:
+	_replay_pause_at = -1
 	_replay_paused = k == 0
 	var f := maxi(1, k)
 	Engine.physics_ticks_per_second = TPS * f
 	Engine.max_physics_steps_per_frame = 8 * f
 	Engine.time_scale = float(f)
+
+func replay_forward_to(seconds: int) -> void:
+	var target := mini(seconds * TPS, int(_play.get("ticks", 0)))
+	if not replaying or not _match_on or target <= tick:
+		return
+	set_replay_speed(8)
+	_replay_pause_at = target
 
 func _replay_finish() -> void:
 	_replay_paused = true
@@ -373,7 +386,18 @@ func join(address: String, port: int) -> String:
 	return ""
 
 func _on_server_gone() -> void:
-	_on_peer_gone(1)
+	if not _match_on or not online or replaying:
+		return
+	# Nach server_disconnected ist die ENet-Identität nicht mehr verfügbar.
+	online = false
+	_waiting = false
+	stalled_note = ""
+	peers.clear()
+	peer = null
+	multiplayer.set_deferred("multiplayer_peer", null)
+	Game.running = not Game.game_over
+	_close_record()
+	peer_lost.emit("Verbindung zum Eröffner verloren – die Partie läuft allein weiter.")
 
 # ---------------------------------------------------------------- Lobby-Nachrichten
 
@@ -427,14 +451,6 @@ func _on_peer_gone(id: int) -> void:
 					t += 1
 				_drop(int(pid), t)
 				_rpc_drop.rpc(int(pid), t)
-	elif id == 1:
-		# ohne Host gibt es keine Verbindung zu den anderen mehr: die Partie läuft allein weiter
-		_match_on = false
-		online = false
-		_match_on = true
-		Game.running = not Game.game_over
-		_close_record()
-		peer_lost.emit("Verbindung zum Eröffner verloren – die Partie läuft allein weiter.")
 
 ## Host: allen dieselben Einstellungen schicken, jedem mit seiner Platznummer; guest_ids in Platzreihenfolge (Platz 1, 2, 3).
 func start_all(cfg: Dictionary, guest_ids: Array) -> void:

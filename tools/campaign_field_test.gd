@@ -57,12 +57,37 @@ func _run() -> void:
 	var ordered_at := 0.0
 	var next_order := 0.0
 	var next_snapshot := 90.0
+	var repair_interruption := 0.0
+	var move_jago_offsite: bool = args.has("--interrupt-repair") and runner.m.id == "s4"
+	var raid_seen := false
 	while not runner.finished:
 		await process_frame
 		var t: float = game.time - runner.t0
 		if not runner.started or t < next_order:
 			continue
 		next_order = t + 2.0
+		if runner.m.id == "s4" and not raid_seen and runner.tag_total.get("workshop_raid", 0) > 0:
+			if not runner.flags.has("s4_generator_repair") or runner.done.has("repair"):
+				push_error("Der Werkstattangriff muss während der Reparatur beginnen.")
+				quit(1)
+				return
+			print("FELDTEST Werkstattangriff während der Reparatur, t=", int(t))
+			raid_seen = true
+		if move_jago_offsite and not runner.done.has("repair"):
+			if repair_interruption == 0.0 and runner.flags.has("s4_generator_repair"):
+				var jago = runner._alive("jago").front()
+				jago.cmd_stop()
+				jago.place_at(runner._pos(["me", 0, 18]))
+				repair_interruption = t
+			elif repair_interruption > 0.0 and t - repair_interruption >= 6.0:
+				if runner.flags.has("s4_generator_repair"):
+					push_error("Die Reparaturzeit wurde beim Verlassen der Werkstatt nicht zurückgesetzt.")
+					quit(1)
+					return
+				print("FELDTEST Reparatur nach Verlassen zurückgesetzt, t=", int(t))
+				move_jago_offsite = false
+			if repair_interruption > 0.0 and move_jago_offsite:
+				continue
 		if t >= next_snapshot:
 			next_snapshot += 90.0
 			var pending: Array = runner._objs.filter(func(o): return not runner.done.has(o.id) and not o.get("optional", false))
@@ -129,5 +154,6 @@ func _escort(game, runner, goal: Dictionary, elapsed: float) -> void:
 	if not troops.is_empty():
 		game.ctrl._formation_move(troops, destination, true)
 	if elapsed >= 8.0:
-		for u in runner._objective_party(goal.c):
+		var party: Dictionary = goal.c.presence if goal.c.t == "station_time" else goal.c
+		for u in runner._objective_party(party):
 			game.issue(["move", [game.nid(u)], [destination], false])

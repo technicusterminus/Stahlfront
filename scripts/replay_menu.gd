@@ -51,7 +51,7 @@ static func open(h) -> void:
 		list.add_child(h._label("Noch keine Wiederholung. Spiele eine Partie im Mehrspieler.", 15))
 	v.add_child(h._button("Zurück", layer.queue_free, Vector2(120, 44)))
 
-static func start(h, d: Dictionary) -> void:
+static func start(h, d: Dictionary, pause_at := -1) -> void:
 	if h.menu_layer != null:
 		h.menu_layer.queue_free()
 		h.menu_layer = null
@@ -59,6 +59,10 @@ static func start(h, d: Dictionary) -> void:
 	var cfg: Dictionary = (d["cfg"] as Dictionary).duplicate(true)
 	cfg["net"]["me"] = 0
 	h.start_requested.emit(cfg)
+	if pause_at == 0:
+		Game.lockstep.set_replay_speed(0)
+	elif pause_at > 0:
+		Game.lockstep.replay_forward_to(pause_at)
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 8)
 	bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -67,3 +71,46 @@ static func start(h, d: Dictionary) -> void:
 	bar.add_child(h._label("WIEDERHOLUNG", 15, Color(1, 0.85, 0.4)))
 	for sp in [0, 1, 2, 4, 8]:
 		bar.add_child(h._button("Pause" if sp == 0 else "%d×" % sp, func(): Game.lockstep.set_replay_speed(sp), Vector2(62, 32)))
+	var seek := HBoxContainer.new()
+	seek.add_theme_constant_override("separation", 8)
+	seek.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	seek.position = Vector2(-230, 124)
+	h.root.add_child(seek)
+	var duration := ceili(float(d["ticks"]) / Game.lockstep.TPS)
+	var clock = h._label("", 15, Color(0.82, 0.9, 1.0))
+	seek.add_child(clock)
+	var target := HSlider.new()
+	target.name = "Vorspulziel"
+	target.max_value = duration
+	target.step = 1.0
+	target.custom_minimum_size.x = 140
+	target.tooltip_text = "Zielzeit wählen"
+	seek.add_child(target)
+	var go = h._button("", func(): _go_to(h.get_tree(), d, int(target.value)), Vector2(155, 32))
+	go.name = "Vorspulen"
+	seek.add_child(go)
+	var refresh := func():
+		var current := floori(float(Game.lockstep.tick) / Game.lockstep.TPS)
+		clock.text = "%s / %s" % [_time(current), _time(duration)]
+		var destination := mini(int(target.value) * Game.lockstep.TPS, int(d["ticks"]))
+		go.text = ("Zurück zu %s" if destination < Game.lockstep.tick else "Bis %s vorspulen") % _time(int(target.value))
+		go.disabled = destination == Game.lockstep.tick
+	target.value_changed.connect(func(_value): refresh.call())
+	var timer := Timer.new()
+	timer.wait_time = 0.2
+	timer.ignore_time_scale = true
+	timer.autostart = true
+	timer.timeout.connect(refresh)
+	seek.add_child(timer)
+	refresh.call()
+
+static func _go_to(tree: SceneTree, recording: Dictionary, seconds: int) -> void:
+	var destination := mini(seconds * Game.lockstep.TPS, int(recording["ticks"]))
+	if destination < Game.lockstep.tick:
+		Game.pending_replay_seek = {"recording": recording, "seconds": seconds}
+		tree.reload_current_scene.call_deferred()
+	elif destination > Game.lockstep.tick:
+		Game.lockstep.replay_forward_to(seconds)
+
+static func _time(seconds: int) -> String:
+	return "%d:%02d" % [seconds / 60, seconds % 60]

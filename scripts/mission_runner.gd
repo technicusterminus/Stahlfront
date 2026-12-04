@@ -284,6 +284,8 @@ func _cond(c: Dictionary) -> bool:
 			return false
 		"since":
 			return flags.has(c["f"]) and Game.time - float(flags[c["f"]]) >= float(c["s"])
+		"station_time":
+			return flags.has(c.key) and Game.time - float(flags[c.key]) >= float(c.s)
 		"not":
 			return not _cond(c["c"])
 		"all":
@@ -891,6 +893,13 @@ func _process(delta: float) -> void:
 			continue
 		if m.get("sequential", false) and not gate_open:
 			continue
+		var condition: Dictionary = o.c
+		if condition.t == "station_time":
+			if _cond(condition.presence):
+				if not flags.has(condition.key):
+					flags[condition.key] = Game.time
+			else:
+				flags.erase(condition.key)
 		if _cond(o["c"]):
 			done[o["id"]] = true
 			print("MISSION %s: Ziel %s erfuellt (t=%d)" % [m["id"], o["id"], int(Game.time - t0)])
@@ -1211,6 +1220,10 @@ func _objective_progress(o: Dictionary) -> String:
 		"since":
 			if flags.has(c.f):
 				return "  (%s)" % _clock(float(c.s) - (Game.time - float(flags[c.f])))
+		"station_time":
+			if flags.has(c.key):
+				return "  (%s)" % _clock(float(c.s) - (Game.time - float(flags[c.key])))
+			return "  (Einheit fehlt am Einsatzort)"
 		"time":
 			return "  (%s)" % _clock(float(c.s) - (Game.time - t0))
 		"count", "credits", "tag_dead":
