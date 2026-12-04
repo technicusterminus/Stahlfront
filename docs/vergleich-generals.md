@@ -257,6 +257,17 @@ Die Messung beziffert den Vorteil der kürzeren gewählten Route. Baukosten, For
 
 Die Schattenfront-KI kann im freien Gefecht einen vorhandenen Schwarzmarkt für leere Pickups als Abgabestelle wählen. Sie prüft, ob der Weg vom Vorkommen dorthin befahrbar und kürzer ist, und berücksichtigt gesichtete Gegner auf der Route. Auf beiden Goldbucht-Startseiten wählte sie in der Probe zunächst den Schwarzmarkt und wich beim Auftauchen dreier gesichteter Gegner auf den Umschlagplatz aus. Ein bereits beladener Pickup behielt sein Ziel. Für diese Probe beim selben Testskript `--ai-routes` anstelle von `--compare-routes` verwenden.
 
+Vier vollständige KI-Duelle auf der Goldbucht zeigen, wie oft diese Wahl aus einem regulären Basisaufbau entsteht. Seed 41, mittlere Schwierigkeit, achtfaches Tempo und keine Gefechtsereignisse. Die Messung fragt die Zuweisung einmal pro Spielsekunde ab.
+
+| Gegner | Startseite der Schattenfront | Markt fertig | Erster Pickup zugewiesen | Höchstens gleichzeitig zugewiesen | Ausgang |
+|---|---|---:|---:|---:|---|
+| Rot | Standard | 2:39 | 4:31 | 3 | Schattenfront 9:15 |
+| Rot | Getauscht | 2:17 | 3:37 | 2 | Rot 9:04 |
+| West | Standard | 2:31 | 5:35 | 1 | Schattenfront 8:11 |
+| West | Getauscht | 5:11 | Keine Zuweisung | 0 | West 12:37 |
+
+Wiederholbar mit `godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --arena=coast --faction=shadow --opponent=red --aiseed=41 --speed=8 --noevents --schwarzmarkt`. Für den Rückkampf `--swap-starts` ergänzen, für den Westbund `--opponent=west` setzen. Die Stichprobe zeigt Nutzung und Partieausgänge. Für den Einfluss der Funktion auf die Siegquote braucht es Vergleichsläufe ohne Schwarzmarkt-Zuweisung.
+
 ### Vier Küstengefechte mit Routenwahl und Gebäudeschutz
 
 Der Westbund spielt gegen die Rote Allianz auf der Goldbucht, mit mittlerer Schwierigkeit, Gefechtsereignissen und normalem Spieltempo. Dieselben zwei KI-Seeds laufen von beiden Startseiten. Die Verlustzahl umfasst alle Westbund-Lkw bis unmittelbar vor 8:00 oder bis zum früheren Partieende. Auch nachgebaute Fahrzeuge zählen. In der ersten Referenzpartie endete das Gefecht bereits bei 7:50.
