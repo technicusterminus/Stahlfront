@@ -124,6 +124,8 @@ Auf Weites Land prüft `godot --headless --fixed-fps 30 --script res://tools/tea
 
 ### Wannen ausrichten im LAN
 
+KI-Panzer mit Turm richten in einem laufenden Schusswechsel die Wanne zum aktiven Gegner aus, wenn dessen Direktfeuer sie erreichen kann. Die Turmausrichtung bleibt beim ersten Schritt der Wannendrehung erhalten. Im Gefechtstest stand ein Westbund-Panzer hinter einem roten KI-Panzer. Der Positionsfaktor fiel beim Drehen von 1,35 auf 1,0. Der vom Spieler kontrollierte Panzer behielt seine Wannenrichtung. Der Versuch prüft die Reaktion auf einen aktiven Gegner. Für die Auswirkungen auf vollständige Partien gibt es noch keine Messreihe.
+
 Auf der Goldbucht richtete der Host zwei Panzer in einer festen Formation mit **F** nach hinten aus. Der Zielpunkt lag nur fünf Geländeeinheiten vom Gruppenmittelpunkt entfernt. Der Test drückte die Taste während einer simulierten Wartephase, nachdem das Paket für den aktuellen Takt schon verschickt war. Beide lokalen Spielinstanzen meldeten beide Wannen bei 180 Grad am ursprünglichen Platz. Bei Takt 120 stimmten die Prüfsummen überein.
 
 Den Test `tools/face_lan_smoke.gd` zweimal starten, auf dem Host mit `--host=24731 --faction=west --seed=41 --map=41 --formation --netlog`, auf dem Gast mit `--join=127.0.0.1:24731 --faction=red --formation --netlog`. Beide Prozesse liefen in dieser Prüfung auf demselben Rechner.

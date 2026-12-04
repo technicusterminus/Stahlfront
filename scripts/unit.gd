@@ -794,8 +794,21 @@ func _engage(t, delta: float) -> void:
 		if weapon["type"] == "demolition":
 			_detonate()
 			return
+		_face_ai_threat(t, delta)
 		if _aim(t.position, delta) and cd <= 0.0 and burst_left == 0 and d >= weapon["min_range"] - 1.0:
 			_fire(t)
+
+func _face_ai_threat(threat, delta: float) -> void:
+	if Game.Tactics.off or turret == null or not can_face() or not Game.players[owner_id]["ai"]:
+		return
+	if not threat.is_unit or threat.flying or threat.weapon == null or Game.Tactics.AREA.has(threat.weapon.type) or not threat.can_target(self):
+		return
+	if Game.flat_dist(position, threat.position) > threat.weapon.range + radius:
+		return
+	var angle := atan2(threat.position.x - position.x, threat.position.z - position.z)
+	var next := rotate_toward(heading, angle, 1.4 * delta)
+	turret.rotation.y -= angle_difference(heading, next)
+	heading = next
 
 ## Sprengwagen: Explosion an Ort und Stelle.
 func _detonate() -> void:

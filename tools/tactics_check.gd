@@ -171,6 +171,19 @@ func _check_feedback() -> void:
 			break
 	check("Erster Panzer richtet sich parallel aus", absf(angle_difference(tank.heading, 0.0)), 0.0)
 	check("Zweiter Panzer richtet sich parallel aus", absf(angle_difference(wing.heading, 0.0)), 0.0)
+	var defender = game.spawn_unit("red_tank", 1, pivot + Vector3(0, 0, 35))
+	var threat = game.spawn_unit("west_tank", 0, defender.position + Vector3(0, 0, -12))
+	threat.position.y = defender.position.y
+	defender.heading = 0.0
+	threat.heading = 0.0
+	defender.cd = 10.0
+	threat.cd = 10.0
+	check("KI-Panzer zeigt zuerst das Heck", Tactics.position_mod(defender, threat, "shell"), Tactics.FLANK_REAR)
+	for frame in 150:
+		defender._engage(threat, 1.0 / 60.0)
+		threat._engage(defender, 1.0 / 60.0)
+	check("KI-Panzer richtet die Front zum aktiven Gegner", Tactics.position_mod(defender, threat, "shell"), 1.0)
+	check("Eigener Panzer behält die gewählte Wannenrichtung", threat.heading, 0.0)
 	print("TACTICS %s" % ("ok" if fails == 0 else "%d Fehler" % fails))
 	quit(1 if fails else 0)
 
