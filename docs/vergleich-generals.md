@@ -20,7 +20,7 @@ Auf einer 100-Punkte-Skala würde ich Stahlfront auf Stand `16809ca` bei **81 Pu
 
 Ab fünf Parteien erhält die Karte vier weitere Startplätze. Der Kartentest prüft, ob jede Partei eine Basis und eine eigene Farbe hat und die Basen über Land verbunden sind. Auf 13 Karten, darunter Goldbucht, Mangrovenküste und Basaltinsel, erfüllten alle acht Parteien diese Bedingungen. Der Test wechselt anschließend auf derselben Szene zurück zu einem Duell.
 
-Im LAN starteten zwei lokale Spielinstanzen mit sechs KI-Parteien über die Lobby. Beide empfingen beide Chatnachrichten und meldeten bei Takt 120 und 240 dieselben Prüfsummen. Ein Lauf mit acht menschlichen Teilnehmern und ein Belastungstest über ein ganzes Gefecht stehen aus. Die frühere Online-Spielersuche von Generäle bleibt der größere Funktionsumfang.
+Im LAN starteten zwei lokale Spielinstanzen mit sechs KI-Parteien über die Lobby. Beide empfingen beide Chatnachrichten und meldeten bei Takt 120 und 240 dieselben Prüfsummen. In einem weiteren Lauf belegten acht getrennte Spielinstanzen alle acht Plätze ohne KI-Parteien. Auf jeder Instanz kamen alle acht Nachrichten an und die acht Ausbildungsbefehle erzeugten je einen Bautrupp pro Partei. Alle Instanzen meldeten an zehn Prüfpunkten bis Takt 1200 (20 Spielsekunden) dieselben Zustände. Wiederholbar mit `tools/match_chat_smoke.gd` und `--eight-humans --netlog`, einmal mit `--lobby=host8` und siebenmal mit `--lobby=join:127.0.0.1`. Ein vollständiges Gefecht über mehrere Rechner bleibt offen. Generäle bot zusätzlich eine Online-Spielersuche.
 
 ### Aktueller Vergleich nach den Gefechts- und Replay-Änderungen
 
