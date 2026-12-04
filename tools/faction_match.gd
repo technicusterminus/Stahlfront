@@ -4,6 +4,7 @@ extends SceneTree
 ## --verlauf gibt Armee, Einkommen, Produktion und die protokollierten Verluste beider Seiten aus.
 ## --nachhut prüft den letzten Sichtkontakt einer Angriffswelle bei erhaltener eigener Basis.
 ## --schwarzmarkt misst den ersten fertigen Markt und nachfolgende Pickup-Zuweisungen.
+## --no-ai-facing lässt nur die automatische Wannendrehung weg.
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -17,6 +18,7 @@ func _run() -> void:
 	var first := String(args.get("faction", "west"))
 	var second := String(args.get("opponent", "red"))
 	var game = root.get_node("Game")
+	game.Tactics.ai_faces_threats = not args.has("no-ai-facing")
 	var factions := ["west", "red", "shadow"]
 	if not (first in factions and second in factions) or first == second or game.running:
 		push_error("Zwei verschiedene Fraktionen im freien Gefecht auswählen.")

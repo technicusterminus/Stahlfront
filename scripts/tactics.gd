@@ -21,6 +21,7 @@ const PIN_DECAY := 0.35      # Abbau je Sekunde ohne Treffer
 
 ## Testschalter --notactics schaltet alle drei Regeln ab (Balance-Vergleich, wie --nooutposts).
 static var off := OS.get_cmdline_user_args().has("--notactics")
+static var ai_faces_threats := true
 
 ## Schadensfaktor aus Flanke und Höhe.
 static func position_mod(t, attacker, wtype: String) -> float:

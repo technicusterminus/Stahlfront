@@ -799,7 +799,7 @@ func _engage(t, delta: float) -> void:
 			_fire(t)
 
 func _face_ai_threat(threat, delta: float) -> void:
-	if Game.Tactics.off or turret == null or not can_face() or not Game.players[owner_id]["ai"]:
+	if Game.Tactics.off or not Game.Tactics.ai_faces_threats or turret == null or not can_face() or not Game.players[owner_id]["ai"]:
 		return
 	if not threat.is_unit or threat.flying or threat.weapon == null or Game.Tactics.AREA.has(threat.weapon.type) or not threat.can_target(self):
 		return

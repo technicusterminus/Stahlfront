@@ -31,6 +31,23 @@ Einschränkungen: Nur KIs spielen. Die KI flankiert nicht gezielt und sucht kein
 
 ## Wiederholen
 
+### Automatische Wannendrehung der KI
+
+Die folgenden Paare vergleichen auf Stand `0a074f9` die neue Wannendrehung mit derselben KI ohne diese Reaktion. Flanken-, Höhen- und Niederhalteregeln galten in beiden Varianten. Rot spielte gegen West, Seed 41, mittlere Schwierigkeit, achtfaches Tempo, neutrale Anlagen aktiv, Gefechtsereignisse aus.
+
+| Karte | Start Rot | Ohne Wannendrehung | Mit Wannendrehung |
+|---|---|---|---|
+| Weites Land | Standard | Rot 11:10 | West 8:58 |
+| Weites Land | Getauscht | West 9:34 | Rot 10:12 |
+| Südbrücke | Standard | Offen bei 15:00 | Offen bei 15:00 |
+| Südbrücke | Getauscht | Offen bei 15:00 | West 13:46 |
+
+Auf Weites Land wechselte in beiden Paaren der Sieger, die Verteilung blieb bei je einem Sieg. Auf der Südbrücke wurde eine zuvor offene Partie zum Westbund-Sieg. Für die Balance über verschiedene Startlagen fehlen weitere Seeds und Paarungen.
+
+`godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --arena=land --faction=red --opponent=west --aiseed=41 --speed=8 --noevents`. Für die Südbrücke `--arena=bridge`, für die getauschte Seite `--swap-starts` und für die Kontrollvariante `--no-ai-facing` verwenden.
+
+### Flanke, Höhe und Niederhalten
+
 Godot 4.7.2, KI-Schwierigkeit Mittel, Gefechtsereignisse aus, achtfache Geschwindigkeit, 15 Minuten oder Entscheidung.
 
 ```powershell
