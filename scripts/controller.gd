@@ -360,8 +360,22 @@ func begin_face() -> void:
 func face_at(point: Vector3) -> void:
 	var vehicles := selected_units().filter(func(u): return u.can_face())
 	if not vehicles.is_empty():
-		Game.issue(["face", Game.nids(vehicles), point])
+		var offset := formation_face_offset(point, vehicles)
+		if offset.is_finite() and offset.length_squared() < 0.25:
+			return
+		if offset.is_finite():
+			Game.issue(["face", Game.nids(vehicles), offset, true])
+		else:
+			Game.issue(["face", Game.nids(vehicles), point])
 		FX.marker(point, Color(0.9, 0.76, 0.36))
+
+func formation_face_offset(point: Vector3, vehicles: Array) -> Vector3:
+	if not formation_locked(vehicles):
+		return Vector3.INF
+	var center := Vector3.ZERO
+	for vehicle in vehicles:
+		center += Vector3(vehicle.position.x, 0.0, vehicle.position.z)
+	return Vector3(point.x, 0.0, point.z) - center / vehicles.size()
 
 func formation_locked(us: Array) -> bool:
 	if us.size() < 2 or not us[0].has_meta("march_layout"):

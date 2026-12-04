@@ -1715,19 +1715,22 @@ func _draw_overlay() -> void:
 	_draw_coastal_control(cam)
 	_draw_opening_marks(cam)
 	if c.mode == "face" and c.hover_ground != null:
-		_draw_face_preview(cam, c.hover_ground, c.selected_units())
+		_draw_face_preview(cam, c.hover_ground, c)
 	if c.hint != "":
 		var mp = c.mouse_pos()
 		var font = overlay.get_theme_default_font()
 		overlay.draw_string_outline(font, mp + Vector2(18, 30), c.hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0, 0.9))
 		overlay.draw_string(font, mp + Vector2(18, 30), c.hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.85, 0.5))
 
-func _draw_face_preview(cam: Camera3D, target: Vector3, vehicles: Array) -> void:
+func _draw_face_preview(cam: Camera3D, target: Vector3, controller) -> void:
+	var vehicles: Array = controller.selected_units().filter(func(u): return u.can_face())
+	var offset: Vector3 = controller.formation_face_offset(target, vehicles)
 	for vehicle in vehicles:
-		if not vehicle.can_face() or Game.flat_dist(vehicle.position, target) < 0.5:
+		var heading := offset if offset.is_finite() else Vector3(target.x - vehicle.position.x, 0.0, target.z - vehicle.position.z)
+		if heading.length_squared() < 0.25:
 			continue
 		var start: Vector3 = vehicle.position + Vector3.UP * 0.75
-		var direction := Vector3(target.x - start.x, 0.0, target.z - start.z).normalized()
+		var direction := heading.normalized()
 		var tip := start + direction * maxf(6.0, vehicle.radius * 2.8)
 		if cam.is_position_behind(start) or cam.is_position_behind(tip):
 			continue

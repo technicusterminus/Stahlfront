@@ -155,6 +155,22 @@ func _check_feedback() -> void:
 	enemy.position.y = tank.position.y
 	game.apply_damage(tank, 20.0, "shell", 1, enemy)
 	check("Front statt Heck nach Drehung", tank.last_position_mod, 1.0)
+	enemy.position = game.players[1].start
+	var wing_cell: Vector2i = game.nearest_free(game.world_to_cell(pivot + Vector3(10, 0, 0)))
+	var wing = game.spawn_unit("west_tank", 0, game.cell_center(wing_cell))
+	var center: Vector3 = (tank.position + wing.position) * 0.5
+	var nearby := center + Vector3(0, 0, 3)
+	game.ctrl.set_selection([tank, wing])
+	check("Ohne Formation drehen Fahrzeuge zum Zielpunkt", float(not game.ctrl.formation_face_offset(nearby, [tank, wing]).is_finite()), 1.0)
+	game.ctrl.toggle_formation()
+	check("Formationsvorschau zeigt gemeinsame Richtung", game.ctrl.formation_face_offset(nearby, [tank, wing]).distance_to(Vector3(0, 0, 3)), 0.0)
+	game.ctrl.face_at(nearby)
+	for frame in 90:
+		await physics_frame
+		if tank.order != "face" and wing.order != "face":
+			break
+	check("Erster Panzer richtet sich parallel aus", absf(angle_difference(tank.heading, 0.0)), 0.0)
+	check("Zweiter Panzer richtet sich parallel aus", absf(angle_difference(wing.heading, 0.0)), 0.0)
 	print("TACTICS %s" % ("ok" if fails == 0 else "%d Fehler" % fails))
 	quit(1 if fails else 0)
 

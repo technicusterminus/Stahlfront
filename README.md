@@ -253,7 +253,7 @@ Jede Waffe hat gegen jede Panzerungsklasse (Infanterie, leicht, schwer, Luft, Ge
 | Wegpunkt anhängen | **Shift+Rechtsklick** ins Gelände oder auf die Minikarte. **A**, dann **Shift+Linksklick** hängt einen Angriffsmarsch an. Ein normaler Marschbefehl oder Stopp ersetzt die Route. |
 | Stellung bewachen | **V**, dann Ziel anklicken. Bewaffnete Einheiten verteidigen ihren Posten und kehren nach dem Gefecht zurück. |
 | Feste Formation | Mindestens zwei Einheiten auswählen und **Strg+F** drücken. Sie beziehen am Ziel wieder ihre gespeicherte Aufstellung. Bodentruppen passen ihr Marschtempo an die langsamste Einheit an und dürfen in Engstellen einzeln passieren. Erneut **Strg+F** löst die Formation für weitere Marschbefehle. |
-| Fahrzeugwanne ausrichten | **Ausrichten** in der Befehlsleiste wählen und ins Gelände klicken. **F** richtet ausgewählte Bodenkampffahrzeuge direkt zum Mauszeiger aus. |
+| Fahrzeugwanne ausrichten | **Ausrichten** in der Befehlsleiste wählen und ins Gelände klicken. **F** richtet ausgewählte Bodenkampffahrzeuge direkt zum Mauszeiger aus. In einer festen Formation drehen sie parallel in die Richtung vom Gruppenmittelpunkt zum Ziel. |
 | Stopp | **S** |
 | Alle Kampfeinheiten | Strg+A |
 | Schnell speichern / laden | F5 / F9 (Einzelspieler-Gefecht und Missionen) |

@@ -1197,9 +1197,10 @@ func exec_cmd(pid: int, cmd: Array) -> void:
 				else:
 					u.cmd_move(t.position)
 		"face":
-			if cmd.size() == 3 and cmd[2] is Vector3 and cmd[2].is_finite():
+			if cmd.size() in [3, 4] and cmd[2] is Vector3 and cmd[2].is_finite():
+				var parallel: bool = cmd.size() == 4 and cmd[3] == true
 				for u in _own_units(pid, cmd[1]):
-					u.cmd_face(cmd[2])
+					u.cmd_face(u.position + cmd[2] if parallel else cmd[2])
 		"harvest":    # [harvest, ids, depot (0 = selbst suchen), art]
 			var dp = obj(int(cmd[2])) if int(cmd[2]) > 0 else null
 			for u in _own_units(pid, cmd[1]):
