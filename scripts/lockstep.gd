@@ -97,6 +97,9 @@ func issue(cmd: Array) -> void:
 		return
 	_outbox.append(cmd)
 
+func waiting_for_peer() -> bool:
+	return online and _waiting
+
 func _flush_outbox() -> void:
 	# Bündel für Takt (tick + DELAY) und alle davor, die noch nicht verschickt sind (mindestens leer)
 	var target := tick + DELAY

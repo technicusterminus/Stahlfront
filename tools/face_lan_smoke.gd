@@ -47,6 +47,8 @@ func _run() -> void:
 		key.pressed = true
 		# Beim Warten kann das Bündel für diesen Takt schon versendet worden sein.
 		game.lockstep._flush_outbox()
+		game.lockstep._waiting = true
+		game.running = false
 		root.push_input(key, true)
 		game.lockstep._flush_outbox()
 		if not _check(not game.lockstep._outbox.is_empty(), "Die F-Eingabe muss bis zum nächsten freien Bündel erhalten bleiben."):

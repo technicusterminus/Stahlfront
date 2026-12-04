@@ -142,11 +142,14 @@ var _mouse_seen := false
 func mouse_pos() -> Vector2:
 	return _mouse if _mouse_seen else get_viewport().get_mouse_position()
 
+func _match_input_active() -> bool:
+	return Game.running or (not Game.game_over and Game.lockstep.waiting_for_peer())
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		_mouse = (event as InputEventMouse).position
 		_mouse_seen = true
-	if event is InputEventMouseButton and Game.running and dragging:
+	if event is InputEventMouseButton and _match_input_active() and dragging:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed and Game.hud != null and Game.hud.mouse_over_ui(mb.position):
 			_finish_drag(mb, false)
@@ -160,7 +163,7 @@ func _update_hover(mp: Vector2) -> void:
 		hover_house = Strongholds.pick(cam(), mp)
 
 func _process(_delta: float) -> void:
-	if not Game.running or Game.cam == null:
+	if not _match_input_active() or Game.cam == null:
 		return
 	clean_selection()
 	_update_hover(mouse_pos())
@@ -372,7 +375,7 @@ func toggle_formation() -> void:
 # ---------------------------------------------------------------- Eingabe
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not Game.running:
+	if not _match_input_active():
 		return
 	if event is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit:
 		return
