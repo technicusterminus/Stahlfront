@@ -218,11 +218,40 @@ Im freien Küstenduell gegen Rot zeigt sich eine frühere Schwäche des Westbund
 
 Auf der Südbrücke gewann bei denselben Einstellungen der Westbund auf der Standardseite in 10:37 und von der Gegenseite in 10:23. Die Gefechtsprotokolle auf `1e514d1` und `5b7069f` stimmten auch hier für beide Startseiten überein. In dieser Stichprobe wechseln beide Siege mit der Karte zur jeweils anderen Partei. Für die Paarung Schattenfront gegen Rote Allianz lief eine gesonderte [Südbrücken-Serie über sieben Seeds und beide Startseiten](schattenfront-mittelspiel.md#sichtmeldungen-nach-dem-verlust-der-gegnerischen-basis).
 
-### Warnung bei Angriffen auf den Nachschub
+### Nachschub und Überfälle
+
+Beim Nachschub unterscheiden sich die drei Parteien in Generäle stärker. Die installierte Steam-Fassung führt in `INI.big` den Chinook der USA mit Transportplätzen, den chinesischen Nachschub-Lkw und den IBG-Arbeiter mit jeweils eigener Steuerung. Wer den Chinook für einen Truppentransport abzieht, verzichtet während dieses Flugs auf seine Lieferung. Stahlfronts drei Sammler fahren alle über Land. Der Westbund-Lkw fasst 360 Einheiten Nachschub, der rote Lkw 300, der schnellere Schattenfront-Pickup 265. [EA-Handbuch, Chinook und Nachschub-Lkw](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=29)
 
 Wenn ein neuer Angriff auf einen eigenen Sammler oder ein Nachschubzentrum beginnt, meldet das Spiel sofort den Namen des Ziels. Die Leertaste springt zum Trefferort. Zuvor konnte ein Treffer auf eine Kampfeinheit die Warnung zwölf Sekunden lang verdrängen. In der Probe wird zuerst ein Panzer getroffen, eine Sekunde später ein Lkw. Vor der Änderung blieb der Kamerasprung beim Panzer. Jetzt verweist er auf den Lkw. Weitere gleichzeitige Treffer lassen den Kamerasprung dort. Nach einer Feuerpause löst auch das angegriffene Nachschubzentrum seine eigene Warnung aus.
 
 Wiederholbar mit `godot --headless --fixed-fps 30 --script res://tools/supply_alert_smoke.gd -- --autostart --faction=west`.
+
+Auf der Goldbucht führte der Fahrweg der acht verlorenen Westbund-Lkw bei Seed 41 auf beiden Startseiten in einen roten Bodenverband. Alle acht fuhren beim letzten Treffer noch zum Vorkommen. Sechs Abschüsse gingen an Panzerfaust-Trupps, einer an einen Gatling-Flakpanzer und einer an einen Volksgrenadier. Beim ersten Verlust auf der Standardseite standen im Umkreis von 32 Spieleinheiten 17 bewaffnete Gegner und zwei eigene bewaffnete Einheiten.
+
+Die Westbund-KI prüft ausgedehnte Sammelfahrten anhand eigener Sichtmeldungen. Reichen mehrere gegnerische Waffen an die Fahrstrecke und fehlt Begleitschutz, sucht sie auf der eigenen Seite ein erreichbares Vorkommen desselben Rohstoffs. Sie prüft Hin- und Rückfahrt. Fehlt eine Alternative, kann sie den leeren Lkw über einen freien Rückweg zum Nachschubzentrum schicken. Dort wartet er, solange der Verband die Strecke bedroht.
+
+In der nachgestellten Begegnung bewachten drei rote Infanteristen ein entferntes Depot. Erst als eine Westbund-Drohne sie sah, wechselte der Lkw zum anderen Depot. Am Nachschubzentrum kamen auf beiden Startseiten je 360 Credits an, nach 5,0 beziehungsweise 4,1 Sekunden. Die bisherige KI erwirtschaftete in den zwölf beobachteten Sekunden auf beiden Seiten null Credits. Nach Erschöpfung des Ausweichdepots wartete der neue Fahrer am Nachschubzentrum und nahm die ursprüngliche Route nach Beseitigung der Wache wieder auf. Wiederholbar mit `godot --headless --fixed-fps 30 --script res://tools/convoy_route_smoke.gd -- --map=41` und zusätzlich `--swap-starts` für die Gegenseite.
+
+Im Gefechtsbericht lässt sich für verlorene Sammler und wichtige Gebäude die Einheit ablesen, die den letzten Treffer erzielte. Bei einem Flächenangriff ohne zugeordnete Einheit erscheint der Spielerplatz des Angreifers. Die Zeitleiste berücksichtigt nur die bis zum gewählten Zeitpunkt eingetretenen Verluste. Ältere Spielstände behalten ihre vorhandenen Verlustmeldungen. Die Anzeige lässt sich mit `godot --headless --fixed-fps 30 --script res://tools/battle_review_loss_smoke.gd -- --autostart --faction=west` prüfen.
+
+Die erste Routenplanung führte auf der Goldbucht bei Seed 73 zu einer früheren Niederlage. West hielt zwar Lkw zurück, verlor aber Werft und Schildrelais an Panzerfaust-Trupps. Inzwischen vergleicht die KI den Begleitschutz mit den Gegnern, die denselben Abschnitt der Straße unter Feuer nehmen können. Ein eigener Bautrupp oder eine Drohne kann Sicht melden. Zwei Panzer, die die drei Infanteristen am Vorkommen erreichen, reichen in der Probe für die Weiterfahrt. Drei entlang der Straße verteilte Einzelposten lösen dort ebenfalls keinen Rückzug aus.
+
+Gerät eine eigene Produktionsstätte oder ein Schildrelais unter Beschuss, können außerdem nahe Kampftruppen den gesichteten Angreifer abfangen. In der Probe mit einem auf 175 Trefferpunkte beschädigten Hauptquartier fuhr der einzige Buggy zuvor an einem angreifenden Panzerfaust-Trupp vorbei. Die Zentrale fiel nach 14,4 Sekunden. Mit dem neuen Befehl griff der Buggy nach 1,1 Sekunden ein. Auf beiden Startseiten blieb die Zentrale mit 122 Trefferpunkten stehen. Der Angreifer fiel nach 4,7 beziehungsweise 5,0 Sekunden. Wiederholbar mit `godot --headless --fixed-fps 30 --script res://tools/production_guard_smoke.gd -- --map=41`.
+
+### Vier Küstengefechte mit Routenwahl und Gebäudeschutz
+
+Der Westbund spielt gegen die Rote Allianz auf der Goldbucht, mit mittlerer Schwierigkeit, Gefechtsereignissen und normalem Spieltempo. Dieselben zwei KI-Seeds laufen von beiden Startseiten. Die Verlustzahl umfasst alle Westbund-Lkw bis unmittelbar vor 8:00 oder bis zum früheren Partieende. Auch nachgebaute Fahrzeuge zählen. In der ersten Referenzpartie endete das Gefecht bereits bei 7:50.
+
+| KI-Seed und West-Start | Erster Lkw-Verlust vorher → jetzt | Lkw-Verluste vor 8:00 vorher → jetzt | Ergebnis vorher | Ergebnis jetzt |
+|---|---|---|---|---|
+| 41, Standard | 5:52 → 7:29 | 6 → 5 | Rot 7:50 | Rot 8:18 |
+| 41, Gegenseite | 5:33 → 6:17 | 14 → 9 | Rot 9:09 | Rot 9:51 |
+| 73, Standard | 6:11 → 6:11 | 11 → 1 | Offen bei 15:00 | Offen bei 15:00 |
+| 73, Gegenseite | 6:02 → 6:02 | 6 → 6 | West 8:52 | West 9:21 |
+
+Die Zahl der verlorenen Lkw sank in dieser Stichprobe von 37 auf 21. Bei Seed 41 hatte West jetzt bei 6:00 auf beiden Seiten vier Sammler, vorher null und einen. Rot gewann weiterhin beide Partien. Bei Seed 73 auf der Standardseite verlor die Versuchsfassung mit reiner Routenwahl in 9:17. Eine abschnittsweise Prüfung der Eskorte allein verlängerte die Partie auf 10:05. Mit zusätzlichem Gebäudeschutz besaß West beim Zeitlimit 30 bewaffnete Einheiten und sechs Produktionsgebäude, Rot eine bewaffnete Einheit und vier Produktionsgebäude. In der Ausgangsfassung standen zu diesem Zeitpunkt 36 bewaffnete Westbund-Einheiten ohne bewaffneten Gegner auf der Karte. Auch diese Partie war offen.
+
+Die Referenz-KI ist unter `b0ba503` verfügbar. Zum Wiederholen dient `godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --map=41 --arena=coast --faction=west --opponent=red --aiseed=41 --speed=1 --verlauf`. Für den zweiten Seed gilt `--aiseed=73`, für die Gegenseite zusätzlich `--swap-starts`. Die gesonderte [Messung über 108 Partien mit und ohne neutrale Anlagen](anlagen-balance.md) verwendet achtfaches Tempo und abgeschaltete Gefechtsereignisse.
 
 ### Aufrufe und Bedingungen
 

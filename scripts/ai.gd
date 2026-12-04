@@ -192,10 +192,19 @@ func _find_opening_rally():
 
 func _economy() -> void:
 	var harv = 0
+	var contacts = null
+	var supply = _first_building("supply") if free_match and Game.faction_openings and faction == "west" else null
 	for u in _mine_units():
 		if u.def["role"] == "harvester":
 			var kind = _harvest_kind(harv)
 			harv += 1
+			if supply != null and u.cargo == 0.0 and u.h_kind == kind and is_instance_valid(u.h_depot) and u.h_depot.supply > 0:
+				var home = u.h_home if is_instance_valid(u.h_home) and u.h_home.alive else u.nearest_supply_center()
+				if Game.flat_dist(home.position, u.h_depot.position) > home.def.sight:
+					if contacts == null:
+						contacts = _spotted_units(true)
+					if contacts.size() >= 3 and _shelter_convoy(u, home, contacts):
+						continue
 			if u.order == "idle":
 				u.cmd_harvest(null, kind)
 			elif u.order == "harvest" and u.cargo == 0.0 and u.h_state == "to_depot" and u.h_kind != kind:
@@ -220,6 +229,55 @@ func _economy() -> void:
 						continue
 				building.queue_unit(Defs.harv_of(faction))
 				break
+
+## Erst auf ein erreichbares Vorkommen desselben Rohstoffs ausweichen, sonst am Lager warten.
+func _shelter_convoy(truck, home, contacts: Array) -> bool:
+	var route: Array = truck.path
+	if truck.order != "harvest" or truck.h_state != "to_depot" or route.is_empty():
+		route = Game.find_path(truck.position, truck.h_depot.position)
+	if not _exposed_road(truck, truck.position, route, contacts):
+		return false
+	var alternatives: Array = Game.depots.filter(func(d):
+		if d == truck.h_depot or d.kind != truck.h_kind or d.supply <= 0.0:
+			return false
+		var distance := Game.flat_dist(home.position, d.position)
+		return not Game.players.any(func(other): return other.alive and Game.enemies(pid, other.id) and Game.flat_dist(other.start, d.position) < distance))
+	alternatives.sort_custom(func(a, b): return home.position.distance_squared_to(a.position) < home.position.distance_squared_to(b.position))
+	for depot in alternatives:
+		var outbound := Game.find_path(truck.position, depot.position)
+		if outbound.is_empty() or Game.flat_dist(outbound.back(), depot.position) >= 4.6 or _exposed_road(truck, truck.position, outbound, contacts):
+			continue
+		var inbound := Game.find_path(depot.position, home.position)
+		if not inbound.is_empty() and Game.flat_dist(inbound.back(), home.position) < home.radius + 3.2 and not _exposed_road(truck, depot.position, inbound, contacts):
+			truck.cmd_harvest(depot)
+			return true
+	if Game.flat_dist(truck.position, home.position) > home.radius + 4.0:
+		if truck.order != "move" or truck.dest != home.position:
+			var fallback := Game.find_path(truck.position, home.position)
+			if fallback.is_empty() or Game.flat_dist(fallback.back(), home.position) >= home.radius + 3.2 or _exposed_road(truck, truck.position, fallback, contacts):
+				return false
+			truck.cmd_move(home.position)
+	elif truck.order != "idle":
+		truck.cmd_stop()
+	return true
+
+func _exposed_road(truck, origin: Vector3, route: Array, contacts: Array) -> bool:
+	var start := origin
+	for waypoint in route:
+		var steps := maxi(1, ceili(Game.flat_dist(start, waypoint) / 10.0))
+		for i in range(1, steps + 1):
+			var point := start.lerp(waypoint, float(i) / steps)
+			var threats := contacts.filter(func(enemy): return Game.flat_dist(enemy.position, point) <= enemy.weapon.range + truck.def.speed)
+			if threats.size() < 3:
+				continue
+			# Nur Waffen, die denselben Abschnitt bedrohen, mit dem dort wirksamen Geleit vergleichen.
+			var escorts := Game.units_near(point, 32.0).filter(func(u):
+				return Game.allied(pid, u.owner_id) and u.weapon != null and threats.any(func(e):
+					return u.can_target(e) and Game.flat_dist(u.position, e.position) <= u.weapon.range + u.def.speed))
+			if threats.size() >= 2 * escorts.size():
+				return true
+		start = waypoint
+	return false
 
 func _can_add_shadow_pickup() -> bool:
 	var next := _next_role()
@@ -757,12 +815,14 @@ func _defend_logistics(army: Array, player: Dictionary) -> void:
 				and (guard.order == "idle" or Game.flat_dist(guard.dest, threatened) > 8.0)):
 			guard.cmd_move(threatened, true)
 
-## Ohne feindliche Gebäude werden die von eigenen Einheiten oder Gebäuden gesichteten Gegner gemeldet.
-func _spotted_units() -> Array:
+## Sichtmeldungen eigener Einheiten und Gebäude, einschließlich der normalen Tarnprüfung.
+func _spotted_units(ground_threats_only := false) -> Array:
 	var spotted: Array = []
 	var observers := _mine_units() + _mine_buildings()
 	for enemy in Game.units:
 		if not enemy.alive or not Game.enemies(pid, enemy.owner_id) or enemy.has_meta("truce"):
+			continue
+		if ground_threats_only and (enemy.weapon == null or not enemy.weapon.ground):
 			continue
 		for observer in observers:
 			if (Game.flat_dist(observer.position, enemy.position) <= observer.def.sight * Game.sight_mult
@@ -790,6 +850,38 @@ func _attack_spotted_unit(unit, contacts: Array, scout_depots := true) -> void:
 		unit.cmd_move(Game.depots[_next_scout_depot % Game.depots.size()].position, true)
 		_next_scout_depot += 1
 
+## Nahe Trupps können einen gesichteten Angreifer abfangen, der gerade Werft, Produktion oder Schildrelais trifft.
+func _cover_production(army: Array) -> void:
+	var sites := _mine_buildings().filter(func(b):
+		return b.complete and Game.time - b.last_hit_t <= 5.0 and (not b.def.produces.is_empty() or b.def.role == "relay"))
+	if sites.is_empty():
+		return
+	var contacts := _spotted_units(true).filter(func(enemy):
+		return (is_instance_valid(enemy.target) and sites.has(enemy.target)
+			and Game.flat_dist(enemy.position, enemy.target.position) <= enemy.weapon.range + enemy.target.radius + 2.0))
+	if contacts.is_empty():
+		return
+	var available := army.filter(func(u):
+		return u.weapon != null and u.garrison < 0 and not u.def.hero and not raiders.has(u) and not contacts.has(u.target))
+	var assigned := 0
+	for enemy in contacts:
+		var fighting := army.filter(func(u): return u.target == enemy).size()
+		if fighting >= 2:
+			continue
+		var nearby := available.filter(func(u):
+			return u.can_target(enemy) and Game.flat_dist(u.position, enemy.position) < u.weapon.range + 3.0 * u.def.speed)
+		nearby.sort_custom(func(a, b):
+			return Game.flat_dist(a.position, enemy.position) / a.def.speed < Game.flat_dist(b.position, enemy.position) / b.def.speed)
+		for guard in nearby.slice(0, mini(2 - fighting, 4 - assigned)):
+			guard.cmd_attack(enemy)
+			event_squad.erase(guard)
+			if not logistics_guards.has(guard):
+				logistics_guards.append(guard)
+			available.erase(guard)
+			assigned += 1
+		if assigned >= 4:
+			break
+
 func _military() -> void:
 	var p: Dictionary = Game.players[pid]
 	var army = _army()
@@ -803,6 +895,8 @@ func _military() -> void:
 		return
 	attackers = attackers.filter(func(u): return is_instance_valid(u) and u.alive)
 	_defend_logistics(army, p)
+	if free_match and Game.faction_openings and faction == "west":
+		_cover_production(army)
 	# Verteidigung
 	if Game.time - float(p.get("attacked_at", -99.0)) < 8.0:
 		var ap: Vector3 = p["attacked_pos"]

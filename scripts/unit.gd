@@ -834,7 +834,7 @@ func _nearest_depot():
 			best = dp
 	return best
 
-func _nearest_home():
+func nearest_supply_center():
 	var best = null
 	var bd = 1e9
 	for b in Game.buildings:
@@ -875,7 +875,7 @@ func _do_harvest(delta: float) -> void:
 				if Game.time < _home_t:
 					return
 				_home_t = Game.time + 2.0
-				h_home = _nearest_home()
+				h_home = nearest_supply_center()
 				path.clear()
 				if h_home == null:
 					return
