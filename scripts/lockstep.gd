@@ -100,6 +100,8 @@ func issue(cmd: Array) -> void:
 func _flush_outbox() -> void:
 	# Bündel für Takt (tick + DELAY) und alle davor, die noch nicht verschickt sind (mindestens leer)
 	var target := tick + DELAY
+	if _sent_upto >= target:
+		return
 	while _sent_upto < target:
 		_sent_upto += 1
 		var cmds: Array = _outbox if _sent_upto == target else []
