@@ -23,10 +23,24 @@ func _run() -> void:
 	await scene_changed
 	var game = root.get_node("Game")
 	var deadline := Time.get_ticks_msec() + 90000
+	var eight: bool = current_scene.args.has("eight-seats")
+	if eight and current_scene.args.get("lobby", "") == "host":
+		var lobby = game.hud.get_node_or_null("Lobby")
+		while lobby == null:
+			if not _check(Time.get_ticks_msec() < deadline, "LAN-Lobby wurde nicht geöffnet."):
+				return
+			await process_frame
+			lobby = game.hud.get_node_or_null("Lobby")
+		for i in 6:
+			lobby._add_bot()
 	while game.hud == null or game.hud.match_chat == null or game.time < 2.0:
 		if not _check(Time.get_ticks_msec() < deadline, "Kein LAN-Gefecht gestartet."):
 			return
 		await process_frame
+	if eight:
+		var parties: Array = game.players.filter(func(p): return not p.get("neutral", false))
+		if not _check(parties.size() == 8 and current_scene.map_spec.get("seats") == 8, "Das LAN-Gefecht braucht acht Parteien."):
+			return
 	var chat = game.hud.match_chat
 	_key(KEY_ENTER)
 	if not _check(chat.editor.has_focus(), "Enter öffnet die Eingabe nicht."):

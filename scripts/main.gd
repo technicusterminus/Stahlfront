@@ -491,13 +491,19 @@ func _environment() -> void:
 	add_child(wx)
 
 func start_match(cfg: Dictionary, saved := {}) -> void:
+	for child in get_children():
+		if child is AIScript:
+			remove_child(child)
+			child.queue_free()
 	var record_solo: bool = cfg.get("record_solo", false) and saved.is_empty() and not Game.lockstep.replaying
 	if record_solo and not cfg.has("ai_seed"):
 		cfg["ai_seed"] = randi()
-	if cfg.has("map"):
-		var want: Dictionary = Maps.clean(cfg["map"])
-		if want != map_spec:
-			_build_world(want)
+	var n_enemies: int = clampi(cfg["enemies"], 1, 3 if cfg.has("mission") else 7)
+	var requested_map: Dictionary = Maps.clean(cfg.get("map", map_spec))
+	if not cfg.has("mission"):
+		requested_map = Maps.for_players(requested_map, n_enemies + 1)
+	if requested_map != map_spec:
+		_build_world(requested_map)
 	match_config = cfg.duplicate(true)
 	match_config.map = map_spec.duplicate(true)
 	if cfg.has("hour"):
@@ -522,7 +528,6 @@ func start_match(cfg: Dictionary, saved := {}) -> void:
 		Game.rng.seed = int(cfg["ai_seed"])
 	var facs = ["west", "red", "shadow"]
 	var mine: String = cfg["faction"]
-	var n_enemies: int = clampi(cfg["enemies"], 1, 3)
 	Game.fog_vis.fill(0)
 	Game.fog_exp.fill(0)
 	var starts_used = [starts_all[0], starts_all[1]] if n_enemies == 1 else starts_all.slice(0, n_enemies + 1)
@@ -542,7 +547,7 @@ func start_match(cfg: Dictionary, saved := {}) -> void:
 			is_ai = bool(net.get("ai", false)) or not (net["humans"] as Array).has(i)
 		var p = Game.add_player(f, is_ai, Vector3(s.x, 0, s.y))
 		if i < teams.size():
-			p.team = clampi(int(teams[i]), 0, 4)
+			p.team = clampi(int(teams[i]), 0, 8)
 		if not net.is_empty() and i < (net.get("names", []) as Array).size():
 			p["name"] = String(net["names"][i])
 	for p in Game.players:

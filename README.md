@@ -2,7 +2,7 @@
 
 **Echtzeitstrategie in Godot 4.7** – drei grundverschiedene Fraktionen, Basisbau mit Nachschub-Wirtschaft, Generalsfähigkeiten, Superwaffen, Nebel des Krieges, Luftwaffe und ein Computergegner. Alle Grafik, Effekte und der Großteil der Modelle entstehen im Code oder in Blender-Skripten; es werden keine fremden Assets verwendet.
 
-> Stand: spielbarer Prototyp (Skirmish gegen KI oder Zuschauermodus). Vier Tutorials und drei Kampagnen (21 Kapitel), Ton (Stimmen und Geräusche), Mehrspieler im lokalen Netz (zwei bis vier Plätze) mit Wiederholungen. Siehe [Stand und bekannte Lücken](#stand-und-bekannte-lücken).
+> Stand: spielbarer Prototyp (Skirmish gegen KI oder Zuschauermodus). Vier Tutorials und drei Kampagnen (21 Kapitel), Ton (Stimmen und Geräusche), Mehrspieler im lokalen Netz (zwei bis acht Plätze) mit Wiederholungen. Siehe [Stand und bekannte Lücken](#stand-und-bekannte-lücken).
 
 ## Visuelle Testfassung
 
@@ -283,9 +283,9 @@ Im freien Gefecht beginnt die Kamera zwischen Startbasis und nächstem Nachschub
 
 ## Mehrspieler
 
-Im Hauptmenü öffnet **Mehrspieler …** die Lobby für das lokale Netz. Ein Rechner wählt **Spiel eröffnen** und zeigt seine IP-Adresse an. Bis zu drei andere tragen diese Adresse ein und wählen **Beitreten**. Alle wählen ihren Namen und ihre Fraktion. Karte, Tageszeit und Schwierigkeit kommen vom Eröffner. Die Verbindung verwendet UDP-Port 24680 und erfordert dieselbe Spielfassung auf allen Rechnern.
+Im Hauptmenü öffnet **Mehrspieler …** die Lobby für das lokale Netz. Ein Rechner wählt **Spiel eröffnen** und zeigt seine IP-Adresse an. Bis zu sieben andere tragen diese Adresse ein und wählen **Beitreten**. Alle wählen ihren Namen und ihre Fraktion. Karte, Tageszeit und Schwierigkeit kommen vom Eröffner. Die Verbindung verwendet UDP-Port 24680 und erfordert dieselbe Spielfassung auf allen Rechnern.
 
-Für ein Teamgefecht gibt der Eröffner verbündeten Plätzen dieselbe Teamnummer. Für ein Duell oder ein freies Gefecht bleibt **Ohne Team** gewählt. Freie Plätze lassen sich mit KI besetzen. So können etwa zwei Freunde gegen zwei KI-Gegner antreten. Verbündete teilen die Sicht ihrer Truppen und ihrer Aufklärung. Hellblaue Markierungen auf der Übersichtskarte zeigen den Partner. Jeder verwaltet seine eigenen Rohstoffe und befehligt seine eigenen Truppen.
+Für ein Teamgefecht gibt der Eröffner verbündeten Plätzen dieselbe Teamnummer. Für ein Duell oder ein freies Gefecht bleibt **Ohne Team** gewählt. Freie Plätze lassen sich mit KI besetzen. Ab fünf Parteien kommen vier seitliche Startplätze hinzu, und die Karte wächst bei Bedarf. So können etwa zwei Freunde gegen zwei KI-Gegner antreten. Verbündete teilen die Sicht ihrer Truppen und ihrer Aufklärung. Hellblaue Markierungen auf der Übersichtskarte zeigen den Partner. Jeder verwaltet seine eigenen Rohstoffe und befehligt seine eigenen Truppen.
 
 Während der Partie öffnet **Enter** den Chat für alle menschlichen Mitspieler. **Enter** sendet die Nachricht, **Esc** verwirft sie. Der Verlauf enthält die letzten 40 Nachrichten.
 
@@ -473,7 +473,7 @@ Schalter folgen auf `--` hinter dem Godot-Aufruf, z. B. `godot --path . -- --aut
 | `--opponent=west\|red\|shadow` | Fraktion des zweiten Spielers bei einem Gegner, mit `--autostart` oder `--demo` |
 | `--swap-starts --aiseed=N` | Im lokalen Duell die Startseiten tauschen und den Zufall für Messläufe festsetzen |
 | `--classic-opening` | Verwendet im lokalen freien Gefecht die frühere Baureihenfolge und die früheren Produktionsvoraussetzungen für Vergleichsläufe |
-| `--enemies=1..3`, `--difficulty=0..2` | Gegneranzahl und Stufe |
+| `--enemies=1..7`, `--difficulty=0..2` | Gegneranzahl und Stufe |
 | `--seed=N` | Kartenseed |
 | `--speed=N` | Zeitraffer |
 | `--quit=SEK` | Beendet nach SEK Spielsekunden und gibt Statistik und FPS aus |
@@ -489,9 +489,9 @@ Schalter folgen auf `--` hinter dem Godot-Aufruf, z. B. `godot --path . -- --aut
 | `--uitest` | Startet ein Gefecht mit Spielfenster und prüft den Basisbau und die Truppensteuerung über simulierte Mausklicks (`--nowarp`: lässt den Mauszeiger unbewegt) |
 | `--verbose` | Meldet u.a. jede KI-Generalsfähigkeit und jeden Beutezug der Plänkler mit Zeit und Ziel |
 | `--duel="A*n/B*m,…"` | Gefechtsmessung ohne KI auf freiem Feld, z. B. `shadow_bike*6/shadow_tech*4`; mehrere Truppen je Seite mit `+`. Ausgabe je Paarung: Sieger, Dauer, Überlebende, verlorener Wert, Wirkungsgrad, FPS. `--duelcam=ABSTAND --duelyaw=GRAD` lässt die Kamera Seite A folgen, `--duelshot=NAME` speichert Bilder nach 1,5/4/7 s, `--duelselect` wählt dabei Seite A aus (Auswahlringe), `--duelhouse` lässt Seite A im nächsten Haus starten, `--duelup=0:west_up_vest,1:red_up_ammo` gibt Seite A (0) oder B (1) Upgrades |
-| `--host[=PORT]`, `--join=ADRESSE[:PORT]` | Mehrspieler ohne Lobby: Host wartet auf einen Gast, dann starten beide. `--netplayers=2..4` Menschen, `--netbots=N` zusätzliche KI-Plätze, `--netai` lässt die KIs alle Seiten spielen (Dauertest), `--netsurrender=SEK` lässt den letzten Menschen aufgeben, `--netscript` setzt echte Spielerbefehle nach festem Ablauf ab, `--netlog` gibt die Prüfsummen aus, `--netdump` schreibt den Zustand jedes Objekts nach `user://netdump_*` |
+| `--host[=PORT]`, `--join=ADRESSE[:PORT]` | Mehrspieler ohne Lobby: Host wartet auf einen Gast, dann starten beide. `--netplayers=2..8` Menschen, `--netbots=N` zusätzliche KI-Plätze, `--netai` lässt die KIs alle Seiten spielen (Dauertest), `--netsurrender=SEK` lässt den letzten Menschen aufgeben, `--netscript` setzt echte Spielerbefehle nach festem Ablauf ab, `--netlog` gibt die Prüfsummen aus, `--netdump` schreibt den Zustand jedes Objekts nach `user://netdump_*` |
 | `--replay[=DATEI]` | Spielt eine Wiederholung ab (ohne Angabe die neueste), `--replayspeed=1..8`. Endet mit Code 0, wenn der Verlauf dem Original entspricht |
-| `--lobby[=host\|join:ADRESSE]` | Öffnet die Mehrspieler-Lobby; `host` eröffnet und startet, sobald ein Gast da ist (`host3`, `host4`: bei drei oder vier Menschen), `join:` tritt bei |
+| `--lobby[=host\|join:ADRESSE]` | Öffnet die Mehrspieler-Lobby; `host` eröffnet und startet, sobald ein Gast da ist (`host3` bis `host8` für drei bis acht Menschen), `join:` tritt bei |
 | `--iconbake[=ID,ID]` | Rendert die Symbole des Baurasters aus den Spielmodellen neu (alle oder nur die genannten Kennungen) |
 
 **Balance-Messreihe:** `tools/balance_test.ps1` simuliert KI-Gefechte ohne Fenster, rotiert Fraktionen und Startpositionen über mehrere Karten und fasst Überlebensquote, Abschüsse, Verluste und Skriptfehler je Fraktion zusammen:
@@ -514,7 +514,7 @@ powershell -File tools/balance_test.ps1 -Godot <pfad\zu\godot_console.exe> -Seed
 - **Häuser:** Wirkung auf Balance und Kampagne noch nicht gemessen.
 - **Kampagne.** 21 Kapitel in drei Feldzügen. Die früheren Durchläufe mit verwundbaren Figuren dokumentiert der [Spielbericht](docs/kampagnen-spieltest.md). Den Stand nach dem Ausbau der elf Kapitel und die offenen Vergleichspunkte beschreibt der [Vergleich mit Generäle](docs/vergleich-generals.md).
 - **Musik.** Die drei Fraktionen haben eigene Stücke für Aufbau und Gefecht. Angriffsankündigungen in der Kampagne und abgefeuerte Superwaffen lösen die Gefechtsmusik aus. Während gesprochenen Missionsfunks sinkt der Musikpegel um 7 dB. Chor und Blechbläser sind synthetisch. Ein direkter Hörvergleich steht aus.
-- **Mehrspieler.** Zwei bis vier Plätze im lokalen Netz, feste Teams, KI-Mitspieler und -Gegner, öffentlicher Gefechtschat und Mehrspieler-Wiederholungen. Internetvermittlung ist offen.
+- **Mehrspieler.** Zwei bis acht Plätze im lokalen Netz, feste Teams, KI-Mitspieler und -Gegner, öffentlicher Gefechtschat und Mehrspieler-Wiederholungen. Internetvermittlung ist offen.
 - **Plattformen:** nur unter Windows 11 getestet.
 
 ---

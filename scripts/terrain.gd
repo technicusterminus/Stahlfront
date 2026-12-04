@@ -315,8 +315,8 @@ func _try_generate(seed_val: int, starts: Array, depots: Array) -> bool:
 	if mid_deep:
 		sstack.append(Vector2i(G / 2, G / 2))
 		sea[(G / 2) * G + G / 2] = 1
-	for s in starts:
-		var sc0 = _cell_of(bay_center(s))
+	for bay in _ctx["bays"]:
+		var sc0 = _cell_of(bay)
 		if deep[sc0.y * G + sc0.x] == 1 and sea[sc0.y * G + sc0.x] == 0:
 			sea[sc0.y * G + sc0.x] = 1
 			sstack.append(sc0)
@@ -331,8 +331,8 @@ func _try_generate(seed_val: int, starts: Array, depots: Array) -> bool:
 				continue
 			sea[si] = 1
 			sstack.append(sn)
-	for s in starts:
-		var bc = _cell_of(bay_center(s))
+	for bay in _ctx["bays"]:
+		var bc = _cell_of(bay)
 		if sea[bc.y * G + bc.x] == 0:
 			_why = "Bucht kein Wasser"
 			return false

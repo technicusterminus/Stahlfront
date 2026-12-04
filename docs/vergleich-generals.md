@@ -10,11 +10,17 @@ Auf einer 100-Punkte-Skala würde ich Stahlfront auf Stand `16809ca` bei **81 Pu
 |---|---|---|
 | 1 | Gefechte und Balance | Gegen die Schattenfront verlor der Westbund auf Weites Land vor dem Umbau sechs von sechs KI-Gefechten bei normalem Tempo. Der neue Ausbau bringt ihn früher mit Bodenverbänden ins Gefecht. Für die Balancebewertung zählen außerdem weitere Karten, gegnerische Strategien und Partien zwischen Menschen. |
 | 2 | Kampagne und Bedienung | Die drei Feldzüge mit 21 Kapiteln liegen direkt im Hauptmenü. Beide Spiele erlauben mehrere Spielstände mitten im Einsatz. Für die Bewertung von Schwierigkeit und Abwechslung in Stahlfront fehlen Beobachtungen von Erstspielern. [EA-Handbuch, Spielstände](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=25) |
-| 3 | Mehrspieler | Feste Teams sind in beiden Spielen möglich. Stahlfront unterstützt zwei bis vier LAN-Plätze mit gemeinsamer Sicht und gemeinsamem Sieg. Generäle bot schon in der Originalfassung bis zu acht LAN-Plätze und eine Online-Spielersuche. [EA-Handbuch, Systemanforderungen und Mehrspieler](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=4) |
+| 3 | Mehrspieler | Feste Teams sind in beiden Spielen möglich. Beide Spiele bieten bis zu acht LAN-Plätze. Stahlfront unterstützt gemeinsame Sicht und gemeinsamen Sieg. Generäle bot in der Originalfassung zusätzlich eine Online-Spielersuche. [EA-Handbuch, Systemanforderungen und Mehrspieler](https://files.cncnz.com/generals/Command_and_Conquer_-_Generals_-_UK_Manual_-_PC.pdf#page=4) |
 | 4 | Lesbarkeit, Helden, Filme und Musik | Alle drei Stahlfront-Helden haben zwei aktive Befehle. Black Lotus bietet im ursprünglichen Generäle drei verschiedene Ziele für einen Einsatz. Wie schnell Spieler die Figuren und Gefahren auf normaler Kamerahöhe erkennen und den Funk verstehen, bleibt offen. |
 | 5 | Umfang und Grundspiel | 43 Gefechtskarten, Schiffe, Basisbau, Forschung und Generalsfähigkeiten geben Stahlfront viel Spielraum. Für den Vergleich zählt auch, wie häufig besondere Mechaniken in einer gewöhnlichen Partie tatsächlich eine Entscheidung verändern. |
 
 ## Was sich im Spiel geändert hat
+
+### Acht Plätze im freien Gefecht und im LAN
+
+Ab fünf Parteien erhält die Karte vier weitere Startplätze. Der Kartentest prüft, ob jede Partei eine Basis und eine eigene Farbe hat und die Basen über Land verbunden sind. Auf 13 Karten, darunter Goldbucht, Mangrovenküste und Basaltinsel, erfüllten alle acht Parteien diese Bedingungen. Der Test wechselt anschließend auf derselben Szene zurück zu einem Duell.
+
+Im LAN starteten zwei lokale Spielinstanzen mit sechs KI-Parteien über die Lobby. Beide empfingen beide Chatnachrichten und meldeten bei Takt 120 und 240 dieselben Prüfsummen. Ein Lauf mit acht menschlichen Teilnehmern und ein Belastungstest über ein ganzes Gefecht stehen aus. Die frühere Online-Spielersuche von Generäle bleibt der größere Funktionsumfang.
 
 ### Aktueller Vergleich nach den Gefechts- und Replay-Änderungen
 

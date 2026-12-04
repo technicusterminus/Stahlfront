@@ -363,7 +363,7 @@ var peer: ENetMultiplayerPeer = null
 
 func host(port: int) -> String:
 	peer = ENetMultiplayerPeer.new()
-	var err := peer.create_server(port, 3)
+	var err := peer.create_server(port, 7)
 	if err != OK:
 		peer = null
 		return "Server konnte nicht starten (Port %d belegt?)." % port

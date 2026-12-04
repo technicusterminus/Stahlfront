@@ -1,5 +1,5 @@
 extends Node
-## Mehrspieler-Lobby (lokales Netz, zwei bis vier Plätze, freie Plätze oder feste Teams): Spiel eröffnen oder per IP-Adresse
+## Mehrspieler-Lobby (lokales Netz, zwei bis acht Plätze, freie Plätze oder feste Teams): Spiel eröffnen oder per IP-Adresse
 ## beitreten, Name und Fraktion wählen, freie Plätze mit KI füllen, Chat. Der Host startet die Partie mit der im
 ## Hauptmenü gewählten Karte und Tageszeit.
 ## Danach läuft alles über den Lockstep (scripts/lockstep.gd).
@@ -29,7 +29,7 @@ var bots: Array = []          # Fraktion und Team je KI-Platz
 var remote: Array = []        # Gast: Plätze, wie der Host sie sieht
 var bot_row: HBoxContainer
 const Replay = preload("res://scripts/replay.gd")
-const SEATS := 4
+const SEATS := 8
 
 var auto_start := 0          # Test: starten, sobald so viele Menschen da sind
 
@@ -49,7 +49,7 @@ func _build(h) -> void:
 	hud = h
 	layer = h._dim_layer()
 	layer.color = Color(0, 0, 0, 0.6)
-	var p = h._center_panel(layer, 760)
+	var p = h._center_panel(layer, 900)
 	var v: VBoxContainer = p.get_child(0)
 	v.add_child(h._label("Mehrspieler im lokalen Netz", 26, Color(1, 1, 1)))
 	var help: Label = h._label("Tritt per IP-Adresse bei oder eröffne eine Partie. Der Eröffner kann KI hinzufügen und Teams einteilen. Teammitglieder teilen ihre Sicht und gewinnen gemeinsam.", 13, Color(0.7, 0.78, 0.88))
@@ -91,7 +91,8 @@ func _build(h) -> void:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(status)
 	var roster := GridContainer.new()
-	roster.columns = 2
+	roster.columns = 4      # zwei Plätze je Zeile, damit acht auf den Schirm passen
+	roster.add_theme_constant_override("h_separation", 10)
 	v.add_child(roster)
 	for k in SEATS:
 		var seat: Label = h._label("", 15)

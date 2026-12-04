@@ -500,8 +500,8 @@ func show_menu() -> void:
 	v.add_child(grid2)
 	grid2.add_child(_label("Gegner", 15))
 	var ob = OptionButton.new()
-	for i in [1, 2, 3]:
-		ob.add_item("%d KI-Gegner (jeder gegen jeden)" % i if i > 1 else "1 KI-Gegner")
+	for i in range(1, 8):
+		ob.add_item("%d KI-Gegner (jeder gegen jeden)%s" % [i, ", große Karte" if i > 3 else ""] if i > 1 else "1 KI-Gegner")
 	ob.focus_mode = Control.FOCUS_NONE
 	ob.custom_minimum_size = Vector2(340, 36)
 	ob.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN

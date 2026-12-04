@@ -161,7 +161,8 @@ var _fog_t = 0.0
 var _vic_t = 0.0
 var _fog_mats = {}
 
-const PLAYER_COLORS := [Color(0.22, 0.5, 1.0), Color(0.95, 0.2, 0.15), Color(0.95, 0.75, 0.15), Color(0.3, 0.85, 0.4)]
+const PLAYER_COLORS := [Color(0.22, 0.5, 1.0), Color(0.95, 0.2, 0.15), Color(0.95, 0.75, 0.15), Color(0.3, 0.85, 0.4),
+	Color(0.68, 0.34, 0.92), Color(0.15, 0.85, 0.92), Color(0.95, 0.94, 0.9), Color(0.98, 0.45, 0.72), Color(0.55, 0.36, 0.18)]
 
 func _ready() -> void:
 	UnitScript = load("res://scripts/unit.gd")

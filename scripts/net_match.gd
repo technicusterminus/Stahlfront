@@ -58,8 +58,8 @@ func _on_hello(peer_id: int, info: Dictionary) -> void:
 	if not is_host:
 		return
 	guests.append([peer_id, String(info.get("faction", "red"))])
-	var want := clampi(int(args.get("netplayers", "2")), 2, 4)      # Menschen
-	var bots := clampi(int(args.get("netbots", "0")), 0, 4 - want)  # zusätzliche KI-Plätze
+	var want := clampi(int(args.get("netplayers", "2")), 2, 8)      # Menschen
+	var bots := clampi(int(args.get("netbots", "0")), 0, 8 - want)  # zusätzliche KI-Plätze
 	print("NETHOST %d von %d Plätzen besetzt" % [guests.size() + 1, want])
 	if guests.size() + 1 < want:
 		return

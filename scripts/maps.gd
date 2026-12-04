@@ -12,10 +12,12 @@ extends RefCounted
 ##   causeway   halbe Breite (m) eines Damms/einer Brücke quer über den Mittelsee; 0 = aus
 ##   causeway_deg  Richtung des Damms in Grad (0 = entlang der x-Achse)
 ##   biome      Landschaftsprägung (Pflanzen, Farben, Schneegrenze, Tiere), siehe scripts/biome.gd; "" = Standard
+##   seats      8 = große Karte mit acht Startplätzen (fünf bis acht Parteien); fehlt sonst
 ##   sites      Orte der Karte (Städte, Ruinen, Kuppel, Masten ...), siehe scripts/settlement.gd
 
 const SIZE_MIN := 256
 const SIZE_MAX := 640
+const SIZE_EIGHT := 448    # Mindestgröße für fünf bis acht Parteien
 
 static func default_spec() -> Dictionary:
 	return {"name": "Standardkarte", "size": 240, "water": 0.5, "islands": 0.3, "resources": 0.5, "hills": 0.5, "forest": 0.5, "layout": 0, "seed": 7, "dry_core": 0.0, "causeway": 0.0, "causeway_deg": 0.0, "biome": "", "sites": []}
@@ -78,7 +80,21 @@ static func clean(sp: Dictionary) -> Dictionary:
 	d["causeway"] = clamp(float(d["causeway"]), 0.0, 20.0)
 	d["causeway_deg"] = float(d["causeway_deg"])
 	d["seed"] = int(d["seed"])
+	if int(d.get("seats", 0)) > 4:
+		d["seats"] = 8
+		d["size"] = maxi(d["size"], SIZE_EIGHT)
+	else:
+		d.erase("seats")
 	return d
+
+## Kartenbeschreibung passend zur Zahl der Parteien.
+static func for_players(sp: Dictionary, n: int) -> Dictionary:
+	var out := sp.duplicate(true)
+	if n > 4:
+		out["seats"] = 8
+	else:
+		out.erase("seats")
+	return clean(out)
 
 ## Alle Ortsangaben ["me"|"en"|"mid", x, z] einer Mission (Ziele, Spawns, Kamerapunkte). Der Geländebau hält sie
 ## von Bäumen frei, damit dichter Wald kein Ziel überdeckt oder einen Weg dorthin sperrt.
@@ -117,7 +133,8 @@ static func sea_ctx(sp: Dictionary, starts: Array) -> Dictionary:
 		"dry": float(sp.get("dry_core", 0.0)) * k, "cw": float(sp.get("causeway", 0.0)) * (0.6 + 0.4 * k),   # Dammbreite wächst mit der Karte wie die Ufer
 		"axis": Vector2(cos(deg_to_rad(float(sp.get("causeway_deg", 0.0)))), sin(deg_to_rad(float(sp.get("causeway_deg", 0.0)))))}
 	var order = [0, 2, 1, 3]
-	for i in starts.size():
+	# Buchten und Kanäle nur vor den vier Ecken; die Seitenplätze 5 bis 8 liegen dazwischen auf dem Land
+	for i in mini(starts.size(), 4):
 		var b = bay_center(starts[i])
 		ctx["bays"].append(b)
 		match ctx["layout"]:
@@ -161,6 +178,9 @@ static func layout(sp: Dictionary) -> Dictionary:
 	var k = size / 240.0
 	var e = H * 0.683
 	var starts = [Vector2(-e, e), Vector2(e, -e), Vector2(e, e), Vector2(-e, -e)]
+	var eight := int(sp.get("seats", 0)) > 4
+	if eight:
+		starts.append_array([Vector2(0, -e), Vector2(0, e), Vector2(-e, 0), Vector2(e, 0)])
 	var rf = resource_factor(sp)
 	var R = sea_radius(sp)
 	var ctx = sea_ctx(sp, starts)
@@ -179,7 +199,8 @@ static func layout(sp: Dictionary) -> Dictionary:
 			depots.append([Vector2(0, sign * (R + 19.0)), "supply", 50000.0 * rf])
 	else:
 		var m = H * 0.65
-		for p in [Vector2(0, -m), Vector2(0, m), Vector2(-m, 0), Vector2(m, 0)]:
+		# auf der Achter-Karte stehen dort Basen
+		for p in ([] if eight else [Vector2(0, -m), Vector2(0, m), Vector2(-m, 0), Vector2(m, 0)]):
 			depots.append([p, "supply", 50000.0 * rf])
 		depots.append([Vector2(0, R + 10.0 * k), "supply", 80000.0 * rf])
 		var gd = min(R + 24.0 * k, H * 0.62) if int(sp.get("layout", 0)) != 3 else R + 14.0 * k
