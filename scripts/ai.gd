@@ -24,6 +24,7 @@ const OPENING_TRAINING := {
 const WEST_ANTI_INFANTRY_OPENING := ["west_dunebuggy", "west_dunebuggy", "west_tank"]
 const FIELD_ROLES := {"west": "relay", "red": "aid", "shadow": "reclaim"}
 const RECENT_HIT_WINDOW := 14.0
+var convoy_minimum_threats := 2
 const LOGISTICS_RESPONSE_RADIUS := 75.0
 var _t_start := 0.0
 var next_attack = 0.0
@@ -206,7 +207,7 @@ func _economy() -> void:
 				if Game.flat_dist(home.position, u.h_depot.position) > home.def.sight:
 					if contacts == null:
 						contacts = _spotted_units(true)
-					if contacts.size() >= 2 and _shelter_convoy(u, home, contacts):
+					if contacts.size() >= convoy_minimum_threats and _shelter_convoy(u, home, contacts):
 						continue
 			if u.order == "idle":
 				u.cmd_harvest(null, kind)
@@ -315,7 +316,7 @@ func _shelter_convoy(truck, home, contacts: Array) -> bool:
 	var route: Array = truck.path
 	if truck.order != "harvest" or truck.h_state != "to_depot" or route.is_empty():
 		route = Game.find_path(truck.position, truck.h_depot.position)
-	if not _exposed_road(truck, truck.position, route, contacts, 2):
+	if not _exposed_road(truck, truck.position, route, contacts, convoy_minimum_threats):
 		return false
 	var alternatives: Array = Game.depots.filter(func(d):
 		if d == truck.h_depot or d.kind != truck.h_kind or d.supply <= 0.0:
@@ -325,16 +326,16 @@ func _shelter_convoy(truck, home, contacts: Array) -> bool:
 	alternatives.sort_custom(func(a, b): return home.position.distance_squared_to(a.position) < home.position.distance_squared_to(b.position))
 	for depot in alternatives:
 		var outbound := Game.find_path(truck.position, depot.position)
-		if outbound.is_empty() or Game.flat_dist(outbound.back(), depot.position) >= 4.6 or _exposed_road(truck, truck.position, outbound, contacts, 2):
+		if outbound.is_empty() or Game.flat_dist(outbound.back(), depot.position) >= 4.6 or _exposed_road(truck, truck.position, outbound, contacts, convoy_minimum_threats):
 			continue
 		var inbound := Game.find_path(depot.position, home.position)
-		if not inbound.is_empty() and Game.flat_dist(inbound.back(), home.position) < home.radius + 3.2 and not _exposed_road(truck, depot.position, inbound, contacts, 2):
+		if not inbound.is_empty() and Game.flat_dist(inbound.back(), home.position) < home.radius + 3.2 and not _exposed_road(truck, depot.position, inbound, contacts, convoy_minimum_threats):
 			truck.cmd_harvest(depot)
 			return true
 	if Game.flat_dist(truck.position, home.position) > home.radius + 4.0:
 		if truck.order != "move" or truck.dest != home.position:
 			var fallback := Game.find_path(truck.position, home.position)
-			if fallback.is_empty() or Game.flat_dist(fallback.back(), home.position) >= home.radius + 3.2 or _exposed_road(truck, truck.position, fallback, contacts, 2):
+			if fallback.is_empty() or Game.flat_dist(fallback.back(), home.position) >= home.radius + 3.2 or _exposed_road(truck, truck.position, fallback, contacts, convoy_minimum_threats):
 				return false
 			truck.cmd_move(home.position)
 	elif truck.order != "idle":

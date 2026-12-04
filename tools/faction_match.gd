@@ -9,6 +9,7 @@ extends SceneTree
 ## --nachschubschild zählt geschützte Westbund-Lkw; --no-convoy-shields liefert die Vergleichspartie.
 ## --fixed-relay-placement und --no-truck-shield schalten jeweils nur einen Teil der neuen Relaismechanik ab.
 ## --eskortenlage protokolliert Verteidiger in der Nähe jedes Westbund-Lkw vor einem Verlust.
+## --convoy-three stellt für die Gegenprobe die frühere Schwelle wieder her.
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -43,6 +44,8 @@ func _run() -> void:
 	var ai_seed := int(args.get("aiseed", 41))
 	current_scene.start_match({"map": map, "faction": first, "enemy_factions": [second],
 		"enemies": 1, "difficulty": 1, "spectate": true, "ai_seed": ai_seed, "swap_starts": swapped})
+	if args.has("convoy-three"):
+		current_scene.get_node("AI_0").convoy_minimum_threats = 3
 	if args.has("nachhut"):
 		quit(await _last_contact(game, first, second))
 		return
