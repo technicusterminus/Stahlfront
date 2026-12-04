@@ -567,7 +567,7 @@ func _try_field_build(builder, next_role: String) -> bool:
 		return false
 	if role == "reclaim" and nearby_army.filter(func(u): return u.is_vehicle and not u.flying).size() < 3:
 		return false
-	var cell = _field_site(id, supply, role == "relay")
+	var cell = _field_site(id, supply, role == "relay" and Game.convoy_shields_enabled)
 	if cell == null:
 		return false
 	Game.pay(pid, def)

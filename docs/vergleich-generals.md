@@ -278,6 +278,17 @@ Ein versorgtes Schildrelais schützt im freien Gefecht jetzt auch die eigenen Lo
 
 Die Westbund-KI berücksichtigt beim Bau eines Schildrelais den befahrbaren Weg eines aktiven Sammlers zum Vorkommen. Sie bewertet die Abdeckung entlang des Wegs und hält den Grundriss samt Rand frei von den erfassten Wegpunkten. Im Standorttest erteilte sie auf beiden Goldbucht-Startseiten einen regulären Bauauftrag. Der gewählte Standort deckte alle 16 beziehungsweise 10 Messpunkte der jeweils vorbereiteten Route ab. Die Probe lässt sich mit `tools/west_supply_shield_smoke.gd -- --demo --map=41 --faction=west --opponent=red --ai-relay` wiederholen.
 
+Vier Paare vollständiger Goldbucht-Gefechte verglichen die truck-spezifische Abschirmung samt Standortwahl mit der bisherigen Schildrelais-Funktion. Seed 41, mittlere Schwierigkeit, achtfaches Tempo, Gefechtsereignisse aus. Gezählt wurden Lkw-Verluste vor 8:00 und über das gesamte Gefecht die unterschiedlichen Westbund-Lkw, die bei einer Sekundenerhebung Schildpunkte hatten.
+
+| Gegner | Start West | Lkw mit Schild | Verluste vor 8:00 ohne → mit | Ausgang ohne → mit |
+|---|---|---:|---:|---|
+| Rot | Standard | 5 | 0 → 1 | West 10:04 → West 8:07 |
+| Rot | Getauscht | 4 | 3 → 8 | West 10:29 → Rot 11:01 |
+| Schattenfront | Standard | 5 | 14 → 2 | Schattenfront 9:17 → West 8:02 |
+| Schattenfront | Getauscht | 8 | 4 → 4 | West 9:40 → West 9:25 |
+
+In der Stichprobe sank die Summe früher Lkw-Verluste von 21 auf 15. Die Verbesserung konzentriert sich auf den Standardstart gegen Schattenfront. Gegen Rot von der Gegenseite häuften sich die Verluste. West gewann in beiden Fassungen drei Partien. Wiederholbar mit `godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --arena=coast --faction=west --opponent=red --aiseed=41 --speed=8 --noevents --nachschubschild`. Für die Referenz `--no-convoy-shields` ergänzen. Für die Gegenprobe `--swap-starts` bzw. `--opponent=shadow` verwenden.
+
 ### Verladeposten der Roten Allianz
 
 Zwei eigene, nicht niedergehaltene Volksgrenadiere oder Panzerfaust-Trupps mit Wachbefehl direkt am Vorkommen halbieren die Ladezeit eines roten Nachschub-Lkw. Damit kann die Allianz Infanterie einsetzen, um einen Engpass bei kurzen Nachschubrouten zu entlasten. Der Test `tools/red_loading_smoke.gd` ergab von beiden Goldbucht-Startseiten 1,2 statt 2,4 Sekunden für die volle Ladung von 345 Credits. Ein gegnerischer Grenadier ersetzte keine eigene Wache. Unter Niederhalten einer Wache und beim Westbund-Lkw blieb es bei 2,4 Sekunden. Der Test misst den Ladevorgang, nicht die Fahrzeit oder den Effekt auf die Balance.

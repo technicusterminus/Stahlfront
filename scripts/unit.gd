@@ -575,7 +575,7 @@ func _physics_process(delta: float) -> void:
 func _regen(delta: float) -> void:
 	if def["id"] == "west_harv" and Game.time >= _shield_link_check:
 		_shield_link_check = Game.time + 0.5
-		shield_link = Game.faction_openings and Game.has_field_support(owner_id, "relay", position)
+		shield_link = Game.convoy_shields_enabled and Game.has_field_support(owner_id, "relay", position)
 		max_shield = 76.0 if shield_link else 0.0
 		shield = minf(shield, max_shield)
 	if max_shield > 0.0:

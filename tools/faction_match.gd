@@ -6,6 +6,7 @@ extends SceneTree
 ## --schwarzmarkt misst den ersten fertigen Markt und nachfolgende Pickup-Zuweisungen.
 ## --no-ai-facing lässt nur die automatische Wannendrehung weg.
 ## --verladeposten zählt beschleunigte rote Ladevorgänge; --no-loading-posts liefert die Vergleichspartie.
+## --nachschubschild zählt geschützte Westbund-Lkw; --no-convoy-shields liefert die Vergleichspartie.
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -20,6 +21,7 @@ func _run() -> void:
 	var second := String(args.get("opponent", "red"))
 	var game = root.get_node("Game")
 	game.Tactics.ai_faces_threats = not args.has("no-ai-facing")
+	game.convoy_shields_enabled = not args.has("no-convoy-shields")
 	var factions := ["west", "red", "shadow"]
 	if not (first in factions and second in factions) or first == second or game.running:
 		push_error("Zwei verschiedene Fraktionen im freien Gefecht auswählen.")
@@ -54,8 +56,16 @@ func _run() -> void:
 	var last_loading := {}
 	var income_300 := -1
 	var income_480 := -1
+	var shield_report := args.has("nachschubschild") and first == "west"
+	var shielded_ids := {}
+	var next_shield_sample := 0.0
 	while game.time < 900.0 and not game.game_over:
 		await physics_frame
+		if shield_report and game.time >= next_shield_sample:
+			next_shield_sample = game.time + 1.0
+			for truck in game.units:
+				if truck.owner_id == 0 and truck.def.id == "west_harv" and truck.alive and truck.shield > 0.0:
+					shielded_ids[game.nid(truck)] = true
 		if loading_report:
 			if income_300 < 0 and game.time >= 300.0:
 				income_300 = int(game.players[0].income)
@@ -93,6 +103,12 @@ func _run() -> void:
 	if loading_report:
 		print("VERLADEPOSTEN ", JSON.stringify({"erste_ladung_s": first_load, "ladungen": started_loads,
 			"einkommen_5_min": income_300, "einkommen_8_min": income_480}))
+	if shield_report:
+		var losses := 0
+		for event in game.battle_review.events:
+			if event.player == 0 and event.kind == "Sammlerverlust" and event.time < 480:
+				losses += 1
+		print("NACHSCHUBSCHILD ", JSON.stringify({"lkw_mit_schild": shielded_ids.size(), "verluste_vor_8_min": losses}))
 	if args.has("verlauf"):
 		game.sample_battle_review(true)
 		print("VERLAUF ", JSON.stringify({"samples": game.battle_review.snapshots, "events": game.battle_review.events}))
