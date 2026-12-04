@@ -291,6 +291,9 @@ func trait_text() -> String:
 		parts.append("Propaganda: Heilung + Feuerrate")
 	if field_aid:
 		parts.append("Feldlazarett in Reichweite")
+	if owner_id == Game.human and def["id"] == "red_harv" and order == "harvest" and is_instance_valid(h_depot):
+		var guards := _loading_guards()
+		parts.append("Verladeposten %d/2%s" % [guards, " · halbe Ladezeit verfügbar" if guards == 2 else ""])
 	return " · ".join(parts)
 
 func role() -> String:
@@ -901,16 +904,14 @@ func nearest_supply_center():
 				best = b
 	return best
 
-func _loading_time() -> float:
-	if def["id"] != "red_harv":
-		return 2.4
+func _loading_guards() -> int:
 	var guards := 0
 	for unit in Game.units_near(h_depot.position, 8.0):
 		if unit.owner_id == owner_id and unit.alive and unit.order == "guard" and not unit.pinned and unit.def["horde"]:
 			guards += 1
 			if guards >= 2:
-				return 1.2
-	return 2.4
+				break
+	return guards
 
 func _do_harvest(delta: float) -> void:
 	match h_state:
@@ -924,7 +925,7 @@ func _do_harvest(delta: float) -> void:
 					return
 			if Game.flat_dist(position, h_depot.position) < 4.6:
 				h_state = "loading"
-				h_timer = _loading_time()
+				h_timer = 1.2 if def["id"] == "red_harv" and _loading_guards() == 2 else 2.4
 				path.clear()
 			else:
 				if path.is_empty():

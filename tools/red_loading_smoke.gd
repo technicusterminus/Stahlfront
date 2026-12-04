@@ -16,6 +16,9 @@ func _run() -> void:
 	var truck = game.spawn_unit("red_harv", 0, depot.position + Vector3(3, 0, 0))
 	var first = game.spawn_unit("red_inf", 0, depot.position + Vector3(0, 0, 4))
 	var second = game.spawn_unit("red_at", 0, depot.position + Vector3(-4, 0, 0))
+	if "--measure-route" in OS.get_cmdline_user_args():
+		await _measure_route(game, depot, truck, first, second)
+		return
 	var foreign = game.spawn_unit("red_inf", 1, depot.position + Vector3(0, 0, -4))
 	var west = game.spawn_unit("west_harv", 0, depot.position + Vector3(0, 0, 3))
 	game.refresh_unit_index()
@@ -28,6 +31,7 @@ func _run() -> void:
 	truck.cmd_harvest(depot)
 	truck._do_harvest(0.0)
 	var assisted: float = truck.h_timer
+	var shown: bool = truck.trait_text().contains("Verladeposten 2/2")
 	truck._do_harvest(1.21)
 	var full: bool = truck.h_state == "to_base" and is_equal_approx(truck.cargo, 345.0)
 	second.pinned = true
@@ -40,4 +44,42 @@ func _run() -> void:
 	west._do_harvest(0.0)
 	var exclusive: bool = is_equal_approx(west.h_timer, 2.4)
 	print("VERLADEPOSTEN normal=", ordinary, " zwei Wachen=", assisted, " eine niedergehalten=", pinned, " volle Ladung=", full, " nur Rot=", exclusive)
-	quit(0 if is_equal_approx(ordinary, 2.4) and is_equal_approx(assisted, 1.2) and is_equal_approx(pinned, 2.4) and full and exclusive else 1)
+	quit(0 if is_equal_approx(ordinary, 2.4) and is_equal_approx(assisted, 1.2) and is_equal_approx(pinned, 2.4) and full and exclusive and shown else 1)
+
+func _measure_route(game, depot, truck, first, second) -> void:
+	current_scene.get_node("AI_1").set_physics_process(false)
+	var near = {"position": game.players[0].start} if "--long-route" in OS.get_cmdline_user_args() else depot
+	var site = game.suggest_supply_site("red_supply", 0, near)
+	if site == null:
+		push_error("Kein Lagerplatz für die Messung.")
+		quit(2)
+		return
+	var home = game.spawn_building("red_supply", 0, site, true)
+	var stock: float = depot.supply
+	var route: Vector3 = home.position - depot.position
+	route.y = 0.0
+	route = route.normalized()
+	var start: Vector3 = depot.position + route * 3.0
+	var flank := route.cross(Vector3.UP) * 6.0
+	var income: Array[int] = []
+	for guarded in [false, true]:
+		depot.supply = stock
+		truck.cmd_stop()
+		truck.cargo = 0.0
+		truck.place_at(start)
+		truck.speed_now = 0.0
+		truck.heading = atan2(route.x, route.z)
+		truck.h_home = home
+		first.place_at(depot.position + flank)
+		second.place_at(depot.position - flank)
+		if guarded:
+			game.issue(["guard", game.nids([first, second]), [first.position, second.position]])
+		var before: float = game.players[0].income
+		var measure_until: float = game.time + 45.0
+		game.issue(["harvest", game.nids([truck]), game.nid(depot), ""])
+		while game.time < measure_until:
+			await physics_frame
+		income.append(int(game.players[0].income - before))
+	print("VERLADEWEG 45s Luftlinie=", snappedf(game.flat_dist(depot.position, home.position), 0.1),
+		" ohne=", income[0], " mit=", income[1], " Differenz=", income[1] - income[0])
+	quit(0 if income[0] > 0 and income[1] > 0 else 1)
