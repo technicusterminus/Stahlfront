@@ -174,7 +174,7 @@ func _west() -> void:
 
 func _red() -> void:
 	U("red_dozer", {"name": "Bautraktor", "cost": 800, "time": 8.0, "hp": 320.0, "speed": 6.5, "role": "dozer", "model": "dozer", "built_at": "hq", "sight": 14.0, "desc": "Errichtet und repariert Gebäude."})
-	U("red_harv", {"name": "Nachschub-Lkw", "cost": 600, "time": 8.0, "hp": 420.0, "speed": 7.0, "role": "harvester", "model": "truck", "built_at": "supply", "cargo": 345, "desc": "Holt Nachschub aus Depots."})
+	U("red_harv", {"name": "Nachschub-Lkw", "cost": 600, "time": 8.0, "hp": 420.0, "speed": 7.0, "role": "harvester", "model": "truck", "built_at": "supply", "cargo": 345, "desc": "Zwei eigene Volksgrenadiere oder Panzerfaust-Trupps mit Wachbefehl am Vorkommen halbieren die Ladezeit. Niedergehaltene Wachen zählen nicht."})
 	U("red_inf", {"name": "Volksgrenadier", "cost": 170, "time": 4.0, "hp": 110.0, "speed": 4.5, "armor": "inf", "model": "inf", "built_at": "barracks", "horde": true,
 		"weapon": W("bullet", 8.0, 13.0, 0.55), "desc": "Kommt immer zu zweit. Hordenbonus ab vier Kameraden in der Nähe."})
 	U("red_at", {"name": "Panzerfaust-Trupp", "cost": 480, "time": 7.0, "hp": 120.0, "speed": 4.3, "armor": "inf", "model": "inf_at", "built_at": "barracks", "horde": true,

@@ -901,6 +901,17 @@ func nearest_supply_center():
 				best = b
 	return best
 
+func _loading_time() -> float:
+	if def["id"] != "red_harv":
+		return 2.4
+	var guards := 0
+	for unit in Game.units_near(h_depot.position, 8.0):
+		if unit.owner_id == owner_id and unit.alive and unit.order == "guard" and not unit.pinned and unit.def["horde"]:
+			guards += 1
+			if guards >= 2:
+				return 1.2
+	return 2.4
+
 func _do_harvest(delta: float) -> void:
 	match h_state:
 		"to_depot":
@@ -913,7 +924,7 @@ func _do_harvest(delta: float) -> void:
 					return
 			if Game.flat_dist(position, h_depot.position) < 4.6:
 				h_state = "loading"
-				h_timer = 2.4
+				h_timer = _loading_time()
 				path.clear()
 			else:
 				if path.is_empty():
