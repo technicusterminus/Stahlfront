@@ -165,6 +165,8 @@ Dorns Werkstatt (S4) verbindet die Lieferung mit der Reparatur. Jago untersucht 
 
 Die Reparatur braucht Jago 22 Sekunden am Generator. Verlässt er den Bereich, springt der Zähler zurück. Der Gegenlauf mit `--mission=s4 --interrupt-repair` versetzte Jago nach Beginn der Reparatur ins Lager. Bei 3:48 war der Rücksprung verifiziert. Der Feldtest führte Jago zur Werkstatt zurück, beendete die Reparatur bei 6:15 und erreichte anschließend die Siegmeldung.
 
+Die rote Vorhut greift jetzt die Werkstatt an, während Jago den Generator repariert. Bei Seed 41 begann der Angriff bei 3:44, die Reparatur endete bei 4:01. Bei Seed 73 waren es 3:43 und 4:00. Beide Feldtests erreichten die Siegmeldung.
+
 ### Gefechtsergebnisse
 
 Die folgende Messreihe stammt aus der Fassung vor den einnehmbaren neutralen Anlagen. Sie lässt sich auf Stand `850603b` oder im neueren Spiel mit `--nooutposts` wiederholen. Pro Zelle stehen der Sieger von der Standardseite und der Sieger nach Tausch der Startorte, jeweils mit Spielzeit. Links in der Paarung steht Spielerplatz 0. Alle drei Paarungen spielen auf allen drei Kartentypen. Die Goldbucht läuft nach den normalen Vernichtungsregeln.

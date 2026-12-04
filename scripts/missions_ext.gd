@@ -573,7 +573,7 @@ static func _s4(maps: Dictionary) -> Dictionary:
 			["Asha Karim", C_ASHA, "Dann bewachen wir es und benutzen es nicht.", {"at": ["mid", -90, 34], "dist": 90.0, "yaw": -10.0, "pitch": -44.0}]]),
 		"objectives": [
 			_reach("gen", "Bringe Jago zu Dorns Generator (gelbe Markierung).", ["mid", 0, -98], "tag:jago", [
-				{"do": "flag", "f": "rep"}, _banner("DORNS GENERATOR", Color(1.0, 0.8, 0.4)), {"do": "sfx", "name": "stinger"},
+				_banner("DORNS GENERATOR", Color(1.0, 0.8, 0.4)), {"do": "sfx", "name": "stinger"},
 				radio("Jago Moreau", C_JAGO, "Das ist ein Wrack, Dorn. Aber es ist ein gutes Wrack. Gib mir eine Stunde und einen Schraubenschlüssel.", 7.0),
 				radio("Ratte Dorn", C_DORN, "Beeil dich, Schrauber! Rote Vorhut im Pass, sie wollen meinen Zollposten. Meine Leute decken dich!", 6.0)], 12.0),
 			{"id": "repair", "text": "Schütze Jago 22 Sekunden am Generator. Verlässt er die Werkstatt, beginnt die Reparatur von vorn.",
@@ -587,7 +587,10 @@ static func _s4(maps: Dictionary) -> Dictionary:
 				radio("Jago Moreau", C_JAGO, "Wer das einmal zündet, hat nie Frieden. Sagt das der Runde.", 6.0)])],
 		"events": [
 			{"when": {"t": "time", "s": 3.0}, "do": [_banner("KAPITEL 4 BEGINNT", Color(1, 0.85, 0.4), 2.4)]},
-			{"when": {"t": "since", "f": "rep", "s": 6.0}, "do": [_wave(4, "inf", ["mid", 6, -78], "jago"), _banner("ROTE VORHUT IM PASS", Color(1.0, 0.5, 0.3), 3.0)]},
+			{"when": {"t": "since", "f": "s4_generator_repair", "s": 5.0}, "do": [
+				{"do": "spawn", "side": "enemy", "def": "inf", "n": 4, "at": ["mid", 6, -78],
+					"spread": 4.0, "tag": "workshop_raid", "attack_at": ["mid", 0, -98]},
+				{"do": "combat_alert"}, _banner("ROTE VORHUT AN DER WERKSTATT", Color(1.0, 0.5, 0.3), 3.0)]},
 			{"when": {"t": "since", "f": "mother", "s": 4.0}, "do": [_wave(4, "inf", ["mid", -76, 24], "jago"), _wave(1, "tank", ["mid", -72, 22], "jago", 0.6)]},
 			{"when": {"t": "tag_dead", "tag": "jago", "n": 1}, "do": [radio("Asha Karim", C_ASHA, "Jago! Hörst du mich?", 5.0)]}],
 		"auto": {"heroes": ["jago"], "move": ["army"]},
