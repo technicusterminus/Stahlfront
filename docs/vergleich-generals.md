@@ -136,7 +136,9 @@ Nach der Einsatzbesprechung und dem Intro ist der erste Figurenauftrag sofort sp
 | S6 · Asha am Westtunnel | 7:20 | 0:39 | 10:16 | 7:14 |
 | S7 · Jago an der Feuerstelle | 7:02 | 0:12 | 8:07 | 4:57 |
 
-Alle elf Kapitel erreichten die Siegmeldung. Der mittlere Zeitpunkt (Median) für den ersten abgeschlossenen Figurenauftrag sank von 7:02 auf 0:52. Die gesamte Spielzeit wurde in mehreren Kapiteln kürzer. Insbesondere Kargas Evakuierung bleibt mit 3:18 ein kurzer Einsatz. Für die Schwierigkeit und das Tempo beim ersten menschlichen Durchspielen stehen Vergleichswerte aus.
+Alle elf Kapitel erreichten die Siegmeldung. Der mittlere Zeitpunkt (Median) für den ersten abgeschlossenen Figurenauftrag sank von 7:02 auf 0:52. Die gesamte Spielzeit wurde in mehreren Kapiteln kürzer. Für die Schwierigkeit und das Tempo beim ersten menschlichen Durchspielen stehen Vergleichswerte aus.
+
+Kargas Evakuierung in S2 verteilt die drei Familienwagen auf getrennte Abholorte. Zwei müssen das Lager erreichen. Mit Seed 41 endete der automatisierte Lauf nach 3:12 Minuten mit einem Sieg. Nach einem gezielt herbeigeführten Wagenverlust erreichten die beiden anderen das Lager bei 1:30 und die Mission endete siegreich bei 3:14. Beim Verlust von zwei Wagen erscheint die Niederlagemeldung für zu wenige verbliebene Wagen. Die Gegenprobe verwendet den unten stehenden Kampagnenaufruf mit `--mission=s2 --lost-wagons=1` beziehungsweise `--lost-wagons=2`.
 
 Im Feldtest der Spielstand-Fassung erreichten alle elf Kapitel mit Seed 41 wieder den Sieg. Beim ersten Durchlauf war Nastja am zweiten Mast kurz vor dem Eintreffen der Sanitäter gefallen. Jetzt trifft die Vorhut bei Nastjas Ankunft ein. Die gegnerische Infanterie rückt sichtbar aus dem Osten an, der gegnerische Panzer folgt mit dem Eintreffen des Entsatzes. Am Bahnhof kann der Spieler die Verfolger anklicken und den Rückweg freikämpfen. Bei Asha und Lena löste ihre Ankunft am zweiten Kasten zuvor den Überfall aus, selbst wenn die Eskorte noch unterwegs war. Jetzt beginnt die Kopie mit vier Begleitern vor Ort, und die heranrückende Patrouille wird markiert.
 

@@ -16,8 +16,8 @@ const OPERATIONS := {
 		"pickup": "Drei Familienwagen warten rund um die Horchstelle. Wähle mindestens zwei und eskortiere sie zum Sammelpunkt.", "arrival": "Bring mindestens zwei Familienwagen ins eigene Lager. Wenn der Weg frei ist, rette auch den dritten.",
 		"pickups": [
 			["Wagen vom Passdorf", ["mid", -49, 52]],
-			["Wagen der Hirten", ["mid", -66, 58]],
-			["Wagen vom Tunnel", ["mid", -27, 38]],
+			["Wagen der Hirten", ["path:0.16", 0, 0]],
+			["Wagen vom Tunnel", ["path:0.35", 0, 0]],
 		]},
 	"s3": {"after": "read2", "posts": [[0.70, ["barracks", "defense"], 8]],
 		"names": ["Öffne den Zugang zum alten Bunker. Räume den Vorposten am Pass."]},
@@ -99,7 +99,8 @@ static func _transport(m: Dictionary, op: Dictionary, activate: Array) -> Array:
 		"spread": 5.0, "tag": "road_patrol", "attack_tag": TAG}
 	if op.has("pickups"):
 		guards.erase("attack_tag")
-		guards["at"] = ["path:0.32", 0, 0]
+		guards["at"] = ["path:0.25", 0, 0]
+		guards["spread"] = 2.0
 		guards["attack_at"] = op.via
 	m.lose.append({"c": {"t": "all", "c": [{"t": "tag_dead", "tag": TAG, "n": 2}, {"t": "not", "c": {"t": "flag", "f": "delivered"}}]},
 		"text": "Es sind zu wenige Wagen übrig, um den Transport ans Ziel zu bringen."})
