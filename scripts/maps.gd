@@ -186,7 +186,8 @@ static func layout(sp: Dictionary) -> Dictionary:
 	var ctx = sea_ctx(sp, starts)
 	var depots = []
 	for s in starts:
-		var dd: Vector2 = s * 0.72
+		# Gleicher Abstand zur Basis für Eck- und Seitenplätze.
+		var dd: Vector2 = s - s.normalized() * (e * 0.28) if eight else s * 0.72
 		var perp = Vector2(-dd.y, dd.x).normalized()
 		depots.append([dd, "supply", 45000.0 * rf])
 		depots.append([dd + perp * 21.0 * (0.8 + 0.2 * k), "wood", 20000.0 * rf])
