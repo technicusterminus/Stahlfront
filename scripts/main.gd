@@ -75,7 +75,12 @@ func _ready() -> void:
 	_environment()
 	var saved := Game.pending_save
 	Game.pending_save = {}
-	map_spec = Maps.clean(saved.cfg.map if not saved.is_empty() else _spec_from_args())
+	var replay_seek := Game.pending_replay_seek
+	Game.pending_replay_seek = {}
+	if not replay_seek.is_empty():
+		map_spec = Maps.clean(replay_seek.recording.cfg.map)
+	else:
+		map_spec = Maps.clean(saved.cfg.map if not saved.is_empty() else _spec_from_args())
 	_build_world(map_spec)
 	var cam = CameraScript.new()
 	cam.name = "Camera"
@@ -94,7 +99,9 @@ func _ready() -> void:
 	hud.start_requested.connect(start_match)
 	if args.has("speed"):
 		Engine.time_scale = float(args["speed"])
-	if not saved.is_empty():
+	if not replay_seek.is_empty():
+		load("res://scripts/replay_menu.gd").start(hud, replay_seek.recording, int(replay_seek.seconds))
+	elif not saved.is_empty():
 		start_match(saved.cfg, saved)
 	elif args.has("host") or args.has("join"):
 		# Mehrspieler ohne Lobby (Test): Host wartet auf einen Gast, dann starten beide (scripts/net_match.gd)

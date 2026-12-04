@@ -9,6 +9,7 @@ signal match_ended(won: bool)
 var mission = null
 var pending_mission := ""
 var pending_save := {}
+var pending_replay_seek := {}
 var pending_campaign_section := ""
 var mission_faction := "west"
 var strongholds: Array = []   # besetzbare Häuser, siehe strongholds.gd

@@ -37,6 +37,7 @@ func _run() -> void:
 	await create_timer(0.3, true, false, true).timeout
 	if not _check(game.lockstep.tick == 120 and game.lockstep._play_i == 1, "Der Sprung überspringt Befehle oder stoppt am falschen Takt."):
 		return
+	var original_checksum: int = game.lockstep.checksum()
 	game.lockstep.set_replay_speed(4)
 	while game.lockstep.tick < 200:
 		await physics_frame
@@ -44,6 +45,20 @@ func _run() -> void:
 			return
 	if not _check(game.lockstep._play_i == 2, "Der Befehl nach dem Sprung fehlt."):
 		return
+	slider.value = 1.0
+	slider.value = 2.0
+	if not _check(go.text == "Zurück zu 0:02", "Früherer Zielzeitpunkt fehlt in der Bedienleiste."):
+		return
+	go.pressed.emit()
+	await scene_changed
+	deadline = Time.get_ticks_msec() + 20000
+	while game.lockstep.tick < 120 or game.running:
+		await physics_frame
+		if not _check(Time.get_ticks_msec() < deadline, "Der Rücksprung hält nicht am Ziel."):
+			return
+	if not _check(game.lockstep.tick == 120 and game.lockstep._play_i == 1 and game.lockstep.checksum() == original_checksum,
+		"Rücksprung muss an derselben Zeit denselben Spielstand herstellen."):
+		return
 	game.lockstep.leave()
-	print("WIEDERHOLUNG Ziel 120 gehalten, Befehle davor und danach abgespielt.")
+	print("WIEDERHOLUNG Takt 120 vorwärts und rückwärts erreicht, Prüfsumme identisch.")
 	quit()
