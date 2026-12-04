@@ -47,6 +47,7 @@ var opening_rally = null
 var west_facing_red := false
 var west_land_skirmish := false
 var logistics_guards: Array = []
+var loading_guards: Array = []
 var _logistics_response_at := -99.0
 var _next_field_attempt := 0.0
 var _next_scout_depot := 0
@@ -234,6 +235,57 @@ func _economy() -> void:
 						continue
 				building.queue_unit(Defs.harv_of(faction))
 				break
+	if free_match and Game.faction_openings and faction == "red":
+		_staff_red_loading_post()
+
+func _staff_red_loading_post() -> void:
+	var reserves := _army().filter(func(u):
+		return not attackers.has(u) and not raiders.has(u) and not logistics_guards.has(u) and not event_squad.has(u))
+	var need: int = [5, 7, 9][Game.difficulty] + mini(wave * 2, 14)
+	var in_danger: bool = Game.time - float(Game.players[pid].get("attacked_at", -99.0)) < 8.0
+	var depot = null
+	var warehouse = null
+	if reserves.size() >= 4 and not in_danger and (Game.time + 12.0 < next_attack or reserves.size() >= need + 2):
+		for truck in _mine_units():
+			if truck.def.id != "red_harv" or truck.order != "harvest" or truck.h_kind != "supply" or not is_instance_valid(truck.h_depot) or truck.h_depot.supply <= 0.0:
+				continue
+			var home = truck.h_home if truck.can_unload_at(truck.h_home) else truck.nearest_supply_center()
+			if home != null and Game.flat_dist(home.position, truck.h_depot.position) < 24.0:
+				depot = truck.h_depot
+				warehouse = home
+				break
+	var slots: Array[Vector3] = []
+	if depot != null:
+		var route: Vector3 = warehouse.position - depot.position
+		route.y = 0.0
+		var side := route.normalized().cross(Vector3.UP)
+		for sign_ in [-1.0, 1.0]:
+			var cell := Game.world_to_cell(depot.position + side * sign_ * 6.0)
+			if Game.is_free(cell):
+				slots.append(Game.cell_center(cell))
+	var previous := loading_guards
+	loading_guards = []
+	if slots.size() == 2:
+		for slot in slots:
+			var candidates := reserves.filter(func(u):
+				return (u.def.horde and not u.pinned and not loading_guards.has(u)
+					and (u.order == "idle" or previous.has(u)) and not is_instance_valid(u.target)
+					and Game.flat_dist(u.position, slot) < 24.0))
+			candidates.sort_custom(func(a, b): return a.position.distance_squared_to(slot) < b.position.distance_squared_to(slot))
+			for guard in candidates:
+				var path := Game.find_path(guard.position, slot)
+				if not path.is_empty() and Game.flat_dist(path.back(), slot) < 2.0:
+					loading_guards.append(guard)
+					break
+		if loading_guards.size() == 2:
+			for i in slots.size():
+				if loading_guards[i].order != "guard" or Game.flat_dist(loading_guards[i].guard_pos, slots[i]) > 1.0:
+					loading_guards[i].cmd_guard(slots[i])
+		else:
+			loading_guards.clear()
+	for guard in previous:
+		if is_instance_valid(guard) and guard.alive and guard.order == "guard" and not loading_guards.has(guard):
+			guard.cmd_stop()
 
 func _choose_shadow_unload(pickup, market, contacts: Array) -> void:
 	var regular = pickup.nearest_supply_center()
@@ -949,7 +1001,7 @@ func _military() -> void:
 		var ep: Vector3 = marks[0]
 		if event_squad.size() < 6:
 			var free: Array = army.filter(func(u):
-				return (not attackers.has(u) and not raiders.has(u) and not logistics_guards.has(u)
+				return (not attackers.has(u) and not raiders.has(u) and not logistics_guards.has(u) and not loading_guards.has(u)
 					and not event_squad.has(u) and not u.def["hero"] and (Game.coastal_control == null or not u.flying)
 					and not (first_bike_raid and u.def["bike"])))
 			free.sort_custom(func(a, b):
@@ -962,7 +1014,7 @@ func _military() -> void:
 			if Game.flat_dist(u.position, ep) > 5.0 and (u.order == "idle" or Game.flat_dist(u.dest, ep) > 6.0):
 				u.cmd_move(ep + Vector3(Game.rng.randf_range(-2.5, 2.5), 0, Game.rng.randf_range(-2.5, 2.5)), true)
 	# Angriffswelle
-	var home: Array = army.filter(func(u): return not attackers.has(u) and not raiders.has(u) and not event_squad.has(u) and not logistics_guards.has(u))
+	var home: Array = army.filter(func(u): return not attackers.has(u) and not raiders.has(u) and not event_squad.has(u) and not logistics_guards.has(u) and not loading_guards.has(u))
 	var need: int = [5, 7, 9][Game.difficulty] + min(wave * 2, 14)
 	if Game.time >= next_attack and home.size() >= need:
 		_repick_target()

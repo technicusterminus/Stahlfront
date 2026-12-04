@@ -278,7 +278,10 @@ Zwei eigene, nicht niedergehaltene Volksgrenadiere oder Panzerfaust-Trupps mit W
 
 Im Routenversuch stand derselbe Lkw jeweils 45 Spielsekunden im Einsatz. Beide Wachen standen seitlich vom Fahrweg, die Gegner-KI war aus. Beim kurzen Weg lieferte der Lkw auf beiden Goldbucht-Startseiten 12.420 statt 6.210 Credits. Mit einem Lager nahe der Basis (27,9 bzw. 41,7 Geländeeinheiten Luftlinie) brachte er 2.070 statt 1.725 bzw. 1.380 statt 1.035 Credits. Das entspricht auf beiden längeren Wegen einer zusätzlichen Fahrt. Die Versuche decken die Ausgaben für Wachen und die Wirkung gegnerischer Angriffe nicht ab. Aufruf wie oben mit `--measure-route`, für den Weg zur Basis zusätzlich `--long-route`.
 
+Die Rote KI kann im freien Gefecht zwei verfügbare Infanteristen aus der Reserve an einer kurzen Nachschubroute einsetzen. Sie wählt zwei erreichbare Standorte seitlich des Fahrwegs und gibt die Wachen bei einem gemeldeten Angriff wieder frei. Die Probe mit `tools/red_loading_smoke.gd -- --demo --map=41 --faction=red --opponent=west --ai-post` bestätigte Besetzung und Freigabe auf beiden Startseiten. Der Einfluss auf vollständige KI-Gefechte ist offen.
+
 ### Der Schwarzmarkt als Nachschublager
+
 
 Die Schattenfront kann ihren Schwarzmarkt als zweite Anlaufstelle für Pickups nutzen. Per Rechtsklick weist der Spieler einem Pickup den fertig gebauten Schwarzmarkt als Lager zu. Der Händler kann dadurch nahe einem Vorkommen zugleich Forschungsgebäude und Abgabestelle sein. Wird er zerstört, sucht der Pickup einen regulären Umschlagplatz. Der Test `tools/shadow_market_smoke.gd` prüft auf beiden Goldbucht-Startseiten die Zuweisung über den normalen Rechtsklick, eine Lieferung von 137 Credits, die Rückkehr zum Umschlagplatz und die Beschränkung auf Schattenfront-Pickups.
 

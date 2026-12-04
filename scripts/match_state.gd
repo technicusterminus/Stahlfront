@@ -118,7 +118,7 @@ static func capture(main) -> Dictionary:
 		if ai != null:
 			var data := _fields(ai, AI)
 			data.rng = ai.rng.state
-			for key in ["attackers", "event_squad", "raiders", "returning_bikes", "logistics_guards"]:
+			for key in ["attackers", "event_squad", "raiders", "returning_bikes", "logistics_guards", "loading_guards"]:
 				data[key] = Game.nids(ai.get(key))
 			state.ai[p.id] = data
 	if Game.mission != null:
@@ -258,8 +258,8 @@ static func restore(main, state: Dictionary) -> void:
 		var data: Dictionary = state.ai[pid]
 		_apply(ai, data, AI)
 		ai.rng.state = data.rng
-		for k in ["attackers", "event_squad", "raiders", "returning_bikes", "logistics_guards"]:
-			ai.set(k, _objects(data[k]))
+		for k in ["attackers", "event_squad", "raiders", "returning_bikes", "logistics_guards", "loading_guards"]:
+			ai.set(k, _objects(data.get(k, [])))
 	if state.has("mission"):
 		var m = Game.mission
 		_apply(m, state.mission, MISSION)

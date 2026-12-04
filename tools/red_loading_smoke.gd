@@ -16,6 +16,9 @@ func _run() -> void:
 	var truck = game.spawn_unit("red_harv", 0, depot.position + Vector3(3, 0, 0))
 	var first = game.spawn_unit("red_inf", 0, depot.position + Vector3(0, 0, 4))
 	var second = game.spawn_unit("red_at", 0, depot.position + Vector3(-4, 0, 0))
+	if "--ai-post" in OS.get_cmdline_user_args():
+		_check_ai_post(game, depot, truck)
+		return
 	if "--measure-route" in OS.get_cmdline_user_args():
 		await _measure_route(game, depot, truck, first, second)
 		return
@@ -83,3 +86,26 @@ func _measure_route(game, depot, truck, first, second) -> void:
 	print("VERLADEWEG 45s Luftlinie=", snappedf(game.flat_dist(depot.position, home.position), 0.1),
 		" ohne=", income[0], " mit=", income[1], " Differenz=", income[1] - income[0])
 	quit(0 if income[0] > 0 and income[1] > 0 else 1)
+
+func _check_ai_post(game, depot, truck) -> void:
+	var ai = current_scene.get_node("AI_0")
+	var site = game.suggest_supply_site("red_supply", 0, depot)
+	if site == null:
+		push_error("Kein Lagerplatz für den KI-Test.")
+		quit(2)
+		return
+	truck.h_home = game.spawn_building("red_supply", 0, site, true)
+	truck.cmd_harvest(depot)
+	game.spawn_unit("red_inf", 0, depot.position + Vector3(7, 0, 0))
+	game.spawn_unit("red_inf", 0, depot.position + Vector3(0, 0, 7))
+	ai._staff_red_loading_post()
+	var guards: Array = ai.loading_guards.duplicate()
+	var assigned: bool = guards.size() == 2 and guards.all(func(u): return u.order == "guard")
+	var offset: Vector3 = truck.h_home.position - depot.position
+	var left: bool = guards.any(func(u): return offset.cross(u.guard_pos - depot.position).y < 0.0)
+	var right: bool = guards.any(func(u): return offset.cross(u.guard_pos - depot.position).y > 0.0)
+	game.players[0].attacked_at = game.time
+	ai._staff_red_loading_post()
+	var released: bool = ai.loading_guards.is_empty() and guards.all(func(u): return u.order == "idle")
+	print("VERLADE-KI besetzt=", assigned, " seitlich=", left and right, " bei Angriff freigegeben=", released)
+	quit(0 if assigned and left and right and released else 1)
