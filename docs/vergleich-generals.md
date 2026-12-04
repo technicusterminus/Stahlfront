@@ -161,6 +161,8 @@ Bei der Schattenfront verlangt der Tunnelauftrag in S6 nach wie vor, dass die ma
 
 Bei Gefechten um Vorposten meldet Godots Renderer ohne Bildausgabe vereinzelt fehlendes Material. Das frühere R6-Protokoll enthält dieselbe Meldung. Die Feldtests werten das letzte Pflichtziel, die Siegmeldung und den Rückgabewert aus. Die Darstellung der betroffenen Gebäude im Gefecht bleibt hier ungeprüft.
 
+Dorns Werkstatt (S4) verbindet die Lieferung mit der Reparatur. Jago untersucht zuerst den Generator. Dann bringt der Spieler zwei Ersatzteilwagen zur Werkstatt. Erst ab ihrer Ankunft läuft die 22-sekündige Reparatur, anschließend öffnet sich der Auftrag für die Kavernen. Im automatisierten Durchlauf mit Seed 41 kamen die Wagen bei 3:40 an. Der Generator lief bei 4:02, die Mission endete bei 5:55 mit einem Sieg.
+
 ### Gefechtsergebnisse
 
 Die folgende Messreihe stammt aus der Fassung vor den einnehmbaren neutralen Anlagen. Sie lässt sich auf Stand `850603b` oder im neueren Spiel mit `--nooutposts` wiederholen. Pro Zelle stehen der Sieger von der Standardseite und der Sieger nach Tausch der Startorte, jeweils mit Spielzeit. Links in der Paarung steht Spielerplatz 0. Alle drei Paarungen spielen auf allen drei Kartentypen. Die Goldbucht läuft nach den normalen Vernichtungsregeln.

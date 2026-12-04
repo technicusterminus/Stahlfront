@@ -552,7 +552,7 @@ static func _s3(maps: Dictionary) -> Dictionary:
 static func _s4(maps: Dictionary) -> Dictionary:
 	return {
 		"id": "s4", "kind": "campaign", "title": "Kapitel 4: Die Werkstatt", "faction": "shadow", "enemy_faction": "red", "next": "s5",
-		"brief": "Jago „Schrott“ Moreau ist der beste Mechaniker der Pässe, und er ist der Einzige, der die alten Maschinen im Berg versteht: Pumpen, Schleusen, Förderbänder. Als Ratte Dorn, Banditenfürst der Pässe, Wegzoll für jede Karawane verlangt, löst Jago das Problem nicht mit Gewalt.\n\nEr repariert Dorns kaputten Generator, zeigt ihm, wie man mit Wracks Strom macht, und bietet ihm einen Platz am Feuer an. Danach führt ihn sein Weg tief in den Fels, zu den Müttern, dem Giftraketen-Silo, das nie benutzt werden sollte.\n\nAuftrag: Führe Jago zu Dorns Generator, halte die Stellung, bis er repariert ist, und erkunde dann die Kavernen. Jago darf nicht fallen.",
+		"brief": "Jago „Schrott“ Moreau ist der beste Mechaniker der Pässe, und er ist der Einzige, der die alten Maschinen im Berg versteht: Pumpen, Schleusen, Förderbänder. Als Ratte Dorn, Banditenfürst der Pässe, Wegzoll für jede Karawane verlangt, löst Jago das Problem nicht mit Gewalt.\n\nEr repariert Dorns kaputten Generator, zeigt ihm, wie man mit Wracks Strom macht, und bietet ihm einen Platz am Feuer an. Danach führt ihn sein Weg tief in den Fels, zu den Müttern, dem Giftraketen-Silo, das nie benutzt werden sollte.\n\nAuftrag: Führe Jago zu Dorns Generator, eskortiere die Ersatzteile zur Werkstatt und sichere die Reparatur. Erkunde danach die Kavernen. Jago darf nicht fallen.",
 		"map": _map(maps["kessel"], "Die Werkstatt"), "rain": 0.0,
 		"hour": 12.0, "difficulty": 1, "credits": 3000, "ai": "off", "sequential": true,
 		"setup": [
@@ -576,7 +576,7 @@ static func _s4(maps: Dictionary) -> Dictionary:
 				{"do": "flag", "f": "rep"}, _banner("DORNS GENERATOR", Color(1.0, 0.8, 0.4)), {"do": "sfx", "name": "stinger"},
 				radio("Jago Moreau", C_JAGO, "Das ist ein Wrack, Dorn. Aber es ist ein gutes Wrack. Gib mir eine Stunde und einen Schraubenschlüssel.", 7.0),
 				radio("Ratte Dorn", C_DORN, "Beeil dich, Schrauber! Rote Vorhut im Pass, sie wollen meinen Zollposten. Meine Leute decken dich!", 6.0)], 12.0),
-			_hold("repair", "rep", 22.0, "Halte die Stellung, bis der Generator läuft.", [
+			_hold("repair", "delivered", 22.0, "Halte die Werkstatt, bis Jago die Ersatzteile eingebaut hat.", [
 				_banner("DER GENERATOR LÄUFT", Color(0.6, 1.0, 0.7)), {"do": "sfx", "name": "stinger"}]),
 			_reach("cavern", "Erkunde mit Jago die Kavernen (gelbe Markierung).", ["mid", -90, 34], "tag:jago", [
 				{"do": "flag", "f": "mother"}, _banner("DIE MÜTTER", Color(0.9, 0.5, 0.4)), {"do": "flash", "col": Color(0.8, 0.5, 0.4), "secs": 0.9},
@@ -585,7 +585,7 @@ static func _s4(maps: Dictionary) -> Dictionary:
 				radio("Jago Moreau", C_JAGO, "Wer das einmal zündet, hat nie Frieden. Sagt das der Runde.", 6.0)])],
 		"events": [
 			{"when": {"t": "time", "s": 3.0}, "do": [_banner("KAPITEL 4 BEGINNT", Color(1, 0.85, 0.4), 2.4)]},
-			{"when": {"t": "since", "f": "rep", "s": 6.0}, "do": [_wave(4, "inf", ["mid", 6, -78], "jago"), _banner("DORNS LEUTE PRÜFEN DICH", Color(1.0, 0.5, 0.3), 3.0)]},
+			{"when": {"t": "since", "f": "rep", "s": 6.0}, "do": [_wave(4, "inf", ["mid", 6, -78], "jago"), _banner("ROTE VORHUT IM PASS", Color(1.0, 0.5, 0.3), 3.0)]},
 			{"when": {"t": "since", "f": "mother", "s": 4.0}, "do": [_wave(4, "inf", ["mid", -76, 24], "jago"), _wave(1, "tank", ["mid", -72, 22], "jago", 0.6)]},
 			{"when": {"t": "tag_dead", "tag": "jago", "n": 1}, "do": [radio("Asha Karim", C_ASHA, "Jago! Hörst du mich?", 5.0)]}],
 		"auto": {"heroes": ["jago"], "move": ["army"]},
