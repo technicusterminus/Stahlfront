@@ -24,3 +24,15 @@ Je Karte ein Paar aus unverändertem Stand und den drei genannten Upgrade-Änder
 | Mangrovenküste (42) | Schattenfront, 73 | Rote Allianz und Schattenfront | Rote Allianz | über 15:00 → 7:23 |
 
 Die rote KI schloss Wolframkern in allen drei geänderten Läufen bei 6:20 oder 6:21 ab. Im unveränderten Stand kaufte sie das Upgrade in diesen Läufen nie. Die Ergebnisse stützen keine Übernahme des Pakets. Vor allem der frühere Ausfall der Schattenfront auf zwei Karten spricht gegen die Veröffentlichung dieser drei Werte als gemeinsame Balanceänderung.
+
+## Wolframkern ohne Forschungszentrum als Einzeländerung
+
+Die drei Szenarien wurden mit unveränderten Preisen für Volksmunition und unveränderten Schutzwesten wiederholt. Die rote KI schloss Wolframkern erneut bei 6:20 oder 6:21 ab.
+
+| Karte | Überlebt bei 15:00 | Ausscheiden Schattenfront vorher → Einzeländerung |
+|---|---|---|
+| Silberkreuz (2) | Westbund | 11:05 → 10:16 |
+| Goldbucht (41) | Rote Allianz | 10:12 → 11:22 |
+| Mangrovenküste (42) | Rote Allianz | über 15:00 → 11:41 |
+
+Der Siegerwechsel auf Goldbucht trat nur mit dem Gesamtpaket auf. Auf Mangrovenküste reichte die Einzeländerung bereits für das Ausscheiden der Schattenfront vor 15:00. Das Gesamtpaket verkürzte ihre Partie dort weiter auf 7:23. Die Voraussetzung für Wolframkern bleibt auf `main` beim Forschungszentrum. Die beiden anderen Änderungen wurden in dieser Gegenprobe nur gemeinsam mit Wolframkern getestet.
