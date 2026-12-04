@@ -71,5 +71,14 @@ func _check_ai_relay(game, depot) -> void:
 	var relay = builder.build_target if ordered else null
 	var passable: bool = relay != null and not path.is_empty() and not path.any(func(point): return relay.cells.has(game.world_to_cell(point)))
 	var coverage: int = path.filter(func(point): return relay != null and game.flat_dist(point, relay.position) <= relay.def.support_radius).size()
-	print("RELAIS-KI Bauauftrag=", ordered, " Route=", passable, " Abgedeckte Wegpunkte=", coverage, "/", path.size())
-	quit(0 if ordered and passable and coverage > 0 else 1)
+	var safe := false
+	if ordered:
+		var lost_site: Vector3 = relay.position
+		relay.take_damage(10000.0, 1, null)
+		var boat = game.spawn_unit("red_speedboat", 1, lost_site)
+		game.refresh_unit_index()
+		var replacement = ai._field_site("west_relay", supply, true)
+		safe = ai._spotted_units(true).has(boat) and (replacement == null or
+			game.flat_dist(game.footprint_center(replacement, relay.def.size), boat.position) > float(boat.weapon.range) + float(relay.def.size))
+	print("RELAIS-KI Bauauftrag=", ordered, " Route=", passable, " Abgedeckte Wegpunkte=", coverage, "/", path.size(), " Feuerzone gemieden=", safe)
+	quit(0 if ordered and passable and coverage > 0 and safe else 1)

@@ -587,7 +587,13 @@ func _field_site(id: String, supply, logistics_relay: bool):
 	var across := Vector3(-forward.z, 0, forward.x)
 	var best = null
 	var coverage := -1
-	for distance in [12.0, 16.0, 20.0]:
+	var distances := [12.0, 16.0, 20.0]
+	var threats := _spotted_units(true) if logistics_relay else []
+	var last_loss: Dictionary = Game.players[pid].get("relay_loss", {})
+	var recent_loss := not last_loss.is_empty() and Game.time - float(last_loss.time) < 45.0
+	if logistics_relay and (recent_loss or not threats.is_empty()):
+		distances.append_array([-8.0, -12.0, -16.0])
+	for distance in distances:
 		for offset in [0.0, -6.0, 6.0, -11.0, 11.0]:
 			var cell := Game.world_to_cell(supply.position + forward * distance + across * offset)
 			if not Game.can_place(id, cell, pid).is_empty():
@@ -595,11 +601,16 @@ func _field_site(id: String, supply, logistics_relay: bool):
 			var footprint := Game.footprint(cell, size + 2)
 			if not footprint.all(func(c): return Game.is_free(c)):
 				continue
+			var center := Game.footprint_center(cell, size)
+			if logistics_relay:
+				if recent_loss and Game.flat_dist(center, last_loss.position) < 9.0:
+					continue
+				if threats.any(func(u): return Game.flat_dist(center, u.position) <= float(u.weapon.range) + size):
+					continue
 			if route.is_empty():
 				return cell
 			if route.any(func(point): return footprint.has(Game.world_to_cell(point))):
 				continue
-			var center := Game.footprint_center(cell, size)
 			var covered := route.filter(func(point): return Game.flat_dist(point, center) <= float(Defs.buildings[id].support_radius)).size()
 			if covered > coverage:
 				coverage = covered

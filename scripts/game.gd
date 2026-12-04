@@ -884,6 +884,8 @@ func on_damaged(victim, attacker_pid: int) -> void:
 func on_killed(victim, killer_pid: int, killer) -> void:
 	var cost: float = victim.def.get("cost", 500)
 	players[victim.owner_id]["losses"] += 1
+	if victim.is_building and victim.def.role == "relay":
+		players[victim.owner_id]["relay_loss"] = {"time": time, "position": victim.position}
 	if mission == null and not game_over:
 		battle_review.record_loss(time, victim.owner_id, victim.def["name"], victim.def["role"], victim.is_building, killer_pid, killer)
 	if killer_pid >= 0 and killer_pid != victim.owner_id:

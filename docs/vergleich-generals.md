@@ -300,6 +300,8 @@ Die Gegenprobe gegen Rot vom getauschten Start trennte Standortwahl und Schutz. 
 
 Mit beiden Änderungen fielen zwischen 6:30 und 7:04 vier Relais. Das erste zerstörte ein Panzerfaust-Trupp, die drei weiteren Raketen-Schnellboote. Eine Versuchsfassung wartete nach einem Verlust 45 Sekunden mit dem Wiederaufbau. Sie verlor bis 8:00 nur ein Relais und sieben Lkw, aber das Gefecht bereits bei 8:43. Die Wartezeit wurde verworfen. Für die isolierten Vergleichsläufe den Gefechtsaufruf um `--swap-starts --verlauf --fixed-relay-placement` beziehungsweise `--swap-starts --verlauf --no-truck-shield` ergänzen.
 
+Die überarbeitete Standortwahl verwirft Plätze in Reichweite gesichteter Gegner und meidet den Ort eines gerade verlorenen Relais für 45 Sekunden. In der Gegenprobe gegen Rot fielen bis 8:00 zwei statt vier Relais. Beide fielen durch Panzerfaust-Trupps. Die Lkw-Verluste blieben bei acht und Rot gewann bei 11:44 statt 11:01. Gegen Schattenfront vom Standardstart blieben es zwei Lkw-Verluste und West gewann bei 7:26 statt 8:02. Die Rückschrittprobe gegen Rot bleibt damit offen.
+
 ### Verladeposten der Roten Allianz
 
 Zwei eigene, nicht niedergehaltene Volksgrenadiere oder Panzerfaust-Trupps mit Wachbefehl direkt am Vorkommen halbieren die Ladezeit eines roten Nachschub-Lkw. Damit kann die Allianz Infanterie einsetzen, um einen Engpass bei kurzen Nachschubrouten zu entlasten. Der Test `tools/red_loading_smoke.gd` ergab von beiden Goldbucht-Startseiten 1,2 statt 2,4 Sekunden für die volle Ladung von 345 Credits. Ein gegnerischer Grenadier ersetzte keine eigene Wache. Unter Niederhalten einer Wache und beim Westbund-Lkw blieb es bei 2,4 Sekunden. Der Test misst den Ladevorgang, nicht die Fahrzeit oder den Effekt auf die Balance.
