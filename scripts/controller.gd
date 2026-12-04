@@ -711,6 +711,9 @@ func _key(k: InputEventKey) -> void:
 	if code == KEY_F8:
 		Audio.toggle()
 		return
+	if code == KEY_F5 or code == KEY_F9:
+		_quick_save(code == KEY_F5)
+		return
 	if Game.spectator and code != KEY_SPACE and code != KEY_F1:
 		return
 	if code >= KEY_0 and code <= KEY_9:
@@ -770,3 +773,27 @@ func _key(k: InputEventKey) -> void:
 		KEY_G:
 			if Game.hud != null:
 				Game.hud.toggle_powers()
+
+## Schnellspeichern (F5) und Schnellladen des neuesten Stands (F9), wie im Pausenmenü.
+func _quick_save(save: bool) -> void:
+	var SaveGames = load("res://scripts/save_games.gd")
+	if save:
+		if not SaveGames.available():
+			Game.notify("Speichern geht nur im laufenden Einzelspieler-Gefecht oder in einer Mission.", Color(1, 0.7, 0.45))
+			return
+		var path: String = SaveGames.save(get_tree().current_scene)
+		Game.notify("Spielstand gespeichert (F9 lädt ihn)." if path != "" else "Speichern fehlgeschlagen.", Color(0.7, 1.0, 0.6) if path != "" else Color(1, 0.5, 0.4))
+		return
+	if Game.lockstep.online or Game.lockstep.replaying:
+		return
+	var entries: Array = SaveGames.list_files().filter(func(e): return e.version == SaveGames.FORMAT)
+	if entries.is_empty():
+		Game.notify("Noch kein Spielstand vorhanden. F5 speichert.", Color(1, 0.7, 0.45))
+		return
+	var state: Dictionary = SaveGames.read_state(entries[0].path)
+	if state.is_empty():
+		Game.notify("Der neueste Spielstand ist beschädigt.", Color(1, 0.5, 0.4))
+		return
+	Game.pending_save = state
+	get_tree().paused = false
+	get_tree().reload_current_scene()

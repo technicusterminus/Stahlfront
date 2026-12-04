@@ -247,6 +247,7 @@ Jede Waffe hat gegen jede Panzerungsklasse (Infanterie, leicht, schwer, Luft, Ge
 | Feste Formation | Mindestens zwei Einheiten auswählen und **Strg+F** drücken. Sie beziehen am Ziel wieder ihre gespeicherte Aufstellung. Bodentruppen passen ihr Marschtempo an die langsamste Einheit an und dürfen in Engstellen einzeln passieren. Erneut **Strg+F** löst die Formation für weitere Marschbefehle. |
 | Stopp | **S** |
 | Alle Kampfeinheiten | Strg+A |
+| Schnell speichern / laden | F5 / F9 (Einzelspieler-Gefecht und Missionen) |
 | Kontrollgruppe speichern / wählen | Strg+1…9 / 1…9 (2× drücken: Kamera hin) |
 | Nachschub sammeln | Rechtsklick eines Sammlers auf ein Depot |
 | Bauen / reparieren | Bauarbeiter auswählen, Gebäude unten wählen und platzieren; Rechtsklick auf Baustelle setzt fort |
@@ -261,7 +262,7 @@ Jede Waffe hat gegen jede Panzerungsklasse (Infanterie, leicht, schwer, Luft, Ge
 | Generalsfähigkeiten | **G** |
 | Hilfe / Menü | **F1** / **Esc** |
 
-Während einer Einzelspielermission oder eines freien Gefechts legt **Esc → Spielstand speichern** einen neuen Stand an. Ältere Stände bleiben erhalten. Unter **Spielstand laden** im Haupt- oder Pausenmenü findest du sie mit Kapitel- oder Kartenname, Spielzeit und Datum. Nach dem Laden kannst du den nächsten Befehl geben, auch wenn beim Speichern gerade ein Bauauftrag, eine Ausbildung oder ein Nachschubabwurf lief.
+Während einer Einzelspielermission oder eines freien Gefechts legt **Esc → Spielstand speichern** oder **F5** einen neuen Stand an. **F9** lädt sofort den neuesten Stand. Ältere Stände bleiben erhalten. Unter **Spielstand laden** im Haupt- oder Pausenmenü findest du sie mit Kapitel- oder Kartenname, Spielzeit und Datum. Nach dem Laden kannst du den nächsten Befehl geben, auch wenn beim Speichern gerade ein Bauauftrag, eine Ausbildung oder ein Nachschubabwurf lief.
 
 Beim Platzieren eines Gebäudes zeigt ein Phantom, ob der Platz gültig ist; Shift hält den Modus für mehrere Bauten.
 
