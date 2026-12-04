@@ -67,3 +67,37 @@ static func start(h, d: Dictionary) -> void:
 	bar.add_child(h._label("WIEDERHOLUNG", 15, Color(1, 0.85, 0.4)))
 	for sp in [0, 1, 2, 4, 8]:
 		bar.add_child(h._button("Pause" if sp == 0 else "%d×" % sp, func(): Game.lockstep.set_replay_speed(sp), Vector2(62, 32)))
+	var seek := HBoxContainer.new()
+	seek.add_theme_constant_override("separation", 8)
+	seek.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	seek.position = Vector2(-230, 124)
+	h.root.add_child(seek)
+	var duration := ceili(float(d["ticks"]) / Game.lockstep.TPS)
+	var clock = h._label("", 15, Color(0.82, 0.9, 1.0))
+	seek.add_child(clock)
+	var target := HSlider.new()
+	target.name = "Vorspulziel"
+	target.max_value = duration
+	target.step = 1.0
+	target.custom_minimum_size.x = 140
+	target.tooltip_text = "Zielzeit wählen"
+	seek.add_child(target)
+	var go = h._button("", func(): Game.lockstep.replay_forward_to(int(target.value)), Vector2(155, 32))
+	go.name = "Vorspulen"
+	seek.add_child(go)
+	var refresh := func():
+		var current := floori(float(Game.lockstep.tick) / Game.lockstep.TPS)
+		clock.text = "%s / %s" % [_time(current), _time(duration)]
+		go.text = "Bis %s vorspulen" % _time(int(target.value))
+		go.disabled = mini(int(target.value) * Game.lockstep.TPS, int(d["ticks"])) <= Game.lockstep.tick
+	target.value_changed.connect(func(_value): refresh.call())
+	var timer := Timer.new()
+	timer.wait_time = 0.2
+	timer.ignore_time_scale = true
+	timer.autostart = true
+	timer.timeout.connect(refresh)
+	seek.add_child(timer)
+	refresh.call()
+
+static func _time(seconds: int) -> String:
+	return "%d:%02d" % [seconds / 60, seconds % 60]
