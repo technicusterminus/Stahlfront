@@ -450,8 +450,12 @@ func _build_pause() -> void:
 	pause_panel = _dim_layer()
 	pause_panel.visible = false
 	var p = _center_panel(pause_panel, 360)
+	pause_panel.set_meta("panel", p)
 	var v: VBoxContainer = p.get_child(0)
-	v.add_child(_label("Pause", 26, Color(1, 1, 1)))
+	var pause_title := _label("Pause", 26, Color(1, 1, 1))
+	pause_panel.set_meta("title", pause_title)
+	v.add_child(pause_title)
+	_style_menu(cur_faction)
 	v.add_child(_button("Weiterspielen", toggle_pause, Vector2(0, 40)))
 	save_button = _button("Spielstand speichern", _save_game, Vector2(0, 40))
 	v.add_child(save_button)
@@ -520,6 +524,13 @@ func _style_menu(fid: String) -> void:
 		(menu_layer as ColorRect).color = MENU_TINT.get(fid, MENU_TINT["west"])
 	if _menu_panel != null and is_instance_valid(_menu_panel):
 		_menu_panel.material = _sheen
+	# Pausenmenü: Tönung und Überschrift der Fraktion
+	if pause_panel != null and pause_panel is ColorRect:
+		var tint: Color = MENU_TINT.get(fid, MENU_TINT["west"])
+		(pause_panel as ColorRect).color = Color(tint.r, tint.g, tint.b, 0.72)
+		var titles := {"west": "Gefechtspause", "red": "Feuerpause", "shadow": "Funkstille"}
+		(pause_panel.get_meta("title") as Label).text = titles.get(fid, "Pause")
+		(pause_panel.get_meta("panel") as Control).material = _sheen
 
 func _last_faction() -> String:
 	var cf := ConfigFile.new()
