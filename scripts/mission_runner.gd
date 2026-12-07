@@ -1384,15 +1384,20 @@ func _objective_party(condition: Dictionary) -> Array:
 	return party
 
 func _show_end(won: bool, text: String) -> void:
+	# Fraktionsstil wie der Endbildschirm im freien Gefecht: Tönung, Tafel und Glanz der eigenen Fraktion
+	var hud = Game.hud
+	var fac: String = hud.cur_faction
 	var dim = ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
+	var tint: Color = hud.MENU_TINT.get(fac, hud.MENU_TINT["west"])
+	dim.color = Color(tint.r, tint.g, tint.b, 0.78)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_layer.add_child(dim)
 	var cc = CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.add_child(cc)
 	var p = PanelContainer.new()
-	p.add_theme_stylebox_override("panel", _style(Color(0.05, 0.09, 0.15, 0.97), Color(0.4, 1.0, 0.6, 0.8) if won else Color(1.0, 0.45, 0.4, 0.8)))
+	p.theme = hud.thm
+	p.material = hud._sheen
 	p.custom_minimum_size = Vector2(560, 0)
 	cc.add_child(p)
 	var v = VBoxContainer.new()
