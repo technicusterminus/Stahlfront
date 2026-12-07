@@ -127,6 +127,8 @@ func apply_faction(fid: String) -> void:
 	if minimap != null:
 		minimap.frame_style = fid
 	_apply_motion(fid)
+	if top != null:
+		top.queue_redraw()
 
 ## Westbund: Glanzstreifen über den Leisten, Knöpfe heben sich beim Überfahren. Andere Fraktionen bleiben ruhig.
 const SHEEN := """shader_type canvas_item;
@@ -186,11 +188,19 @@ func _button(text: String, cb: Callable, min_size := Vector2(0, 0)) -> Button:
 # ---------------------------------------------------------------- Aufbau
 
 func _build_top() -> void:
+	# Ressourcenleiste als Trapez oben in der Mitte: schmaler als der Bildschirm, nach unten eingezogen
 	top = PanelContainer.new()
-	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top.offset_left = 8
-	top.offset_right = -8
-	top.offset_top = 6
+	top.anchor_left = 0.5
+	top.anchor_right = 0.5
+	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	top.offset_top = 0
+	var room := StyleBoxEmpty.new()
+	room.content_margin_left = 46
+	room.content_margin_right = 46
+	room.content_margin_top = 8
+	room.content_margin_bottom = 10
+	top.add_theme_stylebox_override("panel", room)
+	top.draw.connect(_draw_top_trapez)
 	root.add_child(top)
 	var h = HBoxContainer.new()
 	h.add_theme_constant_override("separation", 22)
@@ -243,9 +253,6 @@ func _build_top() -> void:
 	h.add_child(btn_rank)
 	lbl_super = _label("", 15, Color(0.7, 0.9, 1.0))
 	h.add_child(lbl_super)
-	var sp = Control.new()
-	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(sp)
 	lbl_time = _label("00:00", 15, Color(0.7, 0.78, 0.85))
 	h.add_child(lbl_time)
 	lbl_daytime = _label("09:00 Tag", 15, Color(1.0, 0.9, 0.6))
@@ -256,6 +263,25 @@ func _build_top() -> void:
 	h.add_child(btn_help)
 	btn_menu = _button("Menü (Esc)", toggle_pause)
 	h.add_child(btn_menu)
+
+## Trapezform der Kopfleiste in den Farben der Fraktion.
+func _draw_top_trapez() -> void:
+	var w := top.size.x
+	var hgt := top.size.y
+	var slant := 36.0
+	var fill := Color(0.03, 0.09, 0.18, 0.9)
+	var rim := Color("36f3ff")
+	match cur_faction:
+		"red":
+			fill = Color(0.13, 0.12, 0.11, 0.95)
+			rim = Color("d97706")
+		"shadow":
+			fill = Color(0.16, 0.2, 0.16, 0.93)
+			rim = Color("b07a3a")
+	var pts := PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w - slant, hgt), Vector2(slant, hgt)])
+	top.draw_colored_polygon(pts, fill)
+	top.draw_polyline(PackedVector2Array([Vector2(0, 0), Vector2(slant, hgt), Vector2(w - slant, hgt), Vector2(w, 0)]), rim, 2.0, true)
+	top.draw_line(Vector2(slant + 6, hgt - 4), Vector2(w - slant - 6, hgt - 4), Color(rim, 0.25), 1.0)
 
 func _build_bottom() -> void:
 	bottom = PanelContainer.new()
