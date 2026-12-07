@@ -2125,6 +2125,16 @@ func _on_match_end(won: bool) -> void:
 	if Game.spectator:
 		title = "GEFECHT BEENDET"
 	v.add_child(_label(title, 40, Color(0.5, 1.0, 0.6) if won else Color(1.0, 0.4, 0.35)))
+	# Fraktionsstil: Tönung, Glanz und eine Zeile im Ton der eigenen Fraktion
+	var tint: Color = MENU_TINT.get(cur_faction, MENU_TINT["west"])
+	(end_layer as ColorRect).color = Color(tint.r, tint.g, tint.b, 0.78)
+	p.material = _sheen
+	if not Game.spectator:
+		var lines := {"west": ["Auftrag erfüllt. Das Kommando dankt.", "Rückzug angeordnet. Wir sammeln uns neu."],
+			"red": ["Ruhm dem Volk! Der Sieg gehört uns allen.", "Ein Rückschlag – das Zentralkomitee erwartet Besserung."],
+			"shadow": ["Die Zelle lebt. Nimm mit, was übrig ist.", "Untertauchen. Wir kommen wieder."]}
+		var pair: Array = lines.get(cur_faction, lines["west"])
+		v.add_child(_label(pair[0] if won else pair[1], 17, Color(0.9, 0.9, 0.85)))
 	if Game.coastal_control != null and Game.coastal_control.winner >= 0:
 		var winner: int = Game.coastal_control.winner
 		v.add_child(_label("Küstenkontrolle · %s (Spieler %d)" % [Game.players[winner]["name"], winner + 1], 16))
