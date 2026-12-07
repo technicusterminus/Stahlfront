@@ -38,6 +38,13 @@ static func _chamfer(x: float, y: float, w: float, h: float, inset: float, c: fl
 	var br = ((w - 1.0 - inset - x) + (h - 1.0 - inset - y) - c) * s
 	return min(min(e, tl), min(tr, min(bl, br)))
 
+## Westbund: nur oben links und unten rechts schräg gekappt (Fase c), die anderen Ecken spitz.
+static func _fase2(x: float, y: float, w: float, h: float, inset: float, c: float) -> float:
+	var e = min(min(x - inset, w - 1.0 - inset - x), min(y - inset, h - 1.0 - inset - y))
+	var tl = ((x - inset) + (y - inset) - c) * 0.7071
+	var br = ((w - 1.0 - inset - x) + (h - 1.0 - inset - y) - c) * 0.7071
+	return min(e, min(tl, br))
+
 static func _noise(seed_val: int, freq: float) -> FastNoiseLite:
 	var n = FastNoiseLite.new()
 	n.seed = seed_val
@@ -86,6 +93,8 @@ static func _ss(e0: float, e1: float, x: float) -> float:
 static func _edge(fid: String, x: float, y: float, w: float, h: float, r: float) -> float:
 	if fid == "red":
 		return _chamfer(x, y, w, h, 1.0, r)
+	if fid == "west":
+		return _fase2(x, y, w, h, 1.0, r)
 	return -_sd_rr(x + 0.5, y + 0.5, 1.0, 1.0, w - 1.0, h - 1.0, r)
 
 ## Fassung einer Tafel oder eines Knopfes. Aufbau von außen nach innen:
@@ -108,8 +117,12 @@ static func _premium(fid: String, W: int, H: int, state: String, kind: String) -
 	var tint := Color(1, 1, 1)
 	var alpha := 0.96
 	if fid == "west":
-		r = 3.0 if is_button else 4.0
+		# Glas-Kapsel: breite Fase, dünne Leuchtkante, dunkles Marineblau
+		r = 11.0 if is_button else 20.0
 		rim_w = 1.5
+		rim = Color("36f3ff")
+		base = Color(0.03, 0.09, 0.18)
+		alpha = 0.9
 	elif fid == "red":
 		r = 6.0 if is_button else 12.0
 		rim_w = 3.0 if is_button else 4.0
@@ -128,9 +141,9 @@ static func _premium(fid: String, W: int, H: int, state: String, kind: String) -
 	if kind == "primary":
 		calm = 0.82
 		if fid == "west":
-			fill_top = Color("0e7490")
-			fill_bot = Color("075985")
-			rim = Color("38bdf8")
+			fill_top = Color("0aaff1")
+			fill_bot = Color("0d2d5a")
+			rim = Color("36f3ff")
 		elif fid == "red":
 			fill_top = Color("b91c1c")
 			fill_bot = Color("7f1d1d")
@@ -190,8 +203,11 @@ static func _premium(fid: String, W: int, H: int, state: String, kind: String) -
 				else:
 					rc = rim
 				c = c.lerp(rc, on_rim)
-			if fid == "west" and not is_button:
-				c = c.lerp(rim, (1.0 - _ss(rim_w, rim_w + 10.0, e)) * 0.08)
+			if fid == "west":
+				# Innenleuchten an der Kante und Glanzlinie oben wie auf getöntem Glas
+				c = c.lerp(rim, (1.0 - _ss(rim_w, rim_w + 10.0, e)) * 0.14)
+				var top := 1.0 - _ss(0.0, 1.2, abs((float(y) - pad) - (rim_w + 3.0)))
+				c = c.lerp(Color(0.75, 0.97, 1.0), top * 0.35 * (1.0 - vy))
 			if fid == "red" and kind == "panel":
 				c = c.lerp(Color(0.72, 0.13, 0.1), (1.0 - _ss(0.0, 0.8, abs(e - (rim_w + 5.0)))) * 0.85)
 			if fid == "shadow":
@@ -225,7 +241,7 @@ static func _panel_ornaments(img: Image, fid: String, W: int, H: int, pad: float
 	var y1 := H - int(pad) - 1
 	if fid == "west":
 		var col := Color("67e8f9")
-		for corner in [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]:
+		for corner in [[x1, y0, -1, 1], [x0, y1, 1, -1]]:
 			for i in 16:
 				for t in 3:
 					_px_over(img, corner[0] + (i + 1) * corner[2], corner[1] + (t + 1) * corner[3], col, 0.95)
@@ -308,6 +324,7 @@ static func font(fid: String) -> Font:
 		_:
 			f.font_names = PackedStringArray(["Bahnschrift", "Segoe UI", "Arial"])
 			f.font_weight = 600
+			f.font_stretch = 87
 	return f
 
 static func build(fid: String) -> Theme:
