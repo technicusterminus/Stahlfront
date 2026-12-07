@@ -94,6 +94,8 @@ const HARVEST_PLANS := {
 }
 var time = 0.0
 var difficulty = 1
+const UNIT_CAP_DEFAULT := 200
+var unit_cap := UNIT_CAP_DEFAULT   # höchstens so viele Einheiten je Partei (lebend und in Ausbildung), 0 = ohne Grenze
 var hour = 9.0           # Uhrzeit (0..24), vom Tag-Nacht-Wechsel gesetzt
 var sight_mult = 1.0     # nachts kleiner
 var daynight
@@ -1111,6 +1113,19 @@ func register(o) -> void:
 	_next_nid += 1
 	o.set_meta("nid", _next_nid)
 	_by_nid[_next_nid] = o
+
+## Einheiten einer Partei für das Einheitenlimit: lebende Einheiten und Aufträge in den Warteschlangen.
+## Gepaarte Infanterie zählt doppelt, weil sie zu zweit aus der Kaserne kommt.
+func unit_count(pid: int) -> int:
+	var n := 0
+	for u in units:
+		if u.alive and u.owner_id == pid:
+			n += 1
+	for b in buildings:
+		if b.alive and b.owner_id == pid:
+			for uid in b.queue:
+				n += 2 if Defs.units[uid]["pair"] else 1
+	return n
 
 func nid(o) -> int:
 	return int(o.get_meta("nid", 0)) if o != null and is_instance_valid(o) else 0

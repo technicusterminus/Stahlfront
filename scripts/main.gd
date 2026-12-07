@@ -120,6 +120,8 @@ func _ready() -> void:
 		cfg["coastal_control"] = args.has("coastal-control")
 		cfg["classic_opening"] = args.has("classic-opening")
 		cfg["record_solo"] = args.has("record-solo")
+		if args.has("unitcap"):
+			cfg["unit_cap"] = int(args["unitcap"])
 		start_match(cfg)
 	else:
 		cam.orbit = true
@@ -518,6 +520,8 @@ func start_match(cfg: Dictionary, saved := {}) -> void:
 		Game.rain_target = rain_cfg
 	Game.spectator = cfg["spectate"]
 	Game.difficulty = cfg["difficulty"]
+	# Einheitenlimit je Partei; Missionen setzen ihre Truppen selbst und bleiben ohne Grenze
+	Game.unit_cap = 0 if cfg.has("mission") else int(cfg.get("unit_cap", Game.UNIT_CAP_DEFAULT))
 	# Mehrspieler: feste Fraktionen je Platz, eigene Spielernummer, gemeinsamer Zufall (scripts/lockstep.gd)
 	var net: Dictionary = cfg.get("net", {})
 	Game.faction_openings = not cfg.has("mission") and (not net.is_empty() or not cfg.get("classic_opening", false))

@@ -543,6 +543,18 @@ func show_menu() -> void:
 	od.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	od.item_selected.connect(func(i): _cfg["difficulty"] = i)
 	grid2.add_child(od)
+	grid2.add_child(_label("Einheitenlimit", 15))
+	var oc = OptionButton.new()
+	var caps := [100, 150, 200, 300, 0]
+	for c in caps:
+		oc.add_item("%d je Partei" % c if c > 0 else "Ohne Grenze (große Heere laufen langsamer)")
+	oc.select(caps.find(int(_cfg.get("unit_cap", Game.UNIT_CAP_DEFAULT))))
+	oc.tooltip_text = "Höchstens so viele Einheiten je Partei, Aufträge in Ausbildung mitgezählt. Bei vielen Parteien hält ein Limit das Spiel flüssig."
+	oc.focus_mode = Control.FOCUS_NONE
+	oc.custom_minimum_size = Vector2(340, 36)
+	oc.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	oc.item_selected.connect(func(i): _cfg["unit_cap"] = caps[i])
+	grid2.add_child(oc)
 	_cfg["map"] = Game.map_spec.duplicate()
 	grid2.add_child(_label("Karte", 15))
 	var mrow = HBoxContainer.new()

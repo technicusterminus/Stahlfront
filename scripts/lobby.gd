@@ -327,6 +327,7 @@ func _start_match() -> void:
 		return
 	var base := {
 		"faction": _faction(), "enemies": seats.size() - 1, "difficulty": int(hud._cfg.get("difficulty", 1)), "spectate": false,
+		"unit_cap": int(hud._cfg.get("unit_cap", Game.UNIT_CAP_DEFAULT)),
 		"hour": float(hud._cfg.get("hour", 9.0)), "daycycle": float(hud._cfg.get("daycycle", 0.0)),
 		"map": hud._cfg["map"],
 		"net": {"factions": seats.map(func(x): return x[1]), "humans": range(1 + guests.size()), "seed": randi() % 1000000, "ai": false,

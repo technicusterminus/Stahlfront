@@ -73,6 +73,7 @@ func _on_hello(peer_id: int, info: Dictionary) -> void:
 	var seed_v := int(args.get("seed", str(randi() % 100000)))
 	var base := {
 		"faction": my_faction, "enemies": facs.size() - 1, "difficulty": int(args.get("difficulty", "1")), "spectate": false,
+		"unit_cap": int(args.get("unitcap", str(Game.UNIT_CAP_DEFAULT))),
 		"hour": float(args.get("hour", "9")), "daycycle": float(args.get("daycycle", "0")),
 		"map": main_node.map_spec,
 		"net": {"factions": facs, "humans": humans, "seed": seed_v, "ai": args.has("netai")},

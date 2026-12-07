@@ -224,6 +224,8 @@ func can_queue(uid: String) -> String:
 	var miss = Game.missing_prereq(ud, owner_id)
 	if miss != "":
 		return miss
+	if Game.unit_cap > 0 and Game.unit_count(owner_id) + (2 if ud["pair"] else 1) > Game.unit_cap:
+		return "Einheitenlimit erreicht (%d)" % Game.unit_cap
 	var why = Game.afford_why(owner_id, ud)
 	if why != "":
 		return why
