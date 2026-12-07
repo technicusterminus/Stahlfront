@@ -50,6 +50,7 @@ var powers_list: VBoxContainer
 var pause_panel: Control
 var help_panel: PanelContainer
 var menu_layer: Control
+var _menu_panel: Control   # Haupttafel des Startmenüs, bekommt Glanz und Tönung der gewählten Fraktion
 var end_layer: Control
 var thm: Theme
 var ui = {}
@@ -130,6 +131,7 @@ func apply_faction(fid: String) -> void:
 	if minimap != null:
 		minimap.frame_style = fid
 	_apply_motion(fid)
+	_style_menu(fid)
 	if top != null:
 		top.queue_redraw()
 
@@ -509,10 +511,35 @@ func mouse_over_ui(at := Vector2(-1.0, -1.0)) -> bool:
 
 # ---------------------------------------------------------------- Startmenü
 
+const MENU_TINT := {"west": Color(0.01, 0.04, 0.09, 0.66), "red": Color(0.09, 0.03, 0.02, 0.66), "shadow": Color(0.05, 0.06, 0.03, 0.68)}
+const UI_PREFS := "user://oberflaeche.cfg"
+
+## Startmenü im Stil der gewählten Fraktion: getönte Abdunkelung und derselbe Glanz wie im Gefecht.
+func _style_menu(fid: String) -> void:
+	if menu_layer != null and is_instance_valid(menu_layer) and menu_layer is ColorRect:
+		(menu_layer as ColorRect).color = MENU_TINT.get(fid, MENU_TINT["west"])
+	if _menu_panel != null and is_instance_valid(_menu_panel):
+		_menu_panel.material = _sheen
+
+func _last_faction() -> String:
+	var cf := ConfigFile.new()
+	if cf.load(UI_PREFS) == OK:
+		var f := String(cf.get_value("menu", "faction", "west"))
+		if Defs.factions.has(f):
+			return f
+	return "west"
+
+func _remember_faction(fid: String) -> void:
+	var cf := ConfigFile.new()
+	cf.load(UI_PREFS)
+	cf.set_value("menu", "faction", fid)
+	cf.save(UI_PREFS)
+
 func show_menu() -> void:
 	menu_layer = _dim_layer()
 	menu_layer.color = Color(0.016, 0.03, 0.055, 0.62)   # Abdunkelung: das Menü hebt sich klar von der Karte ab
 	var p = _center_panel(menu_layer, 760)
+	_menu_panel = p
 	var fit_menu := func():
 		p.custom_minimum_size.x = clampf(menu_layer.size.x * 0.78, 740, 1210)
 	menu_layer.resized.connect(fit_menu)
@@ -583,6 +610,7 @@ func show_menu() -> void:
 	var pick_faction = func(fid: String):
 		_cfg["faction"] = fid
 		apply_faction(fid)
+		_remember_faction(fid)
 		for k in fbtns:
 			fbtns[k].button_pressed = k == fid
 		var ft: String = Defs.factions[fid]["desc"]
@@ -591,7 +619,7 @@ func show_menu() -> void:
 		fdesc.text = ft
 	for fid in fbtns:
 		fbtns[fid].pressed.connect(pick_faction.bind(fid))
-	pick_faction.call("west")
+	pick_faction.call(_last_faction())
 	v.add_child(fdesc)
 	var grid2 = GridContainer.new()
 	grid2.columns = 2
