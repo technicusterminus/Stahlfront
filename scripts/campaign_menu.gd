@@ -84,6 +84,13 @@ static func open(hud, section: String = "") -> void:
 	var fac: String = section if CAMPAIGN_TITLES.has(section) else hud._cfg.faction
 	Game.mission_faction = fac
 	var tutorial := section == "tutorial"
+	# Kampagnenmenü im Stil der Kampagnenfraktion: Tönung, Glanz und Bewegung; beim Schließen zurück zur Menüfraktion
+	var tint: Color = hud.MENU_TINT.get(fac, hud.MENU_TINT["west"])
+	layer.color = Color(tint.r, tint.g, tint.b, 0.97)
+	hud.apply_faction(fac)
+	layer.tree_exiting.connect(func():
+		if is_instance_valid(hud):
+			hud.apply_faction(String(hud._cfg.faction)))
 	if not tutorial:
 		var canvas := TextureRect.new()
 		canvas.texture = COVER_ART[fac]
@@ -95,6 +102,7 @@ static func open(hud, section: String = "") -> void:
 		layer.add_child(canvas)
 	var p: PanelContainer = hud._center_panel(layer, 760)
 	p.theme = UITheme.build(fac)
+	p.material = hud._sheen
 	var v: VBoxContainer = p.get_child(0)
 	var ids: Array = Missions.ids("tutorial") if tutorial else Missions.campaign_ids(fac)
 	var completed := Missions.done_list()
@@ -104,7 +112,10 @@ static func open(hud, section: String = "") -> void:
 		for faction in factions:
 			pick.add_item(Defs.factions[faction].name)
 		pick.select(factions.find(fac))
-		pick.item_selected.connect(func(i): Game.mission_faction = factions[i])
+		pick.item_selected.connect(func(i):
+			Game.mission_faction = factions[i]
+			p.theme = UITheme.build(factions[i])
+			hud.apply_faction(factions[i]))
 		pick.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		v.add_child(pick)
 	else:
