@@ -133,12 +133,14 @@ func apply_faction(fid: String) -> void:
 ## Westbund: Glanzstreifen über den Leisten, Knöpfe heben sich beim Überfahren. Andere Fraktionen bleiben ruhig.
 const SHEEN := """shader_type canvas_item;
 uniform float speed = 0.25;
+uniform vec3 tint = vec3(0.21, 0.95, 1.0);
+uniform float strength = 0.16;
 void fragment() {
 	vec4 c = texture(TEXTURE, UV) * COLOR;
 	float x = fract(TIME * speed) * 1.6 - 0.3;
 	vec2 sp = FRAGCOORD.xy * SCREEN_PIXEL_SIZE;
 	float band = smoothstep(0.06, 0.0, abs(sp.x - x - sp.y * 0.08));
-	c.rgb += vec3(0.21, 0.95, 1.0) * band * 0.16 * c.a;
+	c.rgb += tint * band * strength * c.a;
 	COLOR = c;
 }"""
 var _sheen: ShaderMaterial
@@ -151,7 +153,13 @@ func _apply_motion(fid: String) -> void:
 		_sheen.shader = sh
 	for pnl in [top, bottom]:
 		if pnl != null:
-			pnl.material = _sheen if fid == "west" else null
+			pnl.material = _sheen
+	# Westbund kühles Glas, Rote Allianz warmer Messingschimmer, Schattenfront mattes Lampenlicht
+	var looks := {"west": [Color(0.21, 0.95, 1.0), 0.16, 0.25], "red": [Color(1.0, 0.7, 0.3), 0.12, 0.2], "shadow": [Color(1.0, 0.82, 0.4), 0.08, 0.15]}
+	var lk: Array = looks.get(fid, looks["west"])
+	_sheen.set_shader_parameter("tint", lk[0])
+	_sheen.set_shader_parameter("strength", lk[1])
+	_sheen.set_shader_parameter("speed", lk[2])
 	if not get_tree().node_added.is_connected(_hook_button):
 		get_tree().node_added.connect(_hook_button)
 

@@ -166,6 +166,13 @@ func _gui_input(event: InputEvent) -> void:
 		Game.cam.look_at_pos(m2w((event as InputEventMouseMotion).position))
 		accept_event()
 
+## Radarlinie in der Farbe der Fraktion, zieht langsam über die Karte.
+func _sweep(r: Rect2, col: Color, period: float) -> void:
+	var t := fmod(Time.get_ticks_msec() / period, 1.0)
+	var y := r.position.y + r.size.y * t
+	draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y), Color(col, 0.35), 2.0)
+	draw_line(Vector2(r.position.x, y - 3.0), Vector2(r.end.x, y - 3.0), Color(col, 0.12), 4.0)
+
 ## Kartenrahmen im Stil der Fraktion.
 func _frame(r: Rect2) -> void:
 	match frame_style:
@@ -174,11 +181,13 @@ func _frame(r: Rect2) -> void:
 			draw_rect(r.grow(-3.0), Color(0.4, 0.07, 0.05), false, 1.5)
 			for p in [r.position + Vector2(6, 6), Vector2(r.end.x - 6, r.position.y + 6), Vector2(r.position.x + 6, r.end.y - 6), r.end - Vector2(6, 6)]:
 				draw_circle(p, 3.0, Color(0.85, 0.66, 0.32))
+			_sweep(r, Color(1.0, 0.62, 0.25), 5000.0)
 		"shadow":
 			draw_rect(r, Color(0.16, 0.1, 0.05), false, 6.0)
 			draw_rect(r.grow(-3.0), Color(0.45, 0.3, 0.15), false, 1.5)
 			for p in [r.position + Vector2(5, 5), Vector2(r.end.x - 5, r.position.y + 5), Vector2(r.position.x + 5, r.end.y - 5), r.end - Vector2(5, 5)]:
 				draw_circle(p, 2.4, Color(0.3, 0.29, 0.28))
+			_sweep(r, Color(1.0, 0.85, 0.45), 6500.0)
 		_:
 			draw_rect(r, Color(0.3, 0.7, 0.95, 0.45), false, 1.5)
 			var l = 18.0
@@ -187,8 +196,4 @@ func _frame(r: Rect2) -> void:
 				var p: Vector2 = corner[0]
 				draw_line(p, p + Vector2(l * corner[1], 0), c, 2.5)
 				draw_line(p, p + Vector2(0, l * corner[2]), c, 2.5)
-			# Radarlinie zieht langsam über die Karte
-			var t := fmod(Time.get_ticks_msec() / 4000.0, 1.0)
-			var y := r.position.y + r.size.y * t
-			draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y), Color(0.4, 0.95, 1.0, 0.35), 2.0)
-			draw_line(Vector2(r.position.x, y - 3.0), Vector2(r.end.x, y - 3.0), Color(0.4, 0.95, 1.0, 0.12), 4.0)
+			_sweep(r, Color(0.4, 0.95, 1.0), 4000.0)
