@@ -259,10 +259,18 @@ func _build_top() -> void:
 	lbl_daytime.tooltip_text = "Uhrzeit im Spiel. Nachts sehen Einheiten und Gebäude weniger weit."
 	lbl_daytime.mouse_filter = Control.MOUSE_FILTER_PASS
 	h.add_child(lbl_daytime)
+	# Hilfe und Menü sitzen eigenständig oben rechts, damit die Trapezleiste schmal bleibt
+	var corner := HBoxContainer.new()
+	corner.add_theme_constant_override("separation", 6)
+	corner.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	corner.offset_right = -10
+	corner.offset_top = 8
+	root.add_child(corner)
 	btn_help = _button("Hilfe (F1)", toggle_help)
-	h.add_child(btn_help)
+	corner.add_child(btn_help)
 	btn_menu = _button("Menü (Esc)", toggle_pause)
-	h.add_child(btn_menu)
+	corner.add_child(btn_menu)
 
 ## Trapezform der Kopfleiste in den Farben der Fraktion.
 func _draw_top_trapez() -> void:
@@ -461,12 +469,13 @@ func _center_panel(parent: Control, w: float) -> PanelContainer:
 
 func set_game_ui(on: bool) -> void:
 	top.visible = on
+	btn_menu.get_parent().visible = on
 	bottom.visible = on
 	msg_box.visible = on
 
 func mouse_over_ui(at := Vector2(-1.0, -1.0)) -> bool:
 	var mp: Vector2 = at if at.x >= 0.0 else root.get_viewport().get_mouse_position()
-	for c in [top, bottom, powers_panel, help_panel, pause_panel, menu_layer, end_layer, match_chat]:
+	for c in [top, btn_menu.get_parent() if btn_menu != null else null, bottom, powers_panel, help_panel, pause_panel, menu_layer, end_layer, match_chat]:
 		if c != null and c.visible and c.get_global_rect().has_point(mp):
 			return true
 	return false
