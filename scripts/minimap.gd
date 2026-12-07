@@ -187,3 +187,8 @@ func _frame(r: Rect2) -> void:
 				var p: Vector2 = corner[0]
 				draw_line(p, p + Vector2(l * corner[1], 0), c, 2.5)
 				draw_line(p, p + Vector2(0, l * corner[2]), c, 2.5)
+			# Radarlinie zieht langsam über die Karte
+			var t := fmod(Time.get_ticks_msec() / 4000.0, 1.0)
+			var y := r.position.y + r.size.y * t
+			draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y), Color(0.4, 0.95, 1.0, 0.35), 2.0)
+			draw_line(Vector2(r.position.x, y - 3.0), Vector2(r.end.x, y - 3.0), Color(0.4, 0.95, 1.0, 0.12), 4.0)

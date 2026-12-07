@@ -126,6 +126,45 @@ func apply_faction(fid: String) -> void:
 		btn_menu.text = ui["menu"]
 	if minimap != null:
 		minimap.frame_style = fid
+	_apply_motion(fid)
+
+## Westbund: Glanzstreifen über den Leisten, Knöpfe heben sich beim Überfahren. Andere Fraktionen bleiben ruhig.
+const SHEEN := """shader_type canvas_item;
+uniform float speed = 0.25;
+void fragment() {
+	vec4 c = texture(TEXTURE, UV) * COLOR;
+	float x = fract(TIME * speed) * 1.6 - 0.3;
+	vec2 sp = FRAGCOORD.xy * SCREEN_PIXEL_SIZE;
+	float band = smoothstep(0.06, 0.0, abs(sp.x - x - sp.y * 0.08));
+	c.rgb += vec3(0.21, 0.95, 1.0) * band * 0.16 * c.a;
+	COLOR = c;
+}"""
+var _sheen: ShaderMaterial
+
+func _apply_motion(fid: String) -> void:
+	if _sheen == null:
+		var sh := Shader.new()
+		sh.code = SHEEN
+		_sheen = ShaderMaterial.new()
+		_sheen.shader = sh
+	for pnl in [top, bottom]:
+		if pnl != null:
+			pnl.material = _sheen if fid == "west" else null
+	if not get_tree().node_added.is_connected(_hook_button):
+		get_tree().node_added.connect(_hook_button)
+
+func _hook_button(n: Node) -> void:
+	if n is BaseButton and not n.has_meta("lift"):
+		n.set_meta("lift", true)
+		n.mouse_entered.connect(_lift.bind(n, true))
+		n.mouse_exited.connect(_lift.bind(n, false))
+
+func _lift(b: Control, on: bool) -> void:
+	if cur_faction != "west" or not is_instance_valid(b):
+		return
+	b.pivot_offset = b.size * 0.5
+	var tw := b.create_tween()
+	tw.tween_property(b, "scale", Vector2(1.04, 1.04) if on and not (b is BaseButton and b.disabled) else Vector2.ONE, 0.12).set_ease(Tween.EASE_OUT)
 
 func _label(text: String, size := 14, col := Color(0, 0, 0, 0)) -> Label:
 	var l = Label.new()
@@ -936,6 +975,8 @@ func _process(delta: float) -> void:
 	power_bar.visible = uses_power
 	if uses_power:
 		lbl_power.text = "%s %d / %d" % [ui["power"], p["power_prod"], p["power_use"]]
+		# Westbund: Stromanzeige pulsiert leicht
+		lbl_power.modulate.a = 0.82 + 0.18 * cos(Time.get_ticks_msec() / 320.0) if cur_faction == "west" else 1.0
 		var ok = Game.has_power(Game.human)
 		lbl_power.add_theme_color_override("font_color", Color(0.6, 1.0, 0.7) if ok else Color(1.0, 0.4, 0.35))
 		power_bar.max_value = max(1, p["power_prod"])

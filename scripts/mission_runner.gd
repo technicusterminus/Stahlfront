@@ -28,6 +28,8 @@ var _layer: CanvasLayer
 var _obj_box: VBoxContainer
 var _obj_labels := {}
 var _obj_history: MenuButton
+var _obj_body: VBoxContainer   # einklappbarer Teil der Zielliste
+var _obj_fold: Button
 var _convoy_button: Button
 var _radio_panel: PanelContainer
 var _radio_who: Label
@@ -1038,7 +1040,22 @@ func _build_ui() -> void:
 	_obj_box.add_theme_constant_override("separation", 5)
 	_obj_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(_obj_box)
-	_obj_box.add_child(_lbl(m["title"].to_upper(), 12, Color(0.55, 0.78, 1.0)))
+	# Kopfzeile klappt die Ziele ein und aus, damit sie das Gefecht nicht verdecken
+	_obj_fold = Button.new()
+	_obj_fold.flat = true
+	_obj_fold.focus_mode = Control.FOCUS_NONE
+	_obj_fold.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_obj_fold.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_obj_fold.tooltip_text = "Ziele ein- oder ausklappen"
+	_obj_fold.add_theme_font_size_override("font_size", 12)
+	_obj_fold.add_theme_color_override("font_color", Color(0.55, 0.78, 1.0))
+	_obj_fold.add_theme_color_override("font_hover_color", Color(0.8, 0.95, 1.0))
+	_obj_fold.pressed.connect(_toggle_objectives)
+	_obj_box.add_child(_obj_fold)
+	_obj_body = VBoxContainer.new()
+	_obj_body.add_theme_constant_override("separation", 5)
+	_obj_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_obj_box.add_child(_obj_body)
 	for o in _objs:
 		var color := Color(0.65, 0.7, 0.78) if o.get("optional", false) else Color.WHITE
 		var row: Control
@@ -1056,7 +1073,7 @@ func _build_ui() -> void:
 		else:
 			row = _lbl("", 14, color)
 		row.custom_minimum_size = Vector2(330, 0)
-		_obj_box.add_child(row)
+		_obj_body.add_child(row)
 		_obj_labels[o.id] = row
 	if _objs.any(func(o): return o.c.t == "tag_reach" and o.c.get("n", 1) > 1):
 		_convoy_button = Button.new()
@@ -1064,13 +1081,13 @@ func _build_ui() -> void:
 		_convoy_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		_convoy_button.hide()
 		_convoy_button.pressed.connect(_select_convoy)
-		_obj_box.add_child(_convoy_button)
+		_obj_body.add_child(_convoy_button)
 	_obj_history = MenuButton.new()
 	_obj_history.flat = true
 	_obj_history.focus_mode = Control.FOCUS_NONE
 	_obj_history.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_obj_history.about_to_popup.connect(_fill_objective_history)
-	_obj_box.add_child(_obj_history)
+	_obj_body.add_child(_obj_history)
 	_radio_panel = PanelContainer.new()
 	_radio_panel.add_theme_stylebox_override("panel", _style(Color(0.03, 0.06, 0.1, 0.9), Color(0.5, 0.85, 1.0, 0.7)))
 	_radio_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -1168,8 +1185,14 @@ func _build_ui() -> void:
 	_banner_l.modulate.a = 0.0
 	banner_margin.add_child(_banner_l)
 
+func _toggle_objectives() -> void:
+	_obj_body.visible = not _obj_body.visible
+	_refresh_objectives()
+
 func _refresh_objectives() -> void:
 	var panel: Control = _obj_box.get_parent()
+	var open_n: int = _objs.filter(func(o): return not done.has(o.id) and _visible(o)).size()
+	_obj_fold.text = "%s  %s  (%d)" % ["▾" if _obj_body.visible else "▸", String(m["title"]).to_upper(), open_n]
 	panel.visible = started and not finished and not _cine
 	_obj_history.visible = not done.is_empty()
 	_obj_history.text = "Erledigte Ziele (%d)  ▾" % done.size()
