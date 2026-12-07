@@ -161,12 +161,26 @@ func _hook_button(n: Node) -> void:
 		n.mouse_entered.connect(_lift.bind(n, true))
 		n.mouse_exited.connect(_lift.bind(n, false))
 
+## Überfahren je Fraktion: Westbund hebt sanft an, Rote Allianz springt wie ein Plakat auf, Schattenfront kippt schief.
 func _lift(b: Control, on: bool) -> void:
-	if cur_faction != "west" or not is_instance_valid(b):
+	if not is_instance_valid(b):
 		return
+	on = on and not (b is BaseButton and b.disabled)
 	b.pivot_offset = b.size * 0.5
 	var tw := b.create_tween()
-	tw.tween_property(b, "scale", Vector2(1.04, 1.04) if on and not (b is BaseButton and b.disabled) else Vector2.ONE, 0.12).set_ease(Tween.EASE_OUT)
+	match cur_faction:
+		"red":
+			if on:
+				tw.tween_property(b, "scale", Vector2(1.07, 1.07), 0.06)
+				tw.tween_property(b, "scale", Vector2(1.03, 1.03), 0.08)
+			else:
+				tw.tween_property(b, "scale", Vector2.ONE, 0.08)
+		"shadow":
+			tw.set_parallel()
+			tw.tween_property(b, "rotation", deg_to_rad(-1.5 if (b.get_instance_id() % 2) == 0 else 1.5) if on else 0.0, 0.08)
+			tw.tween_property(b, "scale", Vector2(1.02, 1.02) if on else Vector2.ONE, 0.08)
+		_:
+			tw.tween_property(b, "scale", Vector2(1.04, 1.04) if on else Vector2.ONE, 0.12).set_ease(Tween.EASE_OUT)
 
 func _label(text: String, size := 14, col := Color(0, 0, 0, 0)) -> Label:
 	var l = Label.new()
@@ -1011,7 +1025,19 @@ func _process(delta: float) -> void:
 	if uses_power:
 		lbl_power.text = "%s %d / %d" % [ui["power"], p["power_prod"], p["power_use"]]
 		# Westbund: Stromanzeige pulsiert leicht
-		lbl_power.modulate.a = 0.82 + 0.18 * cos(Time.get_ticks_msec() / 320.0) if cur_faction == "west" else 1.0
+		var ms := Time.get_ticks_msec()
+		lbl_power.modulate.a = 1.0
+		lbl_power.pivot_offset = lbl_power.size * 0.5
+		lbl_power.rotation = 0.0
+		match cur_faction:
+			"west":   # pulsiert leicht
+				lbl_power.modulate.a = 0.82 + 0.18 * cos(ms / 320.0)
+			"red":    # zittert bei Strommangel
+				if p["power_prod"] < p["power_use"]:
+					lbl_power.rotation = deg_to_rad(2.0 * sin(ms / 30.0))
+			"shadow": # flackert wie eine Glühbirne am Generator
+				if (ms / 90) % 23 == 0 or (ms / 90) % 37 == 0:
+					lbl_power.modulate.a = 0.4
 		var ok = Game.has_power(Game.human)
 		lbl_power.add_theme_color_override("font_color", Color(0.6, 1.0, 0.7) if ok else Color(1.0, 0.4, 0.35))
 		power_bar.max_value = max(1, p["power_prod"])

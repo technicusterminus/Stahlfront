@@ -95,7 +95,9 @@ static func _edge(fid: String, x: float, y: float, w: float, h: float, r: float)
 		return _chamfer(x, y, w, h, 1.0, r)
 	if fid == "west":
 		return _fase2(x, y, w, h, 1.0, r)
-	return -_sd_rr(x + 0.5, y + 0.5, 1.0, 1.0, w - 1.0, h - 1.0, r)
+	# Schattenfront: zusammengeflickte Platte mit unruhiger, leicht ausgefranster Kante
+	var wob := 1.2 * sin(x * 0.09 + y * 0.05) + 0.8 * sin(y * 0.13 - x * 0.04)
+	return -_sd_rr(x + 0.5, y + 0.5, 1.0, 1.0, w - 1.0, h - 1.0, r) - wob
 
 ## Fassung einer Tafel oder eines Knopfes. Aufbau von außen nach innen:
 ##   Schlagschatten (liegt außerhalb der Fläche, per expand_margin über den Rand hinaus) -> Rahmen der Fraktion ->
@@ -124,12 +126,13 @@ static func _premium(fid: String, W: int, H: int, state: String, kind: String) -
 		base = Color(0.03, 0.09, 0.18)
 		alpha = 0.9
 	elif fid == "red":
-		r = 6.0 if is_button else 12.0
+		# breite Fasen wie gestanzte Stahltafeln
+		r = 11.0 if is_button else 20.0
 		rim_w = 3.0 if is_button else 4.0
 		rim = Color("d97706")
 		base = Color(0.1, 0.095, 0.09)
 	else:
-		r = 5.0 if is_button else 8.0
+		r = 3.0 if is_button else 5.0
 		rim_w = 2.0
 		rim = Color("b07a3a")
 		base = Color(0.11, 0.075, 0.05)
@@ -249,7 +252,7 @@ static func _panel_ornaments(img: Image, fid: String, W: int, H: int, pad: float
 	elif fid == "red":
 		var y_top := y0 + 9
 		var y_bot := y1 - 9
-		var xs := [x0 + 14, x1 - 14, (x0 + x1) / 2]
+		var xs := [x0 + 30, x1 - 30, (x0 + x1) / 2]
 		for x in xs:
 			_rivet(img, x, y_top, 4.2, Color(0.66, 0.52, 0.3))
 			_rivet(img, x, y_bot, 4.2, Color(0.66, 0.52, 0.3))
