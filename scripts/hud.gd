@@ -65,6 +65,9 @@ var _refresh_t = 0.0
 var _sell_armed = 0.0
 var _surrender_armed = false
 var _opening_complete := false
+var tasks_panel: PanelContainer   # Auftragsliste im freien Gefecht, oben links, einklappbar
+var _tasks_fold: Button
+var _tasks_body: VBoxContainer
 const Maps = preload("res://scripts/maps.gd")
 const CampaignMenu = preload("res://scripts/campaign_menu.gd")
 const MissionData = preload("res://scripts/missions.gd")
@@ -491,13 +494,15 @@ func _center_panel(parent: Control, w: float) -> PanelContainer:
 
 func set_game_ui(on: bool) -> void:
 	top.visible = on
+	if tasks_panel != null:
+		tasks_panel.visible = on and Game.mission == null and not Game.spectator
 	btn_menu.get_parent().visible = on
 	bottom.visible = on
 	msg_box.visible = on
 
 func mouse_over_ui(at := Vector2(-1.0, -1.0)) -> bool:
 	var mp: Vector2 = at if at.x >= 0.0 else root.get_viewport().get_mouse_position()
-	for c in [top, btn_menu.get_parent() if btn_menu != null else null, bottom, powers_panel, help_panel, pause_panel, menu_layer, end_layer, match_chat]:
+	for c in [top, tasks_panel, btn_menu.get_parent() if btn_menu != null else null, bottom, powers_panel, help_panel, pause_panel, menu_layer, end_layer, match_chat]:
 		if c != null and c.visible and c.get_global_rect().has_point(mp):
 			return true
 	return false
@@ -950,6 +955,7 @@ func on_match_started() -> void:
 			var id: String = Game.players[Game.human]["faction"] + "_supply"
 			_opening_supply_site = Game.suggest_supply_site(id, Game.human, depot)
 	opening_hint.hide()
+	_build_tasks()
 	var p: Dictionary = Game.players[Game.human]
 	accent = p["color"]
 	apply_faction(p["faction"] if not Game.spectator else "west")
@@ -1084,6 +1090,7 @@ func _process(delta: float) -> void:
 			if character != null:
 				character_button.icon = _icon(character.character_id)
 				character_button.tooltip_text = "%s auswählen und anzeigen (F2)" % Defs.units[character.character_id].name
+		_refresh_tasks()
 		if not Game.spectator and not _opening_complete:
 			opening_hint.text = _opening_hint(p["faction"])
 			opening_hint.visible = not opening_hint.text.is_empty()
@@ -1202,6 +1209,70 @@ func _idle_hint() -> String:
 	if Game.spectator:
 		return "Zuschauermodus: Die KI spielt gegen sich selbst. Leertaste springt zum Geschehen."
 	return "Tipp: H springt zum Hauptquartier, G öffnet die Generalsfähigkeiten."
+
+## Auftragsliste im freien Gefecht: Grundbauten der Reihe nach, dann die übrigen Gegner.
+const TASK_TITLE := {"west": "EINSATZZIELE", "red": "BEFEHLE DES ZENTRALKOMITEES", "shadow": "AUFTRÄGE DER ZELLE"}
+
+func _build_tasks() -> void:
+	if tasks_panel == null:
+		tasks_panel = PanelContainer.new()
+		tasks_panel.position = Vector2(12, 74)
+		tasks_panel.custom_minimum_size = Vector2(300, 0)
+		root.add_child(tasks_panel)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 4)
+		tasks_panel.add_child(v)
+		_tasks_fold = Button.new()
+		_tasks_fold.flat = true
+		_tasks_fold.focus_mode = Control.FOCUS_NONE
+		_tasks_fold.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_tasks_fold.tooltip_text = "Aufträge ein- oder ausklappen"
+		_tasks_fold.add_theme_font_size_override("font_size", 13)
+		_tasks_fold.pressed.connect(func():
+			_tasks_body.visible = not _tasks_body.visible
+			_refresh_tasks())
+		v.add_child(_tasks_fold)
+		_tasks_body = VBoxContainer.new()
+		_tasks_body.add_theme_constant_override("separation", 3)
+		v.add_child(_tasks_body)
+	tasks_panel.visible = Game.mission == null and not Game.spectator
+	_refresh_tasks()
+
+func _task_list() -> Array:
+	var p: Dictionary = Game.players[Game.human]
+	var fid: String = p["faction"]
+	var roles := Game.roles(Game.human)
+	var out := []
+	var want := ["supply", "power", "barracks", "factory"]
+	if not Defs.factions[fid]["uses_power"]:
+		want.erase("power")
+	for role in want:
+		var id: String = fid + "_" + role
+		if Defs.buildings.has(id):
+			out.append(["%s bauen" % Defs.buildings[id]["name"], roles.has(role)])
+	var foes := Game.players.filter(func(o): return o["id"] != Game.human and not o.get("neutral", false) and Game.enemies(Game.human, o["id"]))
+	var left := foes.filter(func(o): return o["alive"]).size()
+	out.append(["Alle Gegner besiegen (%d von %d übrig)" % [left, foes.size()], left == 0 and not foes.is_empty()])
+	return out
+
+func _refresh_tasks() -> void:
+	if tasks_panel == null or not tasks_panel.visible or Game.players.is_empty():
+		return
+	var list := _task_list()
+	var open_n := list.filter(func(t): return not t[1]).size()
+	_tasks_fold.text = "%s  %s  (%d)" % ["▾" if _tasks_body.visible else "▸", TASK_TITLE.get(cur_faction, "AUFTRÄGE"), open_n]
+	if not _tasks_body.visible:
+		return
+	while _tasks_body.get_child_count() < list.size():
+		var l := _label("", 14)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_tasks_body.add_child(l)
+	for i in _tasks_body.get_child_count():
+		var l: Label = _tasks_body.get_child(i)
+		l.visible = i < list.size()
+		if l.visible:
+			l.text = ("✓  " if list[i][1] else "☐  ") + list[i][0]
+			l.modulate.a = 0.5 if list[i][1] else 1.0
 
 func _opening_hint(faction: String) -> String:
 	var roles := Game.roles(Game.human)
