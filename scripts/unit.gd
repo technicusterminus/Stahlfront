@@ -1397,12 +1397,55 @@ func die(killer_pid: int, killer) -> void:
 	if is_vehicle:
 		var size: float = (1.3 if not flying else 1.5) * float(def["scale"])
 		FX.explosion(ap, size)
+		_throw_chunks(ap)
 		_throw_turret()
 		_make_wreck()
 	else:
 		FX.impact(ap, Color(0.8, 0.2, 0.15))
-		_make_corpse()
+		var blast := false
+		if killer != null and is_instance_valid(killer) and killer.get("weapon") != null:
+			blast = float(killer.weapon.get("splash", 0.0)) > 0.0 or String(killer.weapon.get("type", "")) in ["artillery", "bomb", "shell"]
+		_make_corpse(blast, ap - killer.position if blast else Vector3.ZERO)
 	queue_free()
+
+## Ein paar echte Blechteile fliegen aus der Explosion, prallen auf und bleiben liegen.
+static var _chunk_mat: StandardMaterial3D
+func _throw_chunks(at: Vector3) -> void:
+	if not visible or not Game.is_visible_cell(at):
+		return
+	if _chunk_mat == null:
+		_chunk_mat = StandardMaterial3D.new()
+		_chunk_mat.albedo_color = Color(0.11, 0.095, 0.08)
+		_chunk_mat.roughness = 0.85
+		_chunk_mat.metallic = 0.4
+	var sc := float(def["scale"])
+	for i in 3 + randi() % 3:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(randf_range(0.25, 0.7), randf_range(0.06, 0.18), randf_range(0.25, 0.6)) * sc
+		mi.mesh = bm
+		mi.material_override = _chunk_mat
+		Game.fx_root.add_child(mi)
+		mi.global_position = at
+		var dir := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
+		var land := at + dir * randf_range(2.0, 6.0) * sc
+		land.y = Game.terrain.ground_y(land.x, land.z) + 0.05
+		var peak := randf_range(2.5, 6.0) * sc
+		var spin := Vector3(randf_range(-12, 12), randf_range(-8, 8), randf_range(-12, 12))
+		var dur := randf_range(0.7, 1.1)
+		var fly := func(t: float):
+			if not is_instance_valid(mi):
+				return
+			var p := at.lerp(land, t)
+			p.y = lerpf(at.y, land.y, t) + peak * 4.0 * t * (1.0 - t)
+			mi.global_position = p
+			mi.rotation = spin * t
+		var tw := mi.create_tween()
+		tw.tween_method(fly, 0.0, 1.0, dur)
+		tw.tween_property(mi, "rotation", Vector3(0, randf() * TAU, 0), 0.12)
+		tw.tween_interval(randf_range(8.0, 12.0))
+		tw.tween_property(mi, "position:y", -1.0, 3.0).as_relative()
+		tw.tween_callback(mi.queue_free)
 
 ## Generals-Art: der Turm fliegt bei der Zerstörung trudelnd davon und schlägt neben dem Wrack auf.
 func _throw_turret() -> void:
@@ -1477,12 +1520,38 @@ func _make_wreck() -> void:
 	tw.tween_property(b, "position:y", -2.5, 4.0).as_relative()
 	tw.tween_callback(b.queue_free)
 
-func _make_corpse() -> void:
+func _make_corpse(blast := false, push := Vector3.ZERO) -> void:
 	var b = body
 	var gt = b.global_transform
 	remove_child(b)
 	Game.fx_root.add_child(b)
 	b.global_transform = gt
+	if blast and visible:
+		# Generals-Art: von der Explosion weggeschleudert, überschlägt sich und schlägt auf
+		push.y = 0.0
+		var away := push.normalized() if push.length() > 0.1 else Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
+		var start: Vector3 = b.global_position
+		var land := start + away * randf_range(2.5, 4.5)
+		land.y = Game.terrain.ground_y(land.x, land.z)
+		var peak := randf_range(2.0, 3.5)
+		var spin := randf_range(1.5, 2.5) * (1.0 if randf() < 0.5 else -1.0)
+		var rot0: Vector3 = b.rotation
+		var axis := away.cross(Vector3.UP)
+		var fly := func(t: float):
+			if not is_instance_valid(b):
+				return
+			var p := start.lerp(land, t)
+			p.y += peak * 4.0 * t * (1.0 - t)
+			b.global_position = p
+			b.rotation = rot0 + Vector3(axis.x, 0, axis.z) * spin * PI * t
+		var bt = b.create_tween()
+		bt.tween_method(fly, 0.0, 1.0, 0.75)
+		bt.tween_callback(func(): FX.dust(land, 0.6))
+		bt.tween_property(b, "rotation:x", -PI / 2 * 0.95, 0.15)
+		bt.tween_interval(5.0)
+		bt.tween_property(b, "position:y", -1.5, 2.0).as_relative()
+		bt.tween_callback(b.queue_free)
+		return
 	var tw = b.create_tween()
 	var ap = model.get("anim")
 	if ap != null and ap.has_animation("Die"):
