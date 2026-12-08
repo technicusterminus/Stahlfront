@@ -92,6 +92,8 @@ var _fly_cur = 0.0
 var _dust_t = 0.0
 var _turret_rest = null
 var _recoil_tw: Tween
+var _damage_stage := 0          # 0 heil, 1 raucht (unter 50 %), 2 brennt (unter 25 %)
+var _damage_fx: Array = []
 var _flash_t = 0.0
 var fixed_wing = false    # Flächenflieger: kann nicht schweben
 var _bank = 0.0
@@ -225,6 +227,8 @@ func _recoil() -> void:
 	var depth = 0.38 * float(def["scale"])
 	if weapon != null and weapon["type"] == "flak":
 		depth = 0.1
+	# Rückstoß drückt die ganze Wanne kurz nach hinten (wie die Federung beim Anfahren)
+	_suspension_velocity += clampf(depth * 0.9, 0.08, 0.5)
 	_recoil_tw = create_tween()
 	_recoil_tw.tween_property(br, "position", _turret_rest + Vector3(0, 0, -depth), 0.05)
 	_recoil_tw.tween_property(br, "position", _turret_rest, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
@@ -1240,6 +1244,8 @@ func _lay_marks(delta: float) -> void:
 		tm.add(position + right * off * sgn + back, heading, w, tracked)
 
 func _animate_chassis(delta: float) -> void:
+	if _damage_stage > 0 and hp >= max_hp * (0.25 if _damage_stage == 2 else 0.5):
+		_update_damage_fx()   # repariert
 	var impulse := clampf((speed_now - _previous_visual_speed) * 0.055, -0.2, 0.2)
 	_previous_visual_speed = speed_now
 	_suspension_velocity += impulse
@@ -1300,11 +1306,37 @@ func take_damage(amount: float, attacker_pid: int, attacker) -> void:
 			FX.sparkle(aim_point(), Color(0.4, 0.85, 1.0))
 	hp -= amount
 	last_hit_t = Game.time
+	if is_vehicle and not flying:
+		_update_damage_fx()
 	Game.on_damaged(self, attacker_pid)
 	if weapon != null and (order == "idle" or (order == "attackmove" and target == null)) and attacker != null and is_instance_valid(attacker) and can_target(attacker):
 		target = attacker
 	if hp <= 0.0:
 		die(attacker_pid, attacker)
+
+## Beschädigte Fahrzeuge qualmen unter 50 % und brennen unter 25 %, repariert verschwindet beides.
+func _update_damage_fx() -> void:
+	var stage := 0
+	if hp > 0.0 and hp < max_hp * 0.25:
+		stage = 2
+	elif hp > 0.0 and hp < max_hp * 0.5:
+		stage = 1
+	if stage == _damage_stage:
+		return
+	_damage_stage = stage
+	for p in _damage_fx:
+		if is_instance_valid(p):
+			p.queue_free()
+	_damage_fx.clear()
+	if stage == 0 or not visible:
+		return
+	var top := Vector3(0, float(model.get("height", 2.0)) * 0.7, -0.3 * float(def["scale"]))
+	var smoke: GPUParticles3D = FX.smoke_column(body, top, stage == 2)
+	smoke.amount = 10 if stage == 1 else 16
+	smoke.lifetime = 2.5
+	_damage_fx.append(smoke)
+	if stage == 2:
+		_damage_fx.append(FX.flame(body, top, 0.35 * float(def["scale"]), false))
 
 ## Schattenfront: Wrackteile verbauen (sichtbare Zusatzpanzerung).
 func add_salvage() -> void:
@@ -1358,11 +1390,46 @@ func die(killer_pid: int, killer) -> void:
 	if is_vehicle:
 		var size: float = (1.3 if not flying else 1.5) * float(def["scale"])
 		FX.explosion(ap, size)
+		_throw_turret()
 		_make_wreck()
 	else:
 		FX.impact(ap, Color(0.8, 0.2, 0.15))
 		_make_corpse()
 	queue_free()
+
+## Generals-Art: der Turm fliegt bei der Zerstörung trudelnd davon und schlägt neben dem Wrack auf.
+func _throw_turret() -> void:
+	if turret == null or not is_instance_valid(turret) or flying or not visible or def["bike"]:
+		return
+	if randf() > 0.6:
+		return
+	var gt := turret.global_transform
+	turret.get_parent().remove_child(turret)
+	Game.fx_root.add_child(turret)
+	turret.global_transform = gt
+	var start := gt.origin
+	var side := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * randf_range(1.5, 3.5) * float(def["scale"])
+	var land := start + side
+	land.y = Game.terrain.ground_y(land.x, land.z) + 0.3
+	var peak := maxf(start.y, land.y) + randf_range(3.0, 5.5) * float(def["scale"])
+	var dur := 0.9
+	var spin := Vector3(randf_range(-6, 6), randf_range(-4, 4), randf_range(-6, 6))
+	var rot0 := turret.rotation
+	var part := turret
+	var fly := func(t: float):
+		if not is_instance_valid(part):
+			return
+		var p := start.lerp(land, t)
+		p.y = lerpf(start.y, land.y, t) + (peak - maxf(start.y, land.y)) * 4.0 * t * (1.0 - t)
+		part.global_position = p
+		part.rotation = rot0 + spin * t * 0.5
+	var tw := part.create_tween()
+	tw.tween_method(fly, 0.0, 1.0, dur)
+	tw.tween_callback(func(): FX.dust(land, 1.2 * float(def["scale"])))
+	tw.tween_interval(10.0)
+	tw.tween_property(part, "position:y", -2.5, 4.0).as_relative()
+	tw.tween_callback(part.queue_free)
+	turret = null
 
 func _make_wreck() -> void:
 	var wm = StandardMaterial3D.new()
