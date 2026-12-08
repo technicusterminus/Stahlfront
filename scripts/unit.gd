@@ -1432,15 +1432,29 @@ func _throw_turret() -> void:
 	turret = null
 
 func _make_wreck() -> void:
-	var wm = StandardMaterial3D.new()
-	wm.albedo_color = Color(0.07, 0.065, 0.06)
-	wm.roughness = 1.0
 	var b = body
 	var gt = b.global_transform
 	remove_child(b)
 	Game.fx_root.add_child(b)
 	b.global_transform = gt
-	_darken(b, wm)
+	# Verkohlt statt schwarz: Form und Bemalung bleiben schwach erkennbar, einzelne Teile glühen nach
+	var ember := StandardMaterial3D.new()
+	ember.albedo_color = Color(0.12, 0.06, 0.03)
+	ember.roughness = 0.9
+	ember.emission_enabled = true
+	ember.emission = Color(1.0, 0.36, 0.08)
+	ember.emission_energy_multiplier = 2.2
+	_char(b, ember)
+	var cool := b.create_tween()
+	cool.tween_property(ember, "emission_energy_multiplier", 0.0, 14.0).set_ease(Tween.EASE_IN)
+	if not flying and not def["bike"]:
+		# Wucht der Explosion: Wrack hüpft kurz und bleibt schief liegen
+		var jolt := b.create_tween()
+		var rest_y: float = b.position.y
+		jolt.tween_property(b, "position:y", rest_y + 0.5 * float(def["scale"]), 0.12).set_ease(Tween.EASE_OUT)
+		jolt.parallel().tween_property(b, "rotation", b.rotation + Vector3(randf_range(-0.12, 0.12), randf_range(-0.25, 0.25), randf_range(-0.12, 0.12)), 0.3)
+		jolt.tween_property(b, "position:y", rest_y - 0.08, 0.2).set_ease(Tween.EASE_IN)
+		FX.scorch(b.global_position, 4.5 * float(def["scale"]))
 	if def["bike"]:
 		# Motorrad kippt zur Seite
 		b.create_tween().tween_property(b, "rotation:z", 1.35 if randf() < 0.5 else -1.35, 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
@@ -1474,6 +1488,32 @@ func _make_corpse() -> void:
 	tw.tween_interval(5.0)
 	tw.tween_property(b, "position:y", -1.5, 2.0).as_relative()
 	tw.tween_callback(b.queue_free)
+
+static var _char_cache := {}
+
+## Verkohlte Fassung der Originalfarbe (zwischengespeichert), etwa jedes fünfte Teil glüht.
+func _char(n: Node, ember: Material) -> void:
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		var base := Color(0.3, 0.3, 0.3)
+		var src: Material = mi.material_override
+		if src == null and mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			src = mi.get_active_material(0)
+		if src is BaseMaterial3D:
+			base = (src as BaseMaterial3D).albedo_color
+		if randf() < 0.2:
+			mi.material_override = ember
+		else:
+			var key := Color(snappedf(base.r, 0.1), snappedf(base.g, 0.1), snappedf(base.b, 0.1))
+			if not _char_cache.has(key):
+				var m := StandardMaterial3D.new()
+				m.albedo_color = key.lerp(Color(0.08, 0.07, 0.06), 0.8)
+				m.roughness = 0.95
+				m.metallic = 0.25
+				_char_cache[key] = m
+			mi.material_override = _char_cache[key]
+	for c in n.get_children():
+		_char(c, ember)
 
 func _darken(n: Node, m: Material) -> void:
 	if n is MeshInstance3D:
