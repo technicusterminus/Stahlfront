@@ -757,9 +757,7 @@ func _start(spectate: bool) -> void:
 	var changed: bool = Maps.clean(_cfg["map"]) != Game.map_spec
 	if changed:
 		# Hinweis zeigen, bevor die neue Karte erzeugt wird (das dauert einige Sekunden)
-		var note = _label("Karte wird erzeugt …", 30, Color(1, 1, 1))
-		note.set_anchors_preset(Control.PRESET_CENTER)
-		note.position = Vector2(-150, -20)
+		var note := _loading_panel(String(_cfg.get("faction", cur_faction)))
 		menu_layer.add_child(note)
 		for c in menu_layer.get_children():
 			if c != note:
@@ -770,6 +768,28 @@ func _start(spectate: bool) -> void:
 	var cfg: Dictionary = _cfg.duplicate()
 	cfg["record_solo"] = not cfg.has("mission") and not spectate
 	start_requested.emit(cfg)
+
+const LOADING_TEXT := {
+	"west": ["Gelände wird vermessen …", "Satellitenbild wird ausgewertet. Bitte Ruhe bewahren."],
+	"red": ["Aufmarsch wird vorbereitet …", "Die Kolonnen formieren sich. Kein Schritt zurück!"],
+	"shadow": ["Pfade werden ausgekundschaftet …", "Wer gesehen wird, hat schon verloren."]}
+
+## Fraktionstafel, solange die neue Karte erzeugt wird
+func _loading_panel(fid: String) -> Control:
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(520, 0)
+	panel.material = _sheen
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	panel.add_child(box)
+	var text: Array = LOADING_TEXT.get(fid, LOADING_TEXT["west"])
+	var accent: Color = Defs.factions[fid].color.lightened(0.48) if Defs.factions.has(fid) else Color.WHITE
+	box.add_child(_label(text[0], 28, Color.WHITE))
+	box.add_child(_label(text[1], 16, accent))
+	return center
 
 func _map_summary(sp = null) -> String:
 	var s: Dictionary = Maps.clean(sp if sp != null else _cfg["map"])
