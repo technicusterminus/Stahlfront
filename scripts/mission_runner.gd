@@ -1589,5 +1589,9 @@ func _go(id: String) -> void:
 	Game.pending_mission = id
 	if id.is_empty():
 		Game.pending_campaign_section = "tutorial" if m.kind == "tutorial" else String(m.faction)
+	if not id.is_empty():
+		var next: Dictionary = Game.hud.MissionData.by_id(id)
+		var fid: String = Game.mission_faction if String(next.get("faction", "player")) == "player" else String(next.faction)
+		await Game.hud.show_loading(fid)
 	get_tree().paused = false
 	get_tree().reload_current_scene()

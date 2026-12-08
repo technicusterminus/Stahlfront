@@ -755,24 +755,41 @@ func start_mission(id: String) -> void:
 func _start(spectate: bool) -> void:
 	_cfg["spectate"] = spectate
 	var changed: bool = Maps.clean(_cfg["map"]) != Game.map_spec
+	var cover: CanvasLayer = null
 	if changed:
 		# Hinweis zeigen, bevor die neue Karte erzeugt wird (das dauert einige Sekunden)
-		var note := _loading_panel(String(_cfg.get("faction", cur_faction)))
-		menu_layer.add_child(note)
-		for c in menu_layer.get_children():
-			if c != note:
-				c.visible = false
-		await get_tree().create_timer(0.1).timeout
-	menu_layer.queue_free()
-	menu_layer = null
+		cover = await show_loading(String(_cfg.get("faction", cur_faction)))
+	if menu_layer != null:
+		menu_layer.queue_free()
+		menu_layer = null
 	var cfg: Dictionary = _cfg.duplicate()
 	cfg["record_solo"] = not cfg.has("mission") and not spectate
 	start_requested.emit(cfg)
+	if cover != null:
+		cover.queue_free()   # Karte steht, Besprechung oder Gefecht übernimmt
 
 const LOADING_TEXT := {
 	"west": ["Gelände wird vermessen …", "Satellitenbild wird ausgewertet. Bitte Ruhe bewahren."],
 	"red": ["Aufmarsch wird vorbereitet …", "Die Kolonnen formieren sich. Kein Schritt zurück!"],
 	"shadow": ["Pfade werden ausgekundschaftet …", "Wer gesehen wird, hat schon verloren."]}
+
+## Deckt alles ab und zeigt die Ladetafel, bis sie gezeichnet ist (vor Kartenbau oder Szenenwechsel)
+func show_loading(fid: String) -> CanvasLayer:
+	var layer := CanvasLayer.new()
+	layer.layer = 120
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	var dim := ColorRect.new()
+	var tint: Color = MENU_TINT.get(fid, MENU_TINT["west"])
+	tint.a = 0.97
+	dim.color = tint
+	dim.theme = thm
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(dim)
+	dim.add_child(_loading_panel(fid))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	return layer
 
 ## Fraktionstafel, solange die neue Karte erzeugt wird
 func _loading_panel(fid: String) -> Control:

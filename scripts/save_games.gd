@@ -133,6 +133,7 @@ static func _load_entry(path: String, hud, status: Label) -> void:
 		return
 	var tree: SceneTree = hud.get_tree()
 	Game.pending_save = state
+	await hud.show_loading(String(state.get("cfg", {}).get("faction", hud.cur_faction)))
 	var error := tree.reload_current_scene()
 	if error == OK:
 		tree.paused = false
