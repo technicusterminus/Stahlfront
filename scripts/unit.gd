@@ -1062,6 +1062,13 @@ func _integrate(delta: float) -> void:
 				# Beim Umfahren darf der äußere Sicherheitsabstand kurz kleiner werden.
 				weight = minf(weight, 0.2)
 			sep += dv / dist * (minsep - dist) * weight
+	if not flying and not naval and want.length_squared() > 0.01:
+		# Gelände: bergauf langsamer (Fahrzeuge stärker als Infanterie), bergab etwas schneller
+		var dir := Vector3(want.x, 0, want.z).normalized()
+		var ahead := position + dir * 2.0
+		var slope: float = (Game.terrain.ground_y(ahead.x, ahead.z) - Game.terrain.ground_y(position.x, position.z)) / 2.0
+		var k := 1.8 if is_vehicle else 1.1
+		want *= clampf(1.0 - slope * k, 0.4, 1.15)
 	var v: Vector3
 	if is_vehicle and not flying:
 		if want.length() > 0.1:
