@@ -1313,6 +1313,7 @@ func take_damage(amount: float, attacker_pid: int, attacker) -> void:
 			FX.sparkle(aim_point(), Color(0.4, 0.85, 1.0))
 	hp -= amount
 	last_hit_t = Game.time
+	_hit_flash()
 	if is_vehicle and not flying:
 		_update_damage_fx()
 	Game.on_damaged(self, attacker_pid)
@@ -1320,6 +1321,28 @@ func take_damage(amount: float, attacker_pid: int, attacker) -> void:
 		target = attacker
 	if hp <= 0.0:
 		die(attacker_pid, attacker)
+
+## Kurzes helles Aufblitzen bei Treffern, damit man sieht, wer gerade getroffen wird.
+static var _flash_mat: StandardMaterial3D
+var _hit_flash_t := 0.0
+func _hit_flash() -> void:
+	if not visible or Game.time < _hit_flash_t:
+		return
+	_hit_flash_t = Game.time + 0.25
+	if _flash_mat == null:
+		_flash_mat = StandardMaterial3D.new()
+		_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_flash_mat.albedo_color = Color(1.0, 0.9, 0.75, 0.45)
+	var meshes: Array = body.find_children("*", "MeshInstance3D", true, false)
+	for mi in meshes:
+		mi.material_overlay = _flash_mat
+	var off := func():
+		for mi in meshes:
+			if is_instance_valid(mi) and mi.material_overlay == _flash_mat:
+				mi.material_overlay = null
+	get_tree().create_timer(0.07, false).timeout.connect(off)
 
 ## Beschädigte Fahrzeuge qualmen unter 50 % und brennen unter 25 %, repariert verschwindet beides.
 func _update_damage_fx() -> void:
