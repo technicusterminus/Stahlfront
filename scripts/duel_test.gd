@@ -11,6 +11,7 @@ const Heroes = preload("res://scripts/heroes.gd")
 ## --duelcam=<abstand>: Kamera folgt der Seite A in diesem Abstand, --duelyaw=<grad> dreht sie.
 ## --duelselect: Seite A ist ausgewählt (zeigt die Auswahlkreise auf den Bildern).
 ## --duelshot=<name>: Bildschirmfotos nach 1,5 / 4 / 7 s jeder Paarung als shots/<name>_<paarung>_<s>.png.
+## --dueltimes=9,11,13: andere Zeitpunkte für diese Fotos.
 ## --duelprimary beschränkt die Helden im Vergleichslauf auf ihren D-Befehl.
 
 const MAX_T := 120.0
@@ -30,6 +31,7 @@ var spot := Vector3.ZERO
 var lines: Array = []
 var state := "wait"
 var wait_t := 1.5
+var shot_times: Array = [1.5, 4.0, 7.0]   # --dueltimes=<s>,<s>,… ändert die Zeitpunkte
 var cam_dist := 0.0
 var cam_yaw := 0.0
 var shot_name := ""
@@ -49,6 +51,10 @@ func setup(spec: String) -> void:
 			allow_secondary = false
 		elif a.begins_with("--duelshot="):
 			shot_name = a.trim_prefix("--duelshot=")
+		elif a.begins_with("--dueltimes="):
+			shot_times = []
+			for t in a.trim_prefix("--dueltimes=").split(",", false):
+				shot_times.append(float(t))
 	for m in spec.split(",", false):
 		var halves: PackedStringArray = m.split("/")
 		if halves.size() == 2:
@@ -168,7 +174,7 @@ func _start_next() -> void:
 	fps_sum = 0.0
 	fps_n = 0
 	fps_min = 1e9
-	shots_left = [1.5, 4.0, 7.0] if shot_name != "" else []
+	shots_left = shot_times.duplicate() if shot_name != "" else []
 	state = "fight"
 
 func _shot(path: String) -> void:
