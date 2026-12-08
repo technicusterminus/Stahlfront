@@ -4,8 +4,13 @@ extends RefCounted
 
 const CHUNK := 30.0
 const Maps = preload("res://scripts/maps.gd")
+const FX = preload("res://scripts/fx.gd")
+
+## Bäume je Rasterzelle: [MultiMesh, Index, Grundstellung] für Stamm und Krone (zum Umknicken)
+static var tree_slots := {}
 
 static func build(t, seed_val: int) -> void:
+	tree_slots = {}
 	var rng = RandomNumberGenerator.new()
 	rng.seed = seed_val + 5
 	var dens = FastNoiseLite.new()
@@ -120,7 +125,7 @@ static func _add(dict: Dictionary, p: Vector3, s: float, rng, col: Color) -> voi
 	var b = Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.2), s))
 	dict[k].append([Transform3D(b, p), col])
 
-static func _emit_chunks(t, dict: Dictionary, mesh: Mesh, m: Material, vis_end: float, shadows := false) -> void:
+static func _emit_chunks(t, dict: Dictionary, mesh: Mesh, m: Material, vis_end: float, shadows := false, trees := false) -> void:
 	for k in dict:
 		var arr: Array = dict[k]
 		var mm = MultiMesh.new()
@@ -131,6 +136,11 @@ static func _emit_chunks(t, dict: Dictionary, mesh: Mesh, m: Material, vis_end: 
 		for i in arr.size():
 			mm.set_instance_transform(i, arr[i][0])
 			mm.set_instance_color(i, arr[i][1])
+			if trees:
+				var cell: Vector2i = Game.world_to_cell(arr[i][0].origin)
+				if not tree_slots.has(cell):
+					tree_slots[cell] = []
+				tree_slots[cell].append([mm, i, arr[i][0]])
 		var mmi = MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.material_override = m
@@ -277,9 +287,9 @@ static func _trees(t, rng, kind) -> void:
 	var shadows := not OS.get_cmdline_user_args().has("--notreeshadow")
 	for family in families:
 		var meshes := _tree_meshes(family)
-		_emit_list(t, families[family][0], meshes[0], Game.fog_material(TREE_COLORS[family][1], 0.95), false)
+		_emit_list(t, families[family][0], meshes[0], Game.fog_material(TREE_COLORS[family][1], 0.95), false, true)
 		if meshes[1] != null:
-			_emit_list(t, families[family][1], meshes[1], leaf_material, shadows)
+			_emit_list(t, families[family][1], meshes[1], leaf_material, shadows, true)
 
 static func _tree_family(bio: Dictionary, zone: Color, height: float, patch: float, choice: float) -> String:
 	if bio.get("mangrove", false):
@@ -430,7 +440,7 @@ static func _leaf_blade(st: SurfaceTool, root: Vector3, dir: Vector3, length: fl
 		st.set_color(tint)
 		st.add_vertex(p)
 
-static func _emit_list(t, arr: Array, mesh: Mesh, m: Material, shadows: bool) -> void:
+static func _emit_list(t, arr: Array, mesh: Mesh, m: Material, shadows: bool, trees := false) -> void:
 	var dict := {}
 	for e in arr:
 		var p: Vector3 = e[0].origin
@@ -438,7 +448,46 @@ static func _emit_list(t, arr: Array, mesh: Mesh, m: Material, shadows: bool) ->
 		if not dict.has(k):
 			dict[k] = []
 		dict[k].append(e)
-	_emit_chunks(t, dict, mesh, m, 400.0, shadows)
+	_emit_chunks(t, dict, mesh, m, 400.0, shadows, trees)
+
+## Knickt den Baum in Zelle c in Richtung dir um und gibt die Zelle für Fahrzeuge frei.
+## Wird nur aus der Spiellogik aufgerufen (Einschläge, Panzer), damit alle Rechner gleich bleiben.
+static func knock(c: Vector2i, dir: Vector3) -> bool:
+	if not Game.terrain.tree_cells.has(c):
+		return false
+	Game.terrain.tree_cells.erase(c)
+	Game.terrain.blocked[c.y * Game.GRID + c.x] = 0
+	Game.astar.set_point_solid(c, false)
+	var slots: Array = tree_slots.get(c, [])
+	tree_slots.erase(c)
+	dir.y = 0.0
+	if dir.length() < 0.01:
+		dir = Vector3(1, 0, 0)
+	var axis := Vector3.UP.cross(dir.normalized()).normalized()
+	var ang := randf_range(1.38, 1.52)
+	var fall := func(t: float):
+		for sl in slots:
+			var pose: Transform3D = sl[2]
+			sl[0].set_instance_transform(sl[1], Transform3D(Basis(axis, ang * t) * pose.basis, pose.origin))
+	var tw := Game.fx_root.create_tween()
+	tw.tween_method(fall, 0.0, 1.0, 0.9).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_method(fall, 1.0, 0.95, 0.08)
+	tw.tween_method(fall, 0.95, 1.0, 0.12)
+	if not slots.is_empty():
+		var tip: Vector3 = slots[0][2].origin + dir.normalized() * 3.0
+		tw.tween_callback(func(): FX.dust(tip, 0.9))
+	return true
+
+## Alle Bäume im Umkreis knicken vom Mittelpunkt weg.
+static func knock_area(pos: Vector3, radius: float) -> void:
+	var c0: Vector2i = Game.world_to_cell(pos)
+	var r := int(ceil(radius / 2.0))
+	for dz in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var c := c0 + Vector2i(dx, dz)
+			var cp: Vector3 = Game.cell_center(c)
+			if Game.flat_dist(cp, pos) <= radius:
+				knock(c, cp - pos)
 
 # ---------------------------------------------------------------- Felsen
 

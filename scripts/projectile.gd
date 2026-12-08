@@ -2,6 +2,7 @@ extends Node3D
 ## Fliegendes Geschoss: Granate, Rakete oder Artilleriegeschoss.
 
 const FX = preload("res://scripts/fx.gd")
+const Veg = preload("res://scripts/vegetation.gd")
 
 var src
 var pid = 0
@@ -129,6 +130,8 @@ func _impact() -> void:
 	var hit_air: bool = aim_air
 	if splash > 0.0:
 		Game.damage_area(tpos, splash, dmg, wt, pid, src, hit_air)
+		if not hit_air and wt in ["artillery", "bomb", "shell"] and splash >= 1.5:
+			Veg.knock_area(tpos, splash * 0.6)
 	elif target != null and is_instance_valid(target) and target.alive:
 		if Game.flat_dist(target.position, tpos) < target.radius + 2.5:
 			Game.apply_damage(target, dmg, wt, pid, src)

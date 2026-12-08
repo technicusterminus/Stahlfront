@@ -6,6 +6,7 @@ const UpgradeVisuals = preload("res://scripts/upgrade_visuals.gd")
 
 const Models = preload("res://scripts/models.gd")
 const FX = preload("res://scripts/fx.gd")
+const Veg = preload("res://scripts/vegetation.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 
 var is_unit = true
@@ -1095,6 +1096,8 @@ func _integrate(delta: float) -> void:
 			var fc = Game.nearest_free(cur_c, 14, naval)
 			var tgt = Game.cell_center(fc)
 			np = position + Vector3(tgt.x - position.x, 0, tgt.z - position.z).normalized() * 6.0 * delta
+		elif not naval and String(def.get("armor", "")) == "heavy" and Veg.knock(Game.world_to_cell(np), np - position):
+			pass   # schwere Fahrzeuge walzen Bäume um und fahren weiter
 		elif not Game.is_free(Game.world_to_cell(np), naval):
 			var npx = Vector3(np.x, position.y, position.z)
 			var npz = Vector3(position.x, position.y, np.z)
