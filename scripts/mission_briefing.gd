@@ -10,7 +10,10 @@ func setup(runner) -> void:
 	var m: Dictionary = runner.m
 	var faction: Dictionary = Defs.factions[Game.players[0].faction]
 	var accent: Color = faction.color.lightened(0.48)
-	color = Color(0.025, 0.035, 0.04, 0.95)
+	var fid: String = String(Game.hud.cur_faction)
+	var tint: Color = Game.hud.MENU_TINT.get(fid, Game.hud.MENU_TINT["west"])
+	tint.a = 0.95
+	color = tint
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = Game.hud.root.theme
 	var art_path := "res://models/story/s_%s_intro.jpg" % m.id
@@ -28,10 +31,11 @@ func setup(runner) -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
 	center.add_child(panel)
+	panel.material = Game.hud._sheen
 	var layout := VBoxContainer.new()
 	layout.add_theme_constant_override("separation", 10)
 	panel.add_child(layout)
-	layout.add_child(runner._lbl("Einsatzbesprechung  /  " + String(faction.name), 14, accent))
+	layout.add_child(runner._lbl({"west": "Lagebesprechung", "red": "Befehlsausgabe", "shadow": "Geheimes Dossier"}.get(fid, "Einsatzbesprechung") + "  /  " + String(faction.name), 14, accent))
 	layout.add_child(runner._lbl(m.title, 28, Color.WHITE))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -73,7 +77,7 @@ func setup(runner) -> void:
 				other.add_child(runner._lbl(prefix + String(objective.text), 15))
 		toggle.toggled.connect(other.set_visible)
 	var start := Button.new()
-	start.text = "Mission starten"
+	start.text = {"west": "Einsatz freigeben", "red": "Zum Angriff!", "shadow": "Ausschwärmen"}.get(fid, "Mission starten")
 	start.theme_type_variation = "PrimaryButton"
 	start.custom_minimum_size = Vector2(190, 45)
 	start.size_flags_horizontal = Control.SIZE_SHRINK_END

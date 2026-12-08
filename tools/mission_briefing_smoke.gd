@@ -73,7 +73,7 @@ func _run() -> void:
 			_fail("Einheit fehlt in der Startaufstellung: " + caption)
 			return
 	var buttons := brief.find_children("*", "Button", true, false)
-	var start: Button = buttons.filter(func(b): return b.text == "Mission starten").front()
+	var start: Button = buttons.filter(func(b): return b.theme_type_variation == "PrimaryButton").front()
 	var details: Button = buttons.filter(func(b): return b.toggle_mode).front()
 	var scroll: ScrollContainer = brief.find_children("*", "ScrollContainer", true, false).front()
 	var first: Dictionary = runner._objs.filter(func(o): return not o.get("optional", false)).front()
