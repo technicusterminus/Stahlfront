@@ -663,6 +663,26 @@ static func water_splash(pos: Vector3, size := 1.0) -> void:
 	_emit(pos + Vector3(0, 0.2, 0), spray, _quad(false, true), int(16 + 10 * s), 1.1, true, 1.0, 10.0 * s + 4.0)
 	ring(pos + Vector3(0, 0.05, 0), Color(0.75, 0.82, 0.85, 0.35), 2.2 * s, 1.6, 0.15)
 
+## Fehlschuss eines MG in den Boden: schmale Erdfontäne mit Krümeln, im Wasser ein weißer Spritzer. Nur Optik.
+static func ground_spurt(pos: Vector3) -> void:
+	if Game.terrain == null or not _seen(pos):
+		return
+	var gy: float = Game.terrain.height_at(pos.x, pos.z)
+	if gy < Game.terrain.WATER_Y - 0.15:
+		var wp := Vector3(pos.x, Game.terrain.WATER_Y + 0.05, pos.z)
+		var ws := _pm("spurt_w2", {"dir": Vector3.UP, "spread": 8.0, "vmin": 4.5, "vmax": 7.5, "smin": 0.25, "smax": 0.45, "grav": Vector3(0, -14, 0),
+			"erad": 0.05, "ramp": [Color(1, 1, 1, 0.9), Color(0.85, 0.92, 0.97, 0.6), Color(0.85, 0.92, 0.97, 0)]})
+		_emit(wp, ws, _quad(false, true), 7, 0.7, true, 1.0, 4.0)
+		return
+	var gp := Vector3(pos.x, gy + 0.05, pos.z)
+	var col := _pm("spurt_d2", {"dir": Vector3.UP, "spread": 9.0, "vmin": 4.5, "vmax": 7.5, "smin": 0.4, "smax": 0.75, "grav": Vector3(0, -10, 0),
+		"erad": 0.08, "damp": 1.2, "curve": [Vector2(0, 0.6), Vector2(1, 1.7)],
+		"ramp": [Color(0.62, 0.54, 0.42, 0.0), Color(0.6, 0.52, 0.4, 0.9), Color(0.66, 0.6, 0.5, 0.45), Color(0.7, 0.65, 0.56, 0)]})
+	_emit(gp, col, _puffquad(false, true), 8, 0.9, true, 1.0, 5.0)
+	var crumbs := _pm("spurt_c2", {"dir": Vector3.UP, "spread": 25.0, "vmin": 4.0, "vmax": 8.0, "smin": 0.08, "smax": 0.15, "grav": Vector3(0, -16, 0),
+		"ramp": [Color(0.25, 0.2, 0.15, 1), Color(0.18, 0.15, 0.11, 0)]})
+	_emit(gp, crumbs, _quad(false), 9, 0.7, true, 1.0, 5.0)
+
 static func dust(pos: Vector3, size := 1.0) -> void:
 	if not _seen(pos):
 		return
