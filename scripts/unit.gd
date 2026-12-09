@@ -59,6 +59,7 @@ var last_hit_t = -99.0
 var suppress := 0.0      # Druck durch Beschuss (scripts/tactics.gd)
 var pinned := false      # niedergehalten: langsamer, längere Feuerpause
 var last_position_mod := 1.0
+var last_hit_type := ""   # Waffenart des letzten Treffers, nur für die Todesdarstellung
 var last_position_hit := -99.0
 var stuck_t = 0.0
 var _progress_point := Vector3.INF
@@ -1451,7 +1452,12 @@ func die(killer_pid: int, killer) -> void:
 		var blast := false
 		if killer != null and is_instance_valid(killer) and killer.get("weapon") != null:
 			blast = float(killer.weapon.get("splash", 0.0)) > 0.0 or String(killer.weapon.get("type", "")) in ["artillery", "bomb", "shell"]
-		_make_corpse(blast, ap - killer.position if blast else Vector3.ZERO)
+		if last_hit_type == "flame" and visible:
+			_make_corpse_burnt()
+		elif last_hit_type == "toxin" and visible:
+			_make_corpse_toxic()
+		else:
+			_make_corpse(blast, ap - killer.position if blast else Vector3.ZERO)
 	queue_free()
 
 ## Ein paar echte Blechteile fliegen aus der Explosion, prallen auf und bleiben liegen.
@@ -1669,6 +1675,85 @@ func _make_corpse(blast := false, push := Vector3.ZERO) -> void:
 	tw.tween_interval(5.0)
 	tw.tween_property(b, "position:y", -1.5, 2.0).as_relative()
 	tw.tween_callback(b.queue_free)
+
+## Generals-Art: vom Flammenwerfer getötet – der Soldat taumelt brennend ein paar Schritte, bricht zusammen,
+## verkohlt und glimmt noch eine Weile nach. Reine Optik.
+func _make_corpse_burnt() -> void:
+	var b = body
+	var gt = b.global_transform
+	remove_child(b)
+	Game.fx_root.add_child(b)
+	b.global_transform = gt
+	var ember := StandardMaterial3D.new()
+	ember.albedo_color = Color(0.1, 0.05, 0.03)
+	ember.emission_enabled = true
+	ember.emission = Color(1.0, 0.4, 0.1)
+	ember.emission_energy_multiplier = 2.5
+	_char(b, ember)
+	var lick: GPUParticles3D = FX.tongues(b, Vector3(0, 0.9, 0), 0.6, 6)
+	var start: Vector3 = b.global_position
+	var dir := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
+	var stop := start + dir * randf_range(1.2, 2.2)
+	stop.y = Game.terrain.ground_y(stop.x, stop.z)
+	var wob := randf() * TAU
+	var stagger := func(t: float):
+		if not is_instance_valid(b):
+			return
+		var p := start.lerp(stop, t)
+		p.y = lerpf(start.y, stop.y, t) + absf(sin(t * 14.0)) * 0.12
+		b.global_position = p
+		b.rotation.z = sin(t * 11.0 + wob) * 0.35
+	var tw = b.create_tween()
+	tw.tween_method(stagger, 0.0, 1.0, 0.9)
+	tw.tween_property(b, "rotation", Vector3(-PI / 2 * 0.95, b.rotation.y, 0.0), 0.35).set_ease(Tween.EASE_IN)
+	tw.tween_interval(2.5)
+	var out := func():
+		if is_instance_valid(lick):
+			lick.emitting = false
+	tw.tween_callback(out)
+	tw.parallel().tween_property(ember, "emission_energy_multiplier", 0.0, 3.0)
+	tw.tween_interval(2.0)
+	tw.tween_property(b, "position:y", -1.5, 2.0).as_relative()
+	tw.tween_callback(b.queue_free)
+
+## Generals-Art: von Giftwaffen getötet – der Körper färbt sich giftgrün, bricht zusammen und zerfließt
+## in einer Giftpfütze, darüber steigt grüner Dunst. Reine Optik.
+static var _tox_mat: StandardMaterial3D
+func _make_corpse_toxic() -> void:
+	var b = body
+	var gt = b.global_transform
+	remove_child(b)
+	Game.fx_root.add_child(b)
+	b.global_transform = gt
+	if _tox_mat == null:
+		_tox_mat = StandardMaterial3D.new()
+		_tox_mat.albedo_color = Color(0.2, 0.34, 0.09)
+		_tox_mat.roughness = 0.35
+		_tox_mat.emission_enabled = true
+		_tox_mat.emission = Color(0.35, 1.0, 0.15)
+		_tox_mat.emission_energy_multiplier = 0.18
+	_tint(b, _tox_mat)
+	var at: Vector3 = b.global_position
+	FX.toxin_cloud(at, 1.0, 2.5)
+	FX.sparkle(at + Vector3(0, 0.6, 0), Color(0.5, 1.0, 0.3))
+	var tw = b.create_tween()
+	tw.tween_property(b, "rotation:x", -PI / 2 * 0.95, 0.5).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(b, "position:y", b.position.y + 0.15, 0.5)
+	tw.tween_interval(0.6)
+	# zerfließen: der Körper liegt (um x gekippt), also flach in seiner z-Achse und breiter, dann versickern
+	var s0: Vector3 = b.scale
+	tw.tween_property(b, "scale", Vector3(s0.x * 1.3, s0.y * 1.1, s0.z * 0.2), 2.2).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(b, "position:y", -0.25, 2.2).as_relative()
+	tw.tween_interval(1.5)
+	tw.tween_property(b, "position:y", -1.0, 1.5).as_relative()
+	tw.tween_callback(b.queue_free)
+
+## Alle Teile eines Körpers mit demselben Material überziehen.
+func _tint(n: Node, mat: Material) -> void:
+	if n is MeshInstance3D:
+		(n as MeshInstance3D).material_override = mat
+	for c in n.get_children():
+		_tint(c, mat)
 
 static var _char_cache := {}
 

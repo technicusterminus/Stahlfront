@@ -894,6 +894,7 @@ func apply_damage(t, dmg: float, wtype: String, attacker_pid: int, attacker = nu
 	if t.is_unit:
 		t.last_position_mod = position_mod
 		t.last_position_hit = time
+		t.last_hit_type = wtype   # nur für die Todesdarstellung (verbrannt, vergiftet)
 		Tactics.press(t, dmg * mod, wtype)
 	t.take_damage(dmg * mod, attacker_pid, attacker)
 
