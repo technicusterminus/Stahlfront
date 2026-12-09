@@ -1542,15 +1542,73 @@ func _make_wreck() -> void:
 		b.create_tween().tween_property(b, "rotation:z", 1.35 if randf() < 0.5 else -1.35, 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	var tw = b.create_tween()
 	if flying:
-		var gy: float = Game.terrain.ground_y(b.global_position.x, b.global_position.z)
-		tw.tween_property(b, "global_position:y", gy, 1.0).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		tw.parallel().tween_property(b, "rotation:z", randf_range(-1.0, 1.0), 1.0)
-		tw.tween_callback(func(): FX.explosion(b.global_position, 1.2))
-	if Game.is_visible_cell(b.global_position):
+		var rots: Array = model.get("rotors", []).duplicate()
+		if model.get("rotor") != null:
+			rots.append(model["rotor"])
+		_crash_fall(tw, b, Vector3(sin(heading), 0.0, cos(heading)), maxf(speed_now, def["speed"] * 0.5),
+			fixed_wing, float(def["scale"]), rots)
+	elif Game.is_visible_cell(b.global_position):
 		FX.fire_burn(b, Vector3(0, 1.0, 0))
 	tw.tween_interval(10.0)
 	tw.tween_property(b, "position:y", -2.5, 4.0).as_relative()
 	tw.tween_callback(b.queue_free)
+
+## Generals-Art: Abgeschossene Fluggeräte stürzen mit Schwung ab, ziehen eine schwarze Rauchfahne hinter sich her,
+## Jets rollen, Helis drehen sich um die eigene Achse. Beim Aufschlag Explosion, Staub, Brandfleck, dann rutscht das
+## Wrack noch aus und brennt. Statisch, damit der Ablauf nie die schon gelöschte Einheit anfasst. Reine Optik.
+static func _crash_fall(tw: Tween, b: Node3D, fwd: Vector3, spd: float, wing: bool, sc: float, rots: Array) -> void:
+	var start := b.global_position
+	var h := maxf(start.y - Game.terrain.ground_y(start.x, start.z), 1.0)
+	var dur := clampf(sqrt(h) * (0.5 if wing else 0.55), 1.2, 2.6)
+	var land := start + fwd * spd * dur * (0.75 if wing else 0.3)
+	land.y = Game.terrain.ground_y(land.x, land.z) + 0.15 * sc
+	var rot0 := b.rotation
+	var side := 1.0 if randf() < 0.5 else -1.0
+	var rot1: Vector3
+	var rest_rot: Vector3
+	if wing:
+		# Nase runter, eine volle Rolle plus Schräglage, liegt am Ende schief auf dem Bauch
+		var bank := side * randf_range(0.25, 0.6)
+		rot1 = rot0 + Vector3(0.6, side * 0.2, side * TAU + bank)
+		rest_rot = Vector3(rot0.x + 0.05, rot1.y + side * randf_range(0.1, 0.35), rot1.z)
+	else:
+		# Heli trudelt um die Hochachse und kippt beim Aufschlag auf die Seite
+		var turns := side * TAU * randf_range(1.6, 2.4)
+		rot1 = rot0 + Vector3(randf_range(0.15, 0.3), turns, side * 0.35)
+		rest_rot = Vector3(rot0.x + 0.1, rot1.y + side * randf_range(0.3, 0.7), rot0.z + side * randf_range(0.9, 1.3))
+	var seen: bool = Game.is_visible_cell(start) or Game.is_visible_cell(land)
+	var trail: GPUParticles3D = FX.crash_smoke(b) if seen else null
+	var lick: GPUParticles3D = FX.tongues(b, Vector3(0, 0.3, 0), 0.7 * sc, 5) if seen else null
+	var fall := func(t: float):
+		if not is_instance_valid(b):
+			return
+		# waagrecht gleichmäßig, senkrecht beschleunigt: erst Gleiten, dann Sturz
+		var p := start.lerp(land, t)
+		p.y = lerpf(start.y, land.y, t * t)
+		b.global_position = p
+		b.rotation = rot0.lerp(rot1, t)
+		for r in rots:
+			if is_instance_valid(r):
+				(r as Node3D).rotation.y += (1.0 - t) * 0.45
+	tw.tween_method(fall, 0.0, 1.0, dur)
+	var boom := func():
+		if not is_instance_valid(b):
+			return
+		FX.explosion(land + Vector3(0, 0.6, 0), 1.6 * sc)
+		FX.dust(land, 2.2 * sc)
+		FX.scorch(land, 5.5 * sc)
+		if trail != null and is_instance_valid(trail):
+			trail.emitting = false
+		if lick != null and is_instance_valid(lick):
+			lick.emitting = false
+		if seen:
+			FX.fire_burn(b, Vector3(0, 0.8, 0))
+	tw.tween_callback(boom)
+	var rest := land + fwd * spd * (0.3 if wing else 0.06)
+	rest.y = Game.terrain.ground_y(rest.x, rest.z) + 0.1 * sc
+	var slide := 0.8 if wing else 0.3
+	tw.tween_property(b, "global_position", rest, slide).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.parallel().tween_property(b, "rotation", rest_rot, slide * 0.7).set_ease(Tween.EASE_OUT)
 
 func _make_corpse(blast := false, push := Vector3.ZERO) -> void:
 	var b = body

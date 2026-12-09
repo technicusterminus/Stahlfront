@@ -595,6 +595,24 @@ static func trail(parent: Node3D, toxic := false) -> GPUParticles3D:
 	p.emitting = true
 	return p
 
+## Dicke schwarze Rauchfahne hinter einem abstürzenden Fluggerät (bleibt in der Welt stehen, während es fällt).
+static func crash_smoke(parent: Node3D) -> GPUParticles3D:
+	var pm = _pm("crashsmoke", {"vmin": 0.2, "vmax": 0.8, "smin": 1.2, "smax": 2.2, "dir": Vector3.UP, "spread": 25.0, "spin": 25.0,
+		"grav": Vector3(0.3, 0.7, 0.1), "erad": 0.35,
+		"ramp": [Color(1.2, 0.7, 0.3, 0.9), Color(0.16, 0.14, 0.12, 0.85), Color(0.22, 0.21, 0.2, 0.5), Color(0.32, 0.32, 0.32, 0)],
+		"curve": [Vector2(0, 0.35), Vector2(0.3, 0.9), Vector2(1, 1.8)]})
+	var p = GPUParticles3D.new()
+	p.process_material = pm
+	p.draw_pass_1 = _puffquad(false, true)
+	p.amount = 90
+	p.lifetime = 3.0
+	p.local_coords = false
+	p.visibility_aabb = AABB(Vector3(-40, -40, -40), Vector3(80, 80, 80))
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(p)
+	p.emitting = true
+	return p
+
 static func flame_jet(from: Vector3, to: Vector3) -> void:
 	if not _seen(from):
 		return
