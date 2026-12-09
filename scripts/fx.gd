@@ -477,6 +477,65 @@ static func beam(from: Vector3, to: Vector3, col: Color, width := 0.08, dur := 0
 	tw.tween_property(mi, "scale", Vector3(0.1, 0.1, 1.0), dur)
 	tw.tween_callback(mi.queue_free)
 
+## Gewitterblitz: gezackter Strahl aus den Wolken mit ein, zwei Seitenästen, der kurz flackert,
+## dazu ein greller Lichtschein und Staub am Einschlag. Reine Optik.
+static func lightning(ground: Vector3) -> void:
+	var root := Node3D.new()
+	Game.fx_root.add_child(root)
+	var mat := _line_mat(Color(0.82, 0.88, 1.0), 3.5)
+	# schräg von der Kamera weg aus den Wolken, damit der Strahl in der steilen RTS-Sicht lang und zackig wirkt
+	var away := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
+	var eye: Camera3D = Game.fx_root.get_viewport().get_camera_3d()
+	if eye != null:
+		away = ground - eye.global_position
+		away.y = 0.0
+	away = away.normalized() if away.length() > 0.1 else Vector3.FORWARD
+	away = away.rotated(Vector3.UP, randf_range(-0.6, 0.6))
+	var top := ground + away * randf_range(26.0, 36.0) + Vector3(0, 32.0, 0)
+	var pts: Array = [top]
+	var n := 14
+	for i in range(1, n):
+		var t := float(i) / n
+		var p: Vector3 = top.lerp(ground, t)
+		var j := 3.5 * (1.0 - t * 0.5)
+		pts.append(p + Vector3(randf_range(-j, j), randf_range(-j, j) * 0.5, randf_range(-j, j)))
+	pts.append(ground)
+	_bolt_line(root, pts, mat, 0.28)
+	for b in 2:
+		var k := randi_range(3, n - 5)
+		var bp: Array = [pts[k]]
+		var dir := Vector3(randf_range(-1, 1), -1.2, randf_range(-1, 1)).normalized()
+		for i in 4:
+			bp.append(bp[-1] + dir * randf_range(4.0, 7.0) + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)))
+		_bolt_line(root, bp, mat, 0.14)
+	_flash(ground + Vector3(0, 6, 0), Color(0.75, 0.82, 1.0), 9.0, 45.0, 0.45)
+	dust(ground + Vector3(0, 0.3, 0), 1.2)
+	var tw := root.create_tween()
+	tw.tween_interval(0.07)
+	tw.tween_callback(func(): root.visible = false)
+	tw.tween_interval(0.06)
+	tw.tween_callback(func(): root.visible = true)
+	tw.tween_interval(0.12)
+	tw.tween_callback(root.queue_free)
+
+static func _bolt_line(root: Node3D, pts: Array, mat: Material, width: float) -> void:
+	for i in pts.size() - 1:
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i + 1]
+		var ln := a.distance_to(b)
+		if ln < 0.05:
+			continue
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(width, width, ln + width)
+		mi.mesh = bm
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+		mi.global_position = (a + b) * 0.5
+		var up := Vector3.UP if absf((b - a).normalized().dot(Vector3.UP)) < 0.98 else Vector3.RIGHT
+		mi.look_at(b, up)
+
 static func tracer(from: Vector3, to: Vector3, col := Color(1.0, 0.8, 0.4)) -> void:
 	beam(from, to, col, 0.06, 0.06, 2.5)
 

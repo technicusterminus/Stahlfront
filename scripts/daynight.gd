@@ -23,6 +23,9 @@ var sun: DirectionalLight3D
 var start_hour = 9.0
 var cycle_minutes = 0.0
 var hour = 9.0
+var _flash := 0.0        # Gewitter: Helligkeit des aktuellen Blitzes 0..1
+var _bolt_wait := 5.0    # Sekunden bis zum nächsten Blitz
+var _flicker_t := -1.0   # zweites Aufflackern kurz nach dem ersten
 
 func setup(e: Environment, p: ProceduralSkyMaterial, s: DirectionalLight3D) -> void:
 	env = e
@@ -45,6 +48,42 @@ func _process(_delta: float) -> void:
 	else:
 		hour = start_hour if not Game.running else hour
 	apply(hour)
+	_storm(_delta)
+
+## Gewitter bei starkem Regen: in unregelmäßigen Abständen hellt ein Blitz Himmel und Gelände kurz auf,
+## flackert oft ein zweites Mal, und manchmal schlägt ein sichtbarer Strahl in der Nähe der Kamera ein.
+## Nur Optik mit randf, berührt die Simulation nicht. apply() setzt jedes Bild neu, daher nur aufaddiert.
+const FX = preload("res://scripts/fx.gd")
+func _storm(delta: float) -> void:
+	if Game.rain < 0.55 or not Game.running or get_tree().paused:
+		_flash = 0.0
+		return
+	_bolt_wait -= delta
+	if _bolt_wait <= 0.0:
+		_bolt_wait = randf_range(6.0, 16.0) / Game.rain
+		_flash = 1.0
+		_flicker_t = randf_range(0.1, 0.2) if randf() < 0.6 else -1.0
+		if randf() < 0.65 and Game.cam != null and Game.terrain != null:
+			var a := randf() * TAU
+			var r := randf_range(18.0, 55.0)
+			var at: Vector3 = Game.cam.position + Vector3(cos(a) * r, 0.0, sin(a) * r)
+			at.x = clampf(at.x, -Game.HALF + 4.0, Game.HALF - 4.0)
+			at.z = clampf(at.z, -Game.HALF + 4.0, Game.HALF - 4.0)
+			at.y = Game.terrain.ground_y(at.x, at.z)
+			FX.lightning(at)
+	if _flicker_t > 0.0:
+		_flicker_t -= delta
+		if _flicker_t <= 0.0:
+			_flash = maxf(_flash, 0.75)
+	if _flash > 0.0:
+		var f := _flash * _flash
+		var white := Color(0.78, 0.84, 1.0)
+		sun.light_energy += 2.2 * f
+		env.ambient_light_energy += 1.1 * f
+		psm.sky_top_color = psm.sky_top_color.lerp(white, 0.55 * f)
+		psm.sky_horizon_color = psm.sky_horizon_color.lerp(white, 0.7 * f)
+		env.fog_light_color = env.fog_light_color.lerp(white, 0.5 * f)
+		_flash = maxf(0.0, _flash - delta * 4.5)
 
 ## Sichtfaktor zur Spielzeit t – gleiche Formel wie apply(), aber nur aus der Spielzeit (Lockstep: je Takt gleich).
 func sight_at(t: float) -> float:
