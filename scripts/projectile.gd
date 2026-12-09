@@ -132,6 +132,7 @@ func _impact() -> void:
 		Game.damage_area(tpos, splash, dmg, wt, pid, src, hit_air)
 		if not hit_air and wt in ["artillery", "bomb", "shell"] and splash >= 1.5:
 			Veg.knock_area(tpos, splash * 0.6)
+			Veg.ignite_area(tpos, splash * 1.3, splash * 0.6)
 	elif target != null and is_instance_valid(target) and target.alive:
 		if Game.flat_dist(target.position, tpos) < target.radius + 2.5:
 			Game.apply_damage(target, dmg, wt, pid, src)

@@ -496,6 +496,41 @@ static func knock_area(pos: Vector3, radius: float) -> void:
 			if Game.flat_dist(cp, pos) <= radius:
 				knock(c, cp - pos)
 
+## Stehende Bäume am Rand eines Einschlags fangen Feuer: nur Optik (Flammen und Rauch an der Krone,
+## gut zehn Sekunden), höchstens max_fires Stück je Einschlag.
+static func ignite_area(pos: Vector3, outer: float, inner: float, max_fires := 5) -> void:
+	if not Game.is_visible_cell(pos):
+		return
+	var c0: Vector2i = Game.world_to_cell(pos)
+	var r := int(ceil(outer / 2.0))
+	var found: Array = []
+	for dz in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var c := c0 + Vector2i(dx, dz)
+			if not tree_slots.has(c):
+				continue
+			var d: float = Game.flat_dist(Game.cell_center(c), pos)
+			if d > inner and d <= outer:
+				found.append(c)
+	found.shuffle()
+	for c in found.slice(0, max_fires):
+		var slot: Array = tree_slots[c][0]
+		var pose: Transform3D = slot[2]
+		var top: Vector3 = pose.origin + Vector3(0, 3.2 * pose.basis.get_scale().y, 0)
+		var holder := Node3D.new()
+		Game.fx_root.add_child(holder)
+		holder.global_position = top
+		FX.flame(holder, Vector3.ZERO, 1.1, false)
+		var stop := func():
+			for ch in holder.get_children():
+				if ch is GPUParticles3D:
+					ch.emitting = false
+		var tw := holder.create_tween()
+		tw.tween_interval(randf_range(7.0, 11.0))
+		tw.tween_callback(stop)
+		tw.tween_interval(4.0)
+		tw.tween_callback(holder.queue_free)
+
 # ---------------------------------------------------------------- Felsen
 
 static func _rocks(t, rng) -> void:
