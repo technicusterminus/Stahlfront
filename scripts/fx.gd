@@ -683,6 +683,17 @@ static func ground_spurt(pos: Vector3) -> void:
 		"ramp": [Color(0.25, 0.2, 0.15, 1), Color(0.18, 0.15, 0.11, 0)]})
 	_emit(gp, crumbs, _quad(false), 9, 0.7, true, 1.0, 5.0)
 
+## Auspuffrauch: burst = dunkler Dieselstoß beim Anfahren, sonst ein leichtes graues Wölkchen während der Fahrt.
+static func exhaust(pos: Vector3, burst := false) -> void:
+	if not _seen(pos):
+		return
+	var pm = _pm("exhaust8%s" % burst, {"dir": Vector3.UP, "spread": 30.0, "vmin": 1.0 if burst else 0.5, "vmax": 2.6 if burst else 1.1,
+		"smin": 1.1 if burst else 0.7, "smax": 1.7 if burst else 1.0, "grav": Vector3(0.25, 0.6, 0.1), "damp": 0.9, "erad": 0.12,
+		"curve": [Vector2(0, 0.45), Vector2(1, 2.4 if burst else 2.0)],
+		"ramp": ([Color(0.08, 0.07, 0.06, 0.0), Color(0.1, 0.09, 0.08, 0.85), Color(0.24, 0.23, 0.22, 0.45), Color(0.36, 0.36, 0.36, 0)] if burst
+			else [Color(0.2, 0.19, 0.18, 0.0), Color(0.18, 0.17, 0.16, 0.65), Color(0.34, 0.34, 0.34, 0.25), Color(0.42, 0.42, 0.42, 0)])})
+	_emit(pos, pm, _puffquad(false, true), 12 if burst else 4, 1.8 if burst else 1.3, true, 0.7 if burst else 0.3, 5.0)
+
 static func dust(pos: Vector3, size := 1.0) -> void:
 	if not _seen(pos):
 		return

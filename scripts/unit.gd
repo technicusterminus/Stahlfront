@@ -91,6 +91,8 @@ var _fly_cur = 0.0
 
 # Fraktionsbesonderheiten
 var _dust_t = 0.0
+var _exhaust_t = 0.0
+var _parked_t = 9.0   # wie lange das Fahrzeug schon steht (für den Anfahrstoß aus dem Auspuff)
 var _turret_rest = null
 var _recoil_tw: Tween
 var _damage_stage := 0          # 0 heil, 1 raucht (unter 50 %), 2 brennt (unter 25 %)
@@ -1137,6 +1139,19 @@ func _animate(delta: float) -> void:
 		if _dust_t <= 0.0:
 			_dust_t = 0.32
 			FX.dust(position - Vector3(sin(heading), 0, cos(heading)) * 1.8 + Vector3(0, 0.15, 0), 0.4)
+	if is_vehicle and not flying and not naval and not def["bike"] and visible:
+		# Abgas: beim Anfahren ein dunkler Dieselstoß, während der Fahrt leichter Rauch (nur Optik)
+		var moving: bool = speed_now > 0.6
+		var pipe: Vector3 = position - Vector3(sin(heading), 0, cos(heading)) * radius * 0.9 + Vector3(0, body.position.y + float(model["height"]) * 0.38 * float(def["scale"]), 0)
+		if moving and _parked_t > 1.2:
+			FX.exhaust(pipe, true)
+			_exhaust_t = 0.5
+		_parked_t = 0.0 if moving else _parked_t + delta
+		if moving:
+			_exhaust_t -= delta
+			if _exhaust_t <= 0.0:
+				_exhaust_t = randf_range(0.35, 0.55)
+				FX.exhaust(pipe, false)
 	var fwd = Vector3(sin(heading), 0, cos(heading))
 	if naval:
 		# Seegang: Stampfen und Rollen, schneller bei Fahrt
