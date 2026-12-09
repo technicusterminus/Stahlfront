@@ -216,37 +216,57 @@ func _make_deer(stag: bool, kind := "deer") -> Dictionary:
 		belly = Models.mat(Color(0.3, 0.24, 0.19), 0.0, 0.95)
 		stag = false
 	var dark = Models.mat(Color(0.12, 0.09, 0.07), 0.0, 0.9)
-	Models.box(n, Vector3(0.42, 0.45, 1.05), Vector3(0, 1.0, 0), fur)
-	Models.box(n, Vector3(0.36, 0.12, 0.85), Vector3(0, 0.8, 0), belly)
-	Models.box(n, Vector3(0.12, 0.12, 0.1), Vector3(0, 1.15, -0.55), Models.mat(Color(0.9, 0.88, 0.82), 0.0, 0.9))
+	var white = Models.mat(Color(0.9, 0.88, 0.82), 0.0, 0.9)
+	# Rumpf aus runden Formen: Brust, Bauch und Keule gehen ineinander über
+	Models.sph(n, 0.3, Vector3(0, 1.0, 0.0), fur, Vector3(0.82, 0.93, 2.1))
+	Models.sph(n, 0.26, Vector3(0, 1.02, 0.34), fur, Vector3(0.85, 1.0, 1.0))
+	Models.sph(n, 0.25, Vector3(0, 1.04, -0.36), fur, Vector3(0.9, 1.0, 0.95))
+	Models.sph(n, 0.25, Vector3(0, 0.87, 0.0), belly, Vector3(0.8, 0.45, 1.7))
+	Models.sph(n, 0.14, Vector3(0, 1.05, -0.56), white if kind == "deer" else belly, Vector3(0.9, 1.0, 0.35))   # Spiegel
+	Models.cyl(n, 0.02, 0.045, 0.14, Vector3(0, 1.12, -0.6), fur, Vector3(-2.3, 0, 0), 8)   # Wedel
 	var neck = Node3D.new()
-	neck.position = Vector3(0, 1.15, 0.45)
+	neck.position = Vector3(0, 1.12, 0.42)
 	n.add_child(neck)
-	Models.box(neck, Vector3(0.2, 0.55, 0.22), Vector3(0, 0.25, 0.08), fur, Vector3(0.45, 0, 0))
-	Models.box(neck, Vector3(0.2, 0.2, 0.38), Vector3(0, 0.55, 0.28), fur)
-	Models.box(neck, Vector3(0.1, 0.1, 0.1), Vector3(0, 0.52, 0.48), dark)
+	Models.cyl(neck, 0.085, 0.14, 0.5, Vector3(0, 0.2, 0.1), fur, Vector3(0.45, 0, 0), 10)
+	Models.sph(neck, 0.13, Vector3(0, 0.5, 0.2), fur, Vector3(0.85, 0.9, 1.25))
+	Models.cyl(neck, 0.05, 0.085, 0.24, Vector3(0, 0.46, 0.38), fur, Vector3(1.5, 0, 0), 10)   # Äser
+	Models.sph(neck, 0.045, Vector3(0, 0.455, 0.5), dark)
 	for sx in [-1, 1]:
-		Models.box(neck, Vector3(0.05, 0.16, 0.08), Vector3(sx * 0.12, 0.7, 0.18), fur, Vector3(0, 0, sx * 0.4))
+		Models.sph(neck, 0.022, Vector3(sx * 0.085, 0.54, 0.28), dark)
+		var ear := Models.sph(neck, 0.085, Vector3(sx * 0.11, 0.66, 0.14), fur, Vector3(0.45, 1.0, 0.22))
+		ear.rotation = Vector3(-0.2, sx * 0.3, sx * 0.55)
 		if stag:
-			Models.box(neck, Vector3(0.035, 0.45, 0.035), Vector3(sx * 0.1, 0.9, 0.2), dark, Vector3(-0.3, 0, sx * 0.35))
-			Models.box(neck, Vector3(0.03, 0.2, 0.03), Vector3(sx * 0.18, 1.0, 0.32), dark, Vector3(0.6, 0, sx * 0.2))
+			# Geweih: Stange mit zwei Enden
+			Models.cyl(neck, 0.014, 0.028, 0.44, Vector3(sx * 0.1, 0.82, 0.12), dark, Vector3(-0.35, 0, sx * 0.38), 6)
+			Models.cyl(neck, 0.01, 0.02, 0.2, Vector3(sx * 0.15, 0.82, 0.2), dark, Vector3(0.7, 0, sx * 0.2), 6)
+			Models.cyl(neck, 0.01, 0.018, 0.16, Vector3(sx * 0.19, 0.98, 0.08), dark, Vector3(-0.1, 0, sx * 0.6), 6)
 	var legs: Array = []
-	for lz in [0.38, -0.38]:
+	for lz in [0.36, -0.36]:
+		var hind: bool = lz < 0.0
 		for sx in [-0.14, 0.14]:
 			var hip = Node3D.new()
-			hip.position = Vector3(sx, 0.85, lz)
+			hip.position = Vector3(sx, 0.92, lz)
 			n.add_child(hip)
-			Models.box(hip, Vector3(0.08, 0.85, 0.09), Vector3(0, -0.42, 0), fur)
-			Models.box(hip, Vector3(0.09, 0.08, 0.11), Vector3(0, -0.84, 0.01), dark)
+			if hind:
+				Models.sph(hip, 0.13, Vector3(0, -0.06, -0.02), fur, Vector3(0.62, 1.35, 1.0))   # Keule
+			Models.cyl(hip, 0.075 if hind else 0.065, 0.045, 0.42, Vector3(0, -0.22, 0), fur, Vector3.ZERO, 8)
+			Models.cyl(hip, 0.04, 0.028, 0.44, Vector3(0, -0.62, -0.03 if hind else 0.01), fur, Vector3(0.1 if hind else -0.03, 0, 0), 8)
+			Models.cyl(hip, 0.032, 0.042, 0.07, Vector3(0, -0.87, 0.0), dark, Vector3.ZERO, 8)   # Schalen
 			legs.append(hip)
 	if kind == "goat":
 		for sx in [-1, 1]:
-			Models.box(neck, Vector3(0.04, 0.34, 0.04), Vector3(sx * 0.09, 0.78, 0.14), Models.mat(Color(0.3, 0.26, 0.2), 0.0, 0.9), Vector3(-0.9, 0, sx * 0.2))
-		Models.box(neck, Vector3(0.07, 0.22, 0.07), Vector3(0, 0.38, 0.4), belly, Vector3(0.2, 0, 0))
+			var horn := Models.mat(Color(0.3, 0.26, 0.2), 0.0, 0.9)
+			Models.cyl(neck, 0.02, 0.04, 0.24, Vector3(sx * 0.08, 0.74, 0.1), horn, Vector3(-0.7, 0, sx * 0.2), 8)
+			Models.cyl(neck, 0.008, 0.022, 0.18, Vector3(sx * 0.1, 0.8, -0.04), horn, Vector3(-1.9, 0, sx * 0.25), 8)
+		Models.cyl(neck, 0.012, 0.035, 0.2, Vector3(0, 0.34, 0.42), belly, Vector3(0.2, 0, 0), 8)   # Bart
 		n.scale = Vector3.ONE * 0.72
 	elif kind == "boar":
 		for sx in [-1, 1]:
-			Models.box(neck, Vector3(0.03, 0.03, 0.14), Vector3(sx * 0.07, 0.5, 0.56), Models.mat(Color(0.9, 0.88, 0.8), 0.0, 0.9))
+			Models.cyl(neck, 0.006, 0.022, 0.13, Vector3(sx * 0.07, 0.47, 0.5), Models.mat(Color(0.9, 0.88, 0.8), 0.0, 0.9), Vector3(0.6, 0, sx * 0.3), 6)
+		# Keiler: kurzer, dicker Hals, Kopf tief, Widerrist als Buckel
+		neck.scale = Vector3(1.45, 0.55, 0.8)
+		neck.position = Vector3(0, 1.02, 0.44)
+		Models.sph(n, 0.27, Vector3(0, 1.14, 0.22), fur, Vector3(0.95, 0.9, 1.3))
 		n.scale = Vector3(0.95, 0.72, 1.0)
 	else:
 		n.scale = Vector3.ONE * (1.15 if stag else 1.0)
