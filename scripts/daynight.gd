@@ -26,6 +26,8 @@ var hour = 9.0
 var _flash := 0.0        # Gewitter: Helligkeit des aktuellen Blitzes 0..1
 var _bolt_wait := 5.0    # Sekunden bis zum nächsten Blitz
 var _flicker_t := -1.0   # zweites Aufflackern kurz nach dem ersten
+var _thunder_t := -1.0   # Sekunden bis zum Donner des letzten Blitzes
+var _thunder_near := false
 
 func setup(e: Environment, p: ProceduralSkyMaterial, s: DirectionalLight3D) -> void:
 	env = e
@@ -51,7 +53,8 @@ func _process(_delta: float) -> void:
 	_storm(_delta)
 
 ## Gewitter bei starkem Regen: in unregelmäßigen Abständen hellt ein Blitz Himmel und Gelände kurz auf,
-## flackert oft ein zweites Mal, und manchmal schlägt ein sichtbarer Strahl in der Nähe der Kamera ein.
+## flackert oft ein zweites Mal, und manchmal schlägt ein sichtbarer Strahl in der Nähe der Kamera ein. Danach donnert es:
+## nah ein Krachen mit Grollen, fern nur ein rollendes Grollen, das ein paar Sekunden später ankommt.
 ## Nur Optik mit randf, berührt die Simulation nicht. apply() setzt jedes Bild neu, daher nur aufaddiert.
 const FX = preload("res://scripts/fx.gd")
 func _storm(delta: float) -> void:
@@ -63,6 +66,9 @@ func _storm(delta: float) -> void:
 		_bolt_wait = randf_range(6.0, 16.0) / Game.rain
 		_flash = 1.0
 		_flicker_t = randf_range(0.1, 0.2) if randf() < 0.6 else -1.0
+		# ohne sichtbaren Strahl war der Blitz weit weg: der Donner rollt erst nach ein paar Sekunden heran
+		_thunder_near = false
+		_thunder_t = randf_range(1.2, 3.2)
 		if randf() < 0.65 and Game.cam != null and Game.terrain != null:
 			var a := randf() * TAU
 			var r := randf_range(18.0, 55.0)
@@ -71,6 +77,12 @@ func _storm(delta: float) -> void:
 			at.z = clampf(at.z, -Game.HALF + 4.0, Game.HALF - 4.0)
 			at.y = Game.terrain.ground_y(at.x, at.z)
 			FX.lightning(at)
+			_thunder_near = true
+			_thunder_t = r / 340.0 + 0.05   # Schall braucht ein paar Hundertstel bis zur Kamera
+	if _thunder_t > 0.0:
+		_thunder_t -= delta
+		if _thunder_t <= 0.0:
+			Audio.sfx("thunder_near" if _thunder_near else "thunder_far", -1.0 if _thunder_near else -5.0, randf_range(0.85, 1.1))
 	if _flicker_t > 0.0:
 		_flicker_t -= delta
 		if _flicker_t <= 0.0:
