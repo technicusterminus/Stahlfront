@@ -516,11 +516,14 @@ static func ignite_area(pos: Vector3, outer: float, inner: float, max_fires := 5
 	for c in found.slice(0, max_fires):
 		var slot: Array = tree_slots[c][0]
 		var pose: Transform3D = slot[2]
-		var top: Vector3 = pose.origin + Vector3(0, 3.2 * pose.basis.get_scale().y, 0)
+		var top: Vector3 = pose.origin + Vector3(0, 4.6 * pose.basis.get_scale().y, 0)
 		var holder := Node3D.new()
 		Game.fx_root.add_child(holder)
 		holder.global_position = top
-		FX.flame(holder, Vector3.ZERO, 1.1, false)
+		# mehrere schlanke, hohe Zungen statt eines Feuerballs, dazu flackerndes Licht
+		FX.flame(holder, Vector3.ZERO, 1.2, true, 1.9)
+		for k in 2:
+			FX.flame(holder, Vector3(randf_range(-0.8, 0.8), randf_range(-1.6, 0.3), randf_range(-0.8, 0.8)), 1.0, false, 2.3)
 		var stop := func():
 			for ch in holder.get_children():
 				if ch is GPUParticles3D:

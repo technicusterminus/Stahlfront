@@ -503,21 +503,21 @@ static func smoke_column(parent: Node3D, local_pos: Vector3, dark := false, lit 
 
 ## Dauerfeuer: züngelnde Flammen, Funkenflug, Rauchfahne und flackerndes Licht.
 ## size 1.0 = Lagerfeuer, 2.0+ = brennendes Gebäude.
-static func flame(parent: Node3D, local_pos: Vector3, size := 1.0, with_light := true) -> GPUParticles3D:
+static func flame(parent: Node3D, local_pos: Vector3, size := 1.0, with_light := true, rise := 1.0) -> GPUParticles3D:
 	var s = clampf(size, 0.5, 4.0)
-	var key = int(round(s * 2.0))
+	var key = int(round(s * 2.0)) * 100 + int(round(rise * 10.0))
 	# Flammen (aufsteigend, verjüngt, Farbverlauf weiß-gelb → orange → rot → klar)
-	var pm = _pm("flame2_%d" % key, {"vmin": 0.8 * s, "vmax": 1.8 * s, "smin": 0.7 * s, "smax": 1.25 * s, "dir": Vector3.UP, "spread": 14.0,
-		"grav": Vector3(0, 0.8, 0), "erad": 0.45 * s, "spin": 60.0, "turb": 1.4, "turb_scale": 2.2, "turb_speed": 1.6,
+	var pm = _pm("flame2_%d" % key, {"vmin": 0.8 * s * rise, "vmax": 1.8 * s * rise, "smin": 0.7 * s, "smax": 1.25 * s, "dir": Vector3.UP, "spread": 14.0,
+		"grav": Vector3(0, 0.8 * rise, 0), "erad": 0.45 * s, "spin": 60.0, "turb": 1.4 * rise, "turb_scale": 2.2, "turb_speed": 1.6,
 		"ramp": [Color(1.3, 1.2, 1.0, 0.0), Color(1.35, 1.2, 1.0, 0.95), Color(1.1, 0.9, 0.8, 0.8), Color(0.6, 0.45, 0.4, 0.45), Color(0.25, 0.2, 0.2, 0.0)],
 		"curve": [Vector2(0, 0.55), Vector2(0.25, 1.0), Vector2(0.7, 0.8), Vector2(1, 0.35)]})
 	var p = GPUParticles3D.new()
 	p.process_material = pm
 	p.draw_pass_1 = _firequad()
-	p.amount = int(10 + 5 * s)
-	p.lifetime = 1.0
+	p.amount = int((10 + 5 * s) * rise)
+	p.lifetime = 1.0 * minf(rise, 1.6)
 	p.local_coords = false
-	p.visibility_aabb = AABB(Vector3(-4, -1, -4) * s, Vector3(8, 8, 8) * s)
+	p.visibility_aabb = AABB(Vector3(-4, -1, -4) * s, Vector3(8, 8 * rise, 8) * s)
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(p)
 	p.position = local_pos
