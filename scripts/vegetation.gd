@@ -520,10 +520,10 @@ static func ignite_area(pos: Vector3, outer: float, inner: float, max_fires := 5
 		var holder := Node3D.new()
 		Game.fx_root.add_child(holder)
 		holder.global_position = top
-		# mehrere schlanke, hohe Zungen statt eines Feuerballs, dazu flackerndes Licht
-		FX.flame(holder, Vector3.ZERO, 1.2, true, 1.9)
-		for k in 2:
-			FX.flame(holder, Vector3(randf_range(-0.8, 0.8), randf_range(-1.6, 0.3), randf_range(-0.8, 0.8)), 1.0, false, 2.3)
+		# Glut, Rauch und Licht klein halten, die Optik tragen längliche Flammenzungen
+		FX.flame(holder, Vector3(0, -0.6, 0), 0.6, true)
+		for k in 3:
+			FX.tongues(holder, Vector3(randf_range(-0.9, 0.9), randf_range(-1.8, 0.2), randf_range(-0.9, 0.9)), randf_range(1.0, 1.5))
 		var stop := func():
 			for ch in holder.get_children():
 				if ch is GPUParticles3D:

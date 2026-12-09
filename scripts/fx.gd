@@ -554,6 +554,26 @@ static func flame(parent: Node3D, local_pos: Vector3, size := 1.0, with_light :=
 			tw.tween_property(l, "light_energy", randf_range(1.2, 2.8) * s, randf_range(0.06, 0.16))
 	return p
 
+## Längliche, züngelnde Flammen mit Spitze (Flammentextur statt Wolken), die flackernd aufsteigen.
+static func tongues(parent: Node3D, local_pos: Vector3, size := 1.0, amount := 7) -> GPUParticles3D:
+	var s := clampf(size, 0.5, 4.0)
+	var pm = _pm("tongue_%d" % int(round(s * 4.0)), {"vmin": 0.15 * s, "vmax": 0.7 * s, "smin": 0.55 * s, "smax": 1.0 * s, "dir": Vector3.UP, "spread": 5.0,
+		"grav": Vector3(0, 0.5, 0), "erad": 0.5 * s, "spin": 0.0, "turb": 0.9, "turb_scale": 2.6, "turb_speed": 2.2,
+		"ramp": [Color(1.2, 1.0, 0.8, 0.0), Color(1.3, 1.1, 0.9, 0.95), Color(1.15, 0.85, 0.7, 0.85), Color(0.9, 0.5, 0.35, 0.0)],
+		"curve": [Vector2(0, 0.55), Vector2(0.3, 1.0), Vector2(0.75, 0.85), Vector2(1, 0.3)]})
+	var p = GPUParticles3D.new()
+	p.process_material = pm
+	p.draw_pass_1 = _flame_quad()
+	p.amount = amount
+	p.lifetime = 0.85
+	p.local_coords = false
+	p.visibility_aabb = AABB(Vector3(-3, -1, -3) * s, Vector3(6, 7, 6) * s)
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(p)
+	p.position = local_pos
+	p.emitting = true
+	return p
+
 ## Brennender Schaden an Gebäuden und Wracks.
 static func fire_burn(parent: Node3D, local_pos: Vector3) -> GPUParticles3D:
 	return flame(parent, local_pos, 2.4, true)
