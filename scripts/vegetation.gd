@@ -8,9 +8,12 @@ const FX = preload("res://scripts/fx.gd")
 
 ## Bäume je Rasterzelle: [MultiMesh, Index, Grundstellung] für Stamm und Krone (zum Umknicken)
 static var tree_slots := {}
+## Umgeknickte Bäume (Rasterzellen), für den Spielstand
+static var felled: Array = []
 
 static func build(t, seed_val: int) -> void:
 	tree_slots = {}
+	felled = []
 	var rng = RandomNumberGenerator.new()
 	rng.seed = seed_val + 5
 	var dens = FastNoiseLite.new()
@@ -452,9 +455,10 @@ static func _emit_list(t, arr: Array, mesh: Mesh, m: Material, shadows: bool, tr
 
 ## Knickt den Baum in Zelle c in Richtung dir um und gibt die Zelle für Fahrzeuge frei.
 ## Wird nur aus der Spiellogik aufgerufen (Einschläge, Panzer), damit alle Rechner gleich bleiben.
-static func knock(c: Vector2i, dir: Vector3) -> bool:
+static func knock(c: Vector2i, dir: Vector3, instant := false) -> bool:
 	if not Game.terrain.tree_cells.has(c):
 		return false
+	felled.append(c)
 	Game.terrain.tree_cells.erase(c)
 	Game.terrain.blocked[c.y * Game.GRID + c.x] = 0
 	Game.astar.set_point_solid(c, false)
@@ -469,6 +473,9 @@ static func knock(c: Vector2i, dir: Vector3) -> bool:
 		for sl in slots:
 			var pose: Transform3D = sl[2]
 			sl[0].set_instance_transform(sl[1], Transform3D(Basis(axis, ang * t) * pose.basis, pose.origin))
+	if instant:
+		fall.call(1.0)   # Spielstand laden: Baum liegt schon
+		return true
 	var tw := Game.fx_root.create_tween()
 	tw.tween_method(fall, 0.0, 1.0, 0.9).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tw.tween_method(fall, 1.0, 0.95, 0.08)

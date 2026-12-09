@@ -77,6 +77,7 @@ static func capture(main) -> Dictionary:
 		"camera": _fields(Game.cam, CAMERA), "selection": Game.nids(Game.ctrl.selection),
 		"groups": _id_lists(Game.ctrl.groups), "fog": Game.fog_exp, "visible": Game.fog_vis,
 		"ground": Game.occ_img.get_data(), "opening_complete": Game.hud._opening_complete,
+		"trees_down": preload("res://scripts/vegetation.gd").felled.duplicate(),
 		"day": _fields(Game.daynight, "start_hour cycle_minutes hour"), "review": _fields(Game.battle_review, REVIEW)}
 	for d in Game.depots:
 		state.depots.append({"id": Game.nid(d), "supply": d.supply})
@@ -183,6 +184,8 @@ static func valid(s: Dictionary) -> bool:
 	return true
 
 static func restore(main, state: Dictionary) -> void:
+	for c in state.get("trees_down", []):
+		preload("res://scripts/vegetation.gd").knock(c, Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)), true)
 	# Startgebäude belegen bereits Rasterzellen. Die gespeicherten Gebäude ersetzen sie vollständig.
 	for o in Game.units + Game.buildings:
 		if o.is_building:
