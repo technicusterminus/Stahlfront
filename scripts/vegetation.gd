@@ -462,6 +462,8 @@ static func knock(c: Vector2i, dir: Vector3, instant := false) -> bool:
 	Game.terrain.tree_cells.erase(c)
 	Game.terrain.blocked[c.y * Game.GRID + c.x] = 0
 	Game.astar.set_point_solid(c, false)
+	if Game.astar_heavy != null:
+		Game.astar_heavy.set_point_weight_scale(c, 1.0)
 	var slots: Array = tree_slots.get(c, [])
 	tree_slots.erase(c)
 	dir.y = 0.0

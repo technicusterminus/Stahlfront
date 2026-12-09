@@ -51,6 +51,8 @@ func set_rain(target: float) -> void:
 		for x in GRID:
 			if terrain.road_cells[z * GRID + x] == 1:
 				astar.set_point_weight_scale(Vector2i(x, z), w)
+				if astar_heavy != null and not astar_heavy.is_point_solid(Vector2i(x, z)):
+					astar_heavy.set_point_weight_scale(Vector2i(x, z), w)
    # benannte Orte der Karte (Name -> Weltposition), siehe settlement.gd
 
 const CELL := 2.0
@@ -105,6 +107,9 @@ const ATTACK_ALERT_INTERVAL := 12.0
 
 var astar: AStarGrid2D
 var astar_sea: AStarGrid2D
+## Schwere Bodenfahrzeuge: Baumfelder sind befahrbar (Bäume werden umgewalzt), kosten aber mehr
+var astar_heavy: AStarGrid2D
+const TREE_CRUSH_COST := 3.0
 var buckets = {}
 
 var fog_vis = PackedByteArray()
@@ -246,6 +251,23 @@ func init_grid() -> void:
 		for x in GRID:
 			if terrain.blocked[z * GRID + x] == 1:
 				astar.set_point_solid(Vector2i(x, z), true)
+	astar_heavy = AStarGrid2D.new()
+	astar_heavy.region = Rect2i(0, 0, GRID, GRID)
+	astar_heavy.cell_size = Vector2(1, 1)
+	astar_heavy.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	astar_heavy.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	astar_heavy.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	astar_heavy.update()
+	var trees := {}
+	for tc in terrain.tree_cells:
+		trees[tc] = true
+	for z in GRID:
+		for x in GRID:
+			var hc := Vector2i(x, z)
+			if trees.has(hc):
+				astar_heavy.set_point_weight_scale(hc, TREE_CRUSH_COST)
+			elif terrain.blocked[z * GRID + x] == 1:
+				astar_heavy.set_point_solid(hc, true)
 	astar_sea = AStarGrid2D.new()
 	astar_sea.region = Rect2i(0, 0, GRID, GRID)
 	astar_sea.cell_size = Vector2(1, 1)
@@ -268,6 +290,10 @@ func cell_center(c: Vector2i) -> Vector3:
 
 func in_grid(c: Vector2i) -> bool:
 	return c.x >= 0 and c.y >= 0 and c.x < GRID and c.y < GRID
+
+## Befahrbar für schwere Bodenfahrzeuge (Bäume zählen nicht als Hindernis).
+func crushable_free(c: Vector2i) -> bool:
+	return in_grid(c) and not astar_heavy.is_point_solid(c)
 
 func is_free(c: Vector2i, sea := false) -> bool:
 	if sea:
@@ -294,7 +320,9 @@ func nearest_free(c: Vector2i, max_r := 14, sea := false) -> Vector2i:
 			return best
 	return c
 
-func line_clear(a: Vector2i, b: Vector2i, sea := false) -> bool:
+func line_clear(a: Vector2i, b: Vector2i, sea := false, heavy := false) -> bool:
+	if heavy:
+		return _line_clear_heavy(a, b)
 	# Gittergrenzen in der Reihenfolge durchlaufen, in der die Strecke sie schneidet.
 	var span := (b - a).abs()
 	var step_dir := (b - a).sign()
@@ -316,12 +344,36 @@ func line_clear(a: Vector2i, b: Vector2i, sea := false) -> bool:
 			return false
 	return true
 
-func find_path(from: Vector3, to: Vector3, sea := false) -> Array:
+## Wie line_clear, aber mit dem Wegnetz der schweren Fahrzeuge.
+func _line_clear_heavy(a: Vector2i, b: Vector2i) -> bool:
+	var span := (b - a).abs()
+	var step_dir := (b - a).sign()
+	var crossed := Vector2i.ZERO
+	var c := a
+	while c != b:
+		var dx := (2 * crossed.x + 1) * span.y
+		var dz := (2 * crossed.y + 1) * span.x
+		if dx == dz:
+			if not crushable_free(c + Vector2i(step_dir.x, 0)) or not crushable_free(c + Vector2i(0, step_dir.y)):
+				return false
+		if dx <= dz:
+			c.x += step_dir.x
+			crossed.x += 1
+		if dz <= dx:
+			c.y += step_dir.y
+			crossed.y += 1
+		if not crushable_free(c):
+			return false
+	return true
+
+func find_path(from: Vector3, to: Vector3, sea := false, heavy := false) -> Array:
+	heavy = heavy and not sea and astar_heavy != null
 	var a = nearest_free(world_to_cell(from), 14, sea)
 	var b = nearest_free(world_to_cell(to), 30 if sea else 14, sea)
 	if not is_free(a, sea) or not is_free(b, sea):
 		return []
-	var ids: Array = (astar_sea if sea else astar).get_id_path(a, b, true)
+	var grid: AStarGrid2D = astar_sea if sea else (astar_heavy if heavy else astar)
+	var ids: Array = grid.get_id_path(a, b, true)
 	var out: Array = []
 	if ids.is_empty():
 		return []
@@ -330,7 +382,7 @@ func find_path(from: Vector3, to: Vector3, sea := false) -> Array:
 	var i = 1
 	while i < ids.size():
 		var j = i
-		while j + 1 < ids.size() and line_clear(anchor, ids[j + 1], sea):
+		while j + 1 < ids.size() and line_clear(anchor, ids[j + 1], sea, heavy):
 			j += 1
 		anchor = ids[j]
 		out.append(cell_center(anchor))
@@ -407,6 +459,8 @@ func set_cells(cells: Array, solid: bool) -> void:
 			if not solid and terrain.blocked[c.y * GRID + c.x] == 1:
 				continue
 			astar.set_point_solid(c, solid)
+			if astar_heavy != null:
+				astar_heavy.set_point_solid(c, solid)
 
 func can_place(def_id: String, center: Vector2i, pid: int) -> String:
 	var d: Dictionary = Defs.buildings[def_id]

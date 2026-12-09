@@ -464,13 +464,17 @@ func cmd_build(b) -> void:
 	path.clear()
 	repath_t = 0.0
 
+## Schwere Bodenfahrzeuge walzen Bäume nieder und planen ihren Weg auch durch Wald.
+func crusher() -> bool:
+	return is_vehicle and not flying and not naval and String(def.get("armor", "")) == "heavy"
+
 func _set_path(p: Vector3) -> void:
 	_progress_point = Vector3.INF
 	stuck_t = 0.0
 	if flying:
 		path = [p]
 	else:
-		path = Game.find_path(position, p, naval)
+		path = Game.find_path(position, p, naval, crusher())
 
 func can_target(t) -> bool:
 	if weapon == null or t == null or not is_instance_valid(t) or not t.alive or t.is_depot:
@@ -1096,7 +1100,7 @@ func _integrate(delta: float) -> void:
 			var fc = Game.nearest_free(cur_c, 14, naval)
 			var tgt = Game.cell_center(fc)
 			np = position + Vector3(tgt.x - position.x, 0, tgt.z - position.z).normalized() * 6.0 * delta
-		elif not naval and String(def.get("armor", "")) == "heavy" and Veg.knock(Game.world_to_cell(np), np - position):
+		elif crusher() and Veg.knock(Game.world_to_cell(np), np - position):
 			pass   # schwere Fahrzeuge walzen Bäume um und fahren weiter
 		elif not Game.is_free(Game.world_to_cell(np), naval):
 			var npx = Vector3(np.x, position.y, position.z)
@@ -1341,9 +1345,10 @@ func _hit_flash() -> void:
 	var meshes: Array = body.find_children("*", "MeshInstance3D", true, false)
 	for mi in meshes:
 		mi.material_overlay = _flash_mat
-	var off := func():
+	var fm := _flash_mat
+	var off := func():   # nur lokale Werte: die Einheit kann bis dahin gefallen sein
 		for mi in meshes:
-			if is_instance_valid(mi) and mi.material_overlay == _flash_mat:
+			if is_instance_valid(mi) and mi.material_overlay == fm:
 				mi.material_overlay = null
 	get_tree().create_timer(0.07, false).timeout.connect(off)
 
@@ -1501,7 +1506,8 @@ func _throw_turret() -> void:
 		part.rotation = rot0 + spin * t * 0.5
 	var tw := part.create_tween()
 	tw.tween_method(fly, 0.0, 1.0, dur)
-	tw.tween_callback(func(): FX.dust(land, 1.2 * float(def["scale"])))
+	var dust_size := 1.2 * float(def["scale"])
+	tw.tween_callback(func(): FX.dust(land, dust_size))   # nichts vom Fahrzeug selbst: es ist dann schon gelöscht
 	tw.tween_interval(10.0)
 	tw.tween_property(part, "position:y", -2.5, 4.0).as_relative()
 	tw.tween_callback(part.queue_free)
