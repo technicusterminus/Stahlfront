@@ -16,6 +16,12 @@ Auf einer 100-Punkte-Skala würde ich Stahlfront auf Stand `16809ca` bei **81 Pu
 
 ## Was sich im Spiel geändert hat
 
+### Küstenverteidigung des Westbunds
+
+Westbund-Schiffe können gesichtete Kriegsschiffe in der Nähe abfangen, wenn diese eigene Sammler oder Gebäude angreifen. Der vorbereitete Test bestätigte den Angriffsbefehl gegen ein rotes Raketen-Schnellboot und einen Kutter der Schattenfront. Ohne Angriff auf den Sammler blieben die Westbund-Schiffe im Test auf ihrem bisherigen Kurs.
+
+In drei vollständigen Goldbucht-Gegenproben auf Basis von `a2297a6` blieben Sieger, Dauer und Lkw-Verluste vor Minute 8 gleich. Gegen Rot gewann West mit Seed 101 vom Standardstart bei 10:38 ohne frühe Lkw-Verluste. Mit Seed 41 und getauschten Starts gewann Rot bei 9:17, West verlor fünf Lkw. Gegen Schattenfront gewann West mit Seed 41 vom Standardstart bei 7:26 und verlor drei Lkw. Die Partien liefen auf mittlerer Schwierigkeit und ohne Gefechtsereignisse.
+
 ### Acht Plätze im freien Gefecht und im LAN
 
 Die erste Lieferung wurde auf Goldbucht und Basaltinsel mit je acht Westbund-Lkw gemessen. Für jeden Platz stand ein fertiges Nachschubzentrum am nächsten Vorkommen, ohne Gegneraktionen. Auf Goldbucht dauerte die Lieferung je nach Startplatz 2,9 bis 6,2 Sekunden, auf Basaltinsel 2,9 bis 6,2 Sekunden. Der am Vulkan verlegte Startplatz benötigte auf Basaltinsel 3,7 Sekunden. Die Messung umfasst die Fahrt vom fertigen Zentrum bis zur ersten Gutschrift, nicht den Bau des Zentrums. Wiederholbar mit `tools/eight_supply_delivery.gd -- --map=41` beziehungsweise `--map=43`.

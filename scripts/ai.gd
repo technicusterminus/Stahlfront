@@ -1218,6 +1218,20 @@ var dock_fail = 0
 
 func _naval() -> void:
 	var ships = _fleet()
+	if free_match and faction == "west" and Game.faction_openings and not ships.is_empty():
+		var attackers_at_sea := _spotted_units().filter(func(enemy):
+			return (enemy.naval and is_instance_valid(enemy.target) and enemy.target.owner_id == pid
+				and (enemy.target.def.role == "harvester" or enemy.target.is_building)))
+		var intercepting := false
+		for ship in ships:
+			for enemy in attackers_at_sea:
+				if ship.can_target(enemy) and Game.flat_dist(ship.position, enemy.position) < 60.0:
+					if ship.target != enemy:
+						ship.cmd_attack(enemy)
+					intercepting = true
+					break
+		if intercepting:
+			return
 	if Game.coastal_control != null:
 		if ships.size() >= 2 and Game.time >= next_coastal_patrol:
 			next_coastal_patrol = Game.time + 15.0
