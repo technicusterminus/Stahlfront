@@ -75,6 +75,11 @@ func _test_following(id: String, route: String) -> void:
 		missions.apply_order(m, cfg, false, {}, path)
 		_check(m.get("legacy_route") == route, "Wahl nicht übernommen in " + id)
 		if m.next == "":
+			var previous: Dictionary = missions.by_id(id)
+			missions.apply_order(previous, {"campaign_order": route}, true, {}, path)
+			var metro: Dictionary = previous.objectives.filter(func(o): return o.id == "final_station").front()
+			_check(not previous.has("metro_scene") and metro.c.t == "tag_dead" and metro.waves.size() == 4, "Laufendes Finale darf seine vier Wellen nicht verlieren.")
+			_check(m.has("metro_scene") and m.intro.any(func(step): return step.get("cam", {}).get("at") == m.metro_scene), "Kameraschnitt zur Ostmetro fehlt.")
 			_check(m.objectives.any(func(o): return o.id == "final_line") == (route == "hold"), "Stellung im Finale falsch.")
 			_check(m.objectives.any(func(o): return o.id == "a1_camp_final1") == (route == "mobile"), "Oststraße im Finale falsch.")
 			_check(m.objectives.any(func(o): return o.id == "final_dome"), "Rückkehr zur Kuppel fehlt.")

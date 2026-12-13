@@ -1,6 +1,6 @@
 extends SceneTree
 ## Zwei getrennte Programmstarts pro Fall. Die Aufnahmen liegen im Importverzeichnis des Projekts.
-## --fall=s1|r4|c4|c5|c6|t1|gefecht|kueste|vierer|helden und beim zweiten Start zusätzlich --laden.
+## --fall=s1|s7|r4|c4|c5|c6|t1|gefecht|kueste|vierer|helden und beim zweiten Start zusätzlich --laden.
 
 var game
 var saves
@@ -31,7 +31,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fall="):
 			sample = arg.trim_prefix("--fall=")
-	if sample not in ["s1", "r4", "c4", "c5", "c6", "t1", "gefecht", "kueste", "vierer", "helden"]:
+	if sample not in ["s1", "s7", "r4", "c4", "c5", "c6", "t1", "gefecht", "kueste", "vierer", "helden"]:
 		quit(2)
 		return
 	saves.directory = "res://.godot/spielstandtest/" + sample
@@ -54,7 +54,7 @@ func _save_game() -> void:
 			game.hud._cfg.enemies = 3
 		game.hud._start(false)
 	else:
-		if sample == "c5":
+		if sample in ["c5", "s7"]:
 			current_scene.args["missionauto"] = true
 			current_scene.args["route"] = "mobile"
 		game.hud.start_mission(sample)
@@ -64,7 +64,18 @@ func _save_game() -> void:
 			break
 	if game.mission != null:
 		var runner = game.mission
-		if sample == "c5":
+		if sample == "s7":
+			# Isolierter Speicherfall mitten im zweiten Gespräch.
+			for o in runner._objs:
+				runner.done[o.id] = true
+				if o.id == "contact":
+					break
+			var meeting: Dictionary = runner._metro.sites.back()
+			runner._alive("army").front().place_at(meeting.node.position)
+			runner.flags[meeting.goal.c.key] = game.time - 7.0
+			runner._refresh_objectives()
+			_check(meeting.node.visible and runner._cond(meeting.post), "Gespräch am Brunnen fehlt")
+		elif sample == "c5":
 			current_scene.match_config.veterans = [{"id": "west_inf", "rank": 2, "xp": 720.0}]
 			runner.Missions.Veterans.deploy(runner)
 			var bot = load("res://scripts/mission_act_bot.gd").new()
@@ -181,6 +192,16 @@ func _load_game() -> void:
 		var vets: Array = game.mission._alive("veterans")
 		_check(vets.size() == 1 and vets[0].rank == 2 and vets[0].xp == 720.0, "Veteran fehlt oder wurde beim Laden dupliziert")
 		_check(game.mission._objs.any(func(o): return o.id == "base_factory") and game.mission.done.has("base_supply"), "Falsche Ziele nach dem Laden")
+	if sample == "s7":
+		var r = game.mission
+		var meeting: Dictionary = r._metro.sites.back()
+		_check(r.done.has("contact") and not r._metro.sites.front().node.visible and meeting.ring.visible, "Falscher Treffpunkt nach dem Laden")
+		_check(r._cond(meeting.post) and game.time - r.flags.get(meeting.goal.c.key, game.time) >= 7.0, "Gesprächsfortschritt verloren")
+		for i in 1000:
+			await physics_frame
+			if r.done.has("final_station"):
+				break
+		_check(r.done.has("final_station") and not meeting.node.visible, "Gespräch nach dem Laden nicht abgeschlossen")
 	if sample in ["c6", "r4", "s1"]:
 		var tag: String = {"c6": "mira", "r4": "funke", "s1": "asha"}[sample]
 		var character = game.mission.tags[tag][0]

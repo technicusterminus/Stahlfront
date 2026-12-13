@@ -28,7 +28,35 @@ func tick(r, t: float) -> bool:
 	_t = t + 4.0
 	var army := build_base(r)
 	var id: String = String(goal["id"])
-	if id.begins_with("final_") and goal.c.t == "tag_reach":
+	if goal.c.t == "pickups":
+		var cars: Array = r._alive("transport")
+		var stops: Array = r._objs.filter(func(o): return o.id in goal.c.ids)
+		if r.m.legacy_route == "hold":
+			stops.reverse()
+		for i in mini(2, mini(stops.size(), cars.size())):
+			if not r.done.has(stops[i].id):
+				Game.issue(["move", [Game.nid(cars[i])], [r._pos(stops[i].mark)], false])
+	elif id == "final_station" and goal.c.t == "station_time" and goal.c.key == "pressure":
+		var posts: Array = goal.c.presence.c
+		# Nach Verlusten und Neuzugängen möglichst niemanden quer durch die Stadt schicken.
+		var north: Vector3 = r._pos(posts[0].at)
+		var south: Vector3 = r._pos(posts[1].at)
+		var axis := north - south
+		army.sort_custom(func(a, b): return a.position.dot(axis) > b.position.dot(axis))
+		var split := army.size() / 2
+		for i in 2:
+			var crew: Array = army.slice(0, split) if i == 0 else army.slice(split)
+			if not crew.is_empty():
+				# Die ersten sechs halten die Pumpe, die übrigen dürfen Angreifer verfolgen.
+				var keepers: Array = crew.slice(0, 6)
+				var target: Vector3 = r._pos(posts[i].at)
+				Game.issue(["move", Game.nids(keepers), _ring(target, keepers.size()), false])
+				if crew.size() > 6:
+					Game.issue(["move", Game.nids(crew.slice(6)), _ring(target, crew.size() - 6), true])
+	elif goal.c.t == "station_time" and goal.c.presence.has("max_units"):
+		var envoys: Array = army.slice(0, 2)
+		Game.issue(["move", Game.nids(envoys), _ring(r._pos(goal.mark), envoys.size()), false])
+	elif id.begins_with("final_") and goal.c.t == "tag_reach":
 		var dest: Vector3 = r._pos(goal.mark)
 		var wagons: Array = r._alive("transport")
 		Game.issue(["move", Game.nids(wagons), _ring(dest, wagons.size()), false])

@@ -319,7 +319,10 @@ static func apply_order(m: Dictionary, cfg: Dictionary, restoring: bool, args: D
 	else:
 		m.legacy_route = selected
 		if Finale.CHAPTERS.has(m.id):
-			Finale.extend(m, selected)
+			# Alte Spielstände referenzieren die vier Metro-Wellen über ihren Ereignisindex.
+			if not restoring:
+				cfg.metro_version = 1
+			Finale.extend(m, selected, cfg.get("metro_version", 0) >= 1)
 		else:
 			Orders.reinforce(m, selected)
 

@@ -1,5 +1,56 @@
 # Spieltest der drei Feldzüge
 
+## Drei Wege durch die Ostmetro
+
+Im bisherigen Finale verteidigten alle drei Parteien den Bahnsteig gegen vier Wellen. Bei einem neuen Start von Kapitel sieben hat jetzt jede Partei eine andere Aufgabe. Ein kurzer Schnitt in der Eröffnungssequenz zeigt den späteren Einsatzort. Die Kamera kehrt danach zu den Figuren zurück.
+
+| Westbund · Das Licht | Rote Allianz · Der Schlaf | Schattenfront · Das Feuer |
+|---|---|---|
+| ![Sanitätsposten bei der Schule](review/metro_c7.png) | ![Nordpumpe am Metrozugang](review/metro_r7.png) | ![Treffpunkt am Brunnen](review/metro_s7.png) |
+| Familien an zwei von drei Orten aufnehmen und alle verbliebenen Wagen sammeln | Zwei Pumpen und den Bahnsteig gleichzeitig besetzen | In kleinen Gruppen am Tor und am Brunnen verhandeln |
+
+### Ergebnisse vom 13. Dezember 2026
+
+Alle sechs automatisierten Durchläufe endeten mit einem Sieg innerhalb der angestrebten 15 bis 25 Spielminuten.
+
+| Kapitel | Mobil · Seed 41 | Defensiv · Seed 73 |
+|---|---:|---:|
+| C7 · Das Licht | 20:18 | 22:18 |
+| R7 · Der Schlaf | 22:36 | 22:15 |
+| S7 · Das Feuer | 21:53 | 23:04 |
+
+Beim Westbund fuhr der Testspieler auf dem direkten Weg Schule und Innenhof an. Auf dem Weg über Brandt erreichte er Innenhof und Bäckerei. Die beiden Gruppen der Allianz hatten die Pumpen bei 16:26 und 16:18 versorgt. Karga kam in beiden Durchläufen der Schattenfront bis ans Feuer.
+
+In den abschließenden Prüfungen gab es keine Skriptfehler. Godot 4.7.2 meldete im fensterlosen Betrieb vereinzelt fehlende Materialien und beim Beenden noch belegte Ressourcen. Die Bildtests liefen mit dem Vulkan-Renderer und stummer Audioausgabe auf einem separaten Desktop.
+
+### Was geprüft wurde
+
+* Die Besprechungen aller 21 Kapitel zeigten den persönlichen Text, das Porträt, die Geländekarte und die Startaufstellung. Der Testspieler öffnete die weiteren Ziele, startete die Mission und prüfte die erste Auswahl. Alle drei Finale wurden zusätzlich bei 560 × 480 geprüft.
+* Der Bildtest startet das jeweilige Finale im Hintergrund, folgt der Eröffnungssequenz bis zum neuen Kameraschnitt und prüft die Rückkehr zur Spielansicht. Für die anschließende Sichtprüfung der Zielkreise setzt er die vorangegangenen Aufgaben auf erledigt. Die Bilder oben stammen aus den Eröffnungssequenzen. Die neuen Funktexte an der Metro erscheinen als Text mit Porträt. Es wurden keine neuen Sprachaufnahmen erstellt.
+* Die Regeltests prüfen alle drei Paare von Sammelstellen, zurückgebliebene und verlorene Wagen, die Aufteilung an den Pumpen sowie den Abbruch und Neustart eines Gesprächs. Sie vergleichen die Aufträge nach dem Laden für beide Routen und prüfen, dass ein älterer Spielstand mit Routenwahl die vier Metro-Wellen behält.
+* Im getrennten Speichertest der Schattenfront war das Tor erledigt. Am Brunnen wurden sieben Sekunden Gespräch vorgegeben und anschließend über das Pausemenü gespeichert. Nach dem Neustart war nur der Brunnen aktiv. Elf weitere Spielsekunden später war das Gespräch abgeschlossen.
+* Für jedes Finale wurde der entsprechende Chronikeintrag auf dem Siegbildschirm separat aufgerufen und geprüft. Der Westbund nennt die tatsächlichen Sammelstellen. Sie zählen nicht als Bonusziele.
+* Die vollständigen Feldtests nutzen reguläre Spielbefehle, Baukosten und Schaden. Sie starten die Kapitel einzeln, ohne übernommene Veteranen und ohne Film. Gemessen wird die Spielzeit bis zum letzten Pflichtziel. Die Ergebnisse zeigen jeweils eine Kombination aus Weg und Seed. Sie sind keine manuelle Schwierigkeitsbewertung.
+
+### Korrekturen aus den Proben
+
+Im ersten Bild des Westbunds verdeckte ein Felsen die Station. Ein zweiter Sammelpunkt lag im Wasser. Die neuen Positionen wurden auf ebenem, begehbarem Boden gesucht. An der Metro müssen auch die zuletzt eintreffenden Wagen zurück sein. Zwei leere Wagen können den Auftrag nicht abschließen, solange ein dritter Wagen unterwegs ist.
+
+Die ersten Allianz-Partien brauchten 25:45 und 25:23 Minuten. Die Soldaten verließen beim Verfolgen ihre Pumpen und verloren den aufgebauten Druck. Mit festen Besatzungen allein dauerte der defensive Weg noch 27:43. Jetzt bleiben bereits geleistete Pumpzeiten erhalten. Die beiden Angriffe setzen früher ein und der zweite fällt kleiner aus. Der Testspieler verteilt die Besatzungen nach ihrer Position. Im Regeltest genügten 20 Sekunden Arbeit vor und 25 Sekunden nach einer Unterbrechung.
+
+Der erste Warteplatz für Karga lag am umkämpften Zugang, ein weiterer neben der ersten Patrouille. Sie beginnt jetzt am westlichen Metrozugang und muss von dort ans Feuer begleitet werden.
+
+### Nachspielen
+
+```text
+godot --headless --audio-driver Dummy --fixed-fps 30 --script res://tools/mission_briefing_smoke.gd -- --mission=s7 --schmal
+godot --headless --audio-driver Dummy --fixed-fps 30 --script res://tools/campaign_metro_smoke.gd -- --mission=r7
+godot --headless --audio-driver Dummy --fixed-fps 30 --script res://tools/save_match_smoke.gd -- --fall=s7 --speed=4
+godot --headless --audio-driver Dummy --fixed-fps 30 --script res://tools/save_match_smoke.gd -- --fall=s7 --speed=4 --laden
+```
+
+Für die vollständigen Durchläufe gelten die Befehle im folgenden Abschnitt. Die dortigen Messwerte dokumentieren die frühere Version mit vier Wellen.
+
 ## Entscheidungen bis Aurelia und Rückkehr der Veteranen
 
 Der Westbund entscheidet nach der Südbrücke, die Allianz nach „Das Signal“ und die Schattenfront nach „Das Pochen“. Die Wirkung reicht jeweils bis zum siebten Kapitel. An den folgenden Treffpunkten kommen auf der mobilen Route zwei Fahrzeuge. Auf der defensiven Route kommen vier Wachleute und die Eskorte sowie übernommene Veteranen erhalten ihre volle Gesundheit zurück.

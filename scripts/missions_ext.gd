@@ -743,7 +743,8 @@ static func _s7(maps: Dictionary) -> Dictionary:
 		"setup": [
 			_me("inf", 1, ["mid", -22, 22], "asha", 1.0, 6.0, 0.9).merged({"unarmed": true}),
 			_me("inf", 1, ["mid", -24, 24], "jago", 1.0, 5.0, 0.9),
-			_me("inf", 1, ["mid", -20, 24], "karga", 1.0, 5.0, 0.7),
+			# Karga wartet am Westzugang, abseits der ersten Patrouille und der Zufahrt.
+			_me("inf", 1, ["site:metro_west", 10, 5], "karga", 1.0, 5.0, 0.7),
 			_me("inf", 6, ["mid", 0, 42], "army", 6.0)],
 		"intro": _intro("s_s7_intro", ["mid", 0, 44], 70.0, 34.0, 20.0, "KAPITEL 7", "DAS FEUER", [
 			["Jago Moreau", C_JAGO, "Zwei Kisten, ein Fass, ein bisschen Öl. Ich baue euch ein Feuer, dass sich Könige schämen würden.", {"at": ["mid", 0, 44], "dist": 30.0, "yaw": 20.0, "pitch": -22.0}],
@@ -768,7 +769,7 @@ static func _s7(maps: Dictionary) -> Dictionary:
 				radio("Asha Karim", C_ASHA, "Die Runde hat entschieden, Dorn. Du darfst stehen bleiben. Aber du schießt nicht zuerst.", 6.0)], 10.0),
 			_hold("burn", "fire", 14.0, "Halte die Kuppel, bis das Feuer brennt.", [
 				_banner("DAS FEUER BRENNT", Color(1.0, 0.7, 0.3)), {"do": "sfx", "name": "stinger"}]),
-			_reach("karga", "Setze Mutter Karga ans Feuer (gelbe Markierung).", ["mid", 0, 45], "tag:karga", [
+			_reach("karga", "Begleite Mutter Karga vom Westzugang ans Feuer.", ["mid", 0, 45], "tag:karga", [
 				{"do": "flag", "f": "sit"},
 				radio("Mutter Karga", C_KARGA, "So. Hier sitze ich. Und wer hier sitzt, muss nicht kämpfen.", 7.0),
 				radio("Pip", C_PIP, "Darf ich mich auch setzen? Oder ist das nur für Erwachsene?", 5.0),

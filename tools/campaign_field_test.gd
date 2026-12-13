@@ -103,6 +103,8 @@ func _run() -> void:
 				for unit in party:
 					distances.append(int(game.flat_dist(unit.position, destination)))
 				print("FELDTEST %s t=%d Ziel %s · Zielabstand %s" % [runner.m.id, int(t), objective.id, distances])
+				if runner.m.has("metro_scene") and objective.id in ["contact", "final_station"]:
+					print("METRO ", runner._objective_progress(objective))
 		if t > 1800.0:
 			push_error("Zeitlimit bei %s, offene Ziele %s" % [runner.m.id, runner._objs.filter(func(o): return not runner.done.has(o.id)).map(func(o): return o.id)])
 			quit(1)

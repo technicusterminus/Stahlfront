@@ -22,6 +22,7 @@ var _road: Array = []       # Landweg zwischen beiden Startpunkten, für Orte "p
 var tag_total := {}
 var _survivors := []
 var _veteran_button: Button
+var _metro
 var _communities := {}
 var _check_t := 0.0
 var _mark_t := 0.0
@@ -99,13 +100,17 @@ func setup(mission: Dictionary, main_node, restoring := false) -> void:
 	if m.get("ai", "off") == "off":
 		_set_ai(false)
 	_build_ui()
-	if restoring:
-		return
-	mission_rng.seed = randi()
-	for a in m.get("setup", []):
-		_do(a)
-	if m.id != "c2":
-		Missions.Veterans.deploy(self)
+	if not restoring:
+		mission_rng.seed = randi()
+		for a in m.get("setup", []):
+			_do(a)
+		if m.id != "c2":
+			Missions.Veterans.deploy(self)
+	# Partikel und Beleuchtung erst nach der Startaufstellung erstellen.
+	if m.has("metro_scene"):
+		_metro = preload("res://scripts/campaign_stage.gd").new()
+		add_child(_metro)
+		_metro.setup(self)
 
 func begin() -> void:
 	# Die Einstiegshilfe der Skirmish-Oberfläche ist hier überflüssig, die Missionsziele übernehmen sie.
@@ -255,8 +260,11 @@ func _cond(c: Dictionary) -> bool:
 		"units":
 			var id: String = _def_id("me", c["key"])
 			return _mine(func(u): return u.def["id"] == id).size() >= int(c.get("n", 1))
-		"count", "tag_dead", "tag_reach":
-			return _objective_amount(c) >= int(c.get("n", 1))
+		"count", "tag_dead", "tag_reach", "pickups":
+			var amount := _objective_amount(c)
+			if c.get("regroup", false):
+				return amount >= c.n and amount == _alive(c.tag).size()
+			return amount >= int(c.get("n", 1)) and amount <= int(c.get("max_units", amount))
 		"credits":
 			return float(Game.players[0]["credits"]) >= float(c["n"])
 		"selected":
@@ -300,6 +308,8 @@ func _cond(c: Dictionary) -> bool:
 		"since":
 			return flags.has(c["f"]) and Game.time - float(flags[c["f"]]) >= float(c["s"])
 		"station_time":
+			if c.get("retain", false):
+				return float(flags.get(c.key, 0.0)) >= c.s and _cond(c.presence)
 			return flags.has(c.key) and Game.time - float(flags[c.key]) >= float(c.s)
 		"not":
 			return not _cond(c["c"])
@@ -326,6 +336,8 @@ func _arrivals(tag: String, spec: Array, radius: float) -> Array:
 
 func _objective_amount(c: Dictionary) -> int:
 	match String(c["t"]):
+		"pickups":
+			return c.ids.filter(func(id): return done.has(id)).size()
 		"tag_reach":
 			return _arrivals(c.tag, c.at, c.get("r", 10.0)).size()
 		"tag_dead":
@@ -881,13 +893,8 @@ func _process(delta: float) -> void:
 			continue
 		if not _unlocked(o):
 			continue
-		var condition: Dictionary = o.c
-		if condition.t == "station_time":
-			if _cond(condition.presence):
-				if not flags.has(condition.key):
-					flags[condition.key] = Game.time
-			else:
-				flags.erase(condition.key)
+		if o.c.t == "station_time":
+			_update_station(o.c)
 		if _cond(o["c"]):
 			done[o["id"]] = true
 			print("MISSION %s: Ziel %s erfuellt (t=%d)" % [m["id"], o["id"], int(Game.time - t0)])
@@ -937,12 +944,31 @@ func _process(delta: float) -> void:
 			return
 		_finish(true, "")
 
+func _update_station(c: Dictionary) -> void:
+	if c.get("retain", false):
+		# Nur Zeit zwischen zwei vollständigen Besetzungen gutschreiben.
+		var last: String = c.key + "_sample"
+		if _cond(c.presence):
+			flags[c.key] = float(flags.get(c.key, 0.0)) + (Game.time - float(flags.get(last, Game.time)))
+			flags[last] = Game.time
+		else:
+			flags.erase(last)
+		return
+	if not _cond(c.presence):
+		flags.erase(c.key)
+	elif not flags.has(c.key):
+		flags[c.key] = Game.time
+
 func _stations(c: Dictionary) -> Array:
 	if c.t == "station_time" and c.presence.t == "all":
-		return c.presence.c.filter(func(part): return part.t == "count" and part.has("label"))
+		return c.presence.c.filter(func(part): return part.has("label") and part.t in ["count", "tag_reach"])
 	return []
 
 func _objective_destination(o: Dictionary) -> Vector3:
+	if o.get("c", {}).get("t") == "pickups":
+		for stop in _objs:
+			if stop.id in o.c.ids and not done.has(stop.id):
+				return _pos(stop.mark)
 	for post in _stations(o.c):
 		if not _cond(post):
 			return _pos(post.at)
@@ -987,6 +1013,9 @@ func on_match_end(won: bool) -> void:
 	if not finished:
 		_finish(false, "Dein Hauptquartier und alle Einheiten sind verloren.")
 
+func _completed_bonuses() -> Array:
+	return _objs.filter(func(o): return o.get("optional", false) and not o.has("pickup") and done.has(o.id))
+
 func _finish(won: bool, text: String) -> void:
 	if finished:
 		return
@@ -1000,7 +1029,7 @@ func _finish(won: bool, text: String) -> void:
 		get_tree().quit(0 if won else 1)
 		return
 	if won:
-		var bonuses := _objs.filter(func(o): return o.get("optional", false) and done.has(o.id))
+		var bonuses := _completed_bonuses()
 		Missions.mark_done(m["id"], bonuses.map(func(o): return o.id), Missions.SAVE, _survivors)
 	Game.game_over = true
 	if won and m.has("outro"):
@@ -1045,7 +1074,10 @@ func _build_ui() -> void:
 	_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_layer)
 	var pc = PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", _style(Color(0.04, 0.08, 0.13, 0.82), Color(0.35, 0.7, 1.0, 0.5)))
+	var theme_colors: Array = preload("res://scripts/campaign_chronicle.gd").STYLES.get(m.faction, []) if m.kind == "campaign" else []
+	var accent: Color = theme_colors[1] if not theme_colors.is_empty() else Color(0.55, 0.78, 1.0)
+	var shade: Color = theme_colors[2].darkened(0.4) if not theme_colors.is_empty() else Color(0.04, 0.08, 0.13)
+	pc.add_theme_stylebox_override("panel", _style(Color(shade, 0.86), Color(accent, 0.5)))
 	pc.position = Vector2(16, 84)
 	pc.custom_minimum_size = Vector2(360, 0)
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1062,7 +1094,7 @@ func _build_ui() -> void:
 	_obj_fold.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_obj_fold.tooltip_text = "Ziele ein- oder ausklappen"
 	_obj_fold.add_theme_font_size_override("font_size", 12)
-	_obj_fold.add_theme_color_override("font_color", Color(0.55, 0.78, 1.0))
+	_obj_fold.add_theme_color_override("font_color", accent)
 	_obj_fold.add_theme_color_override("font_hover_color", Color(0.8, 0.95, 1.0))
 	_obj_fold.pressed.connect(_toggle_objectives)
 	_obj_box.add_child(_obj_fold)
@@ -1081,7 +1113,7 @@ func _build_ui() -> void:
 			button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			button.tooltip_text = "Ziel auf der Karte zeigen"
 			button.add_theme_font_size_override("font_size", 14)
-			button.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0) if not o.get("optional", false) else color)
+			button.add_theme_color_override("font_color", accent.lightened(0.55) if not o.get("optional", false) else color)
 			button.pressed.connect(_focus_objective.bind(o))
 			row = button
 		else:
@@ -1208,6 +1240,8 @@ func _toggle_objectives() -> void:
 	_refresh_objectives()
 
 func _refresh_objectives() -> void:
+	if _metro != null:
+		_metro.refresh(self)
 	if _veteran_button != null:
 		var vets := _alive("veterans")
 		_veteran_button.visible = not vets.is_empty()
@@ -1272,7 +1306,11 @@ func _objective_progress(o: Dictionary) -> String:
 				pending.append("Fahrzeuge %d/%d" % [flags.get("factory_output", 0), part.n])
 		return "\n" + " · ".join(pending)
 	match String(c.t):
+		"pickups":
+			return "  (%d/%d)" % [_objective_amount(c), c.n]
 		"tag_reach":
+			if c.get("regroup", false):
+				return "  (%d/%d zurück)" % [_objective_amount(c), _alive(c.tag).size()]
 			if c.get("n", 1) > 1:
 				return "  (%d/%d vor Ort)" % [mini(_objective_amount(c), int(c.n)), int(c.n)]
 		"all":
@@ -1283,14 +1321,24 @@ func _objective_progress(o: Dictionary) -> String:
 			if flags.has(c.f):
 				return "  (%s)" % _clock(float(c.s) - (Game.time - float(flags[c.f])))
 		"station_time":
+			if o.has("pickup") and not flags.has(c.key):
+				return ""
+			if c.presence.has("max_units"):
+				var count := _objective_amount(c.presence)
+				if count > c.presence.max_units:
+					return "\n%d vor Ort · Ziehe %d ab." % [count, count - c.presence.max_units]
+				return "\n%d vor Ort · %s" % [count, _clock(c.s - (Game.time - flags.get(c.key, Game.time)))]
 			if c.presence.t == "tag_reach" and c.presence.get("n", 1) > 1:
 				var remaining: float = float(c.s) - (Game.time - float(flags.get(c.key, Game.time)))
 				return "\n%d von %d Wagen vor Ort · %s" % [_objective_amount(c.presence), _alive(c.presence.tag).size(), _clock(remaining)]
-			if flags.has(c.key):
+			if flags.has(c.key) and not c.get("retain", false):
 				return "  (%s)" % _clock(float(c.s) - (Game.time - float(flags[c.key])))
 			var counts := PackedStringArray()
 			for post in _stations(c):
 				counts.append("%s %d/%d" % [post.label, mini(_objective_amount(post), post.n), post.n])
+			if c.get("retain", false):
+				var pressure := "Druckaufbau" if flags.has(c.key + "_sample") else "Pumpe wartet"
+				return "\n" + " · ".join(counts) + "\n%s · %s" % [pressure, _clock(c.s - float(flags.get(c.key, 0.0)))]
 			if not counts.is_empty():
 				return "\n" + " · ".join(counts)
 			return "  (Einheit fehlt am Einsatzort)"
@@ -1437,7 +1485,7 @@ func _objective_party(condition: Dictionary) -> Array:
 		var tag: String = ""
 		if c.t == "reach" and String(c.get("who", "")).begins_with("tag:"):
 			tag = c.who.trim_prefix("tag:")
-		elif c.t == "tag_reach":
+		elif c.t in ["tag_reach", "pickups"]:
 			tag = c.tag
 		if not tag.is_empty():
 			for unit in _alive(tag):
@@ -1472,9 +1520,11 @@ func _show_end(won: bool, text: String) -> void:
 	if won:
 		if not _survivors.is_empty():
 			v.add_child(_lbl("Veteranen für den nächsten Einsatz · %d" % _survivors.size(), 16, Color(0.7, 0.9, 1.0)))
-		for objective in _objs:
-			if objective.get("optional", false) and done.has(objective.id):
-				v.add_child(_lbl("Bonusziel erfüllt · " + String(objective.get("result", objective.text)), 15, Color(1.0, 0.85, 0.4)))
+		if m.has("metro_scene"):
+			var chronicle = preload("res://scripts/campaign_chronicle.gd")
+			v.add_child(_lbl(chronicle.conclusion(self), 16, chronicle.STYLES[m.faction][1]))
+		for objective in _completed_bonuses():
+			v.add_child(_lbl("Bonusziel erfüllt · " + String(objective.get("result", objective.text)), 15, Color(1.0, 0.85, 0.4)))
 	v.add_child(_lbl("Dauer %d:%02d · Abschüsse %d · Verluste %d" % [int(Game.time - t0) / 60, int(Game.time - t0) % 60, int(Game.players[0]["kills"]) - kills0, int(Game.players[0]["losses"])], 14, Color(0.7, 0.8, 0.9)))
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)

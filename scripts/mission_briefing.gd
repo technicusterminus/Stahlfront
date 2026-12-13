@@ -56,6 +56,8 @@ func setup(runner) -> void:
 	orders.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	orders.add_theme_constant_override("separation", 9)
 	columns.add_child(orders)
+	if m.kind == "campaign":
+		preload("res://scripts/campaign_chronicle.gd").add_page(orders, runner)
 	if m.has("order") or m.has("legacy_route"):
 		var plan: Dictionary = runner.Missions.Orders.PLANS[runner.Missions.order_chapter(m.id)]
 		var choice: String = runner.main.match_config.campaign_order
@@ -95,6 +97,8 @@ func setup(runner) -> void:
 		for objective in runner._objs:
 			if objective != first:
 				var prefix := "Optional · " if objective.get("optional", false) else "•  "
+				if objective.has("pickup"):
+					prefix = "Zwei aus drei · "
 				other.add_child(runner._lbl(prefix + String(objective.text), 15))
 		toggle.toggled.connect(other.set_visible)
 	var start := Button.new()

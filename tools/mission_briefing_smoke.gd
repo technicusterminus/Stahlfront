@@ -49,6 +49,12 @@ func _run() -> void:
 		return
 	var chart: TextureRect = brief.find_child("Einsatzkarte", true, false)
 	var labels := brief.find_children("*", "Label", true, false)
+	if runner.m.kind == "campaign":
+		var entry: Array = load("res://scripts/campaign_chronicle.gd").NOTES[runner.m.id]
+		var portrait: TextureRect = brief.find_child("Erzaehler", true, false)
+		if portrait == null or portrait.texture == null or not labels.any(func(l): return l.text == "„%s“" % entry[1]):
+			_fail("Persönlicher Auftakt fehlt in " + runner.m.id)
+			return
 	if chart == null or chart.texture == null or chart.texture != game.hud.minimap.terrain_tex:
 		_fail("Die Besprechung verwendet nicht die Geländeansicht dieser Mission.")
 		return

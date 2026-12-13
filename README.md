@@ -326,7 +326,17 @@ Die Einsatzbesprechung nennt Typ und Rang. Über **Veteranen auswählen** in der
 
 **Die drei Finale in Aurelia**
 
+Die 21 Kapitel beginnen mit einer persönlichen Notiz und einem Porträt. Beim Westbund liest du das Logbuch, bei der Roten Allianz das Schichtbuch und bei der Schattenfront die Geschichten der Runde am Feuer.
+
 Der Westbund sucht Vermisste, die Rote Allianz versorgt den Westschacht mit Luft und die Schattenfront bringt die Gesandten zum Feuer. Baue die Basis aus und bringe mindestens zwei von drei Wagen zur Kuppel. Während der Arbeiten müssen zwei Wagen am Einsatzort bleiben. Verlässt einer den Bereich und bleibt nur ein Wagen zurück, beginnt die Arbeitszeit beim nächsten Versuch von vorn. Rot markiert die Angriffsrichtung, Gelb das Ziel. Sobald die Wagen in Sicherheit sind, übernehmen die Hauptfiguren den Schluss des Kapitels.
+
+An der Ostmetro zeigt der Film bereits den Ort, den du später im Stadtgebiet wiedererkennst. Die drei Parteien lösen dort unterschiedliche Aufgaben.
+
+* **Westbund** – Wähle zwei der drei Sammelstellen bei Schule, Innenhof und Bäckerei. Schicke je einen Wagen für neun Sekunden hin oder fahre die Orte nacheinander ab. Sammle danach alle verbliebenen Wagen an der Metro.
+* **Rote Allianz** – Teile den Verband. Besetze Nord- und Südpumpe mit jeweils mindestens drei Bodentruppen und die Metro mit zwei Wagen. Nach insgesamt 45 Sekunden gemeinsamer Arbeit ist der nötige Druck erreicht. Bei einem Ausfall pausiert die Uhr. Eine laufende Pumpe erkennst du am drehenden Rad.
+* **Schattenfront** – Schicke ein bis drei Bodentruppen zuerst ans Tor und dann zum Brunnen. Das Gespräch dauert an jedem Ort 18 Sekunden. Eine vierte Einheit im Kreis unterbricht es. Ziehe sie ab, um neu zu beginnen.
+
+Die Kreise wechseln bei erfüllter Bedingung von Gelb zu Grün. Bei einer zu großen Gruppe am Feuer werden sie rot. Ein Klick auf das Ziel bewegt die Kamera zum gesuchten Ort. Bereits laufende ältere Finale behalten die vier bisherigen Wellen.
 
 ![Die drei Feldzüge im Hauptmenü von Stahlfront](docs/review/kampagnenstart.jpg)
 

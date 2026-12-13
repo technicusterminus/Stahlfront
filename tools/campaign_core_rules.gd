@@ -97,6 +97,7 @@ func _run() -> void:
 	_test_deliveries()
 	_test_posts()
 	_test_finale()
+	_test_metro()
 	runner.done.clear()
 	var backup := _goal("c7", "backup")
 	_check(runner._unlocked(backup), "Vor dem Abschalten ist Notstrom möglich.")
@@ -186,3 +187,77 @@ func _test_finale() -> void:
 	_check(runner._cond(loss), "Verlust von zwei Wagen muss den Transport beenden.")
 	runner.flags.delivered = game.time
 	_check(not runner._cond(loss), "Abgeschlossene Evakuierung muss gewertet bleiben.")
+
+func _metro(id: String) -> Dictionary:
+	_reset_figures()
+	var m: Dictionary = runner.Missions.by_id(id)
+	runner.Missions.apply_order(m, {}, false, {"missionauto": true})
+	runner._objs = m.objectives
+	return m.objectives.filter(func(o): return o.id == "final_station").front()
+
+func _test_metro() -> void:
+	var east := Vector3(100, 0, 20)
+	game.sites["metro_ost"] = east
+	var west := _metro("c7")
+	runner.m = runner.Missions.by_id("c7")
+	var rally: Dictionary = runner._objs.filter(func(o): return o.id == "final_return").front()
+	for skip in west.c.ids:
+		runner.done.clear()
+		var count := 0
+		for id in west.c.ids:
+			if id != skip:
+				runner.done[id] = true
+				count += 1
+				_check(runner._cond(west.c) == (count == 2), "Jedes Paar verschiedener Höfe muss genügen.")
+		var summary: String = load("res://scripts/campaign_chronicle.gd").conclusion(runner)
+		for stop in runner._objs.filter(func(o): return o.has("pickup")):
+			_check(summary.contains(stop.pickup) == (stop.id != skip), "Die Chronik nennt einen falschen Hof.")
+		_check(runner._completed_bonuses().is_empty(), "Die Abholung ist kein zusätzliches Bonusziel.")
+	_add("transport", east)
+	_add("transport", east)
+	var third := _add("transport", Vector3.ZERO)
+	_check(not runner._cond(rally.c), "Ein zurückgebliebener Wagen darf nicht zählen.")
+	third.alive = false
+	_check(runner._cond(rally.c), "Zwei überlebende Wagen müssen ausreichen.")
+
+	var red := _metro("r7")
+	var posts: Array = runner._stations(red.c)
+	_check(posts.size() == 3, "Beide Pumpen und Metro müssen markiert sein.")
+	for post in posts.slice(0, 2):
+		for i in 3:
+			_add("crew", runner._pos(post.at))
+	var truck := _add("transport", east)
+	truck.def = {"role": "harvester"}
+	_check(not runner._cond(red.c.presence), "Ein Wagen erzeugt keinen Druck.")
+	_add("transport", east).def = {"role": "harvester"}
+	runner._update_station(red.c)
+	_check(runner.flags.has("pressure") and not runner._cond(red.c), "Druckaufbau fehlt oder ist sofort fertig.")
+	runner.flags.pressure_sample -= 20.0
+	runner._update_station(red.c)
+	var worker = runner.tags.crew[0]
+	worker.position = runner._pos(posts[1].at)
+	runner._update_station(red.c)
+	_check(not runner.flags.has("pressure_sample") and runner._objective_destination(red) == runner._pos(posts[0].at), "Vier im Süden ersetzen keinen dritten Mann im Norden.")
+	_check(runner.flags.pressure == 20.0 and runner._objective_progress(red).contains("0:25"), "Druckverlust bei pausierter Pumpe.")
+	worker.position = runner._pos(posts[0].at)
+	runner._update_station(red.c)
+	_check(runner.flags.pressure == 20.0, "Stillstand darf nicht zum Druckaufbau zählen.")
+	runner.flags.pressure_sample -= 25.0
+	runner._update_station(red.c)
+	_check(runner._cond(red.c), "Druckaufbau nach zweiter Schicht nicht abgeschlossen.")
+
+	var shadow := _metro("s7")
+	var at: Vector3 = runner._pos(shadow.mark)
+	_add("crew", at).flying = true
+	_check(not runner._cond(shadow.c.presence), "Ein Überflug darf kein Gespräch beginnen.")
+	for i in 3:
+		_add("crew", at)
+		runner._update_station(shadow.c)
+		_check(runner.flags.has(shadow.c.key), "Gespräch mit %d Personen muss möglich sein." % (i + 1))
+	var fourth := _add("crew", at)
+	runner._update_station(shadow.c)
+	_check(not runner.flags.has(shadow.c.key) and runner._objective_progress(shadow).contains("Ziehe 1 ab"), "Die vierte Person muss das Gespräch unterbrechen.")
+	fourth.position = Vector3.ZERO
+	runner._update_station(shadow.c)
+	runner.flags[shadow.c.key] -= 18.0
+	_check(runner._cond(shadow.c), "Ein erneutes Gespräch muss zum Ziel führen.")
