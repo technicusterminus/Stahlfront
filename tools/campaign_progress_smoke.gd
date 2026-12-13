@@ -19,7 +19,7 @@ func _run() -> void:
 			quit(1)
 			return
 		missions.mark_done("s2", ["convoy_all_home"])
-		missions.mark_done("s2")
+		missions.mark_done("s2", [], missions.SAVE, [{"id": "shadow_inf", "rank": 2, "xp": 520.0}])
 		quit(0)
 		return
 	change_scene_to_file("res://scenes/main.tscn")
@@ -62,5 +62,29 @@ func _run() -> void:
 		if valid:
 			var labels: Array = game.mission._briefing.find_children("*", "Label", true, false)
 			valid = labels.any(func(l): return l.text.contains("2 × Stinger-Stellung") and l.text.contains("Umschlagplatz"))
+			valid = valid and labels.any(func(l): return l.text.contains("Rebell (Elite)"))
+			var runner = game.mission
+			var unit = runner._alive("veterans").front()
+			valid = valid and unit.rank == 2 and unit.xp == 520 and is_equal_approx(unit.hp, unit.def.hp * 1.21)
+			runner._veteran_button.pressed.emit()
+			valid = valid and game.ctrl.selected_units() == [unit]
+			# Kontrollierte Beförderungen und ein Verlust für die Auswahl beim nächsten Sieg.
+			runner._alive("asha")[0].gain_xp(6000.0)
+			for soldier in runner._alive("army"):
+				soldier.gain_xp(float(soldier.def.cost))
+			var group: Array = missions.Veterans.survivors(runner)
+			valid = valid and group.size() == 6 and group.front().rank == 2
+			unit.take_damage(99999.0, 1, null)
+			group = missions.Veterans.survivors(runner)
+			valid = valid and group.size() == 6 and group.all(func(item): return item.rank == 1)
+			print("VETERANENTEST Rang, Erfahrung, Auswahl, Verluste und Obergrenze: ", valid)
+			# Nur der Speicherpfad wird hier simuliert. Vollständige Siege prüft der Feldtest.
+			runner.main.args["missionauto"] = true
+			runner._finish(true, "")
+			var next: Dictionary = missions.by_id("s4")
+			var cfg := {}
+			missions.apply_order(next, cfg, false, {})
+			valid = valid and cfg.veterans == group and next.legacy_route == "hold"
+			print("VETERANENTEST Übergabe an die Werkstatt: ", valid)
 		print("FELDZUG Altstand bis zur Einsatzbesprechung: ", valid)
 	quit(0 if valid else 1)

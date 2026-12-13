@@ -28,7 +28,13 @@ func tick(r, t: float) -> bool:
 	_t = t + 4.0
 	var army := build_base(r)
 	var id: String = String(goal["id"])
-	if id in ["convoy_meet", "convoy_home"]:
+	if id.begins_with("final_") and goal.c.t == "tag_reach":
+		var dest: Vector3 = r._pos(goal.mark)
+		var wagons: Array = r._alive("transport")
+		Game.issue(["move", Game.nids(wagons), _ring(dest, wagons.size()), false])
+		if not army.is_empty():
+			Game.ctrl._formation_move(army, dest, true)
+	elif id in ["convoy_meet", "convoy_home"]:
 		var cargo: Array = r._alive("transport")
 		var destination: Vector3 = r._pos(goal.mark)
 		if not cargo.is_empty():
@@ -37,6 +43,12 @@ func tick(r, t: float) -> bool:
 			Game.ctrl._formation_move(army, destination, true)
 	elif army.is_empty():
 		return true
+	elif id in ["final_relay", "final_transfer"]:
+		# Zwischen Angreifern und Kolonne sammeln, statt auf die Wagen zu fahren.
+		var post: Vector3 = r._pos(goal.mark)
+		var incoming: Array = r._alive(id)
+		var approach: Vector3 = r._pos(goal.approach) if incoming.is_empty() else incoming.front().position
+		Game.ctrl._formation_move(army, post.move_toward(approach, 29.0), true)
 	elif id.begins_with("a1_camp"):
 		var tg: Array = r.bld_tags.get(String(goal["c"]["tag"]), []).filter(func(b): return is_instance_valid(b) and b.alive)
 		if not tg.is_empty():
@@ -45,7 +57,7 @@ func tick(r, t: float) -> bool:
 		var tr: Array = r._alive("transport")
 		if not tr.is_empty():
 			Game.issue(["attack", Game.nids(army), Game.nid(tr[0])])
-	elif id in ["a1_hold", "base_hold", "base_guard", "base_fort"]:
+	elif id in ["a1_hold", "base_hold", "base_guard", "base_fort"] or id.begins_with("final_") or (id == "base_supply" and r.m.has("legacy_route")):
 		var destination: Vector3 = r._objective_destination(goal)
 		if destination.is_finite():
 			Game.issue(["move", Game.nids(army), _ring(destination, army.size()), true])
@@ -56,6 +68,9 @@ func build_base(r) -> Array:
 	var mine: Array = Game.buildings.filter(func(b): return b.alive and b.owner_id == 0)
 	var dozers: Array = r._mine(func(u): return u.def["role"] == "dozer")
 	var heroes: Array = []
+	if r.m.id == "c7":
+		for h in r.Missions.Finale.CHAPTERS.c7.heroes:
+			heroes.append_array(r._alive(h))
 	for h in r.m.get("auto", {}).get("heroes", []):
 		heroes.append_array(r._alive(h))
 	if r.m.has("order"):

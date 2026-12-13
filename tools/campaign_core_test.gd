@@ -49,7 +49,7 @@ func _run() -> void:
 		if not probe.check(r):
 			quit(1)
 			return
-		if t > 900.0:
+		if t > (1800.0 if r.m.id == "c7" else 900.0):
 			push_error("Zeitlimit bei %s / %s" % [r.m.id, last_id])
 			quit(1)
 			return

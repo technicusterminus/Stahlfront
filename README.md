@@ -312,9 +312,21 @@ Geprüft mit drei und vier Instanzen auf einem Rechner, jeweils mit gleichen Pr�
 
 **Entscheidungen im Feldzug**
 
-Nach der Südbrücke (Westbund), „Das Signal“ (Rote Allianz) und „Das Pochen“ (Schattenfront) wählst du auf dem Siegbildschirm den Auftrag für das nächste Kapitel. Ein erneuter Sieg im vorherigen Kapitel erlaubt dir, den anderen Weg zu wählen. Falls du das Kapitel schon vor dem Update abgeschlossen hast, fragt die Kampagne beim ersten Start der Folgemission nach deiner Wahl. Bereits gespeicherte Partien behalten ihren bisherigen Verlauf.
+Nach der Südbrücke (Westbund), „Das Signal“ (Rote Allianz) und „Das Pochen“ (Schattenfront) entscheidest du auf dem Siegbildschirm, wie deine Truppen bis zum Finale vorgehen. Ein erneuter Sieg im Entscheidungskapitel erlaubt dir, den anderen Weg zu wählen. Bei älterem Kampagnenfortschritt kannst du die Wahl vor dem nächsten Einsatz nachholen. Bereits gespeicherte Partien behalten ihren bisherigen Verlauf.
 
 In „Zeugen“ und den beiden Passkapiteln der Allianz und der Schattenfront baust du mit Baudrohne, Bautraktor oder Arbeitern eine Basis auf. Der mobile Weg führt über die Fahrzeugproduktion zum gegnerischen Posten. Auf dem anderen Weg befestigst du die Stellung und wehrst drei oder vier Wellen ab. Schütze in beiden Fällen das Hauptquartier. Die Einsatzbesprechung und die Zielliste zeigen dir, welche Gebäude deine Fraktion benötigt.
+
+Anschließend trifft die Reserve an festen Orten der Handlung ein. Auf dem mobilen Weg kommen zwei Fahrzeuge. Auf dem defensiven Weg kommen vier Wachleute und die Eskorte und deine Veteranen werden versorgt. In Aurelia räumst du je nach Wahl zwei Posten auf der Oststraße oder hältst die Zufahrt, bis die Reserve den Weg öffnet.
+
+**Veteranen**
+
+Nach einem Sieg rücken bis zu sechs überlebende Bodeneinheiten ab Veteranenrang ins nächste Kapitel vor. Zuerst zählt der Rang, dann die Erfahrung. Die Truppe kommt mit voller Gesundheit zurück. Helden, Figuren der Handlung, unbewaffnete Einheiten, Schiffe und Flugzeuge bleiben ausgenommen. Eine Wiederholung ersetzt bei einem Sieg die Liste für das nächste Kapitel. Nach einer Niederlage bleibt sie erhalten.
+
+Die Einsatzbesprechung nennt Typ und Rang. Über **Veteranen auswählen** in der Zielliste holst du die Gruppe zusammen. In „Der Falke fliegt“ kommt sie erst nach der Landung zur Bodeneskorte.
+
+**Die drei Finale in Aurelia**
+
+Der Westbund sucht Vermisste, die Rote Allianz versorgt den Westschacht mit Luft und die Schattenfront bringt die Gesandten zum Feuer. Baue die Basis aus und bringe mindestens zwei von drei Wagen zur Kuppel. Während der Arbeiten müssen zwei Wagen am Einsatzort bleiben. Verlässt einer den Bereich und bleibt nur ein Wagen zurück, beginnt die Arbeitszeit beim nächsten Versuch von vorn. Rot markiert die Angriffsrichtung, Gelb das Ziel. Sobald die Wagen in Sicherheit sind, übernehmen die Hauptfiguren den Schluss des Kapitels.
 
 ![Die drei Feldzüge im Hauptmenü von Stahlfront](docs/review/kampagnenstart.jpg)
 

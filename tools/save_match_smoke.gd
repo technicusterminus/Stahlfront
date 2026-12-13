@@ -65,6 +65,8 @@ func _save_game() -> void:
 	if game.mission != null:
 		var runner = game.mission
 		if sample == "c5":
+			current_scene.match_config.veterans = [{"id": "west_inf", "rank": 2, "xp": 720.0}]
+			runner.Missions.Veterans.deploy(runner)
 			var bot = load("res://scripts/mission_act_bot.gd").new()
 			while game.time < 240.0 and not runner.finished and runner.flags.get("factory_output", 0) < 2:
 				await physics_frame
@@ -176,6 +178,8 @@ func _load_game() -> void:
 		return
 	if sample == "c5":
 		_check(game.mission.m.get("order") == "mobile" and game.mission.flags.get("factory_output", 0) >= 2, "Auftrag oder Produktionsstand verloren")
+		var vets: Array = game.mission._alive("veterans")
+		_check(vets.size() == 1 and vets[0].rank == 2 and vets[0].xp == 720.0, "Veteran fehlt oder wurde beim Laden dupliziert")
 		_check(game.mission._objs.any(func(o): return o.id == "base_factory") and game.mission.done.has("base_supply"), "Falsche Ziele nach dem Laden")
 	if sample in ["c6", "r4", "s1"]:
 		var tag: String = {"c6": "mira", "r4": "funke", "s1": "asha"}[sample]

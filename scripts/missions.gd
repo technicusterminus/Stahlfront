@@ -280,22 +280,48 @@ static func ids(kind: String) -> Array:
 
 const SAVE := "user://campaign.json"
 const Orders = preload("res://scripts/campaign_orders.gd")
+const Finale = preload("res://scripts/campaign_finale.gd")
+const Veterans = preload("res://scripts/campaign_veterans.gd")
+
+static func order_chapter(id: String) -> String:
+	if id.length() != 2 or not id[0] in ["c", "r", "s"]:
+		return ""
+	var first := "c5" if id[0] == "c" else id[0] + "3"
+	return first if int(id[1]) >= int(first[1]) else ""
 
 static func order_for(id: String, path := SAVE) -> String:
-	return Orders.selected(id, _progress(path)) if Orders.PLANS.has(id) else ""
+	var chapter := order_chapter(id)
+	return Orders.selected(chapter, _progress(path)) if chapter != "" else ""
 
 static func choose_order(id: String, route: String, path := SAVE) -> bool:
 	var progress := _progress(path)
 	return Orders.decide(progress, id, route) and _save_progress(progress, path)
 
 static func apply_order(m: Dictionary, cfg: Dictionary, restoring: bool, args: Dictionary, path := SAVE) -> void:
-	if not Orders.PLANS.has(m.id):
+	if m.kind == "campaign" and not restoring and not args.has("missionauto"):
+		cfg.veterans = Veterans.roster_for(m, _progress(path))
+	if m.id == "c2" and not cfg.get("veterans", []).is_empty():
+		for goal in m.objectives:
+			if goal.id == "home":
+				goal.done.append({"do": "veterans"})
+	var chapter := order_chapter(m.id)
+	if chapter.is_empty():
 		return
 	# Ältere Spielstände behalten die ursprünglichen Ziele und Ereignisnummern.
 	if not restoring:
 		var route: String = args.get("route", "mobile") if args.has("missionauto") else order_for(m.id, path)
 		cfg["campaign_order"] = route if route in Orders.ROUTES else "mobile"
-	Orders.extend(m, cfg.get("campaign_order", ""))
+	var selected: String = cfg.get("campaign_order", "")
+	if not selected in Orders.ROUTES:
+		return
+	if chapter == m.id:
+		Orders.extend(m, selected)
+	else:
+		m.legacy_route = selected
+		if Finale.CHAPTERS.has(m.id):
+			Finale.extend(m, selected)
+		else:
+			Orders.reinforce(m, selected)
 
 static func _progress(path := SAVE) -> Dictionary:
 	if FileAccess.file_exists(path):
@@ -317,7 +343,7 @@ static func bonus_list(id: String) -> Array:
 		return bonuses[id]
 	return []
 
-static func mark_done(id: String, completed_bonuses: Array = [], path := SAVE) -> void:
+static func mark_done(id: String, completed_bonuses: Array = [], path := SAVE, survivors := []) -> void:
 	var progress := _progress(path)
 	var d = progress.get("done", [])
 	if not d is Array:
@@ -325,6 +351,11 @@ static func mark_done(id: String, completed_bonuses: Array = [], path := SAVE) -
 	if not d.has(id):
 		d.append(id)
 	progress["done"] = d
+	var next: String = by_id(id).get("next", "")
+	if next != "" and not id.begins_with("t"):
+		if not progress.get("veterans") is Dictionary:
+			progress.veterans = {}
+		progress.veterans[next] = survivors.slice(0, Veterans.LIMIT)
 	if not completed_bonuses.is_empty():
 		var bonuses = progress.get("bonuses", {})
 		if not bonuses is Dictionary:

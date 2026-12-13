@@ -39,6 +39,13 @@ func _check(ok: bool, message: String) -> void:
 		failures += 1
 
 func _run() -> void:
+	seed(41)
+	var expected := randi()
+	seed(41)
+	var weather = load("res://scripts/weather.gd").new()
+	weather._make_hits()
+	_check(randi() == expected, "Die Regentropfen verändern den Missionsseed.")
+	weather.free()
 	game = root.get_node("Game")
 	game.players = [{"start": Vector3.ZERO}, {"start": Vector3.ZERO}]
 	game.terrain = Plain.new()
@@ -89,6 +96,7 @@ func _run() -> void:
 	_check(not runner._cond(carry.c) and losses.any(func(l): return runner._cond(l.c)), "Mit acht Geretteten ist der Auftrag verloren.")
 	_test_deliveries()
 	_test_posts()
+	_test_finale()
 	runner.done.clear()
 	var backup := _goal("c7", "backup")
 	_check(runner._unlocked(backup), "Vor dem Abschalten ist Notstrom möglich.")
@@ -157,3 +165,24 @@ func _test_posts() -> void:
 	lena.alive = false
 	runner.done["bearing"] = true
 	_check(not losses.any(func(l): return runner._cond(l.c)), "Nach der Peilung sind vier Bodeneinheiten nicht mehr Pflicht.")
+
+func _test_finale() -> void:
+	_reset_figures()
+	var mission: Dictionary = runner.Missions.by_id("c7")
+	runner.Missions.apply_order(mission, {}, false, {"missionauto": true, "route": "mobile"})
+	var relay: Dictionary = mission.objectives.filter(func(o): return o.id == "final_relay").front()
+	var loss: Dictionary = mission.lose.back().c
+	var at: Vector3 = runner._pos(relay.mark)
+	_add("transport", at)
+	var second := _add("transport", at)
+	var third := _add("transport", at + Vector3(80, 0, 0))
+	_check(runner._cond(relay.c.presence) and runner._objective_party(relay.c).size() == 3, "Zwei Wagen reichen, alle drei bleiben auswählbar.")
+	_check(runner._objective_progress(relay).contains("2 von 3"), "Wagenzahl an der Zufahrt fehlt.")
+	third.alive = false
+	_check(not runner._cond(loss), "Ein verlorener Wagen ist zulässig.")
+	second.position += Vector3(80, 0, 0)
+	_check(not runner._cond(relay.c.presence), "Ein einzelner Wagen hält die Station nicht.")
+	second.alive = false
+	_check(runner._cond(loss), "Verlust von zwei Wagen muss den Transport beenden.")
+	runner.flags.delivered = game.time
+	_check(not runner._cond(loss), "Abgeschlossene Evakuierung muss gewertet bleiben.")

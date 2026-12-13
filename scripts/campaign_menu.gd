@@ -153,7 +153,8 @@ static func open(hud, section: String = "") -> void:
 
 static func _launch(hud, layer: Control, id: String) -> void:
 	# Auch alte Kampagnen und ein Verlassen des Siegbildschirms ohne Wahl sind gültig.
-	if Missions.Orders.PLANS.has(id) and Missions.order_for(id).is_empty():
+	var chapter := Missions.order_chapter(id)
+	if chapter != "" and Missions.order_for(id).is_empty():
 		var overlay := ColorRect.new()
 		overlay.color = Color(0.01, 0.02, 0.04, 0.94)
 		layer.add_child(overlay)
@@ -164,7 +165,7 @@ static func _launch(hud, layer: Control, id: String) -> void:
 		var next: Button = hud._button("Einsatzbesprechung", func():
 			layer.queue_free()
 			hud.start_mission(id), Vector2(0, 44))
-		add_orders(box, next, id, "", Missions.choose_order)
+		add_orders(box, next, chapter, "", Missions.choose_order)
 		box.add_child(next)
 		box.add_child(hud._button("Zurück", func():
 			layer.queue_free()
@@ -176,7 +177,7 @@ static func _launch(hud, layer: Control, id: String) -> void:
 static func add_orders(box: VBoxContainer, next: Button, id: String, current: String, save: Callable) -> void:
 	var plan: Dictionary = Missions.Orders.PLANS[id]
 	var title := Label.new()
-	title.text = "Entscheidung für " + Missions.by_id(id).title
+	title.text = "Ab " + Missions.by_id(id).title + " · bis zum Finale"
 	title.add_theme_font_size_override("font_size", 18)
 	box.add_child(title)
 	var question := Label.new()
@@ -236,9 +237,14 @@ static func _row(hud, layer: Control, id: String) -> Control:
 		b.tooltip_text = "\n".join(results)
 	row.add_child(b)
 	var first: String = String(m["brief"]).split("\n")[0]
-	if open_ and Missions.Orders.PLANS.has(id):
+	var chapter := Missions.order_chapter(id)
+	if open_ and chapter != "":
 		var order := Missions.order_for(id)
-		first = "Entscheidung vor dem Start ausstehend" if order.is_empty() else "Deine Wahl · " + Missions.Orders.PLANS[id][order]
+		first = "Entscheidung vor dem Start ausstehend" if order.is_empty() else "Deine Wahl · " + Missions.Orders.PLANS[chapter][order]
+	if open_ and m.kind == "campaign":
+		var veterans := Missions.Veterans.roster_for(m, Missions._progress())
+		if not veterans.is_empty():
+			first = "%d Veteranen · %s" % [veterans.size(), first]
 	if first.length() > 92:
 		first = first.substr(0, 90) + "…"
 	var l = hud._label(first, 12, Color(0.62, 0.7, 0.78))

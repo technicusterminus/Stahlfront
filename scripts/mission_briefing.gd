@@ -56,9 +56,10 @@ func setup(runner) -> void:
 	orders.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	orders.add_theme_constant_override("separation", 9)
 	columns.add_child(orders)
-	if m.has("order"):
-		var plan: Dictionary = runner.Missions.Orders.PLANS[m.id]
-		orders.add_child(runner._lbl("Deine Wahl · " + plan[m.order], 17, accent))
+	if m.has("order") or m.has("legacy_route"):
+		var plan: Dictionary = runner.Missions.Orders.PLANS[runner.Missions.order_chapter(m.id)]
+		var choice: String = runner.main.match_config.campaign_order
+		orders.add_child(runner._lbl("Deine Wahl · " + plan[choice], 17, accent))
 		var build := PackedStringArray()
 		for goal in runner._objs:
 			if goal.id not in ["base_supply", "base_factory", "base_fort"]:
@@ -67,7 +68,15 @@ func setup(runner) -> void:
 				if part.t == "build":
 					var count := "%d × " % part.n if part.get("n", 1) > 1 else ""
 					build.append(count + Defs.buildings[m.faction + "_" + part.role].name)
-		orders.add_child(runner._lbl("Basis · " + "  /  ".join(build), 15))
+		if not build.is_empty():
+			orders.add_child(runner._lbl("Basis · " + "  /  ".join(build), 15))
+	var veterans: Array = runner.main.match_config.get("veterans", [])
+	if not veterans.is_empty():
+		var details := PackedStringArray()
+		for unit in veterans:
+			details.append("%s (%s)" % [Defs.units[unit.id].name, Defs.RANK_NAMES[unit.rank]])
+		orders.add_child(runner._lbl("Veteranen nach der Landung" if m.id == "c2" else "Aus dem letzten Einsatz", 15, accent))
+		orders.add_child(runner._lbl(" · ".join(details), 14))
 	if not first.is_empty():
 		orders.add_child(runner._lbl("Erster Auftrag", 15, accent))
 		orders.add_child(runner._lbl(String(first.text), 20, Color.WHITE))

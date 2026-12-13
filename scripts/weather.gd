@@ -4,6 +4,8 @@ extends Node3D
 
 var parts: GPUParticles3D
 var snd: AudioStreamPlayer
+# Tropfen dürfen die Zufallsfolge für Missionsstart und Verstärkungen nicht verschieben.
+var _rain_rng := RandomNumberGenerator.new()
 
 ## Auftreffende Tropfen: Ringe auf dem Wasser, kleine Spritzer am Boden. Jede Instanz trägt ihre Startzeit,
 ## das Aufgehen und Verblassen rechnet die Grafikkarte; hier wird nur neu gesetzt, was abgelaufen ist. Nur Optik.
@@ -151,7 +153,7 @@ func _make_hits() -> void:
 	_hit_end.resize(HITS)
 	for i in HITS:
 		mm.set_instance_custom_data(i, Color(-10.0, 0.1, 0.0, 0.0))
-		_hit_end[i] = randf() * 0.8
+		_hit_end[i] = _rain_rng.randf() * 0.8
 
 func _update_hits(delta: float, r: float) -> void:
 	var on: bool = r > 0.05 and Game.cam != null and Game.terrain != null
@@ -170,14 +172,14 @@ func _update_hits(delta: float, r: float) -> void:
 	for i in int(HITS * clampf(r, 0.0, 1.0)):
 		if _now < _hit_end[i]:
 			continue
-		var x: float = clampf(c.x + randf_range(-reach, reach), -lim, lim)
-		var z: float = clampf(c.z + randf_range(-reach, reach), -lim, lim)
+		var x: float = clampf(c.x + _rain_rng.randf_range(-reach, reach), -lim, lim)
+		var z: float = clampf(c.z + _rain_rng.randf_range(-reach, reach), -lim, lim)
 		var y: float = Game.terrain.height_at(x, z)
 		var wet: bool = y < water - 0.05
-		var dur: float = randf_range(0.6, 0.95) if wet else randf_range(0.22, 0.34)
-		var size: float = randf_range(0.8, 1.6) if wet else randf_range(0.55, 1.0)
+		var dur: float = _rain_rng.randf_range(0.6, 0.95) if wet else _rain_rng.randf_range(0.22, 0.34)
+		var size: float = _rain_rng.randf_range(0.8, 1.6) if wet else _rain_rng.randf_range(0.55, 1.0)
 		var at := Vector3(x, (water + 0.06) if wet else (y + 0.04), z)
 		var seen: float = 1.0 if Game.is_visible_cell(at) else 0.4
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), at))
 		mm.set_instance_custom_data(i, Color(_now, dur, 1.0 if wet else 0.0, (0.4 if wet else 0.6) * seen))
-		_hit_end[i] = _now + dur + randf() * 0.12
+		_hit_end[i] = _now + dur + _rain_rng.randf() * 0.12

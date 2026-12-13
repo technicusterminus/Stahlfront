@@ -44,7 +44,7 @@ func _run() -> void:
 		return
 	print("ERSTER AUFTRAG %s: %s – %s" % [runner.m.id, first.id, first.text])
 	for o in runner._objs:
-		if not o.get("act", false) or o.c.t != "bld_dead" or o.id == "a1_camp_order":
+		if not o.get("act", false) or o.c.t != "bld_dead" or o.id == "a1_camp_order" or o.id.begins_with("a1_camp_final"):
 			continue
 		var destination: Vector3 = runner._objective_destination(o)
 		if not runner.bld_tags.get(o.c.tag, []).any(func(b): return b.alive and b.position.is_equal_approx(destination)):

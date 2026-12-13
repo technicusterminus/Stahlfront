@@ -84,6 +84,7 @@ func play(goal: Dictionary, elapsed: float) -> void:
 				_move(r._alive("army"), r._pos(["mid", -44, 87]))
 				_move(r._alive("brandt" if goal.id == "backup" else "elin"), dest, false)
 				return
-			_move(r._alive("army"), dome)
+			var leaders: Array = r._alive("elin") + r._alive("mira") + r._alive("brandt")
+			_move(_ground().filter(func(u): return not leaders.has(u)), dome)
 			if goal.id in ["cut", "shield"]:
 				_move(r._alive("elin"), dest, false)

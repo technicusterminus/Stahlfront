@@ -20,6 +20,8 @@ var tags := {}
 var bld_tags := {}          # Gebäude je Tag (Vorposten)
 var _road: Array = []       # Landweg zwischen beiden Startpunkten, für Orte "path:0.6"
 var tag_total := {}
+var _survivors := []
+var _veteran_button: Button
 var _communities := {}
 var _check_t := 0.0
 var _mark_t := 0.0
@@ -81,8 +83,8 @@ func setup(mission: Dictionary, main_node, restoring := false) -> void:
 	m = mission
 	main = main_node
 	Missions.apply_order(m, main.match_config, restoring, main.args)
-	if m.has("order"):
-		print("FELDZUG ", m.id, " ", m.order)
+	if m.has("order") or m.has("legacy_route"):
+		print("FELDZUG ", m.id, " ", main.match_config.campaign_order)
 	Game.mission = self
 	name = "MissionRunner"
 	var pl: Dictionary = Game.players[0]
@@ -102,6 +104,8 @@ func setup(mission: Dictionary, main_node, restoring := false) -> void:
 	mission_rng.seed = randi()
 	for a in m.get("setup", []):
 		_do(a)
+	if m.id != "c2":
+		Missions.Veterans.deploy(self)
 
 func begin() -> void:
 	# Die Einstiegshilfe der Skirmish-Oberfläche ist hier überflüssig, die Missionsziele übernehmen sie.
@@ -342,6 +346,8 @@ func _alive(tag: String) -> Array:
 
 func _do(a: Dictionary) -> void:
 	match String(a["do"]):
+		"veterans":
+			Missions.Veterans.deploy(self)
 		"radio":
 			_radio_queue.append(a)
 		"combat_alert":
@@ -625,13 +631,15 @@ var _west_bot = null
 
 func _autoplay() -> void:
 	var t = Game.time - t0
+	if _act_bot == null:
+		_act_bot = load("res://scripts/mission_act_bot.gd").new()
+	if m.id == "c7" and _act_bot.tick(self, t):
+		return
 	if m.id in ["c2", "c3", "c4", "c7"]:
 		if _west_bot == null:
 			_west_bot = load("res://scripts/mission_west_bot.gd").new(self)
 		_west_bot.tick(t)
 		return
-	if _act_bot == null:
-		_act_bot = load("res://scripts/mission_act_bot.gd").new()
 	if _act_bot.tick(self, t):
 		return
 	if m.get("expedition", false):
@@ -908,6 +916,8 @@ func _process(delta: float) -> void:
 		for o in _objs:
 			if done.has(o["id"]) or not _visible(o):
 				continue
+			if o.has("approach"):
+				FX.marker(_pos(o.approach), Color(1.0, 0.28, 0.18))
 			var stations := _stations(o.c)
 			if not stations.is_empty():
 				for post in stations:
@@ -982,13 +992,16 @@ func _finish(won: bool, text: String) -> void:
 		return
 	finished = true
 	result_won = won
+	if won and m.kind == "campaign" and m.get("next", "") != "":
+		_survivors = Missions.Veterans.survivors(self)
+		print("VETERANEN ", m.id, " für ", m.next, " ", _survivors.size())
 	print("MISSION %s: %s %s" % [m["id"], "SIEG" if won else "NIEDERLAGE", text])
 	if main != null and main.args.has("missionexit"):
 		get_tree().quit(0 if won else 1)
 		return
 	if won:
 		var bonuses := _objs.filter(func(o): return o.get("optional", false) and done.has(o.id))
-		Missions.mark_done(m["id"], bonuses.map(func(o): return o.id))
+		Missions.mark_done(m["id"], bonuses.map(func(o): return o.id), Missions.SAVE, _survivors)
 	Game.game_over = true
 	if won and m.has("outro"):
 		_play_cine(m["outro"], func(): _show_end(won, text))
@@ -1083,6 +1096,10 @@ func _build_ui() -> void:
 		_convoy_button.hide()
 		_convoy_button.pressed.connect(_select_convoy)
 		_obj_body.add_child(_convoy_button)
+	if not main.match_config.get("veterans", []).is_empty():
+		_veteran_button = _btn("Veteranen", func(): Game.ctrl.set_selection(_alive("veterans")))
+		_veteran_button.hide()
+		_obj_body.add_child(_veteran_button)
 	_obj_history = MenuButton.new()
 	_obj_history.flat = true
 	_obj_history.focus_mode = Control.FOCUS_NONE
@@ -1191,6 +1208,10 @@ func _toggle_objectives() -> void:
 	_refresh_objectives()
 
 func _refresh_objectives() -> void:
+	if _veteran_button != null:
+		var vets := _alive("veterans")
+		_veteran_button.visible = not vets.is_empty()
+		_veteran_button.text = "Veteranen auswählen (%d)" % vets.size()
 	var panel: Control = _obj_box.get_parent()
 	var open_n: int = _objs.filter(func(o): return not done.has(o.id) and _visible(o)).size()
 	_obj_fold.text = "%s  %s  (%d)" % ["▾" if _obj_body.visible else "▸", String(m["title"]).to_upper(), open_n]
@@ -1262,6 +1283,9 @@ func _objective_progress(o: Dictionary) -> String:
 			if flags.has(c.f):
 				return "  (%s)" % _clock(float(c.s) - (Game.time - float(flags[c.f])))
 		"station_time":
+			if c.presence.t == "tag_reach" and c.presence.get("n", 1) > 1:
+				var remaining: float = float(c.s) - (Game.time - float(flags.get(c.key, Game.time)))
+				return "\n%d von %d Wagen vor Ort · %s" % [_objective_amount(c.presence), _alive(c.presence.tag).size(), _clock(remaining)]
 			if flags.has(c.key):
 				return "  (%s)" % _clock(float(c.s) - (Game.time - float(flags[c.key])))
 			var counts := PackedStringArray()
@@ -1446,6 +1470,8 @@ func _show_end(won: bool, text: String) -> void:
 	if text != "":
 		v.add_child(_lbl(text, 15))
 	if won:
+		if not _survivors.is_empty():
+			v.add_child(_lbl("Veteranen für den nächsten Einsatz · %d" % _survivors.size(), 16, Color(0.7, 0.9, 1.0)))
 		for objective in _objs:
 			if objective.get("optional", false) and done.has(objective.id):
 				v.add_child(_lbl("Bonusziel erfüllt · " + String(objective.get("result", objective.text)), 15, Color(1.0, 0.85, 0.4)))
@@ -1456,8 +1482,9 @@ func _show_end(won: bool, text: String) -> void:
 	var nxt: String = String(m.get("next", ""))
 	if won and nxt != "":
 		var next := _btn("Nächste Mission", func(): _go(nxt), true)
-		if Missions.Orders.PLANS.has(nxt):
-			hud.CampaignMenu.add_orders(v, next, nxt, Missions.order_for(nxt), Missions.choose_order)
+		var chapter := Missions.order_chapter(nxt)
+		if chapter != "" and (chapter == nxt or Missions.order_for(nxt).is_empty()):
+			hud.CampaignMenu.add_orders(v, next, chapter, Missions.order_for(nxt), Missions.choose_order)
 			v.move_child(row, -1)
 		row.add_child(next)
 	row.add_child(_btn("Wiederholen", func(): _go(m["id"])))

@@ -1,5 +1,55 @@
 # Spieltest der drei Feldzüge
 
+## Entscheidungen bis Aurelia und Rückkehr der Veteranen
+
+Der Westbund entscheidet nach der Südbrücke, die Allianz nach „Das Signal“ und die Schattenfront nach „Das Pochen“. Die Wirkung reicht jeweils bis zum siebten Kapitel. An den folgenden Treffpunkten kommen auf der mobilen Route zwei Fahrzeuge. Auf der defensiven Route kommen vier Wachleute und die Eskorte sowie übernommene Veteranen erhalten ihre volle Gesundheit zurück.
+
+Alle 20 automatisierten Partien der letzten Abstimmung endeten mit einem Sieg. Die Klammern geben an, wie viele Veteranen das Spiel für das nächste Kapitel ausgewählt hat.
+
+| Kapitel | Treffpunkt | Mobil · Seed 41 | Defensiv · Seed 73 |
+|---|---|---:|---:|
+| C6 · Die Nacht von Aurelia | Brückenkopf | 5:33 (6) | 5:28 (6) |
+| R4 · Der lange Marsch | Viadukt | 6:47 (6) | 6:38 (6) |
+| R5 · Die Frequenz | Zweiter Mast | 6:15 (6) | 6:19 (6) |
+| R6 · Die Nacht von Aurelia | Hauptbrücke | 8:07 (4) | 8:10 (6) |
+| S4 · Die Werkstatt | Dorns Generator | 5:19 (5) | 5:24 (5) |
+| S5 · Die Wahrheit unter den Füßen | Zweiter Beweiskasten | 6:14 (5) | 6:44 (4) |
+| S6 · Die Nacht von Aurelia | Westtunnel | 6:12 (5) | 6:12 (6) |
+
+### Finale mit Basisaufbau und Kolonne
+
+| Kapitel | Früher · Seed 41 | Mobil · Seed 41 | Defensiv · Seed 73 |
+|---|---:|---:|---:|
+| C7 · Westbund | 5:21 | 21:44 | 23:31 |
+| R7 · Rote Allianz | 6:36 | 22:09 | 23:36 |
+| S7 · Schattenfront | 6:20 | 21:53 | 23:18 |
+
+Alle sechs Finale liegen im Zielbereich von 15 bis 25 Spielminuten. In C7 wählte der Testspieler mit Seed 41 den direkten Weg und mit Seed 73 den Weg über Brandt. Da auch der Seed wechselt, lässt sich aus der Differenz kein reiner Zeiteffekt der Entscheidung ableiten.
+
+### Testverfahren
+
+Die Feldtests in Godot 4.7.2 laufen mit normalen Spielbefehlen, Kosten und Schäden. Sie überspringen den Film, setzen die Route direkt und starten ohne Veteranen aus einem persönlichen Profil. Die Auswahl der Überlebenden wird beim Sieg protokolliert. Die Uhr läuft ab Spielbeginn bis zum letzten Pflichtziel. Ein langsamerer oder schnellerer menschlicher Durchlauf ist möglich.
+
+Die Tests liefen ohne Fenster und Ton. Die Protokolle der 20 Siege enthalten keine Skriptfehler. Godot meldete im fensterlosen Betrieb fehlende Materialien und beim Beenden noch belegte Ressourcen. Bild, Ton und das Spielgefühl mit einer eingespielten Veteranentruppe bleiben für einen manuellen Durchgang offen.
+
+Die Regeltests prüfen die beiden Entscheidungen in jedem betroffenen Kapitel, die Reihenfolge der Ziele nach dem Laden und alle 18 Übergänge mit einer regulären Einheit als Testfall. Im gesonderten Profiltest wurde ein Rebell mit Rang Elite und 520 Erfahrungspunkten nach einem Programmneustart ausgewählt. Für die Auswahl der besten sechs wurden Einheiten gezielt befördert, der Rebell ging kontrolliert verloren. Ein simulierter Sieg in S3 übergab die sechs Überlebenden und die Entscheidung an S4. Der Speichertest in C5 lud nach einem Neustart genau einen Veteranen mit unverändertem Rang und Erfahrungsstand. Eine gespeicherte Partie behält ihren Auftrag auch nach einer anderen Wahl im Kampagnenmenü.
+
+In den ersten Läufen gingen bei C7 und S7 an der Zufahrt je zwei Wagen verloren. Der Testspieler fängt die Angreifer nun vor der Kolonne ab. Die Wagen sind widerstandsfähiger und die Anzeige zeigt die Angriffsrichtung. Bei der Allianz dauerte die Fahrt von der Ostmetro zum Westschacht auf der mobilen Route 155 Spielsekunden. Die ersten beiden Durchläufe endeten bei 25:23 und 26:34. Deshalb fahren die Bautrupps der Allianz schneller und an der Ostmetro folgen die vier Wellen in kürzeren Abständen aufeinander.
+
+Nach der Übernahme des Regeneffekts aus `9c84c5d` verwendet dieser einen eigenen Zufallsgenerator. Im Kontrolllauf von C6 mit Seed 41 blieben der Missionsseed 712921387, die Zeiten aller sechs Ziele, die sechs Veteranen und der Sieg bei 5:33 erhalten.
+
+### Nachspielen
+
+```text
+godot --headless --audio-driver Dummy --fixed-fps 30 --script res://tools/campaign_core_test.gd -- --mission=c7 --missionauto --missionexit --seed=41 --speed=4 --route=mobile --direct
+godot --headless --audio-driver Dummy --fixed-fps 30 --script res://tools/campaign_field_test.gd -- --mission=r7 --missionauto --missionexit --seed=73 --speed=4 --route=hold
+godot --headless --audio-driver Dummy --fixed-fps 30 --script res://tools/campaign_field_test.gd -- --mission=s7 --missionauto --missionexit --seed=41 --speed=4 --route=mobile
+godot --headless --audio-driver Dummy --script res://tools/campaign_order_rules.gd
+godot --headless --audio-driver Dummy --script res://tools/campaign_core_rules.gd
+```
+
+Die Aufrufe für den separaten Profiltest und das Speichern und Laden stehen im folgenden Abschnitt. Die anschließenden Tabellen dokumentieren frühere Entwicklungsstände.
+
 ## Entscheidungen und Basisaufbau in drei Feldzügen
 
 Nach C4, R2 und S2 wird jeweils eine Entscheidung für das folgende Kapitel gespeichert. Auf dem mobilen Weg produziert der Spieler mindestens zwei Fahrzeuge und räumt erst die Wache, dann den Posten. Auf dem Verteidigungsweg baut er zwei Stellungen und wehrt die Angreifer ab. Beide Wege benötigen Nachschub und Ausbildung, beim Westbund und der Roten Allianz auch Strom. Das Hauptquartier muss überleben.

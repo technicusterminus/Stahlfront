@@ -39,6 +39,32 @@ static func selected(id: String, progress: Dictionary) -> String:
 	var route = orders.get(PLANS[id].source)
 	return route if route is String and route in ROUTES else ""
 
+## Die Reserve folgt der Entscheidung bis nach Aurelia. Sie trifft an dem Ort ein,
+## den die Truppe gerade erreicht hat, auch wenn die Basis weit entfernt liegt.
+const SUPPORT := {
+	"c6": ["advance", "am Brückenkopf"], "r4": ["shore", "am Viadukt"],
+	"r5": ["mast2", "am zweiten Mast"], "r6": ["bridge", "an der Hauptbrücke"],
+	"s4": ["gen", "bei Dorns Generator"], "s5": ["kasten2", "am zweiten Kasten"],
+	"s6": ["tunnel", "am Westtunnel"]
+}
+
+static func reinforce(m: Dictionary, route: String) -> void:
+	var point: Array = SUPPORT[m.id]
+	var index: int = m.objectives.find_custom(func(o): return o.id == point[0])
+	var goal: Dictionary = m.objectives[index]
+	if not goal.has("done"):
+		goal.done = []
+	var mobile := route == "mobile"
+	var effect := "zwei Fahrzeuge" if mobile else "vier Wachleute und volle Versorgung für die Eskorte"
+	m.brief += "\n\nDeine Reserve erwartet dich %s. Dort erhältst du %s." % [point[1], effect]
+	goal.done.append({"do": "banner", "text": "MOBILE RESERVE" if mobile else "FELDLAGER · ESKORTE VERSORGT", "secs": 4.0})
+	if not mobile:
+		goal.done.append({"do": "heal", "tag": "army"})
+		goal.done.append({"do": "heal", "tag": "veterans"})
+	var vehicle := "buggy" if m.faction == "shadow" else "tank"
+	goal.done.append({"do": "spawn", "side": "me", "at": goal.mark, "n": 2 if mobile else 4,
+		"def": vehicle if mobile else "inf", "tag": "army", "spread": 7.0})
+
 static func decide(progress: Dictionary, id: String, route: String) -> bool:
 	if not PLANS.has(id) or not route in ROUTES:
 		return false
