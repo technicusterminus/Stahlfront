@@ -1,5 +1,31 @@
 # Spieltest der Roten Allianz und der Schattenfront
 
+## Abstimmung der erweiterten Kapitel
+
+Auf Basis von `6d55391` starteten alle elf Kapitel mit Seed 41 und der jeweils eingestellten Missionsschwierigkeit. Neun Ausgangsläufe endeten mit einem Sieg. In R7 fiel Funke beim zweiten Tunnelabschnitt, in S6 Asha während der Wellen vor dem Westtunnel. Die drei angepassten Kapitel erreichten in den Gegenproben mit Seed 41 und 73 jeweils die Siegmeldung.
+
+| Kapitel | Ausgangslauf mit Seed 41 | Letztes Pflichtziel mit Seed 41 | Gegenprobe mit Seed 73 |
+|---|---|---:|---:|
+| R4 · Der lange Marsch | Sieg, 7:26 | 6:41 | 6:39 |
+| R5 · Die Frequenz | Sieg | 6:23 | |
+| R6 · Die Nacht von Aurelia | Sieg | 8:23 | |
+| R7 · Der Schlaf | Funke gefallen | 6:36 | 6:30 |
+| S1 · Was übrig blieb | Sieg | 5:19 | |
+| S2 · Das Pochen | Sieg | 3:21 | |
+| S3 · Der Pass | Sieg | 4:37 | |
+| S4 · Die Werkstatt | Sieg | 5:20 | |
+| S5 · Die Wahrheit unter den Füßen | Sieg | 8:13 | |
+| S6 · Die Nacht von Aurelia | Asha gefallen | 6:17 | 6:16 |
+| S7 · Das Feuer | Sieg | 6:20 | |
+
+- **R4.** Die zweite bis fünfte Welle rücken dichter zusammen. Die letzte Welle beginnt 32 Sekunden früher. Die Zahl der Angreifer bleibt in jeder Welle gleich.
+- **R7.** Der zweite Tunnelabschnitt hat jetzt eine Zielmarkierung für Funkes Deckung. Ein Hinweis kündigt seinen Angreifertrupp acht Sekunden vor dessen Eintreffen an. Die Wartezeit vor der Kontrollkammer sinkt von 74 auf 62 Sekunden.
+- **S6.** Die vier Angriffswellen treffen auf eine vorgezogene Verteidigungslinie. Die Eskorte kann den Angriff vor dem Westtunnel abfangen, während Asha am Ausgang bleibt.
+
+Die automatisierten Feldtests verwenden reguläre Spielbefehle, Baukosten, Laufwege und Schadenswerte. Sie überspringen die Filme. Bedienung und Schwierigkeit für menschliche Erstspieler bleiben separat zu prüfen. Wiederholbar mit `godot --headless --fixed-fps 30 --script res://tools/campaign_field_test.gd -- --mission=s6 --missionauto --missionexit --seed=41 --speed=4`.
+
+## Früherer Spieltest
+
 Dieser Bericht beschreibt die Fassung vor dem zusätzlichen Basisaufbau in R4–R7 und S1–S7. Die Zeiten und Gefechtsbeobachtungen der erweiterten Kapitel stehen im [aktuellen Vergleich](vergleich-generals.md#kampagnenergebnisse).
 
 Elf Kapitel wurden vom regulären Missionsstart bis zur Siegmeldung gespielt. Die Tabelle nennt die Spielzeit beim letzten Pflichtziel. Danach kann der abschließende Funkdialog noch laufen.

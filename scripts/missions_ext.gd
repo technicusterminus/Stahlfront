@@ -350,7 +350,8 @@ static func _r7(maps: Dictionary) -> Dictionary:
 				radio("Dmitri Karpow", C_FUNKE, "Sie haben den Schacht hinter mir angesteckt. Wenigstens spare ich mir jetzt die Taschenlampe.", 7.0)]),
 			_reach("tunnel2", "Weiter zum zweiten Abschnitt (gelbe Markierung).", ["mid", -60, 36], "tag:funke", [
 				{"do": "flag", "f": "t2"}, radio("Nastja Petrowa", C_NASTJA, "Gut. Rechts, Dmitri. Es wird enger.", 5.0)], 12.0),
-			_hold("squeeze", "t2", 74.0, "Halte die Stellung, solange Funke die Kontrollkammer sucht."),
+			{"id": "squeeze", "text": "Sichere den zweiten Tunnelabschnitt, während Funke die Kontrollkammer sucht.",
+				"mark": ["mid", -60, 36], "c": {"t": "since", "f": "t2", "s": 62.0}},
 			_reach("chamber", "Bringe Funke in die Kontrollkammer (gelbe Markierung).", ["mid", -51, 37], "tag:funke", [
 				{"do": "flag", "f": "cut"}, _banner("DIE KONTROLLKAMMER", Color(1.0, 0.7, 0.4)), {"do": "flash", "col": Color(1.0, 0.6, 0.3), "secs": 0.9},
 				radio("Dmitri Karpow", C_FUNKE, "Da ist sie. Die Hauptleitung, dick wie mein Arm. Ich reiße sie raus. Jetzt.", 7.0),
@@ -373,7 +374,9 @@ static func _r7(maps: Dictionary) -> Dictionary:
 			{"when": {"t": "since", "f": "t2", "s": 4.0}, "do": [
 				_banner("WACHPOSTEN AM SCHACHT", Color(1.0, 0.65, 0.35)),
 				_wave(2, "inf", ["mid", -21, 58], "army"), _wave(1, "at", ["mid", -18, 60], "army")]},
-			{"when": {"t": "since", "f": "t2", "s": 13.0}, "do": [_wave(2, "inf", ["mid", -48, 62], "funke")]},
+			{"when": {"t": "since", "f": "t2", "s": 13.0}, "do": [
+				_banner("FEINDLICHER TRUPP AM TUNNEL", Color(1.0, 0.65, 0.35))]},
+			{"when": {"t": "since", "f": "t2", "s": 21.0}, "do": [_wave(2, "inf", ["mid", -48, 62], "funke")]},
 			{"when": {"t": "since", "f": "t2", "s": 8.0}, "do": [
 				radio("Nastja Petrowa", C_NASTJA, "Dmitri? Du lachst nicht mehr.", 4.0),
 				radio("Dmitri Karpow", C_FUNKE, "Hier unten ist es zu eng zum Lachen. Erzähl mir was.", 5.0),

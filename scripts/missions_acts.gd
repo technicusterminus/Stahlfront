@@ -4,7 +4,7 @@ extends RefCounted
 
 const OPERATIONS := {
 	"r4": {"after": "build", "defend": ["mid", -20, 15], "text": "Halte den Zugang zur Behelfsbrücke für die vier Versorgungswagen offen.",
-		"waves": [[24, "bike", 5], [76, "inf", 8], [132, "tech", 5], [188, "tank", 4], [228, "inf", 10]]},
+		"waves": [[24, "bike", 5], [65, "inf", 8], [109, "tech", 5], [154, "tank", 4], [196, "inf", 10]]},
 	"r5": {"after": "secure_mast", "intercept": true, "from": ["path:0.64", 0, 0], "to": ["en", -12, 12]},
 	"r6": {"after": "bridgehead", "posts": [[0.68, ["barracks", "defense"], 6], [0.81, ["factory", "defense"], 7]],
 		"names": ["Unterbrich den Nachschub des Westbunds. Räume seinen ersten Vorposten an der Versorgungsstraße.", "Zerstöre das Fahrzeugdepot weiter entlang der Straße. Sammle deinen Verband anschließend wieder im Glasviertel."]},
@@ -25,7 +25,7 @@ const OPERATIONS := {
 		"pickup": "Begleite zwei der drei Ersatzteilwagen bis zur Kreuzung.", "arrival": "Bring zwei Wagen mit Ersatzteilen zu Dorns Werkstatt, damit Jago mit der Reparatur beginnen kann."},
 	"s5": {"after": "copy2", "posts": [[0.67, ["defense", "power"], 6]],
 		"names": ["Schalte den Wachposten auf der Nachschubroute des Westbunds aus. Begleite Asha und Lena anschließend zum Bahnhof."]},
-	"s6": {"after": "under", "defend": ["mid", -78, 28], "text": "Halte den Westtunnel für Jagos nachrückende Kolonne offen.",
+	"s6": {"after": "under", "defend": ["mid", -60, 34], "text": "Fange die Verstärkung vor dem Westtunnel ab. Asha kann am Tunnelausgang in Deckung bleiben.",
 		"waves": [[30, "inf", 6], [82, "tank", 3], [138, "dunebuggy", 5], [192, "tank", 4]]},
 	"s7": {"after": "burn", "defend": ["mid", -14, 28], "text": "Schütze den Zugang zur Runde, damit die Gesandten ans Feuer kommen.",
 		"waves": [[26, "inf", 5], [74, "dunebuggy", 3], [122, "tank", 2], [166, "inf", 6]]},
