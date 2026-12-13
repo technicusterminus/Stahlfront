@@ -51,10 +51,13 @@ func _run() -> void:
 			parked.set_physics_process(false)
 	else:
 		# Zwei Höfe mit einem nur zwei Zellen breiten, versetzten Durchgang.
-		game.astar.fill_solid_region(Rect2i(anchor - Vector2i(24, 14), Vector2i(49, 29)), true)
-		for strip in [Rect2i(-22, -10, 17, 21), Rect2i(-5, -3, 6, 2),
-				Rect2i(0, -3, 2, 7), Rect2i(1, 2, 7, 2), Rect2i(7, -10, 16, 21)]:
-			game.astar.fill_solid_region(Rect2i(anchor + strip.position, strip.size), false)
+		# Schwere Fahrzeuge planen auf einem eigenen Raster. Die künstlichen
+		# Mauern und der Durchgang müssen für die gesamte Gruppe gelten.
+		for grid in [game.astar, game.astar_heavy]:
+			grid.fill_solid_region(Rect2i(anchor - Vector2i(24, 14), Vector2i(49, 29)), true)
+			for strip in [Rect2i(-22, -10, 17, 21), Rect2i(-5, -3, 6, 2),
+					Rect2i(0, -3, 2, 7), Rect2i(1, 2, 7, 2), Rect2i(7, -10, 16, 21)]:
+				grid.fill_solid_region(Rect2i(anchor + strip.position, strip.size), false)
 		_check_partial(anchor)
 	var center: Vector2i = anchor + Vector2i(-15, 0)
 	var faction: String = game.players[0].faction

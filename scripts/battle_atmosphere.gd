@@ -1,0 +1,135 @@
+extends Node3D
+## Lokale Grafik pro Karte. Kein Spielzustand und kein Zugriff auf den Simulationszufall.
+const MAX_MARKS := 32
+const MAX_FRONTS := 6
+const LIFE := 38.0
+var texture: ImageTexture
+var _image: Image
+var _scale: float
+var _marks: Array[Vector4] = []
+var _brushes := {}
+var _fronts := []
+var _next := -1.0
+var _quad: QuadMesh
+
+func setup(size: int) -> void:
+	var pixels := mini(size * 2, 512)
+	_scale = float(pixels)/size
+	_image = Image.create(pixels, pixels, false, Image.FORMAT_RGBA8)
+	_image.fill(Color.BLACK)
+	texture = ImageTexture.create_from_image(_image)
+	_quad = QuadMesh.new()
+	_quad.size = Vector2(18, 5)
+	set_process(false)
+
+func blast(at: Vector3, size: float) -> void:
+	if size < 0.85 or not Game.is_visible_cell(at):
+		return
+	var ground: float = Game.terrain.height_at(at.x,at.z)
+	if ground < Game.terrain.WATER_Y or absf(at.y-ground) > size+1.0:
+		return
+	if _marks.size() >= MAX_MARKS:
+		_marks.pop_front()
+	_marks.append(Vector4(at.x,at.z,clampi(roundi(size*2.0*_scale),3,16),Game.time))
+	set_process(true)
+
+## Mehrere Treffer im selben Abschnitt verdichten den Dunst. Die Wolke folgt
+## der Front nur langsam und löst sich bei abreißendem Kontakt wieder auf.
+func hit(at: Vector3) -> void:
+	if not Game.is_visible_cell(at) or Game.cam == null or Game.cam.cam.global_position.distance_squared_to(at) > 125.0*125.0:
+		return
+	var y: float = Game.terrain.height_at(at.x,at.z)
+	if y < Game.terrain.WATER_Y or at.y > y + 3.0:
+		return
+	at.y = y
+	var nearest := 10.0*10.0
+	var zone: Dictionary = {}
+	for f in _fronts:
+		var d := at.distance_squared_to(f.center)
+		if d < nearest:
+			nearest = d
+			zone = f
+	if zone.is_empty():
+		if _fronts.size() >= MAX_FRONTS:
+			return
+		zone = {"center":at, "heat":0.0, "last":Game.time, "cloud":null, "flare":0.0}
+		_fronts.append(zone)
+		set_process(true)
+	zone.center = zone.center.lerp(at,0.14)
+	zone.heat = minf(zone.heat+1.0,12.0)
+	zone.last = Game.time
+	zone.flare = 1.0
+	if zone.heat >= 4.0 and zone.cloud == null:
+		var cloud := MeshInstance3D.new()
+		cloud.mesh = _quad
+		cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cloud.extra_cull_margin = 5.0
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/battle_haze.gdshader")
+		m.set_shader_parameter("noise_tex",Game.terrain.mat.get_shader_parameter("noise_tex"))
+		m.set_shader_parameter("fog_tex",Game.fog_tex)
+		m.set_shader_parameter("phase",fposmod(at.x * 0.29 + at.z, 6.28))
+		cloud.material_override = m
+		add_child(cloud)
+		cloud.global_position = zone.center + Vector3.UP*1.15
+		zone.cloud = cloud
+
+func _process(_delta: float) -> void:
+	advance(Game.time)
+
+func advance(now: float) -> void:
+	if now < _next:
+		return
+	var dt := clampf(now-(_next-0.1),0.0,0.5)
+	_next = now + 0.1
+	for i in range(_fronts.size()-1,-1,-1):
+		var f: Dictionary = _fronts[i]
+		var cloud: MeshInstance3D = f.cloud
+		if now-f.last > 6.0 or not Game.is_visible_cell(f.center):
+			if cloud != null:
+				cloud.queue_free()
+			_fronts.remove_at(i)
+			continue
+		f.heat = maxf(0.0, f.heat - 1.65*dt)
+		if cloud != null:
+			var age: float = now-f.last
+			var destination: Vector3 = f.center + Vector3.UP*1.15 + Vector3(0.68,0.12,0.25)*age
+			cloud.global_position = cloud.global_position.lerp(destination,minf(1.0,dt*2.0))
+			var density := smoothstep(0.0,11.0,f.heat)*(1.0-smoothstep(2.0,6.0,age))
+			cloud.material_override.set_shader_parameter("density",density)
+			cloud.material_override.set_shader_parameter("flare",f.flare)
+			f.flare *= 0.38
+	if not _marks.is_empty():
+		_redraw(now)
+	if _marks.is_empty() and _fronts.is_empty():
+		set_process(false)
+
+func _redraw(now: float) -> void:
+	_image.fill(Color.BLACK)
+	while not _marks.is_empty() and now-_marks.front().w >= LIFE:
+		_marks.pop_front()
+	for mark in _marks:
+		var age := now-mark.w
+		var stage := mini(6,int(age*6.0)) + roundi(smoothstep(12.0,LIFE,age)*10.0)
+		var radius := int(mark.z)
+		var key := Vector2i(radius,stage)
+		if not _brushes.has(key):
+			_brushes[key] = _brush(radius,stage)
+		var stamp: Image = _brushes[key]
+		var point := Vector2i((Vector2(mark.x,mark.y)*_scale).round()) + Vector2i.ONE*(_image.get_width()/2-radius)
+		_image.blend_rect(stamp,Rect2i(Vector2i.ZERO,stamp.get_size()),point)
+	texture.update(_image)
+
+## Rot enthält Brandspuren, Grün die kurze, weiter laufende Druckwelle.
+func _brush(radius: int, stage: int) -> Image:
+	var side := 2*radius + 1
+	var brush := Image.create(side,side,false,Image.FORMAT_RGBA8)
+	for y in side:
+		for x in side:
+			var d := Vector2(x-radius,y-radius).length()/radius
+			var ash := (1.0-smoothstep(0.18,0.83,d)) * (1.0-maxf(0.0,stage-6)*0.1)
+			var ripple := (1.0-smoothstep(0.0,0.38,absf(d-0.23-stage*0.13))) * (1.0-minf(1.0,stage/6.0))
+			var strength := maxf(ash,ripple)
+			if strength > 0.0:
+				brush.set_pixel(x,y,Color(ash/strength,ripple/strength,0,strength))
+	return brush

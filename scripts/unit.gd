@@ -1226,6 +1226,8 @@ func _animate(delta: float) -> void:
 				want_anim = "Shoot"
 			if ap.current_animation != want_anim:
 				ap.play(want_anim, 0.15)
+				if want_anim in ["Idle", "Walk"]:
+					ap.seek(fposmod(_anim_t, maxf(ap.current_animation_length, 0.001)))
 			if want_anim == "Walk":
 				ap.speed_scale = clamp(speed_now / 4.0, 0.6, 1.6)
 			else:

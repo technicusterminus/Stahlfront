@@ -1,0 +1,184 @@
+extends MeshInstance3D
+## Die GLB-Ausrüstung liegt in der Ruhepose im Modellraum. Aus der Ferne werden
+## die starren Teile mit je einem Knochengewicht in einem Durchgang gezeichnet.
+const M = preload("res://scripts/models.gd")
+static var _kits := {}
+var parts: Array[MeshInstance3D] = []
+var _delay := 0.0
+
+func setup(root: Node3D, faction: String, model: String, team: Color) -> void:
+	var head = root.find_child("Equipment_head", true, false)
+	var chest = root.find_child("Equipment_chest", true, false)
+	if head == null or chest == null or not head.get_parent() is BoneAttachment3D:
+		queue_free()
+		return
+	var rig := head.get_parent().get_parent() as Skeleton3D
+	if rig == null:
+		queue_free()
+		return
+	var key := faction + "_" + model + team.to_html()
+	var make := not _kits.has(key)
+	var kit: Dictionary = {} if make else _kits[key]
+	if make:
+		kit.head = _head(faction, team)
+		kit.chest = _chest(faction, team, model == "inf_at")
+	for anchor in [head, chest]:
+		var trim := MeshInstance3D.new()
+		trim.mesh = kit.head if anchor == head else kit.chest
+		trim.name = "Insignia"
+		anchor.add_child(trim)
+	for part in rig.find_children("Equipment_*", "MeshInstance3D", true, false):
+		var joint = part.get_parent()
+		if not joint is BoneAttachment3D or joint.get_parent() != rig or joint.bone_idx < 0:
+			queue_free()
+			return
+		parts.append(part)
+	if make:
+		kit.mesh = _merge(rig)
+		kit.skin = rig.create_skin_from_rest_transforms()
+		_kits[key] = kit
+	name = "Formation"
+	mesh = kit.mesh
+	skin = kit.skin
+	skeleton = NodePath("..")
+	hide()
+	rig.add_child(self)
+	for i in head.mesh.get_surface_count():
+		if head.mesh.surface_get_material(i).resource_name == "Skin":
+			set_instance_shader_parameter("skin_color", head.get_active_material(i).albedo_color)
+			break
+
+func _process(delta: float) -> void:
+	_delay -= delta
+	if _delay > 0.0:
+		return
+	_delay = 0.1
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var far := cam.global_position.distance_squared_to(global_position) > (26.0 * 26.0 if visible else 30.0 * 30.0)
+	if far != visible:
+		for part in parts:
+			part.visible = not far
+		visible = far
+
+func _merge(rig: Skeleton3D) -> ArrayMesh:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	var indices := PackedInt32Array()
+	for part in parts:
+		var sources := [part]
+		if part.has_node("Insignia"):
+			sources.append(part.get_node("Insignia"))
+		var joint: int = part.get_parent().bone_idx
+		var rest := rig.get_bone_global_rest(joint) * part.transform
+		for source in sources:
+			for i in source.mesh.get_surface_count():
+				var a: Array = source.mesh.surface_get_arrays(i)
+				var material: Material = source.get_active_material(i)
+				var shade: Color = material.albedo_color if material is BaseMaterial3D else material.get_shader_parameter("base_col")
+				var surface: String = source.mesh.surface_get_material(i).resource_name
+				if surface in ["Skin","SkinDark"]:
+					shade = Color(1,1,1,0) if surface == "Skin" else Color(0.65,0.65,0.65,0)
+				elif surface == "Hair":
+					shade = Color("#452f23")
+				var offset := points.size()
+				var vertices: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				points.append_array(rest * vertices)
+				for n in a[Mesh.ARRAY_NORMAL]:
+					normals.append(rest.basis * n)
+				bones.resize(points.size()*4)
+				weights.resize(points.size()*4)
+				for j in range(offset, points.size()):
+					bones[j*4] = joint
+					weights[j*4] = 1.0
+					colors.append(shade.srgb_to_linear())
+					if a[Mesh.ARRAY_INDEX] == null:
+						indices.append(j)
+				if a[Mesh.ARRAY_INDEX] != null:
+					for index in a[Mesh.ARRAY_INDEX]:
+						indices.append(offset + index)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var result := ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/formation.gdshader")
+	result.surface_set_material(0, mat)
+	return result
+
+static func _finish() -> Mesh:
+	var temp := Node3D.new()
+	M._flush(temp)
+	var result: Mesh = temp.get_child(0).mesh
+	temp.free()
+	return result
+
+static func _head(f: String, team: Color) -> Mesh:
+	var stripe = M.mat(team, 0.05, 0.62)
+	var dark = M.mat(Color("#242735"), 0.1, 0.7)
+	var brass = M.mat(Color("#e8ba67"), 0.6, 0.38)
+	match f:
+		"west":
+			M._bc(0.12,0.138,0.057,Vector3(0,1.798,0),stripe)
+			M._bb(Vector3(0.21,0.011,0.008), Vector3(0,1.741,0.176), M.glow(Color("#57ddff"),1.3))
+			for s in [-1,1]:
+				M._bc(0.045,0.045,0.032,Vector3(s*0.132,1.69,0),dark,Vector3(0,0,PI/2))
+				M._bc(0.031,0.031,0.034,Vector3(s*0.133,1.69,0),stripe,Vector3(0,0,PI/2))
+		"red":
+			M._bc(0.129,0.143,0.05,Vector3(0,1.801,0),stripe)
+			for s in [-1,1]:
+				var turn := Vector3(PI/2-0.2,s*0.32,0)
+				var at := Vector3(s*0.051,1.808,0.123)
+				M._bc(0.05,0.05,0.037,at,dark,turn)
+				M._bc(0.041,0.041,0.04,at,brass,turn)
+				M._bc(0.034,0.034,0.043,at,M.mat(Color("#314254"),0.35,0.13),turn)
+		"shadow":
+			M._bc(0.136,0.15,0.052,Vector3(0,1.794,0),dark,Vector3(0.06,0,0.16),14)
+			M._bc(0.15,0.149,0.018,Vector3(0,1.782,0),stripe,Vector3(0.06,0,0.16),14)
+			M._bb(Vector3(0.042,0.042,0.012),Vector3(0,1.79,0.15),brass,Vector3(0,0,PI/4))
+	return _finish()
+
+static func _chest(f: String, team: Color, heavy: bool) -> Mesh:
+	var stripe = M._detail_finish(M.mat(team.darkened(0.09),0.0,0.76),"fabric")
+	var seam = M._detail_finish(M.mat(team.darkened(0.35),0.0,0.82),"fabric")
+	var rim = M.mat(Color("#ffe4ad") if f != "west" else Color("#e3f8ff"),0.15,0.55)
+	var dark = M.mat(Color("#282939"),0.1,0.7)
+	match f:
+		"west":
+			M._bc(0.124,0.19,0.09,Vector3(0,1.507,0),stripe)
+			for s in [-1,1]:
+				var turn := Vector3(0,s*0.28,s*0.48)
+				M._bb(Vector3(0.132,0.053,0.022),Vector3(s*0.056,1.36,0.206),stripe,turn)
+				M._bb(Vector3(0.132,0.014,0.022),Vector3(s*0.056,1.324,0.206),rim,turn)
+				M._bb(Vector3(0.048,0.29,0.032),Vector3(s*0.084,1.335,-0.221),stripe)
+		"red":
+			M._bc(0.126,0.235,0.114,Vector3(0,1.507,0),stripe,Vector3(0.15,0,0.11))
+			M._bc(0.21,0.229,0.025,Vector3(0,1.46,0),seam,Vector3(0.15,0,0.11))
+			var roll := Vector3(0,1.446,-0.211)
+			M._bc(0.083,0.083,0.46,roll,M.mat(Color("#918160")),Vector3(0,0,PI/2))
+			for s in [-1,1]:
+				M._bc(0.087,0.087,0.045,roll+Vector3(s*0.145,0,0),dark,Vector3(0,0,PI/2))
+			M._bc(0.06,0.06,0.462,roll,seam,Vector3(0,0,PI/2))
+			M._bb(Vector3(0.093,0.144,0.021),Vector3(-0.091,1.421,0.216),stripe,Vector3(-0.31,0,0.28))
+			M._bb(Vector3(0.09,0.121,0.018),Vector3(-0.115,1.30,0.238),stripe,Vector3(0.03,0,0.08))
+			M._bb(Vector3(0.092,0.019,0.022),Vector3(-0.117,1.266,0.237),rim,Vector3(0.03,0,0.08))
+		"shadow":
+			M._bc(0.143,0.234,0.115,Vector3(0,1.514,0),dark,Vector3(0.19,0,-0.18))
+			M._bc(0.205,0.24,0.032,Vector3(0,1.466,0),stripe,Vector3(0.19,0,-0.18))
+			for s in [-1,1]:
+				var at := Vector3(s*0.089,1.285+s*0.034,-0.254)
+				M._bb(Vector3(0.145,0.45,0.029),at,stripe,Vector3(0.25,0,s*0.21))
+				M._bb(Vector3(0.147,0.072,0.032),at-Vector3(-s*0.03,0.14,0.036),dark,Vector3(0.25,0,s*0.21))
+	for i in (2 if heavy else 1):
+		M._bb(Vector3(0.086,0.021,0.012),Vector3(0,1.36-i*0.044,-0.233),rim)
+	return _finish()

@@ -926,6 +926,8 @@ func on_damaged(victim, attacker_pid: int) -> void:
 	if hostile:
 		last_combat_pos = victim.position
 		last_combat_t = time
+		if victim.visible and terrain != null and terrain.battle != null:
+			terrain.battle.hit(victim.position)
 		if logistics:
 			p["logistics_hit_at"] = time
 			p["logistics_hit_pos"] = victim.position

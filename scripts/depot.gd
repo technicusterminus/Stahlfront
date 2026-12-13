@@ -164,12 +164,17 @@ func _log(pos: Vector3, rad: float, length: float, bark: ShaderMaterial, cut: Sh
 		lg.add_child(d)
 	return lg
 
+static var _spruce := []
+
 func _build_wood() -> void:
 	_pad(Color(0.27, 0.21, 0.14))
 	var bark = _tex("bark", Color(1.9, 1.6, 1.35), 0.95, 0.9)
 	var cut = _tex("log_end", Color(1, 1, 1), 0.9, 1.0, 0.0, 0.0, true)
 	var dark = Game.fog_material(Color(0.2, 0.15, 0.1), 0.9)
-	var leaf = Game.fog_material(Color(0.1, 0.27, 0.13), 0.95)
+	var vegetation = load("res://scripts/vegetation.gd")
+	if _spruce.is_empty():
+		_spruce = vegetation._tree_meshes("spruce")
+	var leaf = vegetation._foliage(Color("#28402a"), Color("#698754"), 0.16, 5.7, false, 0.25)
 	var dust = Game.fog_material(Color(0.72, 0.58, 0.36), 0.97)
 	var rows = [5, 4, 3]
 	for r in 3:
@@ -194,19 +199,14 @@ func _build_wood() -> void:
 	_box(Vector3(0.07, 0.07, 0.8), dark, Vector3(2.55, 0.9, 2.0), Vector3(0.5, 0.3, 0))
 	_box(Vector3(0.28, 0.22, 0.05), Game.fog_material(Color(0.55, 0.56, 0.6), 0.4), Vector3(2.48, 1.08, 1.7), Vector3(0.5, 0.3, 0))
 	_log(Vector3(-3.2, 0.34, 2.3), 0.3, 3.0, bark, cut).rotation = Vector3(PI / 2, 0.35, 0)
-	# stehende Fichten dahinter
-	var cone = CylinderMesh.new()
-	cone.top_radius = 0.0
-	cone.bottom_radius = 1.0
-	cone.height = 2.0
-	cone.radial_segments = 8
+	# Die gleichen Fichten wie im Wald, mit niedrigerem Wuchs am Holzplatz.
 	for i in 5:
 		var a2 = i * 1.26 + 0.4
 		var base = Vector3(cos(a2) * 3.9, 0.0, sin(a2) * 3.9 - 1.2)
-		_cyl(0.12, 0.17, 1.0, bark, base + Vector3(0, 0.5, 0), Vector3.ZERO, 7)
 		var sc = 0.9 + randf() * 0.4
-		for tier in 3:
-			_mi(cone, leaf, base + Vector3(0, 1.1 + tier * 0.85 * sc, 0), Vector3.ZERO, Vector3(1.15 - tier * 0.3, 1.0 * sc, 1.15 - tier * 0.3) * sc)
+		var scale_tree := Vector3(0.64,0.59,0.64) * float(sc)
+		_mi(_spruce[0], bark, base, Vector3(0,a2,0), scale_tree)
+		_mi(_spruce[1], leaf, base, Vector3(0,a2,0), scale_tree)
 
 # ---------------------------------------------------------------- Eisen: Erzfelsen mit Rostadern, Lore auf Schienen
 

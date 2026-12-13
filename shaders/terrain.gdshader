@@ -3,7 +3,9 @@ global uniform float world_size;
 global uniform float wetness;
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
-uniform sampler2D noise_n : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D stone_tex : repeat_enable, filter_linear_mipmap;
+uniform sampler2D soil_tex : repeat_enable, filter_linear_mipmap;
+uniform sampler2D disturbance : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2D fog_tex : filter_linear, repeat_disable;
 uniform float map_size = 240.0;
 uniform sampler2D occ_tex : filter_linear, repeat_disable;
@@ -49,9 +51,22 @@ void fragment() {
 	dirt = mix(dirt, vec3(0.15, 0.11, 0.09), zn.g * 0.6);
 	vec3 rock = mix(vec3(0.15, 0.14, 0.13), vec3(0.27, 0.26, 0.24), n2 * 0.7 + n3 * 0.3);
 	vec3 sand = vec3(0.50, 0.44, 0.30);
-	float slope = 1.0 - wnrm.y;
-	vec3 col = mix(grass, dirt, smoothstep(0.42, 0.62, n1 * 0.7 + n2 * 0.3));
-	col = mix(col, rock, smoothstep(0.07, 0.2, slope + zn.a * 0.12));
+	vec3 normal = normalize(wnrm);
+	float slope = 1.0 - normal.y;
+	// Gestein von drei Seiten projizieren, damit Klippen nicht verschmieren.
+	vec3 w = pow(abs(normal), vec3(4.0));
+	w /= max(w.x+w.y+w.z, 0.001);
+	vec3 p = wpos * vec3(0.16, 0.22, 0.16);
+	float granite = dot(w, vec3(texture(stone_tex,p.zy).g, texture(stone_tex,p.xz).g, texture(stone_tex,p.xy).g));
+	float fault = texture(noise_tex, vec2((wpos.x+wpos.z)*0.053,wpos.y*0.06)).r;
+	float shelf = wpos.y * 0.76 + dot(wpos.xz, vec2(0.11,0.063)) + n2*0.91 + granite * 0.25 + fault*2.4;
+	float seam = smoothstep(0.67, 1.0, cos(shelf*4.2)) * smoothstep(0.16,0.65,fault);
+	rock *= (0.23 + granite*1.48) * (1.0 - 0.29 * seam) * mix(vec3(0.75,0.81,0.9), vec3(1.09,0.99,0.86), n1);
+	float grit = texture(soil_tex,wpos.xz*0.32 + n2*0.075).g;
+	float exposed = smoothstep(0.42, 0.62, n1 * 0.7 + n2 * 0.3 + (grit-0.35)*0.18);
+	float cliff = smoothstep(0.055, 0.22, slope + zn.a * 0.12 + (granite-0.5)*0.18);
+	vec3 col = mix(grass * (0.72 + 0.55*granite), dirt * (0.6 + 1.13*grit), exposed);
+	col = mix(col, rock, cliff);
 	col = mix(col, rock * 1.12, zn.a * 0.5);
 	col = mix(sand, col, smoothstep(-1.0, 0.35 + (n2 - 0.5) * 0.9, wpos.y));
 	// Schneegrenze: ab snow_y Schnee, an Steilhaengen blankes Gestein
@@ -105,11 +120,23 @@ void fragment() {
 	rough = mix(rough, 0.3, wet_band * 0.75);
 	col *= 1.0 - 0.18 * wetness;
 	rough = mix(rough, 0.42, wetness);
+	float puddle = wetness * smoothstep(0.64, 0.78, n2 + grit*0.12) * (1.0-smoothstep(0.0,0.04,slope)) * (1.0-snow);
+	rough = mix(rough,0.16,puddle);
+	col = mix(col, col*vec3(0.56,0.64,0.72),puddle);
+	float scar = texture(disturbance, wpos.xz/world_size+0.5).r;
+	col = mix(col, vec3(0.045, 0.031, 0.022) * (0.3 + grit * 1.8), smoothstep(0.0,0.85,scar*(0.62 + n3)));
 	float vis = fog_at(wpos.xz / world_size + 0.5);
 	ALBEDO = col * vis;
 	EMISSION = glow * vis;
 	ROUGHNESS = rough;
 	SPECULAR = 0.25 * vis;
-	NORMAL_MAP = texture(noise_n, wpos.xz * 0.11).rgb;
-	NORMAL_MAP_DEPTH = 0.45;
+	// Das Geländegitter hat keine Tangenten. Das Relief im Sichtraum ableiten.
+	float relief = mix(grit*0.015, granite*0.036-seam*0.044, cliff) * (1.0-snow*0.8) * (1.0-puddle) * (1.0-max(mw,mr));
+	vec3 dx = dFdx(VERTEX);
+	vec3 dy = dFdy(VERTEX);
+	vec3 r = cross(dy,NORMAL);
+	vec3 s = cross(NORMAL,dx);
+	float det = dot(dx,r);
+	vec3 gradient = r*dFdx(relief) + s*dFdy(relief);
+	NORMAL = normalize(NORMAL - gradient * sign(det) / max(abs(det),0.00001));
 }

@@ -531,6 +531,8 @@ const TRACKED := ["tank", "heavy_tank", "aa", "artillery", "dozer", "laser_tank"
 static func build_unit(model: String, col: Color, faction: String) -> Dictionary:
 	set_style(faction, col, false)
 	var out = _build_unit(model, col, faction)
+	if model in ["inf", "inf_at"] and out.has("anim") and faction in ["west", "red", "shadow"]:
+		load("res://scripts/infantry_detail.gd").new().setup(out.root, faction, model, col)
 	# laufende Ketten für alle Kettenfahrzeuge ohne eigenes Kettenmodell (der Falke hat track_visual)
 	if model in TRACKED and not out.has("track_visual") and not OS.get_cmdline_user_args().has("--notrackbelt"):
 		var belt = load("res://scripts/track_belt.gd").new()

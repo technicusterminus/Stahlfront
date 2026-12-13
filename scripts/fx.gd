@@ -358,6 +358,8 @@ static func explosion(pos: Vector3, size := 1.0, toxic := false, faction := "") 
 	var b = _bucket(size)
 	var s = b / 2.0
 	if size >= 1.2 and not toxic and _seen(pos):
+		if Game.terrain.battle != null:
+			Game.terrain.battle.blast(pos, size)
 		_arcs(pos, s, faction)
 	# Feuerball: große, sich überlappende Wolken, die kaum auseinanderfliegen, nach oben aufsteigen und dabei dunkler werden
 	var fire_cols = [Color(1.4, 1.3, 1.1, 0.0), Color(1.4, 1.25, 1.05, 1.0), Color(1.1, 0.95, 0.85, 0.95), Color(0.55, 0.42, 0.38, 0.8), Color(0.18, 0.15, 0.14, 0.5), Color(0.1, 0.09, 0.08, 0)]
@@ -572,7 +574,29 @@ static func _bolt_line(root: Node3D, pts: Array, mat: Material, width: float) ->
 		mi.look_at(b, up)
 
 static func tracer(from: Vector3, to: Vector3, col := Color(1.0, 0.8, 0.4)) -> void:
-	beam(from, to, col, 0.06, 0.06, 2.5)
+	var axis := to-from
+	if axis.length_squared() < 0.01 or (not _seen(from) and not _seen(to)):
+		return
+	var key := "streak_" + col.to_html()
+	if not _c.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/light_streak.gdshader")
+		m.set_shader_parameter("tint",col)
+		var strip := QuadMesh.new()
+		strip.material = m
+		_c[key] = strip
+	var streak := MeshInstance3D.new()
+	streak.mesh = _c[key]
+	streak.mesh.material.set_shader_parameter("fog_tex",Game.fog_tex)
+	streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	streak.extra_cull_margin = 0.5
+	var direction := Basis(Quaternion(Vector3.UP,axis.normalized()))
+	direction.y = axis
+	Game.fx_root.add_child(streak)
+	streak.global_transform = Transform3D(direction,from.lerp(to,0.5))
+	var tw := streak.create_tween()
+	tw.tween_method(func(t: float): streak.set_instance_shader_parameter("progress", t), 0.0, 1.0, clampf(axis.length()*0.007,0.09,0.16))
+	tw.tween_callback(streak.queue_free)
 
 # ---------------------------------------------------------------- Dauerhafte Emitter
 

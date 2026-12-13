@@ -7,6 +7,8 @@ render_mode cull_disabled;
 uniform sampler2D fog_tex : filter_linear, repeat_disable;
 uniform sampler2D occ_tex : filter_linear, repeat_disable;
 uniform bool use_occ = false;
+uniform bool flowers = false;
+uniform sampler2D disturbance : hint_default_black, filter_linear, repeat_disable;
 uniform float wind = 0.12;
 uniform float sway_h = 0.7;
 uniform vec3 base_col : source_color = vec3(0.6);
@@ -19,7 +21,6 @@ varying float hf;
 varying vec3 icol;
 
 void vertex() {
-	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 origin = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	hf = clamp(VERTEX.y / sway_h, 0.0, 1.0);
 	vec2 uv = origin.xz / world_size + 0.5;
@@ -28,11 +29,21 @@ void vertex() {
 	float ph = TIME * 1.6 + origin.x * 0.13 + origin.z * 0.11;
 	float gust = 0.6 + 0.4 * sin(TIME * 0.35 + origin.x * 0.02);
 	vec2 sw = vec2(sin(ph), cos(ph * 0.8 + 1.3) * 0.6) * wind * gust * hf * hf;
-	VERTEX.xz += sw;
-	VERTEX.y *= (1.0 - occ);
+	// Eine Windfront läuft in Weltkoordinaten durch die ganze Wiese.
+	float wave = smoothstep(0.55, 1.0, sin(dot(origin.xz, vec2(0.21, 0.09)) - TIME * 2.1));
+	vec2 force = sw + vec2(0.82, 0.31) * wind * wave * hf * hf;
+	vec2 scar = use_occ ? textureLod(disturbance, uv, 0.0).rg : vec2(0.0);
+	force += vec2(0.31, 0.13) * scar.g * hf;
+	VERTEX += vec3(force.x, 0.0, force.y) * mat3(MODEL_MATRIX) / max(0.01, dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz));
+	VERTEX.y *= (1.0 - occ) * (1.0 - min(0.96, scar.r + 0.65 * scar.g));
 	vec2 f = texture(fog_tex, uv).rg;
 	vis = mix(mix(0.0, 0.38, f.g), 1.0, smoothstep(0.1, 0.9, f.r));
 	icol = COLOR.rgb;
+	if (flowers) {
+		icol = mix(icol, vec3(0.14, 0.31, 0.045), UV.x);
+		icol = mix(icol, vec3(0.98, 0.51, 0.06), UV.y);
+	}
+	icol *= (1.0 - 0.8 * scar.r) * (1.0 + wave * hf * 0.12);
 }
 
 void fragment() {

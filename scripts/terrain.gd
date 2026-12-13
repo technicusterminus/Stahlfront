@@ -12,6 +12,7 @@ var road_cells = PackedByteArray()   # 1 = befestigte Strasse (kein Regen-Malus)
 var sea = PackedByteArray()       # 1 = schiffbares Wasser des zusammenhängenden Meeres
 var _starts: Array = []
 var mat: ShaderMaterial
+var battle
 var water_mat: ShaderMaterial
 var tree_cells: Array = []
 var flat_list: Array = []
@@ -62,6 +63,9 @@ func generate(sp: Dictionary, starts: Array, depots: Array) -> void:
 			break
 		tries += 1
 	print("KARTE %s: Größe %d, Form %s, Versuche %d%s" % [sp.get("name", "?"), SIZE, Maps.LAYOUT_NAMES[_layout], tries + 1, "  FEHLGESCHLAGEN: " + _why if tries >= 24 else ""])
+	battle = preload("res://scripts/battle_atmosphere.gd").new()
+	add_child(battle)
+	battle.setup(SIZE)
 	_build_mesh()
 	_build_water()
 	_build_props()
@@ -646,18 +650,12 @@ func _build_mesh() -> void:
 	nn.frequency = 0.012
 	nn.fractal_octaves = 5
 	nt.noise = nn
-	var ntn = NoiseTexture2D.new()
-	ntn.width = 512
-	ntn.height = 512
-	ntn.seamless = true
-	ntn.as_normal_map = true
-	ntn.bump_strength = 6.0
-	var nn2 = FastNoiseLite.new()
-	nn2.frequency = 0.05
-	nn2.fractal_octaves = 3
-	ntn.noise = nn2
+	# Die Bodenstruktur liefert die Höhen für das Relief direkt im Shader.
 	mat.set_shader_parameter("noise_tex", nt)
-	mat.set_shader_parameter("noise_n", ntn)
+	mat.set_shader_parameter("stone_tex", preload("res://models/resources/bio_stone_albedo.png"))
+	mat.set_shader_parameter("soil_tex", preload("res://models/resources/bio_rubble_albedo.png"))
+	mat.set_shader_parameter("disturbance", battle.texture)
+
 	mat.set_shader_parameter("fog_tex", Game.fog_tex)
 	mat.set_shader_parameter("occ_tex", Game.occ_tex)
 	mat.set_shader_parameter("map_size", float(SIZE))

@@ -31,12 +31,15 @@ static func build(t, seed_val: int) -> void:
 	var tall_mesh = _clump(rng, 13, 1.0, 0.03, 0.32)
 	var reed_mesh = _clump(rng, 7, 1.7, 0.035, 0.2)
 	var flower_mesh = _flowers(rng)
-	var bush_mesh = _blob_mesh(rng, 5, 0.55, 0.35)
+	var bush_mesh = _shrub(rng, 5, 0.55, 0.35)
 
 	var grass_m = _foliage(Color(0.42, 0.52, 0.28), Color(0.95, 1.0, 0.75), 0.13, 0.6, true, 0.45)
 	var reed_m = _foliage(Color(0.35, 0.4, 0.22), Color(0.75, 0.7, 0.45), 0.2, 1.7, true, 0.3)
 	var flower_m = _foliage(Color(0.9, 0.9, 0.9), Color(1, 1, 1), 0.1, 0.5, true, 0.5)
 	var bush_m = _foliage(Color(0.38, 0.45, 0.3), Color(0.75, 0.8, 0.6), 0.05, 1.2, true, 0.2)
+	for material in [grass_m, reed_m, flower_m, bush_m]:
+		material.set_shader_parameter("disturbance", t.battle.texture)
+	flower_m.set_shader_parameter("flowers", true)
 
 	var grass := {}
 	var grass_s := {}
@@ -168,7 +171,7 @@ static func _foliage(base: Color, tip: Color, wind: float, sway_h: float, occ: b
 
 # ---------------------------------------------------------------- Meshes
 
-## Grasbüschel: einzelne, leicht gebogene Halme (je zwei Dreiecke).
+## Halme mit nach außen hängenden Spitzen und vereinzelten Rispen.
 static func _clump(rng, blades: int, h: float, w: float, spread: float) -> ArrayMesh:
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -177,16 +180,20 @@ static func _clump(rng, blades: int, h: float, w: float, spread: float) -> Array
 		var r = sqrt(rng.randf()) * spread
 		var base = Vector3(cos(a) * r, 0, sin(a) * r)
 		var face = rng.randf() * TAU
-		var right = Vector3(cos(face), 0, sin(face)) * w
+		var right = Vector3(cos(face), 0, sin(face)) * w * (0.5 + 0.12 * (i % 4))
 		var hh = h * rng.randf_range(0.6, 1.1)
-		var lean = Vector3(cos(a), 0, sin(a)) * hh * rng.randf_range(0.1, 0.35)
-		var mid = base + lean * 0.35 + Vector3(0, hh * 0.55, 0)
-		var tip = base + lean + Vector3(0, hh, 0)
-		st.set_normal(Vector3.UP)
-		for v in [base - right, base + right, mid + right * 0.6, base - right, mid + right * 0.6, mid - right * 0.6,
-				mid - right * 0.6, mid + right * 0.6, tip]:
-			st.set_normal(Vector3(0, 1, 0))
+		var lean = Vector3(cos(a), 0, sin(a)) * hh * rng.randf_range(0.16, 0.59)
+		var mid = base + lean * 0.26 + Vector3(0, hh * 0.64, 0)
+		var tip = base + lean + Vector3(0, hh * (0.78 + 0.08 * (i % 4)), 0)
+		var tint := Color("#c9aa68") if i == 3 else Color.WHITE * (0.72 + 0.09 * (i%5))
+		st.set_color(tint)
+		st.set_normal((Vector3.UP + lean).normalized())
+		for v in [base - right, base + right, mid + right * 0.68, base - right, mid + right * 0.68, mid - right * 0.68,
+				mid - right * 0.68, mid + right * 0.68, tip]:
 			st.add_vertex(v)
+		if h > 0.8 and i % 5 == 0:
+			_leaf_blade(st, tip, (Vector3.UP + lean).normalized(), h*0.17, w*0.82, Color("#bf864e"))
+	st.index()
 	return st.commit()
 
 static func _flowers(rng) -> ArrayMesh:
@@ -196,30 +203,50 @@ static func _flowers(rng) -> ArrayMesh:
 		var a = rng.randf() * TAU
 		var r = rng.randf() * 0.18
 		var p = Vector3(cos(a) * r, rng.randf_range(0.3, 0.48), sin(a) * r)
-		var s = 0.06
-		# kleine Blüte aus zwei gekreuzten Quadraten
-		for q in [[Vector3(s, 0, 0), Vector3(0, 0, s)], [Vector3(s, 0, 0), Vector3(0, s, 0)]]:
-			var u: Vector3 = q[0]
-			var v: Vector3 = q[1]
-			for vert in [p - u - v, p + u - v, p + u + v, p - u - v, p + u + v, p - u + v]:
-				st.set_normal(Vector3.UP)
-				st.add_vertex(vert)
+		# Die Blattfarbe ist unabhängig von der Blütenfarbe im MultiMesh.
+		var foot := Vector3(p.x, -0.035, p.z) * 0.65
+		var blade := Vector3(cos(a), 0, sin(a))
+		st.set_normal(Vector3.UP)
+		st.set_color(Color.WHITE)
+		st.set_uv(Vector2(1,0))
+		for v in [foot - blade*0.009, foot + blade*0.009, p]:
+			st.add_vertex(v)
+		_leaf_blade(st,foot.lerp(p,0.56), (blade+Vector3.UP*0.5).normalized(), 0.115, 0.023, Color.WHITE)
+		st.set_uv(Vector2.ZERO)
+		for j in 6:
+			var yaw: float = a+j*TAU/6.0
+			var dir := Vector3(cos(yaw),0.4+0.12*sin(j*4.0),sin(yaw)).normalized()
+			_leaf_blade(st,p,dir,0.076,0.027,Color.WHITE)
+		st.set_uv(Vector2(0,1))
+		st.set_normal(Vector3.UP)
+		for v in [p+Vector3(-0.028,0.01,-0.02),p+Vector3(0.028,0.01,-0.02),p+Vector3(0,0.012,0.03)]:
+			st.add_vertex(v)
+	st.index()
 	return st.commit()
 
-## Unregelmäßiger Klumpen aus mehreren Kugeln (Büsche, Laubkronen).
-static func _blob_mesh(rng, blobs: int, r: float, spread: float) -> ArrayMesh:
-	var st = SurfaceTool.new()
+## Verzweigte Stauden. Zufallsfolge bleibt gleich, damit Bäume und Felsen
+## in bestehenden Spielständen exakt an ihren Standorten bleiben.
+static func _shrub(rng, blobs: int, r: float, spread: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sm = SphereMesh.new()
-	sm.radial_segments = 8
-	sm.rings = 5
 	for i in blobs:
 		var rr = r * rng.randf_range(0.7, 1.1)
-		sm.radius = rr
-		sm.height = rr * 1.7
 		var a = rng.randf() * TAU
 		var off = Vector3(cos(a) * spread * rng.randf(), rr * 0.75 + rng.randf() * spread * 0.6, sin(a) * spread * rng.randf())
-		st.append_from(sm, 0, Transform3D(Basis(), off))
+		for k in 9:
+			var yaw: float = a + k*2.39996
+			var radial := Vector3(cos(yaw),0,sin(yaw))
+			var tip: Vector3 = off + (radial * (k%3)*0.41 + Vector3.UP * (0.96-0.14*(k%4))) * rr
+			var side := radial.cross(Vector3.UP)
+			st.set_color(Color("#725947"))
+			st.set_normal(Vector3.UP)
+			for v in [-side*0.036, side*0.036, tip]:
+				st.add_vertex(v)
+			for j in 6:
+				var dir := (radial * 0.58 + side * (1 if j%2 else -1) + Vector3.UP*(0.1+j*0.13)).normalized()
+				var tint := Color("#807b52").lerp(Color("#fff9af"),j*0.18)
+				_leaf_blade(st,tip*(0.32+j*0.13),dir,rr*0.59,rr*0.19,tint)
+	st.index()
 	return st.commit()
 
 static func _rock_mesh(rng) -> ArrayMesh:
@@ -237,7 +264,7 @@ static func _rock_mesh(rng) -> ArrayMesh:
 		var v = verts[i]
 		var k = 1.0 + nz.get_noise_3dv(v) * 0.35
 		v *= k
-		v.y = max(v.y, -0.15) # flache Unterseite
+		v.y = max(v.y, -0.67) # an Böschungen bis in den Hang reichen
 		verts[i] = Vector3(round(v.x * 6.0) / 6.0, v.y, round(v.z * 6.0) / 6.0).lerp(v, 0.6)
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -290,7 +317,9 @@ static func _trees(t, rng, kind) -> void:
 	var shadows := not OS.get_cmdline_user_args().has("--notreeshadow")
 	for family in families:
 		var meshes := _tree_meshes(family)
-		_emit_list(t, families[family][0], meshes[0], Game.fog_material(TREE_COLORS[family][1], 0.95), false, true)
+		var bark: Color = TREE_COLORS[family][1] * 2.55
+		bark.a = 1.0
+		_emit_list(t, families[family][0], meshes[0], Game.resource_material("bio_bark", bark, 0.96, 0.39, 0.0, 0.0, false), false, true)
 		if meshes[1] != null:
 			_emit_list(t, families[family][1], meshes[1], leaf_material, shadows, true)
 
@@ -324,7 +353,12 @@ static func _tree_meshes(family: String) -> Array:
 	var bend := Vector3(0.24, h * 0.58, -0.15)
 	var tip := Vector3(-0.13, h, 0.18)
 	var thick := 0.42 if family == "oak" else (0.19 if family == "birch" else 0.28)
-	_tree_branch(wood, stem, Vector3(0, -0.2, 0), bend, thick, thick * 0.63)
+	_tree_branch(wood, stem, Vector3(0, -0.45, 0), bend, thick, thick * 0.63)
+	if family not in ["mangrove", "palm"]:
+		for k in 5:
+			var a := k*2.39996
+			var base := Vector3(cos(a), -0.38, sin(a)) * thick * (2.1 + 0.45*(k%3))
+			_tree_branch(wood, stem, Vector3(0,thick*2.4,0), base, thick*0.7, 0.036)
 	_tree_branch(wood, stem, bend, tip, thick * 0.64, 0.038)
 
 	if family == "spruce":
@@ -412,6 +446,7 @@ static func _tree_leaf_pad(family: String) -> ArrayMesh:
 				var dir := (axis * (0.66 if needles else 0.42) + side * float(s) * 0.76 + Vector3.UP * tilt).normalized()
 				var tint := Color.WHITE * rng.randf_range(0.68, 1.21)
 				_leaf_blade(st, stem + side * float(s) * 0.012, dir, length * rng.randf_range(0.72, 1.22), width, tint)
+	st.index()
 	return st.commit()
 
 static func _tree_pad(st: SurfaceTool, clump: Mesh, center: Vector3, size: Vector3, yaw: float) -> void:
@@ -583,6 +618,7 @@ static func _rocks(t, rng) -> void:
 		b = b.scaled(Vector3(s * rng.randf_range(0.8, 1.4), s * rng.randf_range(0.5, 0.9), s))
 		var gv = rng.randf_range(0.3, 0.42)
 		var col = Color(gv, gv * 0.97, gv * 0.9).lerp(Color(0.42, 0.36, 0.28), rng.randf() * 0.4)
-		lists[rng.randi() % 3].append([Transform3D(b, Vector3(x, h - 0.15 * s, z)), col])
+		var site: Vector3 = Vector3(x, h, z) - n * (0.19 * s)
+		lists[rng.randi() % 3].append([Transform3D(b, site), col])
 	for j in 3:
 		_emit_list(t, lists[j], meshes[j], m, true)
