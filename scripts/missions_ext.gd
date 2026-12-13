@@ -656,10 +656,10 @@ static func _s5(maps: Dictionary) -> Dictionary:
 				_wave(5, "inf", ["mid", 50, -8], "army", 1.0, "kastenpatrouille"), _wave(1, "tank", ["mid", 54, -6], "army", 0.7, "kastenpatrouille")]},
 			{"when": {"t": "since", "f": "k3", "s": 8.0}, "do": [_banner("DIE AUFZEICHNUNG WIRD GELÖSCHT", Color(1.0, 0.45, 0.35), 3.0), {"do": "sfx", "name": "siren"},
 				_wave(3, "inf", ["mid", 0, -90], "army", 1.0, "bahnhofsposten")]},
-			{"when": {"t": "since", "f": "k3", "s": 20.0}, "do": [
+			{"diversion": "warning", "when": {"t": "since", "f": "k3", "s": 20.0}, "do": [
 				_banner("VERSTÄRKUNG AUF DEN GLEISEN – BEWEISE EVAKUIEREN", Color(1.0, 0.65, 0.35)),
 				{"do": "reveal", "at": ["mid", 16, -96], "r": 20.0}]},
-			{"when": {"t": "since", "f": "k3", "s": 34.0}, "do": [
+			{"diversion": "pursuit", "when": {"t": "since", "f": "k3", "s": 34.0}, "do": [
 				_wave(2, "inf", ["mid", 14, -94], "army"), _wave(2, "tank", ["mid", 18, -98], "army", 0.7)]},
 			{"when": {"t": "tag_dead", "tag": "asha", "n": 1}, "do": [radio("Lena Voss", C_LENA, "Asha! Nein!", 5.0)]}],
 		"auto": {"heroes": ["asha", "lena"], "move": ["army"], "follow": {"lena": "asha"}},

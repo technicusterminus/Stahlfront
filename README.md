@@ -324,6 +324,16 @@ Nach einem Sieg rücken bis zu sechs überlebende Bodeneinheiten ab Veteranenran
 
 Die Einsatzbesprechung nennt Typ und Rang. Über **Veteranen auswählen** in der Zielliste holst du die Gruppe zusammen. In „Der Falke fliegt“ kommt sie erst nach der Landung zur Bodeneskorte.
 
+**Funkentscheidungen im laufenden Einsatz**
+
+In Kapitel 3 bis 5 jedes Feldzugs meldet sich ein Mitglied deiner Gruppe, sobald du einen wichtigen Ort erreichst oder einen Auftrag erfüllst. Über das Fadenkreuz im Funkfenster springst du zum Schauplatz. Du hast 30 Sekunden Spielzeit für deine Antwort. Läuft die Zeit ab, gilt die erste Option. Unter **Erledigte Ziele** kannst du die Entscheidung nachlesen.
+
+* Beim **Westbund** musst du etwa im Eisregen entscheiden, ob die Lkw mehr aushalten oder mit Winterketten schneller fahren sollen.
+* Bei der **Roten Allianz** kannst du nach dem Nachbeben die Familien am Tunnel versorgen oder mit Tragen schneller aus dem Pass bringen.
+* Bei der **Schattenfront** entscheidest du am zweiten Beweiskasten, ob Lena die Verfolger ablenkt oder die letzte Kopie vorbereitet.
+
+Wählst du am Lazarett oder am Viadukt die Versorgung, sammle beschädigte Bodeneinheiten im markierten Kreis. Die erste Behandlung erfolgt nach zwölf Sekunden, drei weitere folgen im Abstand von 18 Sekunden. Jeder Durchgang stellt bis zu 35 Prozent der maximalen Lebenspunkte wieder her. Eine offene Anfrage bleibt beim Speichern erhalten. Ältere Spielstände behalten ihren bisherigen Ablauf.
+
 **Die drei Finale in Aurelia**
 
 Die 21 Kapitel beginnen mit einer persönlichen Notiz und einem Porträt. Beim Westbund liest du das Logbuch, bei der Roten Allianz das Schichtbuch und bei der Schattenfront die Geschichten der Runde am Feuer.

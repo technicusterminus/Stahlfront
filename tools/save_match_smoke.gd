@@ -99,6 +99,12 @@ func _save_game() -> void:
 				if runner.done.has(objective.id):
 					break
 			_check(runner.done.has(objective.id), "Erster Handlungsauftrag vor dem Speichern noch offen")
+			if sample == "r4":
+				for i in 2300:
+					await physics_frame
+					if runner.flags.has("call_start") and game.time - runner.flags.call_start > 4.0:
+						break
+				_check(runner._incident.visible and not runner.flags.has("call_choice"), "Offener Funkruf vor dem Speichern fehlt")
 	if sample == "gefecht":
 		game.set_rain(0.85)
 		var hq = game.buildings[0]
@@ -149,6 +155,16 @@ func _save_game() -> void:
 		game.fx_root.add_child(shot)
 		shot.launch(squad[0], 0, weapon, squad[0].position, target, target.position, 19.0)
 		_check(game.ctrl.formation_locked(squad), "Keine gemeinsame Aufstellung")
+		# Isolierter Speicherfall direkt nach der Entscheidung am Nordufer.
+		if OS.get_cmdline_user_args().has("--funk"):
+			var r = game.mission
+			r.done.cross = true
+			r.flags.north = game.time
+			r._incident.tick()
+			r._incident.answers[1].pressed.emit()
+			_check(r.flags.get("call_choice") == 1, "Peilung vor dem Speichern fehlt")
+		elif OS.get_cmdline_user_args().has("--altstand"):
+			current_scene.match_config.erase("field_call")
 	game.hud.toggle_pause()
 	_check(paused and game.hud.save_button.visible, "Speichern im Pausemenü fehlt")
 	game.hud.save_button.pressed.emit()
@@ -187,6 +203,14 @@ func _load_game() -> void:
 	if not compared:
 		_check(false, "Spielstand nicht wiederhergestellt")
 		return
+	if sample == "r4":
+		var r = game.mission
+		_check(r._incident.visible and game.time - r.flags.call_start >= 4.0 and r._incident.answers[1].visible, "Offener Funkruf nach dem Laden fehlt")
+		var truck = r._alive("convoy").front()
+		var speed: float = truck.def.speed
+		r._incident.answers[1].pressed.emit()
+		r._incident.answers[1].pressed.emit()
+		_check(is_equal_approx(truck.def.speed, speed * 1.5), "Umrüstung nach dem Laden fehlt oder doppelt")
 	if sample == "c5":
 		_check(game.mission.m.get("order") == "mobile" and game.mission.flags.get("factory_output", 0) >= 2, "Auftrag oder Produktionsstand verloren")
 		var vets: Array = game.mission._alive("veterans")
@@ -211,6 +235,11 @@ func _load_game() -> void:
 		_check(game.ctrl.selection.has(character) and not character.def.hero, "Kampagnenrolle oder Figurenwahl verloren")
 	if sample == "c4":
 		_check(game.ctrl.formation_locked(game.ctrl.selected_units()), "Formation nach dem Laden getrennt")
+		if OS.get_cmdline_user_args().has("--funk"):
+			var r = game.mission
+			_check(r.flags.get("call_choice") == 1 and r._objs.any(func(o): return o.id == "bearing" and o.c.s == 16), "Peildauer nach dem Laden falsch")
+		elif OS.get_cmdline_user_args().has("--altstand"):
+			_check(game.mission._incident == null, "Neue Funkentscheidung in altem Spielstand")
 		var airborne: Array = game.fx_root.get_children().filter(func(o): return o.get_script() == load("res://scripts/projectile.gd"))
 		_check(not airborne.is_empty() and airborne[0].src != null and airborne[0].target != null, "Geschoss hat Werfer oder Ziel verloren")
 	var before: float = game.time

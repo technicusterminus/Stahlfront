@@ -1,5 +1,64 @@
 # Spieltest der drei Feldzüge
 
+## Funkentscheidungen in Kapitel 3 bis 5
+
+Ein erreichter Ort oder ein abgeschlossener Auftrag löst den Funkruf aus. Die Kamera bleibt beim Spieler. Wer auf das Fadenkreuz klickt, springt zum Schauplatz. Während der 30 Sekunden Antwortzeit laufen die bisherigen Aufträge weiter. Bei Ablauf gilt die erste Option. Das Pausenmenü hält die Frist an. Die Entscheidung steht anschließend unter „Erledigte Ziele“.
+
+| Westbund · Abwurf am Lazarett | Rote Allianz · Hochwasser | Schattenfront · Offenes Gleis |
+|---|---|---|
+| ![Abwurf und Funkruf von Dr. Brandt](review/funk_c5.png) | ![Werkstatt am Ufer im Regen](review/funk_r4.png) | ![Lena meldet sich am zweiten Beweiskasten](review/funk_s5.png) |
+
+Die Aufnahmen stammen aus separaten Bildtests mit gezielt ausgelöstem Funkruf. In den vollständigen Durchläufen musste der Testspieler den Auslöser regulär erreichen.
+
+| Kapitel | Auslöser | Antwort 1 | Antwort 2 |
+|---|---|---|---|
+| C3 · Der Pass | Vier Lkw erreichen den Pass | Reparatur und 25 % mehr Lebenspunkte | Winterketten erhöhen das Tempo um 35 % |
+| C4 · Die Brücke über Lysa | Nordufer besetzt | Vier zusätzliche Helfer | Beide Peilpunkte 16 statt 32 Sekunden halten |
+| C5 · Zeugen | Falke und Pip am Lazarett | Vier Behandlungen im markierten Bereich | 1.500 Credits für den Ausbau |
+| R3 · Der Pass | Tunnel geräumt | Familien und Mischa erhalten 40 % mehr Lebenspunkte | Um 45 % schnellere Evakuierung der Geretteten |
+| R4 · Der lange Marsch | Behelfsbrücke fertig | Vier Reparaturschichten am Ufer | Wagen fahren 50 % schneller |
+| R5 · Die Frequenz | Nastja am zweiten Mast | Die drei Funkwagen fahren 40 % langsamer | Drei Helfer auf der Fluchtstrecke |
+| S3 · Der Pass | Asha findet die zweite Spur | Wache zur ersten Spur locken | Zwei Buggys am Tunnel |
+| S4 · Die Werkstatt | Ersatzteilwagen am Treffpunkt | Reparatur und 30 % mehr Lebenspunkte für die Wagen | Generator in 12 statt 22 Sekunden reparieren |
+| S5 · Die Wahrheit unter den Füßen | Gruppe am zweiten Kasten | Verfolger zum zweiten Kasten umlenken | Letzte Kopie in 10 statt 20 Sekunden |
+
+### Testaufbau vom 13. Dezember 2026
+
+Alle 18 automatisierten Partien endeten mit einem Sieg. Die beiden Varianten von „Die Frequenz“ erreichten das Abfangziel bei 3:22 und 3:21. Am Lazarett und am Viadukt löste Antwort 1 jeweils alle vier Versorgungsdurchgänge aus. Beide Regeltests und alle drei Speicherproben bestanden. Die Abläufe wurden automatisiert gespielt. Wie sich die 30 Sekunden Entscheidungszeit im Gefecht anfühlen, bleibt im manuellen Spiel zu beurteilen.
+
+Die neuen Funkrufe erscheinen als Text mit Porträt ohne neue Sprachaufnahme. In den Feldtests gab es keine Skriptfehler. Beim fensterlosen Betrieb meldete Godot vereinzelt fehlende Materialien sowie beim Beenden noch belegte Ressourcen und Objekte.
+
+Die Feldtests nutzen Godot 4.7.2 mit `--headless --audio-driver Dummy --disable-render-loop --fixed-fps 30`. C3 bis C5 und R3 laufen mit `tools/campaign_core_test.gd`, R4, R5 und S3 bis S5 mit `tools/campaign_field_test.gd`. Nach `--` folgen `--mission=<id> --missionauto --missionexit --speed=4` und einer der beiden Parametersätze.
+
+* **Antwort 1** mit `--seed=41 --route=mobile --turn=1`
+* **Antwort 2** mit `--seed=73 --route=hold --turn=2 --mast-first`
+
+Die Zeitangabe bezeichnet das letzte erfüllte Ziel in Spielminuten und Sekunden. Die Routenwahl greift nur in Kapiteln mit entsprechendem Auftrag. In C3 fährt der zweite Testspieler zuerst zum Mast. Da auch Seed und Route wechseln, lassen sich Zeitunterschiede nicht allein der Funkentscheidung zuschreiben.
+
+| Kapitel | Antwort 1 · Seed 41 | Antwort 2 · Seed 73 |
+|---|---:|---:|
+| C3 | 8:41 | 4:28 |
+| C4 | 4:33 | 4:26 |
+| C5 | 6:06 | 7:02 |
+| R3 | 7:43 | 8:15 |
+| R4 | 6:52 | 6:14 |
+| R5 | 6:17 | 6:17 |
+| S3 | 5:31 | 7:06 |
+| S4 | 5:28 | 5:28 |
+| S5 | 6:14 | 6:35 |
+
+Die Feldtests lösen die Antwort über das jeweilige Schaltflächensignal aus. Ein anschließender Klick auf die andere Option darf die Entscheidung nicht ändern. Die Tests prüfen unter anderem die Werte der Wagen, die Zahl der eintreffenden Helfer, die geänderten Zielzeiten und den neuen Treffpunkt der Verfolger.
+
+Bei S4 erfasst der Test den Werkstattangriff unmittelbar beim Eintreffen. Die frühere Abfrage im Abstand von zwei Spielsekunden konnte übersehen, dass Jago beim Beginn des Angriffs noch am Generator stand. Ein zusätzlicher Lauf mit `--interrupt-repair` schickt Jago aus der Werkstatt. Die Reparatur beginnt bei seiner Rückkehr von vorn.
+
+Die Bildprobe `tools/campaign_incident_smoke.gd` nutzt `--mission=<id> --missionauto --bild` mit stummer Audioausgabe auf einem unsichtbaren Desktop. Sie prüft die Lage des Fensters, die Sperre während der Pause und den Fristablauf. Bei C5 und R4 wird eine beschädigte Einheit im Kreis platziert. Zwei Prüfungen zum selben Zeitpunkt dürfen ihre Lebenspunkte nur einmal von 50 auf 85 Prozent erhöhen.
+
+Die Speicherproben mit `tools/save_match_smoke.gd` starten Godot jeweils zweimal. Beim zweiten Start kommt `--laden` hinzu.
+
+* `--fall=r4` speichert vier Sekunden nach Eingang des Funkrufs. Nach dem Laden lässt sich die offene Anfrage beantworten. Auch ein Doppelklick erhöht das Tempo der Wagen nur einmal.
+* `--fall=c4 --funk` speichert direkt nach Antwort 2. Die Peilung muss nach dem Laden weiterhin 16 Sekunden dauern.
+* `--fall=c4 --altstand` bildet eine frühere Partie ohne das neue Kennzeichen nach. Beim Laden darf kein zusätzlicher Funkruf entstehen.
+
 ## Drei Wege durch die Ostmetro
 
 Im bisherigen Finale verteidigten alle drei Parteien den Bahnsteig gegen vier Wellen. Bei einem neuen Start von Kapitel sieben hat jetzt jede Partei eine andere Aufgabe. Ein kurzer Schnitt in der Eröffnungssequenz zeigt den späteren Einsatzort. Die Kamera kehrt danach zu den Figuren zurück.

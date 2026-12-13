@@ -23,6 +23,7 @@ var tag_total := {}
 var _survivors := []
 var _veteran_button: Button
 var _metro
+var _incident
 var _communities := {}
 var _check_t := 0.0
 var _mark_t := 0.0
@@ -111,6 +112,20 @@ func setup(mission: Dictionary, main_node, restoring := false) -> void:
 		_metro = preload("res://scripts/campaign_stage.gd").new()
 		add_child(_metro)
 		_metro.setup(self)
+	const Incident = preload("res://scripts/campaign_incident.gd")
+	if Incident.CALLS.has(m.id):
+		if not restoring:
+			main.match_config.field_call = true
+		if main.match_config.get("field_call", false):
+			var slot := MarginContainer.new()
+			slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_layer.add_child(slot)
+			slot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			slot.add_theme_constant_override("margin_right", 16)
+			slot.add_theme_constant_override("margin_bottom", 132)
+			_incident = Incident.new()
+			slot.add_child(_incident)
+			_incident.setup(self)
 
 func begin() -> void:
 	# Die Einstiegshilfe der Skirmish-Oberfläche ist hier überflüssig, die Missionsziele übernehmen sie.
@@ -912,6 +927,8 @@ func _process(delta: float) -> void:
 			print("MISSION %s: Ereignis %d (t=%d)" % [m["id"], i, int(Game.time - t0)])
 			for a in ev["do"]:
 				_do(a)
+	if _incident != null:
+		_incident.tick()
 	_refresh_objectives()
 	for l in m.get("lose", []):
 		if _cond(l["c"]):
@@ -1020,6 +1037,8 @@ func _finish(won: bool, text: String) -> void:
 	if finished:
 		return
 	finished = true
+	if _incident != null:
+		_incident.hide()
 	result_won = won
 	if won and m.kind == "campaign" and m.get("next", "") != "":
 		_survivors = Missions.Veterans.survivors(self)
@@ -1281,6 +1300,8 @@ func _select_convoy() -> void:
 func _fill_objective_history() -> void:
 	var popup := _obj_history.get_popup()
 	popup.clear()
+	if _incident != null and flags.has("call_choice"):
+		popup.add_item("Funk · " + _incident.call_data.options[flags.call_choice])
 	for o in _objs:
 		if done.has(o.id):
 			popup.add_item("✓  " + String(o.text))
@@ -1409,6 +1430,8 @@ func resume_play() -> void:
 	if m.id == "r3" and done.has("march") and not flags.has("arrived"):
 		flags["arrived"] = Game.time
 	started = true
+	if _incident != null:
+		_incident.restore()
 	_refresh_objectives()
 	if _radio_left > 0.0 and not _current_line.is_empty():
 		_show_radio_line(_current_line)

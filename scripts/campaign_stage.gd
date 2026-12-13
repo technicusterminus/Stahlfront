@@ -21,7 +21,7 @@ func setup(r) -> void:
 					_fire(root, o.id == "contact")
 				elif post.t == "count":
 					wheel = _pump(root)
-				var ring := _boundary(root, post.r)
+				var ring := boundary(root, post.r)
 				sites.append({"node": root, "ring": ring, "wheel": wheel, "turning": false, "goal": o, "post": post})
 				root.hide()
 
@@ -48,7 +48,7 @@ func _process(delta: float) -> void:
 			site.wheel.rotate_z(delta * 2.7)
 
 # Der Kreis liegt auf dem Gelände und entspricht exakt der geprüften Reichweite.
-func _boundary(parent: Node3D, radius: float) -> MeshInstance3D:
+static func boundary(parent: Node3D, radius: float) -> MeshInstance3D:
 	var mesh := ImmediateMesh.new()
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in 97:
