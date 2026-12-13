@@ -315,7 +315,40 @@ static func _seen(pos: Vector3) -> bool:
 
 # ---------------------------------------------------------------- Explosionen
 
-static func explosion(pos: Vector3, size := 1.0, toxic := false) -> void:
+## Gebogene Glutspuren. Ein gemeinsames Multimesh statt einzelner Lichtquellen.
+static func _arcs(pos: Vector3, s: float, faction: String) -> void:
+	if Game.cam == null or Game.cam.cam.global_position.distance_squared_to(pos) > 115.0 * 115.0:
+		return
+	if Game.fx_root.get_tree().get_node_count_in_group("ember_arcs") >= 12:
+		return
+	if not _c.has("arcs"):
+		var ribbon := PlaneMesh.new()
+		ribbon.subdivide_depth = 5
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = ribbon
+		batch.instance_count = 39
+		for i in batch.instance_count:
+			batch.set_instance_transform(i, Transform3D.IDENTITY)
+		batch.custom_aabb = AABB(Vector3(-6, -4, -6), Vector3(12, 9, 12))
+		_c.arcs = batch
+	var trails := MultiMeshInstance3D.new()
+	trails.multimesh = _c.arcs
+	trails.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/ember_arcs.gdshader")
+	mat.set_shader_parameter("hot", {"west":Color("#fff4d9"), "red":Color("#ffae49"), "shadow":Color("#ffcf75")}.get(faction, Color("#ffde8a")))
+	trails.material_override = mat
+	Game.fx_root.add_child(trails)
+	trails.add_to_group("ember_arcs")
+	trails.global_position = pos
+	trails.rotation.y = fposmod(pos.x + pos.z * 4.7 + Game.time, TAU)
+	trails.scale = Vector3.ONE * minf(sqrt(s) * 1.3, 3.0)
+	var tw := trails.create_tween()
+	tw.tween_method(func(t: float): mat.set_shader_parameter("progress", t), 0.0, 1.0, 0.82 + 0.11*s)
+	tw.tween_callback(trails.queue_free)
+
+static func explosion(pos: Vector3, size := 1.0, toxic := false, faction := "") -> void:
 	if not _seen(pos) and size < 3.0:
 		return
 	if not toxic and pos.y < Game.terrain.WATER_Y + 0.8 and Game.terrain.height_at(pos.x, pos.z) < Game.terrain.WATER_Y - 0.15:
@@ -324,6 +357,8 @@ static func explosion(pos: Vector3, size := 1.0, toxic := false) -> void:
 	Audio.at("hit_big" if size >= 1.6 else "hit_small", pos, size)
 	var b = _bucket(size)
 	var s = b / 2.0
+	if size >= 1.2 and not toxic and _seen(pos):
+		_arcs(pos, s, faction)
 	# Feuerball: große, sich überlappende Wolken, die kaum auseinanderfliegen, nach oben aufsteigen und dabei dunkler werden
 	var fire_cols = [Color(1.4, 1.3, 1.1, 0.0), Color(1.4, 1.25, 1.05, 1.0), Color(1.1, 0.95, 0.85, 0.95), Color(0.55, 0.42, 0.38, 0.8), Color(0.18, 0.15, 0.14, 0.5), Color(0.1, 0.09, 0.08, 0)]
 	if toxic:
@@ -331,7 +366,7 @@ static func explosion(pos: Vector3, size := 1.0, toxic := false) -> void:
 	var fire = _pm("fire6_%d%s" % [b, toxic], {"dir": Vector3.UP, "spread": 40.0, "vmin": 0.3 * s, "vmax": 1.7 * s, "smin": 3.4 * s, "smax": 5.4 * s, "spin": 40.0,
 		"damp": 1.6 * s, "erad": 0.45 * s, "grav": Vector3(0, 1.8, 0), "ramp": fire_cols, "turb": 1.8, "turb_scale": 1.6, "turb_speed": 0.7,
 		"curve": [Vector2(0, 0.35), Vector2(0.3, 0.9), Vector2(1, 1.2)]})
-	_emit(pos + Vector3(0, 0.55 * s, 0), fire, _puffquad(false) if toxic else _firequad(), int(9 + 5 * s), 1.0 + 0.18 * s, true, 0.85, 6.0 * s + 4.0)
+	_emit(pos + Vector3(0, 0.55 * s, 0), fire, _puffquad(false) if toxic else _firequad(), int(9 + 5 * s), 0.83 + 0.15 * s, true, 0.85, 6.0 * s + 4.0)
 	# greller Kern: kurzer additiver Blitz
 	var core = _pm("core4_%d%s" % [b, toxic], {"vmin": 0.0, "vmax": 0.4 * s, "smin": 0.7 * s, "smax": 1.1 * s, "erad": 0.12 * s,
 		"ramp": [Color(1, 0.85, 0.55, 0.7), Color(1, 0.5, 0.15, 0.25), Color(1, 0.3, 0.05, 0)] if not toxic else [Color(0.9, 1, 0.7, 0.9), Color(0.5, 1, 0.3, 0.35), Color(0.2, 0.6, 0.05, 0)]})
@@ -342,7 +377,7 @@ static func explosion(pos: Vector3, size := 1.0, toxic := false) -> void:
 		"ramp": [Color(0.3, 0.27, 0.24, 0.0), Color(0.32, 0.29, 0.26, 0.92), Color(0.46, 0.45, 0.44, 0.7), Color(0.6, 0.6, 0.6, 0)] if not toxic
 			else [Color(0.2, 0.4, 0.1, 0), Color(0.18, 0.42, 0.1, 0.75), Color(0.25, 0.5, 0.15, 0.45), Color(0.3, 0.5, 0.2, 0)],
 		"curve": [Vector2(0, 0.45), Vector2(1, 1.6)]})
-	_emit(pos + Vector3(0, 0.9 * s, 0), smoke, _puffquad(false, true), int(6 + 3 * s), 3.6 + 0.5 * s, true, 0.6, 10.0 * s + 6.0)
+	_emit(pos + Vector3(0, 0.9 * s, 0), smoke, _puffquad(false, true), int(5 + 2 * s), 3.6 + 0.5 * s, true, 0.5, 10.0 * s + 6.0)
 	# Trümmer: dunkle Brocken in Bögen
 	var debris = _pm("debris3_%d" % b, {"dir": Vector3.UP, "spread": 60.0, "vmin": 3.0 * s, "vmax": 7.0 * s, "smin": 0.16, "smax": 0.36, "grav": Vector3(0, -15, 0),
 		"ramp": [Color(0.22, 0.17, 0.12, 1), Color(0.12, 0.09, 0.07, 1), Color(0.08, 0.07, 0.06, 0)]})
@@ -379,7 +414,7 @@ static func explosion(pos: Vector3, size := 1.0, toxic := false) -> void:
 				else [Color(0.2, 0.4, 0.1, 0), Color(0.25, 0.5, 0.15, 0.45), Color(0.3, 0.5, 0.2, 0)],
 			"curve": [Vector2(0, 0.6), Vector2(1, 1.8)]})
 		_emit(pos + Vector3(0, 1.2 * s, 0), after, _puffquad(false, true), int(5 + 2 * s), 7.0 + 1.2 * s, true, 0.15, 16.0 * s + 8.0)
-	_flash(pos + Vector3(0, 1.0 + s * 0.5, 0), Color(0.6, 1.0, 0.3) if toxic else Color(1.0, 0.6, 0.25), 3.5 + 3.5 * s, 5.0 + s, 0.22 + 0.06 * s)
+	_flash(pos + Vector3(0, 1.0 + s * 0.5, 0), Color(0.6, 1.0, 0.3) if toxic else Color(1.0, 0.56, 0.21), 3.5 + 4.5 * s, 5.0 + 2.2 * s, 0.28 + 0.1 * s)
 	if size >= 0.7:
 		scorch(pos, 1.6 * s + 1.0)
 	if Game.cam != null:

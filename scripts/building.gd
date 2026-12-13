@@ -203,13 +203,7 @@ func _remove(explode: bool) -> void:
 	Game.set_occ(cells, false)
 	Game.remove_object(self)
 	Game.recalc_power(owner_id)
-	if explode:
-		FX.explosion(position + Vector3(0, 1.5, 0), float(def["size"]) * 0.75)
-		for i in 3:
-			var off = Vector3(randf_range(-half, half), 1.0, randf_range(-half, half))
-			var tw = get_tree().create_timer(0.25 * (i + 1), false)
-			var p = position + off
-			tw.timeout.connect(func(): FX.explosion(p, 1.2))
+	if explode and visible and Game.is_visible_cell(position):
 		Wreck.collapse(self)
 	queue_free()
 

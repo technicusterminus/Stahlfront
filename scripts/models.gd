@@ -531,7 +531,6 @@ const TRACKED := ["tank", "heavy_tank", "aa", "artillery", "dozer", "laser_tank"
 static func build_unit(model: String, col: Color, faction: String) -> Dictionary:
 	set_style(faction, col, false)
 	var out = _build_unit(model, col, faction)
-	clear_style()
 	# laufende Ketten für alle Kettenfahrzeuge ohne eigenes Kettenmodell (der Falke hat track_visual)
 	if model in TRACKED and not out.has("track_visual") and not OS.get_cmdline_user_args().has("--notrackbelt"):
 		var belt = load("res://scripts/track_belt.gd").new()
@@ -540,6 +539,9 @@ static func build_unit(model: String, col: Color, faction: String) -> Dictionary
 			out["track_belt"] = belt
 		else:
 			belt.free()
+	if VEH.has(model) and not OS.get_cmdline_user_args().has("--nofit"):
+		load("res://scripts/faction_detail.gd").vehicle(out, faction, model, col)
+	clear_style()
 	return out
 
 static func _build_unit(model: String, col: Color, faction: String) -> Dictionary:
@@ -1123,11 +1125,14 @@ static func _build_building(d: Dictionary, col: Color) -> Dictionary:
 	else:
 		box(root, Vector3(w + 0.4, 3.0, w + 0.4), Vector3(0, -1.3, 0), concrete())
 		box(root, Vector3(w + 0.9, 0.14, w + 0.9), Vector3(0, 0.02, 0), dark())
-	if load("res://scripts/arch.gd").build(root, faction, role, w, pc, wl, out):
+	var structure := node(root)
+	structure.name = "Structure"
+	if load("res://scripts/arch.gd").build(structure, faction, role, w, pc, wl, out):
 		_dress(root, w, faction, role, out)
 		if role in LIFE_ROLES and not OS.get_cmdline_user_args().has("--nolife"):
 			_life(root, w, faction, role, out)
 		return out
+	structure.free()
 	match role:
 		"hq":
 			_hq(root, w, wl, pc, faction, out)
@@ -1323,7 +1328,7 @@ static func _life(r: Node3D, w: float, faction: String, role: String, out: Dicti
 ## Fraktionstypische Ausstattung rund um das Gebäude.
 static func _dress(r: Node3D, w: float, faction: String, role: String, out: Dictionary) -> void:
 	var e = w * 0.5 + 0.25
-	var team = mat(_team, 0.1, 0.6)
+	load("res://scripts/faction_detail.gd").entrance(r, e, faction, role, _team)
 	match faction:
 		"west":
 			# Einlassmarkierungen aus beschichtetem Metall, jeweils an den Ecken.
@@ -1332,23 +1337,10 @@ static func _dress(r: Node3D, w: float, faction: String, role: String, out: Dict
 				for sz in [-1, 1]:
 					box(r, Vector3(0.08, 0.10, 0.78), Vector3(sx * (e + 0.16), 0.15, sz * (e - 0.42)), gm)
 					box(r, Vector3(0.78, 0.10, 0.08), Vector3(sx * (e - 0.42), 0.15, sz * (e + 0.16)), gm)
-			# Lichtmasten vorne
-			for sx in [-1, 1]:
-				var p = Vector3(sx * (e + 0.1), 0, e + 0.1)
-				cyl(r, 0.05, 0.08, 3.4, p + Vector3(0, 1.7, 0), steel(), Vector3.ZERO, 8)
-				box(r, Vector3(0.6, 0.08, 0.2), p + Vector3(-sx * 0.25, 3.4, 0), steel())
-				box(r, Vector3(0.5, 0.03, 0.14), p + Vector3(-sx * 0.25, 3.35, 0), glow(Color(0.92, 0.97, 1.0), 6.0))
 			# Technikschrank mit Statusleuchte
 			box(r, Vector3(0.6, 0.9, 0.4), Vector3(-e + 0.1, 0.45, -e + 0.2), steel())
 			sph(r, 0.05, Vector3(-e + 0.1, 0.95, -e + 0.42), glow(Color(0.3, 1.0, 0.5), 6.0))
 		"red":
-			# Banner in Teamfarbe
-			for sx in [-1, 1]:
-				var p = Vector3(sx * (e + 0.05), 0, e + 0.05)
-				cyl(r, 0.06, 0.06, 4.5, p + Vector3(0, 2.25, 0), dark(), Vector3.ZERO, 6)
-				box(r, Vector3(0.9, 0.05, 0.05), p + Vector3(0, 4.4, 0), dark())
-				box(r, Vector3(0.75, 2.0, 0.03), p + Vector3(0, 3.35, 0.05), team)
-				_star(r, p + Vector3(0, 3.7, 0.08), 0.22, glow(Color(1.0, 0.85, 0.2), 1.5))
 			# Betonsperren hinten
 			var n = int(w / 1.6)
 			for i in n:
@@ -1373,8 +1365,6 @@ static func _dress(r: Node3D, w: float, faction: String, role: String, out: Dict
 			# Reifenstapel
 			for i in 3:
 				_tire(r, Vector3(-e + 0.4, 0.15 + i * 0.28, -e + 0.5))
-			# Tarnnetz-Fetzen in Teamfarbe
-			box(r, Vector3(1.2, 0.04, 0.8), Vector3(-e + 0.6, 2.2, e - 0.3), team, Vector3(0.2, 0.3, 0.1))
 
 static func _star(p: Node3D, pos: Vector3, r: float, m: Material) -> MeshInstance3D:
 	var st = SurfaceTool.new()

@@ -1,0 +1,108 @@
+extends SceneTree
+## --headless --fixed-fps 30 --script res://tools/model_catalog_smoke.gd
+var game
+var errors := 0
+var panels := 0
+var belts := 0
+var breaks := 0
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		errors += 1
+		push_error(message)
+
+func _run() -> void:
+	seed(41)
+	change_scene_to_file("res://scenes/main.tscn")
+	await scene_changed
+	game = root.get_node("Game")
+	var defs = root.get_node("Defs")
+	game.hud.hide()
+	game.cam.set_process(false)
+	var start: Vector2 = current_scene.starts_all.front()
+	var base := Vector3(start.x, 0, start.y)
+	var center: Vector2i = game.world_to_cell(base)
+	game.cam.position = base
+	var ids := {}
+	for faction in ["west", "red", "shadow"]:
+		ids[faction] = game.add_player(faction, false, base).id
+	for d in defs.units.values():
+		var unit = game.spawn_unit(d.id, ids[d.faction], base)
+		check(is_instance_valid(unit.body) and unit.model.height > 0, d.id)
+		if unit.model.has("panels"):
+			panels += 1
+			for panel in unit.model.panels:
+				var pos: Vector3 = unit.body.to_local(panel.global_position)
+				check(panel.mesh != null and pos.y > 0.3 and pos.y < unit.model.height, d.id + " Lage")
+			unit.die(-1, null)
+			check(get_node_count_in_group("loose_panel") == 1, d.id + " Seitenteil")
+		else:
+			game.remove_object(unit)
+			unit.queue_free()
+		if unit.model.has("track_belt"):
+			belts += 1
+			var belt = unit.model.track_belt
+			check(belt._hubs.size() == 2, d.id + " Rollen")
+			belt.advance(1.5, 0.23, 0.2)
+		await _clear_effects()
+	check(game.units.is_empty(), "Einheiten verblieben")
+	var wreck = load("res://scripts/bld_wreck.gd")
+	for d in defs.buildings.values():
+		var b = game.spawn_building(d.id, ids[d.faction], center, true)
+		check(b.body.has_node("Entrance"), d.id + " Eingang")
+		wreck.damage_look(b.body, 0.2)
+		wreck.update_stage(b, 3)
+		var fires: Array = b.get_meta("dmg_fires").duplicate()
+		check(fires.size() == 5, d.id + " Brandstufe")
+		wreck.damage_look(b.body, 1.0)
+		wreck.update_stage(b, 0)
+		check(b.body.get_meta("soot") == 0.0 and b.get_meta("dmg_fires").is_empty(), d.id + " Reparatur")
+		for source in fires:
+			for effect in source.get_children():
+				if effect is GPUParticles3D:
+					check(not effect.emitting, d.id + " Rauch trotz Reparatur")
+				elif effect is Light3D:
+					check(not effect.visible, d.id + " Feuerschein trotz Reparatur")
+		b._remove(true)
+		var sections := get_first_node_in_group("fracture")
+		check(sections != null, d.id + " Bruch")
+		if sections != null:
+			for section in sections.get_children():
+				check(section.get_child_count() > 0, d.id + " leeres Teil")
+			breaks += 1
+		check(game.is_free(center), d.id + " Bauplatz")
+		await _clear_effects()
+	var hidden = game.spawn_building("red_hq", 1, center, true)
+	hidden.hide()
+	hidden._remove(true)
+	check(game.fx_root.get_child_count() == 0, "Verdeckter Einsturz sichtbar")
+	var unfinished = game.spawn_building("west_factory", 0, center, false)
+	unfinished._remove(true)
+	check(get_node_count_in_group("fracture") == 0, "Unfertiger Bau zerlegt")
+	await _clear_effects()
+	game.cam.position = base + Vector3.RIGHT * 200
+	game.spawn_building("shadow_hq", 2, center, true)._remove(true)
+	check(get_node_count_in_group("fracture") == 0 and get_node_count_in_group("ember_arcs") == 0, "Fernansicht zu detailliert")
+	await _clear_effects()
+	game.cam.position = base
+	for i in 14:
+		var faction: String = ["west","red","shadow"][i%3]
+		game.spawn_building(faction + "_hq", i%3, center, true)._remove(true)
+	check(get_node_count_in_group("fracture") == 4 and get_node_count_in_group("ember_arcs") == 12, "Effektgrenze")
+	check(game.buildings.is_empty() and game.is_free(center), "Bauplatz nach mehrfachem Neubau")
+	await create_timer(3.0).timeout
+	check(get_node_count_in_group("fracture") == 0 and get_node_count_in_group("ember_arcs") == 0, "Effekte noch aktiv")
+	Engine.time_scale = 6.0
+	await create_timer(83.0).timeout
+	check(game.fx_root.get_child_count() == 0, "Reste nach Aufräumen")
+	print("KATALOG ", defs.units.size(), " Einheiten, ", panels, " mit Verkleidung, ", belts, " mit Laufrollen, ", defs.buildings.size(), " Gebäude, ", breaks, " segmentiert, Fehler ", errors)
+	quit(1 if errors else 0)
+
+func _clear_effects() -> void:
+	for child in game.fx_root.get_children():
+		child.queue_free()
+	await process_frame
+	await process_frame

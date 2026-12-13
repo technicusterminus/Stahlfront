@@ -80,6 +80,7 @@ func setup(root: Node3D) -> bool:
 		_build_side(b_min, b_max)
 	half_w = max(0.6, (xmax - xmin) * 0.5 - belt_w * 0.5)
 	_extract_wheels(root)
+	_add_hubs()
 	return true
 
 func _to_root(n: Node3D, root: Node3D) -> Transform3D:
@@ -393,3 +394,75 @@ func _spin_wheels() -> void:
 		var pv: Node3D = w[0]
 		if is_instance_valid(pv):
 			pv.rotation.x = _phase[w[1]] / float(w[2])
+	for hub in _hubs:
+		var mm: MultiMesh = hub[0]
+		var angle: float = _phase[hub[1]] / hub[2]
+		for i in mm.instance_count:
+			var t := mm.get_instance_transform(i)
+			t.basis = Basis(Vector3.RIGHT, angle).scaled(Vector3.ONE * hub[2])
+			mm.set_instance_transform(i, t)
+
+# Gemeinsames Netz für die äußeren Radflächen. Modelle ohne eigene Rollen
+# erhalten gleichmäßig verteilte Räder zwischen den beiden Kettenbögen.
+var _hubs := []
+static var _hub_mesh: ArrayMesh
+
+func _add_hubs() -> void:
+	if _hub_mesh == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for layer in [[1.0, 0.22, "242629"], [0.81, 0.255, "636259"], [0.74, 0.27, "464842"], [0.33, 0.38, "737367"], [0.24, 0.4, "313231"]]:
+			_disc(st, Vector3.ZERO, layer[0], layer[1], Color(layer[2]), 16)
+		for i in 6:
+			var p := Vector3.UP.rotated(Vector3.RIGHT, i * TAU / 6.0) * 0.53
+			_disc(st, p, 0.057, 0.31, Color("#878678"), 6)
+		_hub_mesh = st.commit()
+		var material := StandardMaterial3D.new()
+		material.vertex_color_use_as_albedo = true
+		material.vertex_color_is_srgb = true
+		material.metallic = 0.22
+		material.roughness = 0.69
+		_hub_mesh.surface_set_material(0, material)
+	for i in _sides.size():
+		var sd: Dictionary = _sides[i]
+		var radius: float = sd.R * 0.81
+		var count := maxi(2, ceili(sd.L / (2.0 * radius)) + 1)
+		radius = minf(radius, 0.49 * sd.L / (count - 1))
+		var centers: Array[Vector3] = []
+		for wheel in _wheels:
+			if wheel[1] == i and wheel[2] >= sd.R * 0.6:
+				var pt: Vector3 = wheel[0].position
+				if not centers.any(func(c): return absf(c.z - pt.z) < sd.R * 0.7):
+					centers.append(pt)
+		if centers.size() >= 3:
+			count = centers.size()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _hub_mesh
+		mm.instance_count = count
+		for j in count:
+			var x: float = sd.x0 if i == 0 else sd.x1
+			var pos := Vector3(x, sd.yc - sd.R * 0.11, lerpf(sd.zr, sd.zf, float(j) / (count - 1)))
+			if centers.size() == count:
+				pos = Vector3(x, centers[j].y, centers[j].z)
+			mm.set_instance_transform(j, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * radius), pos))
+		var view := MultiMeshInstance3D.new()
+		view.multimesh = mm
+		view.visibility_range_end = 62
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(view)
+		_hubs.append([mm, i, radius])
+
+static func _disc(st: SurfaceTool, offset: Vector3, radius: float, depth: float, tint: Color, sides: int) -> void:
+	var disk := CylinderMesh.new()
+	disk.radial_segments = sides
+	disk.rings = 0
+	disk.top_radius = radius
+	disk.bottom_radius = radius
+	disk.height = depth
+	var arrays := disk.surface_get_arrays(0)
+	var rot := Basis(Vector3.FORWARD, PI / 2)
+	for index in arrays[Mesh.ARRAY_INDEX]:
+		st.set_color(tint)
+		st.set_normal(rot * arrays[Mesh.ARRAY_NORMAL][index])
+		st.add_vertex(offset + rot * arrays[Mesh.ARRAY_VERTEX][index])

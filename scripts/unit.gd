@@ -1487,7 +1487,10 @@ func die(killer_pid: int, killer) -> void:
 	var ap = aim_point()
 	if is_vehicle:
 		var size: float = (1.3 if not flying else 1.5) * float(def["scale"])
-		FX.explosion(ap, size)
+		FX.explosion(ap, size, false, def.faction)
+		if visible and Game.is_visible_cell(ap) and model.has("panels"):
+			var side := int(get_meta("nid", 0)) % 2
+			_shed_panel(model.panels[side], side * 2 - 1, float(def.scale))
 		_throw_chunks(ap)
 		_throw_turret()
 		_make_wreck()
@@ -1503,6 +1506,31 @@ func die(killer_pid: int, killer) -> void:
 		else:
 			_make_corpse(blast, ap - killer.position if blast else Vector3.ZERO)
 	queue_free()
+
+## Das abgerissene Seitenteil behält seinen Maßstab und landet neben dem Wrack.
+static func _shed_panel(panel: MeshInstance3D, side: int, sc: float) -> void:
+	panel.reparent(Game.fx_root, true)
+	panel.add_to_group("loose_panel")
+	panel.material_override = Models.mat(Color("#51483e"), 0.35, 0.79)
+	var start := panel.global_position
+	var rot := panel.global_rotation
+	var outward := panel.global_basis.x.normalized() * side
+	var end := start + (outward * 2.05 - panel.global_basis.z.normalized() * 0.6) * sc
+	end.y = Game.terrain.ground_y(end.x, end.z) + 0.13 * sc
+	var rest := Vector3(0, rot.y + 0.34 * side, -side * PI * 0.5)
+	var flight := panel.create_tween()
+	flight.tween_method(func(t: float):
+		var p := start.lerp(end, t)
+		p.y += 5.8 * sc * t * (1.0 - t)
+		panel.global_position = p
+		panel.global_rotation = rot.lerp(rest, t) + Vector3(0.45, 0, side * 1.1) * sin(t * PI)
+	, 0.0, 1.0, 0.82)
+	flight.tween_callback(func(): FX.dust(end, 0.7 * sc))
+	flight.tween_property(panel, "position:y", end.y + 0.19 * sc, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	flight.tween_property(panel, "position:y", end.y, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	flight.tween_interval(9.0)
+	flight.tween_property(panel, "position:y", end.y - sc, 2.0)
+	flight.tween_callback(panel.queue_free)
 
 ## Ein paar echte Blechteile fliegen aus der Explosion, prallen auf und bleiben liegen.
 static var _chunk_mat: StandardMaterial3D
@@ -1585,15 +1613,12 @@ func _make_wreck() -> void:
 	Game.fx_root.add_child(b)
 	b.global_transform = gt
 	# Verkohlt statt schwarz: Form und Bemalung bleiben schwach erkennbar, einzelne Teile glühen nach
-	var ember := StandardMaterial3D.new()
-	ember.albedo_color = Color(0.12, 0.06, 0.03)
-	ember.roughness = 0.9
-	ember.emission_enabled = true
-	ember.emission = Color(1.0, 0.36, 0.08)
-	ember.emission_energy_multiplier = 2.2
+	var ember := ShaderMaterial.new()
+	ember.shader = preload("res://shaders/cooling_metal.gdshader")
+	ember.set_shader_parameter("ash", preload("res://scripts/bld_wreck.gd")._soot_tex())
 	_char(b, ember)
 	var cool := b.create_tween()
-	cool.tween_property(ember, "emission_energy_multiplier", 0.0, 14.0).set_ease(Tween.EASE_IN)
+	cool.tween_method(func(t: float): ember.set_shader_parameter("heat", t), 1.0, 0.0, 11.0)
 	if not flying and not def["bike"]:
 		# Wucht der Explosion: Wrack hüpft kurz und bleibt schief liegen
 		var jolt := b.create_tween()
@@ -1814,7 +1839,7 @@ func _char(n: Node, ember: Material) -> void:
 			src = mi.get_active_material(0)
 		if src is BaseMaterial3D:
 			base = (src as BaseMaterial3D).albedo_color
-		if randf() < 0.2:
+		if randf() < 0.2 or (ember is ShaderMaterial and mi.get_aabb().size.length() > 1.8):
 			mi.material_override = ember
 		else:
 			var key := Color(snappedf(base.r, 0.1), snappedf(base.g, 0.1), snappedf(base.b, 0.1))
