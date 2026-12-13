@@ -310,6 +310,12 @@ Geprüft mit drei und vier Instanzen auf einem Rechner, jeweils mit gleichen Pr�
 
 ## Kampagne und Tutorial
 
+**Entscheidungen im Feldzug**
+
+Nach der Südbrücke (Westbund), „Das Signal“ (Rote Allianz) und „Das Pochen“ (Schattenfront) wählst du auf dem Siegbildschirm den Auftrag für das nächste Kapitel. Ein erneuter Sieg im vorherigen Kapitel erlaubt dir, den anderen Weg zu wählen. Falls du das Kapitel schon vor dem Update abgeschlossen hast, fragt die Kampagne beim ersten Start der Folgemission nach deiner Wahl. Bereits gespeicherte Partien behalten ihren bisherigen Verlauf.
+
+In „Zeugen“ und den beiden Passkapiteln der Allianz und der Schattenfront baust du mit Baudrohne, Bautraktor oder Arbeitern eine Basis auf. Der mobile Weg führt über die Fahrzeugproduktion zum gegnerischen Posten. Auf dem anderen Weg befestigst du die Stellung und wehrst drei oder vier Wellen ab. Schütze in beiden Fällen das Hauptquartier. Die Einsatzbesprechung und die Zielliste zeigen dir, welche Gebäude deine Fraktion benötigt.
+
 ![Die drei Feldzüge im Hauptmenü von Stahlfront](docs/review/kampagnenstart.jpg)
 
 **Landschaft und Leben:** Die Kampagnenkarten sind 400 bis 576 m groß und haben benannte Orte (Dörfer, Lazarett, Kesselwerk, Ruinenstädte). In den Dörfern leben neutrale Völker (Talvolk, Bergvolk, Uferleute) mit Milizen, die vor Bewaffneten ins Haus fliehen (`scripts/villagers.gd`). Wasser hat Wellen, Brandung und Schaum; verkaufte Gebäude werden mit Gerüst und Funken zurückgebaut.

@@ -1,0 +1,65 @@
+extends SceneTree
+## Echter Dialog und JSON-Rundlauf mit eigener Datei, ohne user://campaign.json.
+var missions
+var menu
+var path := ""
+var failures := 0
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _check(ok: bool, message: String) -> void:
+	if not ok:
+		push_error(message)
+		failures += 1
+
+func _run() -> void:
+	missions = load("res://scripts/missions.gd")
+	menu = load("res://scripts/campaign_menu.gd")
+	path = "res://.godot/order-test-%d.json" % OS.get_process_id()
+	_check(missions._save_progress({"done": [], "bonuses": {"c2": ["cavern"]}}, path), "Testdatei konnte nicht angelegt werden.")
+	for id in ["c5", "r3", "s3"]:
+		_test_order(id)
+	var saved: Dictionary = missions._progress(path)
+	_check(saved.orders.size() == 3 and saved.bonuses.c2 == ["cavern"], "Die Wahlen und ältere Bonusziele müssen nebeneinander erhalten bleiben.")
+	_check(not missions.choose_order("c5", "unknown", path), "Unbekannter Auftrag gespeichert.")
+	_check(not missions.choose_order("c6", "hold", path), "Unbeteiligtes Kapitel verändert.")
+	print("FELDZUGTEST Fehler ", failures)
+	quit(1 if failures else 0)
+
+func _test_order(id: String) -> void:
+	var plan: Dictionary = missions.Orders.PLANS[id]
+	_check(missions.by_id(plan.source).next == id, "Kapitelreihenfolge passt nicht.")
+	_check(not missions.choose_order(id, "hold", path), "Wahl vor dem Sieg möglich.")
+	missions.mark_done(plan.source, [], path)
+	var box := VBoxContainer.new()
+	root.add_child(box)
+	var next := Button.new()
+	menu.add_orders(box, next, id, "", func(target, route): return missions.choose_order(target, route, path))
+	box.add_child(next)
+	_check(next.disabled, "Start ohne Entscheidung möglich.")
+	var mobile: Button = box.find_child("mobile", true, false)
+	var hold: Button = box.find_child("hold", true, false)
+	mobile.button_pressed = true
+	mobile.pressed.emit()
+	_check(not next.disabled and missions.order_for(id, path) == "mobile", "Erster Klick wurde nicht gespeichert.")
+	var cfg := {}
+	var first: Dictionary = missions.by_id(id)
+	missions.apply_order(first, cfg, false, {}, path)
+	_check(first.order == "mobile" and first.objectives.any(func(o): return o.id == "base_factory"), "Produktionsauftrag fehlt.")
+	_check(not first.objectives.any(func(o): return o.id == "base_fort"), "Beide Routen gleichzeitig aktiv.")
+	missions.mark_done(plan.source, [], path)
+	hold.button_pressed = true
+	hold.pressed.emit()
+	_check(not mobile.button_pressed and missions.order_for(id, path) == "hold", "Wahl nach Wiederholung gescheitert.")
+	var replay: Dictionary = missions.by_id(id)
+	missions.apply_order(replay, {}, false, {}, path)
+	_check(replay.order == "hold" and replay.objectives.any(func(o): return o.id == "base_fort"), "Verteidigung fehlt.")
+	_check(not replay.objectives.any(func(o): return o.id == "base_factory"), "Fabrik auf der Verteidigungsroute vorgeschrieben.")
+	var loaded: Dictionary = missions.by_id(id)
+	missions.apply_order(loaded, JSON.parse_string(JSON.stringify(cfg)), true, {}, path)
+	_check(loaded.order == "mobile" and loaded.objectives == first.objectives, "Neuwahl hat den Spielstand geändert.")
+	var legacy: Dictionary = missions.by_id(id)
+	missions.apply_order(legacy, {}, true, {}, path)
+	_check(not legacy.has("order") and legacy.objectives == missions.by_id(id).objectives, "Alter Spielstand verändert.")
+	box.free()

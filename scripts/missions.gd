@@ -279,10 +279,27 @@ static func ids(kind: String) -> Array:
 # ---------------------------------------------------------------- Fortschritt
 
 const SAVE := "user://campaign.json"
+const Orders = preload("res://scripts/campaign_orders.gd")
 
-static func _progress() -> Dictionary:
-	if FileAccess.file_exists(SAVE):
-		var p = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+static func order_for(id: String, path := SAVE) -> String:
+	return Orders.selected(id, _progress(path)) if Orders.PLANS.has(id) else ""
+
+static func choose_order(id: String, route: String, path := SAVE) -> bool:
+	var progress := _progress(path)
+	return Orders.decide(progress, id, route) and _save_progress(progress, path)
+
+static func apply_order(m: Dictionary, cfg: Dictionary, restoring: bool, args: Dictionary, path := SAVE) -> void:
+	if not Orders.PLANS.has(m.id):
+		return
+	# Ältere Spielstände behalten die ursprünglichen Ziele und Ereignisnummern.
+	if not restoring:
+		var route: String = args.get("route", "mobile") if args.has("missionauto") else order_for(m.id, path)
+		cfg["campaign_order"] = route if route in Orders.ROUTES else "mobile"
+	Orders.extend(m, cfg.get("campaign_order", ""))
+
+static func _progress(path := SAVE) -> Dictionary:
+	if FileAccess.file_exists(path):
+		var p = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if p is Dictionary:
 			return p
 	return {}
@@ -300,8 +317,8 @@ static func bonus_list(id: String) -> Array:
 		return bonuses[id]
 	return []
 
-static func mark_done(id: String, completed_bonuses: Array = []) -> void:
-	var progress := _progress()
+static func mark_done(id: String, completed_bonuses: Array = [], path := SAVE) -> void:
+	var progress := _progress(path)
 	var d = progress.get("done", [])
 	if not d is Array:
 		d = []
@@ -320,9 +337,15 @@ static func mark_done(id: String, completed_bonuses: Array = []) -> void:
 				earned.append(bonus_id)
 		bonuses[id] = earned
 		progress["bonuses"] = bonuses
-	var f = FileAccess.open(SAVE, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(progress))
+	_save_progress(progress, path)
+
+static func _save_progress(progress: Dictionary, path := SAVE) -> bool:
+	var f = FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(progress))
+	f.flush()
+	return f.get_error() == OK
 
 ## Kampagnenmissionen werden nacheinander freigeschaltet, Tutorials sind immer offen.
 static func unlocked(id: String) -> bool:

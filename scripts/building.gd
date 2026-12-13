@@ -302,6 +302,9 @@ func _spawn_one(uid: String, offset: Vector3) -> void:
 	if ud["naval"]:
 		pos = Game.cell_center(Game.nearest_free(Game.world_to_cell(position), 12, true)) + offset
 	var u = Game.spawn_unit(uid, owner_id, pos)
+	if owner_id == 0 and def.role == "factory" and Game.mission != null and Game.mission.m.get("order") == "mobile":
+		var flags: Dictionary = Game.mission.flags
+		flags["factory_output"] = int(flags.get("factory_output", 0)) + 1
 	u.heading = 0.0
 	if ud["hero"]:
 		load("res://scripts/heroes.gd")._say(u, "ready")

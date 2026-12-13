@@ -80,6 +80,9 @@ var _cine_end_pending := false
 func setup(mission: Dictionary, main_node, restoring := false) -> void:
 	m = mission
 	main = main_node
+	Missions.apply_order(m, main.match_config, restoring, main.args)
+	if m.has("order"):
+		print("FELDZUG ", m.id, " ", m.order)
 	Game.mission = self
 	name = "MissionRunner"
 	var pl: Dictionary = Game.players[0]
@@ -237,6 +240,8 @@ func _mine(filter: Callable) -> Array:
 
 func _cond(c: Dictionary) -> bool:
 	match String(c["t"]):
+		"produced":
+			return int(flags.get("factory_output", 0)) >= c.n
 		"build":
 			var n = 0
 			for b in Game.buildings:
@@ -1227,13 +1232,24 @@ func _fill_objective_history() -> void:
 
 func _objective_progress(o: Dictionary) -> String:
 	var c: Dictionary = o.c
-	if o.has("waves") and flags.has("a1_wave"):
-		var elapsed: float = Game.time - float(flags["a1_wave"])
+	var wave_key: String = o.get("wave_key", "a1_wave")
+	if o.has("waves") and flags.has(wave_key):
+		var elapsed: float = Game.time - float(flags[wave_key])
 		var waves: Array = o.waves
 		for i in waves.size():
 			if elapsed < waves[i]:
 				return "\nWelle %d/%d in %s" % [i + 1, waves.size(), _clock(float(waves[i]) - elapsed)]
 		return "\nLetzte Welle · Verbliebene Angreifer: %d" % _alive(c.tag).size()
+	if o.id in ["base_supply", "base_factory", "base_fort"]:
+		var pending := PackedStringArray()
+		for part in c.c if c.t == "all" else [c]:
+			if part.t == "build":
+				var title: String = Defs.buildings[_faction("me") + "_" + part.role].name
+				var count := Game.buildings.filter(func(b): return b.alive and b.complete and b.owner_id == 0 and b.def.role == part.role).size()
+				pending.append("%s %d/%d" % [title, count, part.get("n", 1)])
+			elif part.t == "produced":
+				pending.append("Fahrzeuge %d/%d" % [flags.get("factory_output", 0), part.n])
+		return "\n" + " · ".join(pending)
 	match String(c.t):
 		"tag_reach":
 			if c.get("n", 1) > 1:
@@ -1439,7 +1455,11 @@ func _show_end(won: bool, text: String) -> void:
 	v.add_child(row)
 	var nxt: String = String(m.get("next", ""))
 	if won and nxt != "":
-		row.add_child(_btn("Nächste Mission", func(): _go(nxt), true))
+		var next := _btn("Nächste Mission", func(): _go(nxt), true)
+		if Missions.Orders.PLANS.has(nxt):
+			hud.CampaignMenu.add_orders(v, next, nxt, Missions.order_for(nxt), Missions.choose_order)
+			v.move_child(row, -1)
+		row.add_child(next)
 	row.add_child(_btn("Wiederholen", func(): _go(m["id"])))
 	row.add_child(_btn("Kampagnenmenü", func(): _go("")))
 	get_tree().paused = false

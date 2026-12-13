@@ -1,5 +1,32 @@
 # Spieltest der drei Feldzüge
 
+## Entscheidungen und Basisaufbau in drei Feldzügen
+
+Nach C4, R2 und S2 wird jeweils eine Entscheidung für das folgende Kapitel gespeichert. Auf dem mobilen Weg produziert der Spieler mindestens zwei Fahrzeuge und räumt erst die Wache, dann den Posten. Auf dem Verteidigungsweg baut er zwei Stellungen und wehrt die Angreifer ab. Beide Wege benötigen Nachschub und Ausbildung, beim Westbund und der Roten Allianz auch Strom. Das Hauptquartier muss überleben.
+
+In zwölf automatischen Partien mit Godot 4.7.2 erreichten alle Kombinationen aus Kapitel, Weg und Seed die Siegmeldung. Die Zeit endet beim letzten Pflichtziel. Die Spalte „Vorher“ bezieht sich auf Seed 41 vor dieser Erweiterung.
+
+| Entscheidung → Einsatz | Vorher | Mobil 41 | Mobil 73 | Stellung 41 | Stellung 73 |
+|---|---:|---:|---:|---:|---:|
+| Südbrücke → C5 · Zeugen | 4:34 | 6:03 | 6:07 | 7:01 | 7:02 |
+| Das Signal → R3 · Der Pass | 4:11 | 7:43 | 7:55 | 8:33 | 8:37 |
+| Das Pochen → S3 · Der Pass | 4:37 | 5:30 | 5:56 | 7:20 | 7:41 |
+
+Im Westbund beginnt der Bau vor dem Aufbruch der Eskorte. Im ersten Versuch traf der neue Posten Pip schon bei 0:11. Jetzt erscheint der Posten erst nach der Rettung und dem Angriff der Garde. In einer weiteren Partie ging das Hauptquartier verloren, während die ausgebildete Reserve keine Befehle erhielt. Die Anzeige weist jetzt auf den Angriff hin und der Testspieler setzt die Reserve zur Verteidigung ein. Bei der Allianz folgt der Bauauftrag auf die Rettung im Passdorf, bei der Schattenfront auf das Lesen der zweiten Spur. Wer früher baut, bekommt fertige Gebäude und die bisherige Produktion angerechnet.
+
+Die Feldtests nutzten normale Befehle und Baukosten. Sie prüften die beiden Gebäude am gegnerischen Posten, die Produktion und den Start der Wellen. Die Wege wurden für die Partien direkt gewählt. Separate Tests prüften die Schaltflächen und das Speichern aller drei Entscheidungen, einen Altstand bis zur Einsatzbesprechung der Schattenfront sowie das Speichern und Laden von C5 nach der Produktion von zwei Fahrzeugen in getrennten Programmstarts. Eine spätere Wahl verändert nur neu gestartete Einsätze. Die Tests liefen ohne Fenster und Ton. Die optische Darstellung und die Schwierigkeit beim ersten manuellen Durchspielen sind offen. Der Dummy-Renderer meldete fehlende Materialien, beim Beenden blieben teils Ressourcen geladen.
+
+```text
+godot --headless --audio-driver Dummy --fixed-fps 30 --script res://tools/campaign_core_test.gd -- --mission=c5 --missionauto --missionexit --seed=41 --speed=4 --route=mobile
+godot --headless --audio-driver Dummy --fixed-fps 30 --script res://tools/campaign_core_test.gd -- --mission=r3 --missionauto --missionexit --seed=73 --speed=4 --route=hold
+godot --headless --audio-driver Dummy --fixed-fps 30 --script res://tools/campaign_field_test.gd -- --mission=s3 --missionauto --missionexit --seed=73 --speed=4 --route=mobile
+godot --headless --audio-driver Dummy --script res://tools/campaign_order_rules.gd
+godot --headless --audio-driver Dummy --fixed-fps 30 --script res://tools/save_match_smoke.gd -- --fall=c5 --speed=4
+godot --headless --audio-driver Dummy --fixed-fps 30 --script res://tools/save_match_smoke.gd -- --fall=c5 --speed=4 --laden
+```
+
+Für den Altstandtest verwendet `tools/campaign_progress_smoke.gd` ein isoliertes Profil. Unter Windows müssen `APPDATA` und `STAHLFRONT_TEST_APPDATA` nur für die Testprozesse auf dasselbe leere Testverzeichnis zeigen. Den ersten Start mit `-- --write-bonus`, den zweiten mit `-- --orders` ausführen.
+
 ## Fünf kurze Kapitel mit neuen Aufträgen
 
 Im letzten Durchlauf auf Stand `24d0d89` endeten fünf Kapitel mit Seed 41 vor Minute vier. Gemessen ist die Spielzeit vom Missionsbeginn bis zum letzten Pflichtziel, ohne Filme und abschließende Funksprüche. Zusammen stieg sie mit Seed 41 von 12:20 auf 30:34. Alle zehn unten aufgeführten neuen Partien erreichten die Siegmeldung.

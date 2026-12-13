@@ -44,7 +44,7 @@ func _run() -> void:
 		return
 	print("ERSTER AUFTRAG %s: %s – %s" % [runner.m.id, first.id, first.text])
 	for o in runner._objs:
-		if not o.get("act", false) or o.c.t != "bld_dead":
+		if not o.get("act", false) or o.c.t != "bld_dead" or o.id == "a1_camp_order":
 			continue
 		var destination: Vector3 = runner._objective_destination(o)
 		if not runner.bld_tags.get(o.c.tag, []).any(func(b): return b.alive and b.position.is_equal_approx(destination)):
@@ -60,12 +60,16 @@ func _run() -> void:
 	var repair_interruption := 0.0
 	var move_jago_offsite: bool = args.has("--interrupt-repair") and runner.m.id == "s4"
 	var raid_seen := false
+	var probe = load("res://tools/campaign_order_probe.gd").new()
 	while not runner.finished:
 		await process_frame
 		var t: float = game.time - runner.t0
 		if not runner.started or t < next_order:
 			continue
 		next_order = t + 2.0
+		if not probe.check(runner):
+			quit(1)
+			return
 		if runner.m.id == "s4" and not raid_seen and runner.tag_total.get("workshop_raid", 0) > 0:
 			if not runner.flags.has("s4_generator_repair") or runner.done.has("repair"):
 				push_error("Der Werkstattangriff muss während der Reparatur beginnen.")

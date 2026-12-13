@@ -39,12 +39,16 @@ func _run() -> void:
 	var next_order := 1.0
 	var snapshot := 0.0
 	var split_orders := false
+	var probe = load("res://tools/campaign_order_probe.gd").new()
 	while not r.finished:
 		await process_frame
 		var t: float = game.time - r.t0
 		if not r.started or t < next_order:
 			continue
 		next_order = t + 3.0
+		if not probe.check(r):
+			quit(1)
+			return
 		if t > 900.0:
 			push_error("Zeitlimit bei %s / %s" % [r.m.id, last_id])
 			quit(1)
@@ -95,7 +99,8 @@ func _run() -> void:
 			# Nach Verlusten kann der andere Teil der Kolonne aushelfen.
 			if not r.done.has("roadblock") and t - since < 90.0:
 				continue
-		_play(goal, t - since)
+		if not builder.tick(r, t):
+			_play(goal, t - since)
 
 func _report(t: float, goal: Dictionary) -> void:
 	var status := {}

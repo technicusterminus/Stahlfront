@@ -12,6 +12,16 @@ func tick(r, t: float) -> bool:
 			goal = o
 			break
 	if goal == null or not goal.get("act", false):
+		if r.m.id == "c5" and r.m.has("order") and t >= _t:
+			_t = t + 4.0
+			var defenders := build_base(r)
+			if r.done.has("home") and not defenders.is_empty():
+				var home: Vector3 = Game.players[0].start
+				var guard: Array = r._alive("guard")
+				guard.sort_custom(func(a, b): return a.position.distance_squared_to(home) < b.position.distance_squared_to(home))
+				var point: Vector3 = home if guard.is_empty() else guard.front().position
+				Game.ctrl._formation_move(defenders, point, true)
+				return true
 		return false
 	if t < _t:
 		return true
@@ -35,9 +45,10 @@ func tick(r, t: float) -> bool:
 		var tr: Array = r._alive("transport")
 		if not tr.is_empty():
 			Game.issue(["attack", Game.nids(army), Game.nid(tr[0])])
-	elif id == "a1_hold":
+	elif id in ["a1_hold", "base_hold", "base_guard", "base_fort"]:
 		var destination: Vector3 = r._objective_destination(goal)
-		Game.issue(["move", Game.nids(army), _ring(destination, army.size()), true])
+		if destination.is_finite():
+			Game.issue(["move", Game.nids(army), _ring(destination, army.size()), true])
 	return true
 
 func build_base(r) -> Array:
@@ -47,6 +58,9 @@ func build_base(r) -> Array:
 	var heroes: Array = []
 	for h in r.m.get("auto", {}).get("heroes", []):
 		heroes.append_array(r._alive(h))
+	if r.m.has("order"):
+		for h in r.Missions.Orders.PLANS[r.m.id].heroes:
+			heroes.append_array(r._alive(h))
 	var army: Array = r._mine(func(u): return u.def["role"] == "combat" and not u.flying and not u.naval and not heroes.has(u))
 	var home: Vector3 = Game.players[0]["start"]
 	# angefangene Bauten fertigstellen, sonst das nächste fehlende Gebäude setzen
@@ -58,14 +72,18 @@ func build_base(r) -> Array:
 		Game.issue(["build", Game.nids(dozers), Game.nid(site)])
 	elif not dozers.is_empty():
 		var plan: Array = ["supply", "barracks", "factory"] if fac == "shadow" else ["supply", "power", "barracks", "factory"]
+		if r.m.get("order") == "hold":
+			plan.insert(plan.size() - 1, "defense")
 		for role in plan:
-			if mine.any(func(b): return b.def["role"] == role):
+			if mine.filter(func(b): return b.def.role == role).size() >= (2 if role == "defense" else 1):
 				continue
 			var id: String = fac + "_" + role
 			if Game.afford_why(0, Defs.buildings[id]) == "":
 				var near: Vector3 = home
 				if role == "supply":
 					near = _depot_near(home)
+				elif role == "defense":
+					near = r._pos(r.Missions.Orders.PLANS[r.m.id].rally)
 				var c := _spot(id, near)
 				if c.x >= 0:
 					Game.issue(["place", id, c, Game.nids(dozers)])
@@ -75,13 +93,14 @@ func build_base(r) -> Array:
 			continue
 		match String(b.def["role"]):
 			"barracks":
-				if army.size() < 40:
+				if army.size() < 40 and (not r.m.has("order") or Game.players[0].credits >= 3000):
 					_train(b, fac + ("_at" if army.size() % 3 == 0 else "_inf"))
 			"factory":
-				if army.size() < 40:
+				if army.size() < 40 or (r.m.get("order") == "mobile" and r.flags.get("factory_output", 0) < 2):
 					_train(b, fac + "_tank")
 			"supply":
-				if r._mine(func(u): return u.def["role"] == "harvester").size() < 5:
+				var limit := 2 if r.m.has("order") else 5
+				if r._mine(func(u): return u.def["role"] == "harvester").size() < limit:
 					_train(b, fac + "_harv")
 	return army
 

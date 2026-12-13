@@ -130,9 +130,7 @@ static func open(hud, section: String = "") -> void:
 				next_id = id
 				break
 		var action := "Feldzug beginnen" if completed_count == 0 else ("Feldzug fortsetzen" if completed_count < ids.size() else "Finale erneut spielen")
-		var next: Button = hud._button(action + "   ›   " + Missions.by_id(next_id).title, func():
-			layer.queue_free()
-			hud.start_mission(next_id), Vector2(0, 52))
+		var next: Button = hud._button(action + "   ›   " + Missions.by_id(next_id).title, _launch.bind(hud, layer, next_id), Vector2(0, 52))
 		next.theme_type_variation = "PrimaryButton"
 		v.add_child(next)
 	var scroll := ScrollContainer.new()
@@ -153,6 +151,69 @@ static func open(hud, section: String = "") -> void:
 	v.add_child(HSeparator.new())
 	v.add_child(hud._button("Zurück", func(): layer.queue_free(), Vector2(140, 40)))
 
+static func _launch(hud, layer: Control, id: String) -> void:
+	# Auch alte Kampagnen und ein Verlassen des Siegbildschirms ohne Wahl sind gültig.
+	if Missions.Orders.PLANS.has(id) and Missions.order_for(id).is_empty():
+		var overlay := ColorRect.new()
+		overlay.color = Color(0.01, 0.02, 0.04, 0.94)
+		layer.add_child(overlay)
+		overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var panel: PanelContainer = hud._center_panel(overlay, 620)
+		panel.theme = UITheme.build(Missions.by_id(id).faction)
+		var box: VBoxContainer = panel.get_child(0)
+		var next: Button = hud._button("Einsatzbesprechung", func():
+			layer.queue_free()
+			hud.start_mission(id), Vector2(0, 44))
+		add_orders(box, next, id, "", Missions.choose_order)
+		box.add_child(next)
+		box.add_child(hud._button("Zurück", func():
+			layer.queue_free()
+			open.call_deferred(hud, Missions.by_id(id).faction)))
+		return
+	layer.queue_free()
+	hud.start_mission(id)
+
+static func add_orders(box: VBoxContainer, next: Button, id: String, current: String, save: Callable) -> void:
+	var plan: Dictionary = Missions.Orders.PLANS[id]
+	var title := Label.new()
+	title.text = "Entscheidung für " + Missions.by_id(id).title
+	title.add_theme_font_size_override("font_size", 18)
+	box.add_child(title)
+	var question := Label.new()
+	question.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	question.text = plan.question
+	box.add_child(question)
+	var cards := HBoxContainer.new()
+	cards.add_theme_constant_override("separation", 12)
+	box.add_child(cards)
+	var status := Label.new()
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.text = "Die Wahl wird gespeichert. Ein erneuter Sieg erlaubt eine neue Wahl."
+	box.add_child(status)
+	next.disabled = current.is_empty()
+	var group := ButtonGroup.new()
+	for route in Missions.Orders.ROUTES:
+		var card := VBoxContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cards.add_child(card)
+		var button := Button.new()
+		button.name = route
+		button.text = plan[route]
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.custom_minimum_size = Vector2(0, 52)
+		button.toggle_mode = true
+		button.button_group = group
+		button.button_pressed = current == route
+		card.add_child(button)
+		var effect := Label.new()
+		effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		effect.add_theme_font_size_override("font_size", 14)
+		effect.text = Missions.Orders.EFFECT[route]
+		card.add_child(effect)
+		button.pressed.connect(func():
+			next.disabled = not save.call(id, route)
+			status.text = "Speichern fehlgeschlagen. Bitte erneut wählen." if next.disabled else "Gespeichert · " + plan[route])
+
 static func _row(hud, layer: Control, id: String) -> Control:
 	var m: Dictionary = Missions.by_id(id)
 	var open_: bool = Missions.unlocked(id)
@@ -164,9 +225,7 @@ static func _row(hud, layer: Control, id: String) -> Control:
 	var title := mark + String(m["title"])
 	if not bonuses.is_empty():
 		title += " · Bonus"
-	var b = hud._button(title, func():
-		layer.queue_free()
-		hud.start_mission(id), Vector2(430, 40))
+	var b = hud._button(title, _launch.bind(hud, layer, id), Vector2(430, 40))
 	b.disabled = not open_
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	if not bonuses.is_empty():
@@ -177,6 +236,9 @@ static func _row(hud, layer: Control, id: String) -> Control:
 		b.tooltip_text = "\n".join(results)
 	row.add_child(b)
 	var first: String = String(m["brief"]).split("\n")[0]
+	if open_ and Missions.Orders.PLANS.has(id):
+		var order := Missions.order_for(id)
+		first = "Entscheidung vor dem Start ausstehend" if order.is_empty() else "Deine Wahl · " + Missions.Orders.PLANS[id][order]
 	if first.length() > 92:
 		first = first.substr(0, 90) + "…"
 	var l = hud._label(first, 12, Color(0.62, 0.7, 0.78))

@@ -32,4 +32,35 @@ func _run() -> void:
 	valid = valid and button.text.ends_with(" · Bonus") and button.tooltip_text.contains("Alle drei Familienwagen gerettet")
 	print("KAMPAGNENFORTSCHRITT Altstand, Bonus nach Neustart und Kapitelauswahl: ", valid)
 	row.free()
+	if valid and "--orders" in OS.get_cmdline_user_args():
+		var hud = game.hud
+		var layer: Control = hud._dim_layer()
+		hud.CampaignMenu._launch(hud, layer, "s3")
+		await process_frame
+		var choice := layer.find_child("hold", true, false) as Button
+		if choice == null:
+			push_error("Nachholentscheidung für den Altstand fehlt.")
+			quit(1)
+			return
+		choice.button_pressed = true
+		choice.pressed.emit()
+		valid = missions.order_for("s3") == "hold"
+		var start: Button
+		for button_ in layer.find_children("*", "Button", true, false):
+			if button_.text == "Einsatzbesprechung":
+				start = button_
+		if start == null or start.disabled:
+			push_error("Einsatz bleibt gesperrt.")
+			quit(1)
+			return
+		start.pressed.emit()
+		for frame in 180:
+			await process_frame
+			if game.mission != null and game.mission._briefing != null:
+				break
+		valid = valid and game.mission != null and game.mission.m.get("order") == "hold" and game.mission._briefing != null
+		if valid:
+			var labels: Array = game.mission._briefing.find_children("*", "Label", true, false)
+			valid = labels.any(func(l): return l.text.contains("2 × Stinger-Stellung") and l.text.contains("Umschlagplatz"))
+		print("FELDZUG Altstand bis zur Einsatzbesprechung: ", valid)
 	quit(0 if valid else 1)

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Zwei getrennte Programmstarts pro Fall. Die Aufnahmen liegen im Importverzeichnis des Projekts.
-## --fall=s1|r4|c4|c6|t1|gefecht|kueste|vierer|helden und beim zweiten Start zusätzlich --laden.
+## --fall=s1|r4|c4|c5|c6|t1|gefecht|kueste|vierer|helden und beim zweiten Start zusätzlich --laden.
 
 var game
 var saves
@@ -31,7 +31,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fall="):
 			sample = arg.trim_prefix("--fall=")
-	if sample not in ["s1", "r4", "c4", "c6", "t1", "gefecht", "kueste", "vierer", "helden"]:
+	if sample not in ["s1", "r4", "c4", "c5", "c6", "t1", "gefecht", "kueste", "vierer", "helden"]:
 		quit(2)
 		return
 	saves.directory = "res://.godot/spielstandtest/" + sample
@@ -54,6 +54,9 @@ func _save_game() -> void:
 			game.hud._cfg.enemies = 3
 		game.hud._start(false)
 	else:
+		if sample == "c5":
+			current_scene.args["missionauto"] = true
+			current_scene.args["route"] = "mobile"
 		game.hud.start_mission(sample)
 	for i in 240:
 		await process_frame
@@ -61,10 +64,17 @@ func _save_game() -> void:
 			break
 	if game.mission != null:
 		var runner = game.mission
-		_check(not saves.available(), "Speichern vor dem Einsatz möglich")
-		runner._start_mission()
-		if runner._cine:
-			runner._end_cine()
+		if sample == "c5":
+			var bot = load("res://scripts/mission_act_bot.gd").new()
+			while game.time < 240.0 and not runner.finished and runner.flags.get("factory_output", 0) < 2:
+				await physics_frame
+				bot.tick(runner, game.time)
+			_check(runner.done.has("base_supply") and runner.flags.get("factory_output", 0) >= 2, "Basis oder Fahrzeugproduktion fehlt")
+		else:
+			_check(not saves.available(), "Speichern vor dem Einsatz möglich")
+			runner._start_mission()
+			if runner._cine:
+				runner._end_cine()
 		if sample in ["s1", "r4"]:
 			var objective: Dictionary = runner._objs[0]
 			var party: Array = runner._objective_party(objective.c)
@@ -164,6 +174,9 @@ func _load_game() -> void:
 	if not compared:
 		_check(false, "Spielstand nicht wiederhergestellt")
 		return
+	if sample == "c5":
+		_check(game.mission.m.get("order") == "mobile" and game.mission.flags.get("factory_output", 0) >= 2, "Auftrag oder Produktionsstand verloren")
+		_check(game.mission._objs.any(func(o): return o.id == "base_factory") and game.mission.done.has("base_supply"), "Falsche Ziele nach dem Laden")
 	if sample in ["c6", "r4", "s1"]:
 		var tag: String = {"c6": "mira", "r4": "funke", "s1": "asha"}[sample]
 		var character = game.mission.tags[tag][0]
