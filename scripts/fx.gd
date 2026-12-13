@@ -753,6 +753,36 @@ static func exhaust(pos: Vector3, burst := false) -> void:
 			else [Color(0.2, 0.19, 0.18, 0.0), Color(0.18, 0.17, 0.16, 0.65), Color(0.34, 0.34, 0.34, 0.25), Color(0.42, 0.42, 0.42, 0)])})
 	_emit(pos, pm, _puffquad(false, true), 12 if burst else 4, 1.8 if burst else 1.3, true, 0.7 if burst else 0.3, 5.0)
 
+## Rotorabwind unter einem Heli: an Land fegt Staub als flacher Kranz nach aussen, über Wasser Ringe und Gischt.
+## Nasser Boden staubt kaum, dort fliegt nur etwas Sprühnebel. Nur Optik.
+static func downwash(pos: Vector3, size: float, power: float) -> void:
+	if Game.terrain == null or not _seen(pos):
+		return
+	var s := clampf(size, 0.5, 3.0)
+	var gy: float = Game.terrain.height_at(pos.x, pos.z)
+	var water: bool = gy < Game.terrain.WATER_Y - 0.05
+	var mist: bool = water or Game.rain > 0.3
+	var at := Vector3(pos.x, (Game.terrain.WATER_Y if water else gy) + 0.6, pos.z)
+	var cols: Array = [Color(0.86, 0.92, 0.96, 0.0), Color(0.86, 0.92, 0.96, 0.22), Color(0.88, 0.93, 0.96, 0.0)] if mist \
+		else [Color(0.6, 0.53, 0.42, 0.0), Color(0.66, 0.58, 0.46, 0.5), Color(0.7, 0.63, 0.52, 0.28), Color(0.66, 0.61, 0.52, 0.0)]
+	var pm := _pm("wash3_%d%s" % [_bucket(s), mist], {"dir": Vector3(1, 0, 0), "spread": 180.0, "vmin": 5.0 * s, "vmax": 8.5 * s, "damp": 4.5 * s,
+		"smin": 2.0 * s, "smax": 3.4 * s, "grav": Vector3(0, 0.8, 0), "erad": 0.9 * s, "spin": 40.0, "ramp": cols,
+		"curve": [Vector2(0, 0.4), Vector2(1, 1.8)]})
+	pm.flatness = 0.96
+	_emit(at, pm, _quad(false, true), int(lerpf(8.0, 16.0, power)), 1.3, true, 0.5, 9.0 * s + 4.0)
+	if water:
+		ring(at - Vector3(0, 0.85, 0), Color(0.8, 0.88, 0.92, 0.3 * power + 0.1), 3.6 * s, 1.1, 0.2)
+
+## Wirbelfaden an einer Flügelspitze (siehe wing_ribbon.gd). Das Band liegt in der Welt, die Marke am Rumpf.
+static func wing_vapor(parent: Node3D, local_pos: Vector3) -> Node3D:
+	var mark := Node3D.new()
+	parent.add_child(mark)
+	mark.position = local_pos
+	var r: MeshInstance3D = load("res://scripts/wing_ribbon.gd").new()
+	r.tip = mark
+	Game.fx_root.add_child(r)
+	return r
+
 static func dust(pos: Vector3, size := 1.0) -> void:
 	if not _seen(pos):
 		return

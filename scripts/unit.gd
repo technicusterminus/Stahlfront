@@ -1199,6 +1199,7 @@ func _animate(delta: float) -> void:
 			var turn_rate := angle_difference(_previous_visual_heading, heading) / maxf(delta, 0.001)
 			body.rotation.z = lerpf(body.rotation.z, clampf(-turn_rate * 0.075, -0.27, 0.27), minf(1.0, 4.0 * delta))
 			_previous_visual_heading = heading
+		_air_effects(delta)
 		var rots: Array = model.get("rotors", [])
 		var rot: Node3D = model["rotor"]
 		if not rots.is_empty():
@@ -1236,6 +1237,49 @@ func _animate(delta: float) -> void:
 			body.position.y = abs(sin(_anim_t * 9.0)) * 0.1
 		else:
 			body.position.y = 0.0
+
+## Abwind unter Helis und Wirbelfäden an den Flügelspitzen hart kurvender Flugzeuge (nur Optik).
+var _wash_t := 0.0
+var _vapor: Array = []
+static var _wing_tips := {}   # Einheitentyp -> [linke, rechte Flügelspitze] im Rumpf-Koordinatensystem
+func _air_effects(delta: float) -> void:
+	if fixed_wing:
+		var hard: bool = visible and absf(_bank) > 0.45 and speed_now > float(def["speed"]) * 0.5
+		if hard and _vapor.is_empty():
+			for tip in _find_wing_tips():
+				_vapor.append(FX.wing_vapor(body, tip))
+		for v in _vapor:
+			if v.emitting != hard:
+				v.emitting = hard
+		return
+	if not visible:
+		return
+	_wash_t -= delta
+	if _wash_t <= 0.0:
+		_wash_t = randf_range(0.2, 0.28)
+		# im Schwebeflug drückt der Rotor am stärksten auf eine Stelle
+		var pace: float = clampf(speed_now / maxf(float(def["speed"]), 1.0), 0.0, 1.0)
+		FX.downwash(position, radius * 0.75, 1.0 - 0.6 * pace)
+
+func _find_wing_tips() -> Array:
+	var key := String(def["id"])
+	if _wing_tips.has(key):
+		return _wing_tips[key]
+	var lo := Vector3.ZERO
+	var hi := Vector3.ZERO
+	var inv: Transform3D = body.global_transform.affine_inverse()
+	for mi in body.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var xf: Transform3D = inv * mi.global_transform
+		for v in mi.mesh.get_faces():
+			var q: Vector3 = xf * v
+			if q.x < lo.x:
+				lo = q
+			if q.x > hi.x:
+				hi = q
+	_wing_tips[key] = [lo, hi]
+	return _wing_tips[key]
 
 ## Ketten- und Reifenspuren hinter dem Fahrzeug (verblassen nach gut 20 s).
 var _mark_d := 0.0
@@ -1566,6 +1610,9 @@ func _make_wreck() -> void:
 		var rots: Array = model.get("rotors", []).duplicate()
 		if model.get("rotor") != null:
 			rots.append(model["rotor"])
+		for v in _vapor:
+			if is_instance_valid(v):
+				v.emitting = false
 		_crash_fall(tw, b, Vector3(sin(heading), 0.0, cos(heading)), maxf(speed_now, def["speed"] * 0.5),
 			fixed_wing, float(def["scale"]), rots)
 	elif Game.is_visible_cell(b.global_position):
