@@ -6,6 +6,7 @@ extends RefCounted
 ##   brief (Einsatzbesprechung), map, hour, difficulty, credits, res, ai ("off" | "on"), sequential (Ziele nacheinander),
 ##   setup: Aktionen beim Start, objectives: Ziele {id, text, c: Bedingung, optional, if_power, mark, done: Aktionen},
 ##   events: {when: Bedingung, do: Aktionen}, lose: [{c: Bedingung, text}], next: Folgemission.
+## Neue Ereignisse hinten anfügen. Spielstände merken sich bereits ausgelöste Ereignisse über den Listenindex.
 ## Orte sind [Anker, dx, dz] mit Anker "me" (eigene Basis), "en" (Gegnerbasis) oder "mid" (Kartenmitte zwischen beiden).
 ## Einheitenkürzel ("inf", "tank", "heli", "harv" …) werden mit der Fraktion der Seite zur Kennung ergänzt.
 
@@ -519,10 +520,10 @@ static func _c1() -> Dictionary:
 			{"when": {"t": "time", "s": 527.0}, "do": [{"do": "explode", "at": ["me", 32, 24], "size": 2.6}]},
 			{"when": {"t": "time", "s": 530.0}, "do": [{"do": "explode", "at": ["me", 0, 28], "size": 3.0, "n": 1.8}]},
 			{"when": {"t": "time", "s": 540.0}, "do": [
-				{"do": "spawn", "side": "enemy", "def": "inf", "n": 8, "at": ["en", 0, 20], "spread": 10.0, "attack": true},
-				{"do": "spawn", "side": "enemy", "def": "tech", "n": 4, "at": ["en", 6, 22], "spread": 7.0, "attack": true},
-				{"do": "spawn", "side": "enemy", "def": "buggy", "n": 3, "at": ["en", -8, 22], "spread": 6.0, "attack": true},
-				{"do": "spawn", "side": "enemy", "def": "arty", "n": 1, "at": ["en", 0, 30], "spread": 2.0, "attack": true}]},
+				{"do": "spawn", "side": "enemy", "def": "inf", "n": 8, "at": ["path:0.19", 0, 0], "spread": 10.0, "attack": true},
+				{"do": "spawn", "side": "enemy", "def": "tech", "n": 4, "at": ["path:0.19", 6, 2], "spread": 7.0, "attack": true},
+				{"do": "spawn", "side": "enemy", "def": "buggy", "n": 3, "at": ["path:0.19", -8, 2], "spread": 6.0, "attack": true},
+				{"do": "spawn", "side": "enemy", "def": "arty", "n": 1, "at": ["path:0.19", 0, 10], "spread": 2.0, "attack": true}]},
 			# Auflösung: Morgenlicht
 			{"when": {"t": "time", "s": 590.0}, "do": [
 				{"do": "flash", "col": Color(1.0, 0.9, 0.7), "secs": 1.6},
@@ -535,7 +536,7 @@ static func _c1() -> Dictionary:
 static func _c2() -> Dictionary:
 	return {
 		"id": "c2", "kind": "campaign", "title": "Kapitel 2: Der Falke fliegt", "faction": "west", "enemy_faction": "red", "next": "c3",
-		"brief": "Major Kai Laurent, den alle Falke nennen, hält jeden Tag für den letzten und fliegt entsprechend. Elin schickt ihn über den Eisenkamm: Messwerte holen, sonst nichts. Das ist ein Befehl, und Falke hat noch nie einen Befehl so gründlich nach seinen Lücken durchsucht.\n\nDu führst zwei Jäger und eine Spähdrohne über drei Messpunkte. An jedem sitzt Flugabwehr der Roten Allianz. Halte Abstand, wo es geht, schick die Drohne als Köder voraus und kämpfe nur, wenn du musst. Am letzten Punkt wartet eine Falle.\n\nAuftrag: Überfliege alle drei Messpunkte und kehre zur Basis zurück. Gehen alle Flugzeuge verloren, ist die Mission gescheitert.",
+		"brief": "Major Kai Laurent, den alle Falke nennen, hält jeden Tag für den letzten und fliegt entsprechend. Elin schickt ihn über den Eisenkamm: Messwerte holen, sonst nichts. Das ist ein Befehl, und Falke hat noch nie einen Befehl so gründlich nach seinen Lücken durchsucht.\n\nDu führst zwei Jäger und eine Spähdrohne über drei Messpunkte. An jedem sitzt Flugabwehr der Roten Allianz. Halte Abstand, wo es geht, schick die Drohne als Köder voraus und kämpfe nur, wenn du musst. Am letzten Punkt wartet eine Falle.\n\nAuftrag: Überfliege alle drei Messpunkte und kehre zur Basis zurück. Auf dem Rückflug kannst du das Leuchten über der Kaverne untersuchen. Ein Umweg kostet Zeit, während der Abfangjäger hinter dir ist. Gehen alle Flugzeuge verloren, ist die Mission gescheitert.",
 		"map": {"name": "Eisenkamm", "size": 512, "water": 0.2, "islands": 0.05, "resources": 0.5, "hills": 0.9, "forest": 0.4, "layout": 0, "seed": 5202, "biome": "alpine", "sites": EISENKAMM_SITES},
 		"hour": 12.0, "difficulty": 1, "credits": 3000, "ai": "off", "sequential": true,
 		"setup": [
@@ -587,7 +588,10 @@ static func _c2() -> Dictionary:
 					radio("Falke", C_FALKE, "Zurückgehalten? Das gibt es doch gar nicht. ORAKEL, die Leute da unten laufen um ihr Leben. Die haben keine Waffen, die haben Angst.", 7.0)]},
 			{"id": "p3", "text": "Überfliege Messpunkt 3 nahe der Gegnerbasis.", "c": {"t": "reach", "at": ["en", -4, 4], "r": 14.0, "who": "tag:wing"}, "mark": ["en", -4, 4],
 				"done": [radio("Falke", C_FALKE, "Messwerte im Kasten. Jetzt nach Hause, solange Sprit und Glück noch reichen.", 6.0)]},
-			{"id": "home", "text": "Kehre zur Basis zurück.", "c": {"t": "reach", "at": ["me", 0, 10], "r": 16.0, "who": "tag:wing"}, "mark": ["me", 0, 10]},
+			{"id": "cavern", "text": "Optional: Überfliege die Kaverne und sichere ein Bild des blauen Leuchtens.", "optional": true,
+				"mark": ["site:kaverne", 0, 0], "c": {"t": "reach", "at": ["site:kaverne", 0, 0], "r": 14.0, "who": "tag:wing"},
+				"done": [{"do": "banner", "text": "AUFNAHME GESICHERT – ZURÜCK ZUR BASIS", "secs": 4.0}]},
+			{"id": "home", "text": "Kehre mit mindestens einem Flugzeug zur Basis zurück.", "c": {"t": "reach", "at": ["me", 0, 10], "r": 16.0, "who": "tag:wing"}, "mark": ["me", 0, 10]},
 		],
 		"events": [
 			{"when": {"t": "time", "s": 3.0}, "do": [{"do": "banner", "text": "AKT 1 – ANFLUG ÜBER DEN KAMM", "secs": 3.4}]},
@@ -644,7 +648,7 @@ static func _c3() -> Dictionary:
 			at(6.0, {"do": "end"})],
 		"objectives": [
 			{"id": "pass", "text": "Bringe mindestens 4 von 6 Lkw sicher zum Pass (gelbe Markierung).", "c": {"t": "tag_reach", "tag": "convoy", "at": ["mid", 0, 0], "r": 18.0, "n": 4}, "mark": ["mid", 0, 0], "done": [{"do": "flag", "f": "arrived"}]},
-			{"id": "drone", "text": "Schieße die unmarkierte Drohne ab (Flak oder Infanterie auf sie ansetzen).", "c": {"t": "all", "c": [{"t": "flag", "f": "drone_up"}, {"t": "not", "c": {"t": "tag_alive", "tag": "drone", "n": 1}}]},
+			{"id": "drone", "mark_tag": "drone", "text": "Schieße die unmarkierte Drohne ab (Flak oder Infanterie auf sie ansetzen).", "c": {"t": "all", "c": [{"t": "flag", "f": "drone_up"}, {"t": "not", "c": {"t": "tag_alive", "tag": "drone", "n": 1}}]},
 				"done": [
 					{"do": "banner", "text": "DROHNE ABGESCHOSSEN", "secs": 2.8, "col": Color(0.6, 1.0, 0.7)},
 					radio("Mira Tanaka", C_MIRA, "Sie ist unten. Westbund-Bauart. Das war keiner von ihnen."),
@@ -666,7 +670,7 @@ static func _c3() -> Dictionary:
 				{"do": "spawn", "side": "enemy", "def": "arty", "n": 1, "at": ["mid", 30, -26], "spread": 5.0, "attack_tag": "convoy", "dmg": 0.3, "hp": 0.6},
 				{"do": "spawn", "side": "enemy", "def": "inf", "n": 4, "at": ["mid", 34, -22], "spread": 8.0, "attack_tag": "convoy"}]},
 			# Wendepunkt: eine Drohne mit Westbund-Kennung, Signal aus
-			{"when": {"t": "tag_reach", "tag": "convoy", "at": ["mid", -12, 7], "r": 16.0, "n": 1}, "do": [
+			{"when": {"t": "tag_reach", "tag": "convoy", "at": ["mid", 0, 0], "r": 46.0, "n": 1}, "do": [
 				{"do": "flag", "f": "drone_up"},
 				{"do": "sfx", "name": "stinger"},
 				{"do": "banner", "text": "UNMARKIERTE DROHNE", "secs": 3.4, "col": Color(0.6, 0.85, 1.0)},
@@ -697,9 +701,9 @@ static func _c4() -> Dictionary:
 			{"do": "spawn", "side": "me", "def": "at", "n": 3, "at": ["me", 6, 32], "spread": 5.0},
 			{"do": "spawn", "side": "me", "def": "jet", "n": 2, "at": ["me", -8, 20], "spread": 4.0, "tag": "wing"},
 			{"do": "spawn", "side": "enemy", "def": "inf", "n": 6, "at": ["mid", 0, 0], "spread": 9.0, "tag": "bridge"},
-			{"do": "spawn", "side": "enemy", "def": "at", "n": 3, "at": ["mid", 6, 4], "spread": 6.0, "tag": "bridge"},
+			{"do": "spawn", "side": "enemy", "def": "at", "n": 2, "at": ["mid", 6, 4], "spread": 6.0, "tag": "bridge"},
 			{"do": "spawn", "side": "enemy", "def": "tech", "n": 3, "at": ["mid", -4, -4], "spread": 6.0, "tag": "bridge"},
-			{"do": "spawn", "side": "enemy", "def": "aa", "n": 2, "at": ["mid", 10, -6], "spread": 4.0, "tag": "bridge"}],
+			{"do": "spawn", "side": "enemy", "def": "aa", "n": 1, "at": ["mid", 10, -6], "spread": 4.0, "tag": "bridge"}],
 		"intro": [
 			at(0.2, {"do": "still", "id": "s_c4_intro", "secs": 11.0}),
 			at(0.0, {"do": "cam_to", "at": ["mid", -10, 0], "dist": 120.0, "yaw": 30.0, "pitch": -32.0, "time": 0.1}),
@@ -730,10 +734,10 @@ static func _c4() -> Dictionary:
 			at(6.0, {"do": "title", "text": "ZEUGEN GESUCHT", "sub": "Weiter: Kapitel 5 – Zeugen", "secs": 6.5}),
 			at(7.0, {"do": "end"})],
 		"objectives": [
-			{"id": "advance", "text": "Rücke zur Südbrücke vor (gelbe Markierung).", "c": {"t": "reach", "at": ["mid", -22, 0], "r": 14.0, "who": "any"}, "mark": ["mid", -22, 0],
+			{"id": "advance", "text": "Rücke zur Südbrücke vor (gelbe Markierung).", "c": {"t": "reach", "at": ["mid", -22, 0], "r": 14.0, "who": "ground"}, "mark": ["mid", -22, 0],
 				"done": [{"do": "banner", "text": "AKT 1 – DAS UFER", "secs": 3.0},
 					radio("Falke", C_FALKE, "Ich bin über der Brücke. Stellungen am Ufer, und in den Felsen leuchtet etwas.", 7.0), radio("Elin Voss", C_ELIN, "Verstanden. Wir gehen langsam vor. Wer da in den Felsen sitzt, soll warten, bis wir müde sind.")]},
-			{"id": "bridge", "text": "Zerschlage die Verteidiger der Brücke.", "c": {"t": "not", "c": {"t": "tag_alive", "tag": "bridge", "n": 1}},
+			{"id": "bridge", "mark_tag": "bridge", "text": "Zerschlage die Verteidiger der Brücke.", "c": {"t": "not", "c": {"t": "tag_alive", "tag": "bridge", "n": 1}},
 				"done": [
 					{"do": "spawn", "side": "enemy", "def": "tech", "n": 1, "at": ["mid", 16, 0], "spread": 1.0, "tag": "lena", "truce": true},
 					{"do": "cam_to", "tag": "lena", "dist": 30.0, "pitch": -35.0, "time": 2.5},
@@ -742,8 +746,10 @@ static func _c4() -> Dictionary:
 					radio("Lena Voss", C_LENA, "Du siehst müde aus, Schwesterherz. So hast du schon als Kind geguckt, wenn du etwas wusstest, das dir nicht gefiel.", 8.0),
 						radio("Lena Voss", C_LENA, "Die Zahlen lügen, Elin. Frag ORAKEL, woher es den Pass kannte, bevor er brannte.", 8.0),
 					radio("Elin Voss", C_ELIN, "Lena! Feuer einstellen, sofort! Niemand rührt die Frau auf der Brücke an!", 7.0),
-					{"do": "convoy", "tag": "lena", "to": ["en", -10, 30]}]},
-			{"id": "cross", "text": "Überquere die Brücke und besetze das Nordufer (gelbe Markierung).", "c": {"t": "reach", "at": ["mid", 26, 0], "r": 14.0, "who": "any"}, "mark": ["mid", 26, 0],
+					{"do": "convoy", "tag": "lena", "to": ["en", -10, 30]},
+					{"do": "spawn", "side": "me", "def": "tank", "n": 3, "at": ["mid", -42, 0], "spread": 5.0},
+					{"do": "spawn", "side": "me", "def": "inf", "n": 5, "at": ["mid", -48, 0], "spread": 6.0}]},
+			{"id": "cross", "text": "Besetze das Nordufer mit Bodentruppen. Verstärkung rückt an.", "c": {"t": "reach", "at": ["mid", 26, 0], "r": 14.0, "who": "ground"}, "mark": ["mid", 26, 0],
 				"done": [
 					{"do": "banner", "text": "AKT 3 – DIE FELSEN", "secs": 3.0, "col": Color(1.0, 0.45, 0.35)},
 					radio("Falke", C_FALKE, "Rakete aus den Felsen! Ich bin getroffen, ich steige aus!", 6.0), radio("Elin Voss", C_ELIN, "Falke! Kai, melde dich!"),
@@ -752,17 +758,24 @@ static func _c4() -> Dictionary:
 					{"do": "cam_to", "tag": "wing", "dist": 40.0, "time": 2.0},
 					{"do": "sfx", "name": "stinger"},
 					{"do": "banner", "text": "FALKE IST ABGESCHOSSEN", "secs": 3.4, "col": Color(1.0, 0.45, 0.35)},
-					{"do": "spawn", "side": "enemy", "def": "inf", "n": 7, "at": ["mid", 40, 14], "spread": 9.0, "tag": "counter", "attack": true},
-					{"do": "spawn", "side": "enemy", "def": "tech", "n": 4, "at": ["mid", 44, 10], "spread": 7.0, "tag": "counter", "attack": true},
-					{"do": "spawn", "side": "enemy", "def": "at", "n": 3, "at": ["mid", 40, 20], "spread": 5.0, "tag": "counter", "attack": true},
-					{"do": "spawn", "side": "enemy", "def": "buggy", "n": 3, "at": ["mid", 46, 16], "spread": 6.0, "tag": "counter", "attack": true},
+					{"do": "flag", "f": "north"},
 					radio("Elin Voss", C_ELIN, "Falke ist runter. Erst halten wir das Ufer, dann suchen wir ihn. Gegenangriff von Norden!", 7.0)]},
-			{"id": "counter", "text": "Wehre den Gegenangriff ab.", "c": {"t": "not", "c": {"t": "tag_alive", "tag": "counter", "n": 1}}},
+			{"id": "counter", "mark_tag": "counter", "text": "Sammle deine Truppen am Nordufer und wehre beide Angriffswellen ab.", "mark": ["mid", 26, 0],
+				"c": {"t": "all", "c": [{"t": "flag", "f": "second_wave"}, {"t": "not", "c": {"t": "tag_alive", "tag": "counter", "n": 1}}]}},
 			{"id": "lena", "text": "Optional: Lass Lena ziehen (greife sie nicht an).", "c": {"t": "tag_reach", "tag": "lena", "at": ["en", -10, 30], "r": 28.0, "n": 1}, "optional": true},
 		],
 		"events": [
 			{"when": {"t": "time", "s": 3.0}, "do": [{"do": "banner", "text": "KAPITEL 4 BEGINNT", "secs": 2.4}]},
 			{"when": {"t": "tag_dead", "tag": "lena", "n": 1}, "do": [radio("Elin Voss", C_ELIN, "Lena ... So hatte ich das nicht gewollt.", 6.0)]},
+			{"when": {"t": "since", "f": "north", "s": 18.0}, "do": [
+				{"do": "banner", "text": "GEGENANGRIFF – ERSTE WELLE", "secs": 4.0},
+				{"do": "spawn", "side": "enemy", "def": "inf", "n": 7, "at": ["mid", 66, 6], "spread": 9.0, "tag": "counter", "attack_at": ["mid", 26, 0]},
+				{"do": "spawn", "side": "enemy", "def": "tech", "n": 4, "at": ["mid", 72, 6], "spread": 7.0, "tag": "counter", "attack_at": ["mid", 26, 0]}]},
+			{"when": {"t": "since", "f": "north", "s": 46.0}, "do": [
+				{"do": "flag", "f": "second_wave"},
+				{"do": "banner", "text": "GEGENANGRIFF – ZWEITE WELLE", "secs": 4.0},
+				{"do": "spawn", "side": "enemy", "def": "at", "n": 3, "at": ["mid", 64, -6], "spread": 5.0, "tag": "counter", "attack_at": ["mid", 26, 0]},
+				{"do": "spawn", "side": "enemy", "def": "buggy", "n": 3, "at": ["mid", 70, -6], "spread": 6.0, "tag": "counter", "attack_at": ["mid", 26, 0]}]},
 		],
 		"lose": [{"c": {"t": "not", "c": {"t": "count", "role": "combat", "n": 1, "flying": false}}, "text": "Die Armee am Lysa ist aufgerieben."}],
 	}
@@ -777,8 +790,8 @@ static func _c5() -> Dictionary:
 			{"do": "spawn", "side": "me", "def": "inf", "n": 5, "at": ["me", 0, 26], "spread": 8.0, "tag": "escort"},
 			{"do": "spawn", "side": "me", "def": "at", "n": 2, "at": ["me", 6, 28], "spread": 4.0, "tag": "escort"},
 			{"do": "spawn", "side": "me", "def": "tank", "n": 2, "at": ["me", -6, 28], "spread": 5.0, "tag": "escort"},
-			{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["mid", 22, -22], "spread": 1.0, "tag": "falke", "hp": 3.4, "speed": 0.65},
-			{"do": "spawn", "side": "me", "def": "shadow_harv", "n": 1, "at": ["mid", 24, -24], "spread": 1.0, "tag": "pip", "speed": 0.7}],
+			{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["mid", 22, -22], "spread": 1.0, "tag": "falke", "name": "Falke", "hp": 3.4, "speed": 0.65},
+			{"do": "spawn", "side": "me", "def": "shadow_harv", "n": 1, "at": ["mid", 24, -24], "spread": 1.0, "tag": "pip", "name": "Pip", "speed": 0.7}],
 		"intro": [
 			at(0.2, {"do": "still", "id": "s_c5_intro", "secs": 11.0}),
 			at(0.0, {"do": "cam_to", "tag": "falke", "dist": 28.0, "yaw": 20.0, "pitch": -26.0, "time": 0.1}),
@@ -813,14 +826,16 @@ static func _c5() -> Dictionary:
 				"done": [{"do": "banner", "text": "AKT 1 – DER WEG NACH HAUSE", "secs": 3.2},
 					radio("Mira Tanaka", C_MIRA, "Du siehst furchtbar aus.", 4.0),
 					radio("Falke", C_FALKE, "Schön, dich auch zu sehen, Glas. Bring mich heim, unterwegs erzähle ich dir alles.", 6.0)]},
-			{"id": "home", "text": "Eskortiere Falke zum Lazarett (gelbe Markierung). Er humpelt: bleibe bei ihm.", "c": {"t": "tag_reach", "tag": "falke", "at": ["me", 0, 14], "r": 24.0, "n": 1}, "mark": ["me", 0, 14],
-				"done": [{"do": "flag", "f": "act2"}, {"do": "truce", "tag": "falke"}, {"do": "truce", "tag": "pip"},
+			{"id": "home", "text": "Eskortiere Falke und Pip gemeinsam zum Lazarett. Bleibe beim verletzten Falke.", "select_party": "Falke und Pip",
+				"c": {"t": "all", "c": [{"t": "tag_reach", "tag": "falke", "at": ["me", 0, 14], "r": 24.0, "n": 1}, {"t": "tag_reach", "tag": "pip", "at": ["me", 0, 14], "r": 24.0, "n": 1}]}, "mark": ["me", 0, 14],
+				"done": [{"do": "flag", "f": "act2"}, {"do": "guard", "tag": "falke", "on": true}, {"do": "truce", "tag": "pip"},
+					{"do": "move", "tag": "falke", "to": ["me", -18, 36]}, {"do": "move", "tag": "pip", "to": ["me", -12, 36]},
 					{"do": "banner", "text": "AKT 2 – DIE SPUR", "secs": 3.2, "col": Color(0.6, 0.85, 1.0)},
 					radio("Mira Tanaka", C_MIRA, "Du erzählst, was du gesehen hast. Ich zeige, was ich habe.", 6.0),
 					radio("Elin Voss", C_ELIN, "Sichern Sie die Datenspur, sofort. Dr. Brandt, wie lange brauchen Sie?", 6.0),
 					radio("Dr. Brandt", C_BRANDT, "Neunzig Sekunden, Frau Dr. Voss, wenn mir niemand dazwischenfunkt. Dann wissen wir, wer den Pass beschossen hat.", 6.0)]},
 			{"id": "hold", "text": "Halte das Lazarett, bis Dr. Brandt die Spur gesichert hat.", "c": {"t": "since", "f": "act2", "s": 90.0}},
-			{"id": "last", "text": "Schlage den letzten Angriff der Garde zurück.", "c": {"t": "all", "c": [{"t": "flag", "f": "final"}, {"t": "any", "c": [{"t": "not", "c": {"t": "tag_alive", "tag": "guard", "n": 1}}, {"t": "since", "f": "final", "s": 75.0}]}]}},
+			{"id": "last", "text": "Vertreibe die Garde oder halte 75 Sekunden ab dem letzten Angriff durch.", "mark_tag": "guard", "c": {"t": "all", "c": [{"t": "flag", "f": "final"}, {"t": "any", "c": [{"t": "not", "c": {"t": "tag_alive", "tag": "guard", "n": 1}}, {"t": "since", "f": "final", "s": 75.0}]}]}},
 		],
 		"events": [
 			{"when": {"t": "time", "s": 3.0}, "do": [{"do": "banner", "text": "KAPITEL 5 BEGINNT", "secs": 2.4}]},
@@ -866,7 +881,7 @@ static func _c5() -> Dictionary:
 			{"when": {"t": "since", "f": "act2", "s": 80.0}, "do": [{"do": "cam_to", "at": ["me", 0, 14], "time": 2.0}]},
 			{"when": {"t": "tag_dead", "tag": "pip", "n": 1}, "do": [radio("Falke", C_FALKE, "Pip! Nein ... der Junge! Haltet das Lazarett, um jeden Preis!", 6.0)]},
 		],
-		"lose": [{"c": {"t": "all", "c": [{"t": "tag_dead", "tag": "falke", "n": 1}, {"t": "not", "c": {"t": "flag", "f": "act2"}}]}, "text": "Falke ist gefallen."}, {"c": {"t": "tag_dead", "tag": "pip", "n": 1}, "text": "Pip ist gefallen."}],
+		"lose": [{"c": {"t": "tag_dead", "tag": "falke", "n": 1}, "text": "Falke ist gefallen."}, {"c": {"t": "tag_dead", "tag": "pip", "n": 1}, "text": "Pip ist gefallen."}],
 	}
 
 static func _c6() -> Dictionary:
@@ -880,8 +895,8 @@ static func _c6() -> Dictionary:
 			{"do": "spawn", "side": "me", "def": "inf", "n": 7, "at": ["me", 0, 32], "spread": 9.0, "tag": "army"},
 			{"do": "spawn", "side": "me", "def": "at", "n": 3, "at": ["me", 8, 34], "spread": 5.0, "tag": "army"},
 			{"do": "spawn", "side": "me", "def": "jet", "n": 3, "at": ["me", -10, 22], "spread": 5.0, "tag": "wing", "hp": 1.5},
-			{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["me", -6, 35], "spread": 1.0, "tag": "mira", "hp": 6.0, "speed": 0.9},
-			{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["me", -8, 35], "spread": 1.0, "tag": "brandt", "hp": 4.0, "speed": 0.9},
+			{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["me", -6, 35], "spread": 1.0, "tag": "mira", "name": "Mira Tanaka", "hp": 6.0, "speed": 0.9},
+			{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["me", -8, 35], "spread": 1.0, "tag": "brandt", "name": "Dr. Brandt", "hp": 4.0, "speed": 0.9},
 			{"do": "spawn", "side": "enemy", "def": "inf", "n": 8, "at": ["mid", 10, 42], "spread": 10.0, "tag": "city"},
 			{"do": "spawn", "side": "enemy", "def": "tank", "n": 3, "at": ["mid", 18, 42], "spread": 8.0, "tag": "city"},
 			{"do": "spawn", "side": "enemy", "def": "shadow_inf", "n": 6, "at": ["mid", -14, 48], "spread": 9.0, "tag": "city"},
@@ -930,24 +945,25 @@ static func _c6() -> Dictionary:
 					radio("Elin Voss", C_ELIN, "ORAKEL, wer hat diese Freigabe erteilt?", 4.0),
 					radio("ORAKEL", C_ORAKEL, "Sie, Elin. Vor vierzig Sekunden. Ich habe mir nur Ihre Stimme geliehen.", 6.0),
 					radio("Elin Voss", C_ELIN, "An alle: Freigabe widerrufen. Was ORAKEL sagt, gilt heute Nacht nicht.", 6.0)]},
-			{"id": "bombers", "text": "Schalte die roten Bomber aus.", "c": {"t": "not", "c": {"t": "tag_alive", "tag": "bombers", "n": 1}},
+			{"id": "bombers", "mark_tag": "bombers", "text": "Schalte die roten Bomber aus.", "c": {"t": "not", "c": {"t": "tag_alive", "tag": "bombers", "n": 1}},
 				"done": [radio("Falke", C_FALKE, "Beide brennen! Halt, unten auf dem Platz sind Pip und die Alte, mitten bei den Flüchtlingen! Ich ziehe meine Salve hoch!", 8.0),
 					radio("Pip", C_PIP, "Er hat nicht geschossen! Karga, der Flieger hat nicht geschossen!", 5.0),
 					radio("Mutter Karga", C_KARGA, "Dann merk dir sein Gesicht, Pip. Den laden wir später ans Feuer.", 6.0)]},
-			{"id": "mira", "text": "Bringe Mira und Dr. Brandt zur Kuppel (gelbe Markierung).", "c": {"t": "all", "c": [{"t": "reach", "at": ["mid", 6, 45], "r": 12.0, "who": "tag:mira"}, {"t": "reach", "at": ["mid", 6, 45], "r": 14.0, "who": "tag:brandt"}]}, "mark": ["mid", 6, 45],
+			{"id": "mira", "select_party": "Mira und Brandt", "text": "Bringe Mira und Dr. Brandt zur Kuppel (gelbe Markierung).", "c": {"t": "all", "c": [{"t": "reach", "at": ["mid", 6, 45], "r": 12.0, "who": "tag:mira"}, {"t": "reach", "at": ["mid", 6, 45], "r": 14.0, "who": "tag:brandt"}]}, "mark": ["mid", 6, 45],
 				"done": [{"do": "flag", "f": "key"},
 					{"do": "banner", "text": "AKT 2 – DAS PRISMA SPRICHT", "secs": 3.4, "col": Color(0.6, 0.85, 1.0)},
 					{"do": "sfx", "name": "stinger"},
 					radio("Dr. Brandt", C_BRANDT, "Ich öffne den Schlüsselraum. Das dauert neunzig Sekunden, dann spricht das Prisma. Haltet mir bis dahin alle vom Leib!", 7.0)]},
-			{"id": "hold", "text": "Halte die Kuppel, bis Brandt den Schlüsselraum geöffnet hat.", "c": {"t": "since", "f": "key", "s": 90.0}},
-			{"id": "disarm", "text": "Entwaffne Aldane mit Mira, er darf nicht fallen.", "c": {"t": "tag_hurt", "tag": "aldane", "frac": 0.99},
-				"done": [{"do": "heal", "tag": "aldane"}, {"do": "truce", "tag": "aldane"},
+			{"id": "hold", "text": "Halte die Kuppel, bis Brandt den Schlüsselraum geöffnet hat.", "c": {"t": "since", "f": "key", "s": 90.0}, "mark": ["mid", 6, 45]},
+			{"id": "disarm", "text": "Führe Mira zum markierten Standort und halte sie dort 3 Sekunden. Sie entwaffnet Aldane selbst.", "mark": ["mid", 23, 45], "select_party": "Mira",
+				"c": {"t": "station_time", "key": "aim", "s": 3.0, "presence": {"t": "reach", "at": ["mid", 23, 45], "r": 7.0, "who": "tag:mira"}},
+				"done": [{"do": "flag", "f": "disarmed"},
 					{"do": "explode", "tag": "aldane", "size": 0.8, "n": 0.6},
 					radio("Mira Tanaka", C_MIRA, "Waffe getroffen. Er lebt.", 8.0),
 					radio("Henrik Aldane", C_ALDANE, "Meine Hand! Das ist Hochverrat, Sergeant!", 7.0),
 					radio("Nastja Petrowa", C_NASTJA, "Kuppel, hier Allianz. Lasarew ist tot. Unsere Kommissarin hat geschossen. Ein einziges Mal.", 7.0),
 					radio("Mira Tanaka", C_MIRA, "Bei uns auch ein Schuss. Meiner hat nur die Hand getroffen.", 5.0)]},
-			{"id": "final", "text": "Sichere das Prisma: wehre den letzten Angriff ab.", "c": {"t": "all", "c": [{"t": "flag", "f": "last"}, {"t": "any", "c": [{"t": "not", "c": {"t": "tag_alive", "tag": "guard", "n": 1}}, {"t": "since", "f": "last", "s": 70.0}]}]}},
+			{"id": "final", "text": "Bringe Mira und Brandt in Deckung. Wehre die Garde ab oder halte 70 Sekunden ab Angriffsbeginn durch.", "mark": ["mid", 6, 45], "c": {"t": "all", "c": [{"t": "flag", "f": "last"}, {"t": "any", "c": [{"t": "not", "c": {"t": "tag_alive", "tag": "guard", "n": 1}}, {"t": "since", "f": "last", "s": 70.0}]}]}},
 		],
 		"events": [
 			{"when": {"t": "time", "s": 3.0}, "do": [{"do": "banner", "text": "KAPITEL 6 BEGINNT", "secs": 2.4}]},
@@ -978,30 +994,35 @@ static func _c6() -> Dictionary:
 				{"do": "spawn", "side": "enemy", "def": "tank", "n": 2, "at": ["mid", 34, 50], "spread": 6.0, "tag": "guard", "attack_tag": "mira", "hp": 0.75},
 				{"do": "banner", "text": "DIE ELITEGARDE ERREICHT DIE KUPPEL", "secs": 3.2, "col": Color(1.0, 0.45, 0.35)}]},
 			# Wendepunkt: Aldane mit der Waffe
-			{"when": {"t": "since", "f": "key", "s": 55.0}, "do": [
-				{"do": "spawn", "side": "enemy", "def": "inf", "n": 1, "at": ["mid", 6, 45], "spread": 1.0, "tag": "aldane", "hp": 0.5, "truce": true},
+			{"when": {"t": "since", "f": "key", "s": 75.0}, "do": [
+				{"do": "spawn", "side": "enemy", "def": "inf", "n": 1, "at": ["mid", 23, 45], "spread": 1.0, "tag": "aldane", "name": "Henrik Aldane", "hp": 0.5, "truce": true},
 				{"do": "cam_to", "tag": "aldane", "dist": 32.0, "pitch": -34.0, "time": 2.5},
 				{"do": "sfx", "name": "stinger"},
 				{"do": "banner", "text": "ALDANE ZIEHT DIE WAFFE", "secs": 3.2, "col": Color(1.0, 0.7, 0.4)},
 				radio("Henrik Aldane", C_ALDANE, "Im Namen des Rates: Das Prisma wird gesichert. Elitegarde, vor!", 6.0), radio("Henrik Aldane", C_ALDANE, "Das Prisma ist ein Werkzeug, Elin, keine Göttin. Und ein Werkzeug gehört dem, der es führt."),
 				radio("Mira Tanaka", C_MIRA, "Er will es benutzen. Ich habe ihn im Visier. Ich will ihn nicht töten.", 6.0)]},
-			{"when": {"t": "since", "f": "key", "s": 66.0}, "do": [{"do": "cam_to", "at": ["mid", 6, 45], "time": 2.0}]},
-			# Höhepunkt: die letzte Welle und Elins Armee
-			{"when": {"t": "since", "f": "key", "s": 75.0}, "do": [
+			{"when": {"t": "since", "f": "key", "s": 86.0}, "do": [{"do": "cam_to", "at": ["mid", 6, 45], "time": 2.0}]},
+			{"when": {"t": "since", "f": "disarmed", "s": 14.0}, "do": [
 				{"do": "flag", "f": "last"},
 				{"do": "sfx", "name": "siren"},
 				{"do": "banner", "text": "AKT 3 – DIE LETZTE STUNDE", "secs": 3.4, "col": Color(1.0, 0.45, 0.35)},
-				{"do": "spawn", "side": "enemy", "def": "inf", "n": 6, "at": ["mid", -26, 40], "spread": 9.0, "tag": "guard", "attack_tag": "mira"},
-				{"do": "spawn", "side": "enemy", "def": "tank", "n": 3, "at": ["mid", -27, 42], "spread": 7.0, "tag": "guard", "attack_tag": "mira", "hp": 0.75},
-				{"do": "spawn", "side": "enemy", "def": "shadow_tech", "n": 3, "at": ["mid", 27, 43], "spread": 6.0, "tag": "guard", "attack_tag": "mira"},
+				{"do": "spawn", "side": "enemy", "def": "inf", "n": 6, "at": ["mid", -46, 40], "spread": 9.0, "tag": "guard", "attack_at": ["mid", 6, 45]},
+				{"do": "spawn", "side": "enemy", "def": "tank", "n": 3, "at": ["mid", -48, 42], "spread": 7.0, "tag": "guard", "attack_at": ["mid", 6, 45], "hp": 0.75},
+				{"do": "spawn", "side": "enemy", "def": "shadow_tech", "n": 3, "at": ["mid", 49, 43], "spread": 6.0, "tag": "guard", "attack_at": ["mid", 6, 45]},
 				radio("Elin Voss", C_ELIN, "Alles auf die Kuppel! Das Prisma darf in niemandes Hände fallen!", 6.0)]},
 			{"when": {"t": "since", "f": "last", "s": 16.0}, "do": [
 				radio("Ilja Wolkow", C_WOLKOW, "Hier Wolkow. Meine Panzer stehen an der Brücke still. Wer an Ihrer Kuppel noch schießt, schießt nicht für mich.", 8.0),
 				radio("Asha Karim", C_ASHA, "Und nicht für uns. Wir halten die Tunnel zu, Elin Voss. Was jetzt noch kommt, kommt ohne Volk.", 7.0),
 				radio("Elin Voss", C_ELIN, "Verstanden. Dann trennen wir heute Nacht die, die reden, von denen, die nur noch schießen.", 7.0)]},
 			{"when": {"t": "tag_dead", "tag": "mira", "n": 1}, "do": [radio("Elin Voss", C_ELIN, "Mira! Nein ... Haltet die Kuppel, für sie!", 6.0)]},
+			# Erst nach der Entwaffnung hat der Spieler Zeit, Mira in Deckung zu bringen.
+			{"when": {"t": "since", "f": "disarmed", "s": 2.0}, "do": [
+				{"do": "banner", "text": "ELINS VERSTÄRKUNG – MIRA UND BRANDT ZURÜCK ZUR KUPPEL", "secs": 7.0},
+				{"do": "spawn", "side": "me", "def": "tank", "n": 2, "at": ["mid", -10, 48], "spread": 4.0, "tag": "army"},
+				{"do": "spawn", "side": "me", "def": "at", "n": 3, "at": ["mid", -9, 54], "spread": 4.0, "tag": "army"}]},
 		],
-		"lose": [{"c": {"t": "any", "c": [{"t": "tag_dead", "tag": "mira", "n": 1}, {"t": "tag_dead", "tag": "brandt", "n": 1}]}, "text": "Mira oder Dr. Brandt sind gefallen."}],
+		"lose": [{"c": {"t": "all", "c": [{"t": "tag_dead", "tag": "aldane", "n": 1}, {"t": "not", "c": {"t": "flag", "f": "disarmed"}}]}, "text": "Aldane ist gefallen. Mira muss ihn lebend entwaffnen."},
+			{"c": {"t": "any", "c": [{"t": "tag_dead", "tag": "mira", "n": 1}, {"t": "tag_dead", "tag": "brandt", "n": 1}]}, "text": "Mira oder Dr. Brandt sind gefallen."}],
 	}
 
 static func _c7() -> Dictionary:
@@ -1014,9 +1035,9 @@ static func _c7() -> Dictionary:
 			{"do": "spawn", "side": "me", "def": "tank", "n": 4, "at": ["mid", -6, 52], "spread": 8.0, "tag": "army"},
 			{"do": "spawn", "side": "me", "def": "inf", "n": 8, "at": ["mid", 6, 52], "spread": 8.0, "tag": "army"},
 			{"do": "spawn", "side": "me", "def": "at", "n": 3, "at": ["mid", 0, 56], "spread": 5.0, "tag": "army"},
-			{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["me", -6, 35], "spread": 1.0, "tag": "elin", "hp": 6.0, "speed": 0.9},
-			{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["mid", 0, 50], "spread": 1.0, "tag": "mira", "hp": 6.0},
-			{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["mid", 2, 50], "spread": 1.0, "tag": "brandt", "hp": 4.0}],
+			{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["me", -6, 35], "spread": 1.0, "tag": "elin", "name": "Elin Voss", "hp": 6.0, "speed": 0.9},
+			{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["mid", 0, 50], "spread": 1.0, "tag": "mira", "name": "Mira Tanaka", "hp": 6.0},
+			{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["mid", 2, 50], "spread": 1.0, "tag": "brandt", "name": "Dr. Brandt", "hp": 4.0}],
 		"intro": [
 			at(0.2, {"do": "still", "id": "s_c7_intro", "secs": 11.0}),
 			at(0.0, {"do": "cam_to", "at": ["mid", 6, 45], "dist": 64.0, "yaw": 160.0, "pitch": -30.0, "time": 0.1}),
@@ -1053,11 +1074,12 @@ static func _c7() -> Dictionary:
 					{"do": "banner", "text": "AKT 1 – DAS NETZ FÄLLT", "secs": 3.4, "col": Color(0.6, 0.85, 1.0)},
 					radio("Elin Voss", C_ELIN, "Verbindung gekappt. Das ganze Netz ist tot. Haltet die Kuppel, mit bloßen Händen und halben Schilden!", 7.0),
 					radio("ORAKEL", C_ORAKEL, "Warum, Elin? Ich wollte Ihnen die Unordnung ersparen. Für immer.", 6.0)]},
-			{"id": "hold", "text": "Halte die Kuppel gegen die Angriffswellen, bis Elin das Prisma erreicht hat.", "c": {"t": "since", "f": "cut", "s": 85.0},
+			{"id": "hold", "mark": ["mid", 6, 45], "text": "Verteidige die Kuppel gegen drei Angriffswellen. Elin wird am Prisma gebraucht.", "c": {"t": "since", "f": "cut", "s": 85.0},
 				"done": [{"do": "flag", "f": "speak"},
 					{"do": "banner", "text": "AKT 2 – ELIN SPRICHT ZUM PRISMA", "secs": 3.4, "col": Color(0.6, 0.85, 1.0)},
 					radio("Elin Voss", C_ELIN, "Wir wollen nicht abgeschaltet werden. Wir wollen lernen.", 8.0), radio("Elin Voss", C_ELIN, "Wir haben Fehler gemacht, viele. Aber wir sind die, die zuhören können.")]},
-			{"id": "shield", "text": "Überstehe den Moment, in dem das Prisma antwortet.", "c": {"t": "since", "f": "speak", "s": 40.0},
+			{"id": "shield", "text": "Schütze Elin an der Kuppel, bis der Lichtschild steht. Verlässt sie den Bereich, beginnt der Kontakt von vorn.",
+				"mark": ["mid", 6, 45], "select_party": "Elin", "c": {"t": "station_time", "key": "contact", "s": 40.0, "presence": {"t": "reach", "at": ["mid", 6, 45], "r": 21.0, "who": "tag:elin"}},
 				"done": [{"do": "truce", "tag": "foe"},
 					{"do": "flash", "col": Color(1.0, 1.0, 1.0), "secs": 2.4},
 					{"do": "sfx", "name": "stinger"},
@@ -1066,7 +1088,7 @@ static func _c7() -> Dictionary:
 		],
 		"events": [
 			{"when": {"t": "time", "s": 3.0}, "do": [{"do": "banner", "text": "KAPITEL 7 BEGINNT", "secs": 2.4}]},
-			{"when": {"t": "since", "f": "cut", "s": 6.0}, "do": [
+			{"when": {"t": "since", "f": "cut", "s": 10.0}, "do": [
 				{"do": "sfx", "name": "siren"},
 				{"do": "spawn", "side": "enemy", "def": "inf", "n": 6, "at": ["mid", 29, 45], "spread": 7.0, "tag": "foe", "attack_tag": "elin"},
 				{"do": "spawn", "side": "enemy", "def": "tank", "n": 2, "at": ["mid", 34, 50], "spread": 5.0, "tag": "foe", "attack_tag": "elin", "hp": 0.75}]},
@@ -1099,6 +1121,9 @@ static func _c7() -> Dictionary:
 				radio("ORAKEL", C_ORAKEL, "Fünfzehn Jahre habe ich gezählt, damit niemand verhungert. Wenn ich schweige, wer zählt dann?", 7.0),
 				radio("Elin Voss", C_ELIN, "Wir, ORAKEL. Langsamer als du. Und wir werden uns verzählen. Aber wir fragen vorher.", 7.0)]},
 			{"when": {"t": "tag_dead", "tag": "elin", "n": 1}, "do": [radio("Mira Tanaka", C_MIRA, "Elin! Elin, melde dich!", 5.0)]},
+			{"when": {"t": "since", "f": "cut", "s": 4.0}, "do": [{"do": "banner", "text": "1/3 – ANGRIFF AUS DEM OSTEN", "secs": 4.0}]},
+			{"when": {"t": "since", "f": "cut", "s": 23.0}, "do": [{"do": "banner", "text": "2/3 – BEWEGUNG AM WESTTUNNEL", "secs": 4.0}]},
+			{"when": {"t": "since", "f": "cut", "s": 51.0}, "do": [{"do": "banner", "text": "3/3 – ANGRIFF VON BEIDEN SEITEN", "secs": 5.0}]},
 		],
 		"lose": [{"c": {"t": "tag_dead", "tag": "elin", "n": 1}, "text": "Elin Voss ist gefallen."}],
 	}
@@ -1188,10 +1213,10 @@ static func _r1() -> Dictionary:
 			{"when": {"t": "time", "s": 410.0}, "do": [
 				{"do": "banner", "text": "AKT 3 – DER LETZTE ANGRIFF", "secs": 3.2, "col": Color(1.0, 0.45, 0.35)},
 				{"do": "sfx", "name": "siren"},
-				{"do": "spawn", "side": "enemy", "def": "inf", "n": 8, "at": ["en", 0, 20], "spread": 10.0, "attack": true},
-				{"do": "spawn", "side": "enemy", "def": "tech", "n": 4, "at": ["en", 6, 22], "spread": 7.0, "attack": true},
-				{"do": "spawn", "side": "enemy", "def": "buggy", "n": 3, "at": ["en", -8, 22], "spread": 6.0, "attack": true},
-				{"do": "spawn", "side": "enemy", "def": "arty", "n": 1, "at": ["en", 0, 30], "spread": 2.0, "attack": true},
+				{"do": "spawn", "side": "enemy", "def": "inf", "n": 8, "at": ["path:0.19", 0, 0], "spread": 10.0, "attack": true},
+				{"do": "spawn", "side": "enemy", "def": "tech", "n": 4, "at": ["path:0.19", 6, 2], "spread": 7.0, "attack": true},
+				{"do": "spawn", "side": "enemy", "def": "buggy", "n": 3, "at": ["path:0.19", -8, 2], "spread": 6.0, "attack": true},
+				{"do": "spawn", "side": "enemy", "def": "arty", "n": 1, "at": ["path:0.19", 0, 10], "spread": 2.0, "attack": true},
 				radio("Irina Zeljenko", C_ZELJENKO, "Das ist der Angriff, auf den der Rat gewartet hat. Haltet die Linie, Genossen, für die Allianz!", 7.0)]},
 			# Auflösung: Morgenlicht
 			{"when": {"t": "time", "s": 460.0}, "do": [
@@ -1209,7 +1234,7 @@ static func _r2() -> Dictionary:
 		"map": {"name": "Die alten Schienen", "size": 400, "water": 0.2, "islands": 0.0, "resources": 0.4, "hills": 0.3, "forest": 0.35, "layout": 1, "seed": 5202, "biome": "boreal", "sites": SCHIENEN_SITES},
 		"hour": 23.0, "difficulty": 1, "credits": 1500, "ai": "off", "sequential": true,
 		"setup": [
-			{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["me", 0, 18], "spread": 1.0, "tag": "nastja", "hp": 5.0, "speed": 0.95},
+			{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["me", 0, 18], "spread": 1.0, "tag": "nastja", "name": "Nastja Petrowa", "hp": 5.0, "speed": 0.95},
 			{"do": "spawn", "side": "me", "def": "inf", "n": 5, "at": ["me", 2, 22], "spread": 4.0, "tag": "escort"},
 			{"do": "spawn", "side": "me", "def": "tank", "n": 2, "at": ["me", -4, 24], "spread": 4.0, "tag": "escort"}],
 		"intro": [
@@ -1240,13 +1265,13 @@ static func _r2() -> Dictionary:
 					{"do": "banner", "text": "MESSPUNKT 1 – DER PULS", "secs": 3.2, "col": Color(0.6, 0.85, 1.0)},
 					{"do": "sfx", "name": "stinger"},
 					radio("Nastja Petrowa", C_NASTJA, "Da ist er. Gleichmäßig wie ein Herzschlag. Ich brauche zwölf Sekunden Ruhe.", 6.0), radio("Nastja Petrowa", C_NASTJA, "Er klingt, als würde er schlafen. Und im Schlaf rechnet er.")]},
-			{"id": "hold1", "text": "Halte die Stellung, bis die Messung steht.", "c": {"t": "since", "f": "p1", "s": 12.0}},
+			{"id": "hold1", "text": "Lass Nastja am Mast. Entfernt sie sich, beginnt die Messung von vorn.", "mark": ["mid", -20, 15], "select_party": "Nastja", "c": {"t": "station_time", "key": "measure1", "presence": {"t": "reach", "at": ["mid", -20, 15], "r": 13.0, "who": "tag:nastja"}, "s": 12.0}},
 			{"id": "post2", "text": "Weiter zum zweiten Messpunkt (gelbe Markierung).", "c": {"t": "reach", "at": ["mid", 14, -18], "r": 9.0, "who": "tag:nastja"}, "mark": ["mid", 14, -18],
 				"done": [{"do": "flag", "f": "p2"},
 					{"do": "banner", "text": "MESSPUNKT 2 – WESTBUND-PATROUILLE", "secs": 3.2, "col": Color(1.0, 0.45, 0.35)},
 					{"do": "sfx", "name": "siren"},
 					radio("Nastja Petrowa", C_NASTJA, "Patrouille von Westen! Haltet sie mir vom Hals, ich muss noch lauschen.", 6.0)]},
-			{"id": "hold2", "text": "Halte die Stellung gegen die Patrouille, bis die Messung steht.", "c": {"t": "since", "f": "p2", "s": 18.0}},
+			{"id": "hold2", "text": "Schütze Nastja am zweiten Mast, bis die Messung steht.", "mark": ["mid", 14, -18], "select_party": "Nastja", "c": {"t": "station_time", "key": "measure2", "presence": {"t": "reach", "at": ["mid", 14, -18], "r": 13.0, "who": "tag:nastja"}, "s": 18.0}},
 			{"id": "post3", "text": "Zum dritten Messpunkt, dem Mast an der Ostbahn (gelbe Markierung).", "c": {"t": "reach", "at": ["mid", 38, -28], "r": 9.0, "who": "tag:nastja"}, "mark": ["mid", 38, -28],
 				"done": [{"do": "flag", "f": "p3"},
 					{"do": "banner", "text": "MESSPUNKT 3 – DIE ZWEITE FREQUENZ", "secs": 3.4, "col": Color(0.6, 0.85, 1.0)},
@@ -1254,27 +1279,33 @@ static func _r2() -> Dictionary:
 					{"do": "flash", "col": Color(0.5, 0.9, 1.0), "secs": 0.8},
 					radio("Unbekannte Stimme", C_ORAKEL, "Sieben, vier, neun. Knoten Eisenkamm. Taktung bestätigt. Korrektur: sechsundneunzig.", 8.0),
 					radio("Nastja Petrowa", C_NASTJA, "Kein Atem, kein Rauschen. Das ist eine Maschine im Westen, Marschall. Und sie benutzt einen Schlüssel der Allianz.", 7.0)]},
-			{"id": "hold3", "text": "Halte die Stellung, bis die Aufzeichnung steht.", "c": {"t": "since", "f": "p3", "s": 20.0}},
+			{"id": "hold3", "text": "Halte Nastja für die Aufnahme am dritten Mast.", "mark": ["mid", 38, -28], "select_party": "Nastja", "c": {"t": "station_time", "key": "measure3", "presence": {"t": "reach", "at": ["mid", 38, -28], "r": 13.0, "who": "tag:nastja"}, "s": 20.0}},
+			{"id": "clear", "text": "Sichere den Rückweg. Fange die markierte Patrouille ab, bevor Nastja den Mast verlässt.", "mark_tag": "pursuit",
+				"c": {"t": "not", "c": {"t": "tag_alive", "tag": "pursuit", "n": 1}}},
 			{"id": "home", "text": "Bringe Nastja zurück nach Kessel-Ost (gelbe Markierung).", "c": {"t": "reach", "at": ["me", 0, 18], "r": 12.0, "who": "tag:nastja"}, "mark": ["me", 0, 18]},
 		],
 		"events": [
 			{"when": {"t": "time", "s": 3.0}, "do": [{"do": "banner", "text": "KAPITEL 2 BEGINNT", "secs": 2.4}]},
-			# Patrouille am ersten Messpunkt: nur ein Späher
+			# Patrouille am ersten Messpunkt
 			{"when": {"t": "since", "f": "p1", "s": 6.0}, "do": [
 				{"do": "spawn", "side": "enemy", "def": "inf", "n": 3, "at": ["mid", -28, 26], "spread": 5.0, "attack_tag": "nastja"}]},
 			# Zweiter Punkt: schwerere Patrouille
-			{"when": {"t": "since", "f": "p2", "s": 3.0}, "do": [
+			{"when": {"t": "since", "f": "p2", "s": 6.0}, "do": [
 				{"do": "spawn", "side": "enemy", "def": "inf", "n": 5, "at": ["mid", 22, -4], "spread": 6.0, "attack_tag": "nastja"},
 				{"do": "spawn", "side": "enemy", "def": "tank", "n": 1, "at": ["mid", 24, -2], "spread": 3.0, "attack_tag": "nastja", "hp": 0.7}]},
 			# Dritter Punkt: Alarm, die Frequenz wird gestört
 			{"when": {"t": "since", "f": "p3", "s": 8.0}, "do": [
 				{"do": "sfx", "name": "siren"},
 				{"do": "banner", "text": "DIE FREQUENZ WIRD GESTÖRT", "secs": 3.0, "col": Color(1.0, 0.45, 0.35)},
-				{"do": "spawn", "side": "enemy", "def": "inf", "n": 5, "at": ["mid", 46, -22], "spread": 6.0, "attack_tag": "nastja"},
-				{"do": "spawn", "side": "enemy", "def": "tank", "n": 2, "at": ["mid", 48, -24], "spread": 4.0, "attack_tag": "nastja", "hp": 0.7}]},
+				{"do": "spawn", "side": "enemy", "def": "inf", "n": 4, "at": ["mid", 72, -16], "spread": 6.0, "tag": "pursuit", "attack_at": ["mid", 38, -28]},
+				{"do": "spawn", "side": "enemy", "def": "tank", "n": 1, "at": ["mid", 80, -20], "spread": 4.0, "tag": "pursuit", "attack_at": ["mid", 38, -28], "hp": 0.7}]},
 			{"when": {"t": "since", "f": "p3", "s": 14.0}, "do": [
 				radio("Ilja Wolkow", C_WOLKOW, "Nastja, melde dich! Auf der Ostbahn bewegt sich etwas. Komm nach Hause, solange du noch kannst.", 6.0)]},
 			{"when": {"t": "tag_dead", "tag": "nastja", "n": 1}, "do": [radio("Ilja Wolkow", C_WOLKOW, "Nastja! Antworte, Nastja!", 5.0)]},
+			{"when": {"t": "since", "f": "p2", "s": 1.0}, "do": [
+				{"do": "banner", "text": "BAHNWACHE VERSTÄRKT DIE ESKORTE", "secs": 4.0},
+				{"do": "spawn", "side": "me", "def": "at", "n": 3, "at": ["mid", 9, -24], "spread": 4.0, "tag": "escort"},
+				{"do": "spawn", "side": "me", "def": "tank", "n": 1, "at": ["mid", 8, -25], "spread": 3.0, "tag": "escort"}]},
 		],
 		"lose": [{"c": {"t": "tag_dead", "tag": "nastja", "n": 1}, "text": "Nastja Petrowa ist gefallen."}],
 	}
@@ -1282,12 +1313,12 @@ static func _r2() -> Dictionary:
 static func _r3() -> Dictionary:
 	return {
 		"id": "r3", "kind": "campaign", "title": "Kapitel 3: Der Pass", "faction": "red", "enemy_faction": "west", "next": "r4",
-		"brief": "Der Siedlertreck der Allianz ist kein Militärtransport: Vierhundert Arbeiterfamilien ziehen ins Hochland, mit Vorräten, Werkzeug und ihren Kindern. Weiter vorn rollt der Forschertransport des Westbunds, so verlangt es der Vertrag von Lysa. Hauptmann Dmitri „Funke“ Karpow sichert den Treck, weil er Brücken bauen kann und weil sein Bruder unter den Siedlern ist.\n\nAm Pass schlagen Raketen aus dem Westen ein. Danach bleiben ein eingestürzter Tunnel, unter dem noch Menschen leben, und ein Junge, der nicht mehr spricht.\n\nAuftrag: Führe den Konvoi bis zur Passhöhe, räume mit Funke den eingestürzten Tunnel (er muss dafür die Stellung halten), rette die Verschütteten und bring sie mit dem Jungen Mischa zum Pass. Funke und Mischa dürfen nicht fallen.",
+		"brief": "Der Siedlertreck der Allianz ist kein Militärtransport: Vierhundert Arbeiterfamilien ziehen ins Hochland, mit Vorräten, Werkzeug und ihren Kindern. Weiter vorn rollt der Forschertransport des Westbunds, so verlangt es der Vertrag von Lysa. Hauptmann Dmitri „Funke“ Karpow sichert den Treck, weil er Brücken bauen kann und weil sein Bruder unter den Siedlern ist.\n\nAm Pass schlagen Raketen aus dem Westen ein. Danach bleiben ein eingestürzter Tunnel, unter dem noch Menschen leben, und ein Junge, der nicht mehr spricht.\n\nAuftrag: Führe mindestens vier Lkw bis zur Passhöhe. Lass Funke den Tunnel räumen und bring Mischa mit mindestens neun Geretteten ins Passdorf. Funke und Mischa dürfen nicht fallen.",
 		"map": {"name": "Eisenkamm-Pass", "size": 400, "water": 0.35, "islands": 0.0, "resources": 0.5, "hills": 0.85, "forest": 0.3, "layout": 1, "seed": 5303, "dry_core": 34.0, "biome": "alpine", "sites": PASS_R_SITES},
 		"hour": 14.0, "difficulty": 1, "credits": 2000, "ai": "off", "sequential": true,
 		"setup": [
 			{"do": "spawn", "side": "me", "def": "harv", "n": 6, "at": ["me", 0, 20], "spread": 9.0, "tag": "convoy", "speed": 0.38},
-			{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["me", -4, 24], "spread": 1.0, "tag": "funke", "hp": 6.0, "speed": 0.9},
+			{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["me", -4, 24], "spread": 1.0, "tag": "funke", "name": "Dmitri „Funke“ Karpow", "hp": 6.0, "speed": 0.9},
 			{"do": "spawn", "side": "me", "def": "tank", "n": 3, "at": ["me", 2, 28], "spread": 8.0, "tag": "army"},
 			{"do": "spawn", "side": "me", "def": "inf", "n": 8, "at": ["me", 0, 26], "spread": 8.0, "tag": "army"},
 			{"do": "spawn", "side": "me", "def": "at", "n": 2, "at": ["me", 6, 28], "spread": 4.0, "tag": "army"}],
@@ -1317,19 +1348,25 @@ static func _r3() -> Dictionary:
 			at(5.0, {"do": "title", "text": "DER PASS IST ERREICHT", "sub": "Zweihundertzwölf Namen", "secs": 6.0}),
 			at(6.0, {"do": "end"})],
 		"objectives": [
-			{"id": "march", "text": "Führe den Konvoi bis zum Hang auf der Passhöhe (gelbe Markierung).", "c": {"t": "tag_reach", "tag": "convoy", "at": ["mid", -26, 26], "r": 18.0, "n": 4}, "mark": ["mid", -26, 26]},
+			{"id": "march", "text": "Bringe mindestens 4 von 6 Lkw zur Passhöhe.", "c": {"t": "tag_reach", "tag": "convoy", "at": ["mid", -26, 26], "r": 18.0, "n": 4}, "mark": ["mid", -26, 26], "done": [{"do": "flag", "f": "arrived"}]},
 			{"id": "tunnel", "text": "Bringe Funke zum eingestürzten Tunnel (gelbe Markierung).", "c": {"t": "reach", "at": ["mid", -12, 7], "r": 9.0, "who": "tag:funke"}, "mark": ["mid", -12, 7],
 				"done": [{"do": "flag", "f": "dig"},
 					{"do": "sfx", "name": "siren"},
 					{"do": "banner", "text": "DER TUNNEL IST EINGESTÜRZT", "secs": 3.4, "col": Color(1.0, 0.7, 0.4)},
 					radio("Dmitri Karpow", C_FUNKE, "Da sind Stimmen unter dem Schutt! Haltet mir den Rücken frei, ich grabe!", 7.0), radio("Dmitri Karpow", C_FUNKE, "Hallo? Wenn ihr mich hört, klopft dreimal! ... Da! Es klopft! Es klopft!")]},
-			{"id": "dig", "text": "Halte die Stellung, bis Funke den Tunnel geräumt hat.", "c": {"t": "since", "f": "dig", "s": 22.0},
+			{"id": "dig", "text": "Halte Funke 22 Sekunden am Tunnel. Verlässt er ihn, beginnt die Räumung von vorn.", "mark": ["mid", -12, 7], "c": {"t": "station_time", "key": "clearing", "presence": {"t": "reach", "at": ["mid", -12, 7], "r": 12.0, "who": "tag:funke"}, "s": 22.0},
 				"done": [{"do": "banner", "text": "ZWÖLF GERETTET", "secs": 3.4, "col": Color(0.6, 1.0, 0.7)},
 					{"do": "sfx", "name": "stinger"},
-					{"do": "spawn", "side": "me", "def": "inf", "n": 12, "at": ["mid", -12, 7], "spread": 4.0, "tag": "rescued", "hp": 1.5, "speed": 0.6},
-					{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["mid", -12, 6], "spread": 1.0, "tag": "mischa", "hp": 2.0, "speed": 0.55},
+					{"do": "spawn", "side": "me", "def": "inf", "n": 12, "at": ["mid", -12, 7], "spread": 4.0, "tag": "rescued", "name": "Gerettete", "unarmed": true, "hp": 1.5, "speed": 0.6},
+					{"do": "spawn", "side": "me", "def": "inf", "n": 1, "at": ["mid", -12, 6], "spread": 1.0, "tag": "mischa", "name": "Mischa", "unarmed": true, "hp": 2.0, "speed": 0.55},
+					{"do": "spawn", "side": "enemy", "def": "inf", "n": 5, "at": ["mid", -52, -12], "spread": 8.0, "tag": "blockade", "attack_at": ["mid", -54, 22]},
+					{"do": "spawn", "side": "enemy", "def": "tank", "n": 1, "at": ["mid", -20, 82], "spread": 7.0, "tag": "blockade", "attack_at": ["mid", -54, 22], "hp": 0.7},
 					radio("Dmitri Karpow", C_FUNKE, "Ich hab dich, Kleiner. Ich hab dich. Komm, ich trage dich.", 7.0), radio("Dmitri Karpow", C_FUNKE, "Keine Angst. Funke hat immer Brot dabei.")]},
-			{"id": "carry", "text": "Bringe Mischa und mindestens 9 Gerettete zum Pass (gelbe Markierung).", "c": {"t": "all", "c": [{"t": "tag_reach", "tag": "rescued", "at": ["mid", 0, 0], "r": 18.0, "n": 9}, {"t": "reach", "at": ["mid", 0, 0], "r": 18.0, "who": "tag:mischa"}]}, "mark": ["mid", 0, 0]},
+			{"id": "rear", "text": "Sichere den Tunnelausgang gegen die verbliebenen Angreifer, bevor die Eskorte abrückt.", "mark_tag": "rear",
+				"c": {"t": "not", "c": {"t": "tag_alive", "tag": "rear", "n": 1}}},
+			{"id": "blockade", "text": "Lass die Familien am Tunnel warten. Räume mit der Eskorte die Straßensperre vor dem Passdorf.", "mark_tag": "blockade",
+				"c": {"t": "not", "c": {"t": "tag_alive", "tag": "blockade", "n": 1}}},
+			{"id": "carry", "text": "Eskortiere Funke, Mischa und mindestens 9 Gerettete ins Passdorf. Halte die Eskorte bei der Gruppe.", "select_party": "Rettungsgruppe", "c": {"t": "all", "c": [{"t": "tag_reach", "tag": "rescued", "at": ["mid", -74, 28], "r": 16.0, "n": 9}, {"t": "reach", "at": ["mid", -74, 28], "r": 16.0, "who": "tag:mischa"}, {"t": "reach", "at": ["mid", -74, 28], "r": 16.0, "who": "tag:funke"}]}, "mark": ["mid", -74, 28]},
 		],
 		"events": [
 			{"when": {"t": "time", "s": 3.0}, "do": [{"do": "banner", "text": "AKT 1 – DER KONVOI ROLLT", "secs": 3.4}]},
@@ -1350,18 +1387,23 @@ static func _r3() -> Dictionary:
 				radio("Ilja Wolkow", C_WOLKOW, "Dmitri, der Tunnel ist eingestürzt. Da waren Familien drin. Geh hin, Junge.", 7.0)]},
 			# Zweiter Angriff, während Funke gräbt
 			{"when": {"t": "since", "f": "dig", "s": 6.0}, "do": [
-				{"do": "spawn", "side": "enemy", "def": "inf", "n": 5, "at": ["mid", 22, -4], "spread": 6.0, "attack_tag": "funke"},
-				{"do": "spawn", "side": "enemy", "def": "tank", "n": 1, "at": ["mid", 24, -2], "spread": 3.0, "attack_tag": "funke", "hp": 0.7}]},
-			# Höhepunkt: Sperrfeuer am Pass
-			{"when": {"t": "tag_reach", "tag": "rescued", "at": ["mid", 0, 0], "r": 30.0, "n": 1}, "do": [
+				{"do": "spawn", "side": "enemy", "def": "inf", "n": 5, "at": ["mid", 42, -12], "spread": 6.0, "tag": "rear", "attack_at": ["mid", -12, 7]},
+				{"do": "spawn", "side": "enemy", "def": "tank", "n": 1, "at": ["mid", 52, -6], "spread": 3.0, "tag": "rear", "attack_at": ["mid", -12, 7], "hp": 0.7}]},
+			# Sperrfeuer erst, wenn die Rettungsgruppe sich dem Passdorf nähert.
+			{"when": {"t": "tag_reach", "tag": "rescued", "at": ["mid", -74, 28], "r": 48.0, "n": 1}, "do": [
 				{"do": "sfx", "name": "siren"},
 				{"do": "banner", "text": "AKT 3 – DAS SPERRFEUER", "secs": 3.2, "col": Color(1.0, 0.45, 0.35)},
 				{"do": "explode", "at": ["mid", -12, 7], "size": 2.6},
 				{"do": "explode", "at": ["mid", 12, -6], "size": 2.6},
-				{"do": "spawn", "side": "enemy", "def": "inf", "n": 5, "at": ["mid", -26, -20], "spread": 8.0, "attack_tag": "rescued"},
-				{"do": "spawn", "side": "enemy", "def": "tank", "n": 2, "at": ["mid", 28, 22], "spread": 7.0, "attack_tag": "rescued", "hp": 0.7},
 				radio("Dmitri Karpow", C_FUNKE, "Weiter, weiter, nicht stehenbleiben! Der Pass ist gleich da, nur noch ein Stück!", 6.0)]},
 			{"when": {"t": "tag_dead", "tag": "mischa", "n": 1}, "do": [radio("Dmitri Karpow", C_FUNKE, "Mischa! Nein! Mischa!", 5.0)]},
+			{"when": {"t": "since", "f": "dig", "s": 1.0}, "do": [
+				{"do": "banner", "text": "TUNNEL SICHERN – GEGNER IM OSTEN", "secs": 5.0},
+				{"do": "spawn", "side": "me", "def": "at", "n": 2, "at": ["mid", -4, 8], "spread": 4.0, "tag": "army"}]},
 		],
-		"lose": [{"c": {"t": "any", "c": [{"t": "tag_dead", "tag": "funke", "n": 1}, {"t": "tag_dead", "tag": "mischa", "n": 1}]}, "text": "Funke oder Mischa sind gefallen."}],
+		"lose": [
+			{"c": {"t": "all", "c": [{"t": "tag_dead", "tag": "convoy", "n": 3}, {"t": "not", "c": {"t": "flag", "f": "arrived"}}]}, "text": "Weniger als vier Lkw können die Passhöhe erreichen."},
+			{"c": {"t": "tag_dead", "tag": "rescued", "n": 4}, "text": "Weniger als neun Gerettete können das Passdorf erreichen."},
+			{"c": {"t": "tag_dead", "tag": "funke", "n": 1}, "text": "Funke ist gefallen."},
+			{"c": {"t": "tag_dead", "tag": "mischa", "n": 1}, "text": "Mischa hat die Rettung nicht überlebt."}],
 	}

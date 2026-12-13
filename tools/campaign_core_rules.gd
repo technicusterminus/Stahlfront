@@ -1,0 +1,92 @@
+extends SceneTree
+## Grenzfälle mit isolierten Missionsbedingungen. Vollständige Partien in campaign_core_test.gd.
+## godot --headless --script res://tools/campaign_core_rules.gd
+
+class Figure extends RefCounted:
+	var position := Vector3.ZERO
+	var alive := true
+	var flying := false
+	var naval := false
+	var owner_id := 0
+	var def := {"role": "combat"}
+
+class Plain extends RefCounted:
+	func ground_y(_x: float, _z: float) -> float:
+		return 0.0
+
+var runner
+var game
+var failures := 0
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _goal(id: String, objective: String) -> Dictionary:
+	var mission: Dictionary = runner.Missions.by_id(id)
+	return mission.objectives.filter(func(o): return o.id == objective).front()
+
+func _add(tag: String, at: Vector3) -> Figure:
+	var unit := Figure.new()
+	unit.position = at
+	game.units.append(unit)
+	runner.tags[tag] = runner.tags.get(tag, []) + [unit]
+	runner.tag_total[tag] = runner.tags[tag].size()
+	return unit
+
+func _check(ok: bool, message: String) -> void:
+	if not ok:
+		push_error(message)
+		failures += 1
+
+func _run() -> void:
+	game = root.get_node("Game")
+	game.players = [{"start": Vector3.ZERO}, {"start": Vector3.ZERO}]
+	game.terrain = Plain.new()
+	runner = load("res://scripts/mission_runner.gd").new()
+	var cross := _goal("c4", "cross")
+	var unit := _add("wing", runner._pos(cross.mark))
+	unit.flying = true
+	_check(not runner._cond(cross.c), "Ein Überflug darf das Ufer nicht besetzen.")
+	unit.flying = false
+	_check(runner._cond(cross.c), "Bodentruppen müssen das Ufer besetzen können.")
+	var counter := _goal("c4", "counter")
+	_check(not runner._cond(counter.c), "In der Wellenpause darf kein Sieg ausgelöst werden.")
+	runner.flags.second_wave = 0.0
+	_check(runner._cond(counter.c), "Zweite Welle vollständig abgewehrt.")
+
+	var home := _goal("c5", "home")
+	var falke := _add("falke", runner._pos(home.mark))
+	_check(not runner._cond(home.c), "Falke ist ohne Pip am Lazarett.")
+	_add("pip", runner._pos(home.mark))
+	_check(runner._cond(home.c), "Beide Zeugen am Lazarett.")
+	runner.flags.act2 = 0.0
+	falke.alive = false
+	_check(runner.Missions.by_id("c5").lose.any(func(l): return runner._cond(l.c)), "Falke muss auch nach der Ankunft überleben.")
+
+	var carry := _goal("r3", "carry")
+	var tunnel: Vector3 = runner._pos(_goal("r3", "dig").mark)
+	var village: Vector3 = runner._pos(carry.mark)
+	_add("mischa", tunnel)
+	_add("funke", tunnel)
+	for i in 12:
+		_add("rescued", tunnel)
+	_check(not runner._cond(carry.c), "Die Rettung darf nicht schon am Tunnel enden.")
+	var group: Array = runner._objective_party(carry.c)
+	_check(group.size() == 14, "Die Gruppe muss Funke, Mischa und alle zwölf Geretteten umfassen.")
+	for person in group:
+		person.position = village
+	var losses: Array = runner.Missions.by_id("r3").lose
+	for i in 6:
+		var wagon := _add("convoy", tunnel)
+		wagon.alive = i >= 3
+	_check(losses.any(func(l): return runner._cond(l.c)), "Nach Verlust des dritten Lkw ist die Passhöhe unerreichbar.")
+	runner.flags.arrived = 0.0
+	_check(not losses.any(func(l): return runner._cond(l.c)), "Ein abgeschlossener Transport bleibt gewertet.")
+	for i in 3:
+		runner.tags.rescued[i].alive = false
+	_check(runner._cond(carry.c) and not losses.any(func(l): return runner._cond(l.c)), "Neun Gerettete müssen genügen.")
+	runner.tags.rescued[3].alive = false
+	_check(not runner._cond(carry.c) and losses.any(func(l): return runner._cond(l.c)), "Mit acht Geretteten ist der Auftrag verloren.")
+	runner.free()
+	print("KAMPAGNENREGELN Fehler ", failures)
+	quit(1 if failures else 0)

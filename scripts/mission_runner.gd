@@ -260,6 +260,8 @@ func _cond(c: Dictionary) -> bool:
 			var r: float = float(c.get("r", 8.0))
 			var who: String = String(c.get("who", "any"))
 			for u in _mine(func(u): return true):
+				if who == "ground" and (u.def.role != "combat" or u.flying or u.naval):
+					continue
 				if who == "dozer" and u.def["role"] != "dozer":
 					continue
 				if who.begins_with("tag:") and not tags.get(who.substr(4), []).has(u):
@@ -673,13 +675,14 @@ func _autoplay() -> void:
 	elif m["id"] == "r2":
 		for u in _alive("nastja"):
 			u.hp = u.max_hp   # Testhilfe: Schutzbefohlene fallen im Autoplay nicht
-		var stops = [["post1", ["mid", -24, 14]], ["post2", ["mid", 8, -18]], ["post3", ["mid", 34, -34]], ["home", ["me", 0, 18]]]
 		if int(t) % 4 == 0 and _play_step != int(t):
 			_play_step = int(t)
-			for st in stops:
-				if done.has(st[0]):
+			for objective in _objs:
+				if done.has(objective.id):
 					continue
-				var goal = _pos(st[1])
+				var goal := _objective_destination(objective)
+				if not goal.is_finite():
+					break
 				for u in _alive("nastja"):
 					u.cmd_move(goal)
 					if Game.flat_dist(u.position, goal) > 30.0 and int(t) % 8 == 0:
@@ -692,22 +695,21 @@ func _autoplay() -> void:
 	elif m["id"] == "r3":
 		for u in _alive("funke") + _alive("mischa") + _alive("rescued"):
 			u.hp = u.max_hp   # Testhilfe: Schutzbefohlene fallen im Autoplay nicht
-		var stops3 = [["march", ["mid", -26, 26]], ["tunnel", ["mid", -10, 10]], ["dig", ["mid", -10, 10]], ["carry", ["mid", 0, 0]]]
 		if int(t) % 4 == 0 and _play_step != int(t):
 			_play_step = int(t)
-			for st in stops3:
-				if done.has(st[0]):
+			for objective in _objs:
+				if done.has(objective.id):
 					continue
-				var goal = _pos(st[1])
+				var goal := _objective_destination(objective)
 				var movers = _alive("convoy") + _alive("army")
-				if st[0] != "march":
+				if objective.id != "march":
 					movers = _alive("army")
 				for u in movers:
 					u.cmd_move(goal + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6)), u.def["role"] == "combat")
-				if st[0] == "march" or st[0] == "carry":
+				if objective.id == "carry":
 					for u in _alive("rescued") + _alive("mischa"):
 						u.cmd_move(goal + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)))
-				if st[0] != "dig":
+				if objective.id in ["march", "tunnel", "carry"]:
 					for u in _alive("funke"):
 						u.cmd_move(goal)
 						if Game.flat_dist(u.position, goal) > 30.0 and int(t) % 8 == 0:
@@ -752,9 +754,9 @@ func _autoplay() -> void:
 					u.global_position = u.global_position.move_toward(_pos(["mid", 0, 45]), 14.0)   # Testhilfe: Vorankommen sichern
 		elif _play_step == 2 and done.has("mira"):
 			_play_step = 3
-		elif _play_step == 3 and done.has("hold") and not done.has("disarm") and not _alive("aldane").is_empty() and int(t) % 5 == 0:
-			for u in _alive("aldane"):
-				Game.apply_damage(u, 0.2, "bullet", 0, null)   # Testhilfe: ein leichter Treffer auf die Waffe
+		elif _play_step == 3 and done.has("hold") and not done.has("disarm") and int(t) % 5 == 0:
+			for u in _alive("mira"):
+				u.cmd_move(_pos(["mid", 23, 45]))
 		elif _play_step == 3 and done.has("disarm"):
 			_play_step = 4
 		elif _play_step == 4 and flags.has("last") and int(t * 2.0) % 6 == 0:
@@ -1075,7 +1077,7 @@ func _build_ui() -> void:
 		row.custom_minimum_size = Vector2(330, 0)
 		_obj_body.add_child(row)
 		_obj_labels[o.id] = row
-	if _objs.any(func(o): return o.c.t == "tag_reach" and o.c.get("n", 1) > 1):
+	if _objs.any(_has_party_button):
 		_convoy_button = Button.new()
 		_convoy_button.flat = true
 		_convoy_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -1206,15 +1208,18 @@ func _refresh_objectives() -> void:
 		if row is Button:
 			row.disabled = not _objective_destination(o).is_finite()
 		row.text = ("⌖  " if row is Button and not row.disabled else "☐  ") + String(o.text) + _objective_progress(o)
-		if _convoy_button != null and o.c.t == "tag_reach" and o.c.get("n", 1) > 1:
+		if _convoy_button != null and _has_party_button(o):
 			var convoy := _objective_party(o.c)
 			if not convoy.is_empty():
-				_convoy_button.text = "%s auswählen (%d)" % [convoy[0].def.name, convoy.size()]
-				_convoy_button.set_meta("tag", o.c.tag)
+				_convoy_button.text = "%s auswählen (%d)" % [o.get("select_party", convoy[0].def.name), convoy.size()]
+				_convoy_button.set_meta("condition", o.c)
 				_convoy_button.show()
 
+func _has_party_button(o: Dictionary) -> bool:
+	return o.has("select_party") or (o.c.t == "tag_reach" and o.c.get("n", 1) > 1)
+
 func _select_convoy() -> void:
-	var convoy := _objective_party({"t": "tag_reach", "tag": _convoy_button.get_meta("tag")})
+	var convoy := _objective_party(_convoy_button.get_meta("condition"))
 	if not convoy.is_empty():
 		Game.ctrl.set_selection(convoy)
 		Game.cam.look_at_pos(convoy[0].position)
@@ -1300,6 +1305,11 @@ func _show_radio_line(r: Dictionary) -> void:
 	_radio_frame.add_theme_stylebox_override("panel", _style(Color(0.0, 0.0, 0.0, 0.7), r.col))
 
 func resume_play() -> void:
+	# In älteren Spielständen erschien der komplette Gegenangriff direkt beim Übergang.
+	if m.id == "c4" and done.has("cross") and not flags.has("north"):
+		flags["second_wave"] = Game.time
+	if m.id == "r3" and done.has("march") and not flags.has("arrived"):
+		flags["arrived"] = Game.time
 	started = true
 	_refresh_objectives()
 	if _radio_left > 0.0 and not _current_line.is_empty():
@@ -1370,6 +1380,8 @@ func _begin_play() -> void:
 
 ## Figuren, die der Spieler für ein benanntes Wegziel selbst bewegen kann.
 func _objective_party(condition: Dictionary) -> Array:
+	if condition.t == "station_time":
+		return _objective_party(condition.presence)
 	var party := []
 	for c in condition.c if condition.t == "all" else [condition]:
 		var tag: String = ""

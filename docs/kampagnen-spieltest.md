@@ -1,4 +1,36 @@
-# Spieltest der Roten Allianz und der Schattenfront
+# Spieltest der drei Feldzüge
+
+## Westbund und die ersten drei Kapitel der Roten Allianz
+
+Der erste Durchlauf auf Basis von `ffc445e` mit Seed 41 endete an der Südbrücke mit dem Verlust der Bodentruppen, in Aurelia mit Miras Tod und am dritten Messpunkt mit Nastjas Tod. Am Pass der Roten Allianz galt die Rettung bei 2:41 schon im Augenblick der Tunnelräumung als abgeschlossen. In einem weiteren Test des Lazaretts mit Seed 73 meldete das Spiel trotz Falkes Tod einen Sieg.
+
+Die Zeiten geben das letzte Pflichtziel der erfolgreichen Partien nach der Abstimmung an. Alle zehn Kapitel erreichten die Siegmeldung mit Seed 41, acht davon zusätzlich mit Seed 73. Ein Strich kennzeichnet eine nicht wiederholte Kombination. Die Testbefehle wurden bei der Fehlersuche ebenfalls weiterentwickelt. So nutzte die Gruppe an der Südbrücke im zweiten Versuch auch die Luftstaffel. Aus den Zeiten allein lässt sich daher keine Änderung der Gewinnwahrscheinlichkeit ableiten.
+
+| Kapitel | Seed 41 | Seed 73 | Was sich beim Spielen ändert |
+|---|---:|---:|---|
+| C1 · Port Meridian | 10:00 | – | Der letzte Angriff beginnt auf der Zufahrt zur Basis. Bei 9:19 war die am weitesten entfernte gegnerische Kampfeinheit 109 Spieleinheiten von der Basis entfernt. Vorher waren es 478. |
+| C2 · Der Falke fliegt | 1:05 | 1:07 | Auf dem Heimflug kann die Staffel die Kaverne fotografieren. Mit Seed 73 gelang die Aufnahme bei 0:44. |
+| C3 · Der Pass | 1:32 | 1:30 | Die markierte Drohne erscheint bei Annäherung an den Pass aus allen Richtungen. Im ersten Test kam das Sperrfeuer vor der Drohne. |
+| C4 · Die Brücke über Lysa | 2:43 | 2:49 | Nur Bodentruppen besetzen das Ufer. Nach dem Brückengefecht trifft Verstärkung ein. Die 17 Angreifer kommen 18 und 46 Sekunden nach dem Übergang. Lena entkam in beiden Partien. |
+| C5 · Zeugen | 4:34 | 4:43 | Falke und Pip müssen gemeinsam das Lazarett erreichen. Sie gehen in Deckung und müssen beide die Verteidigung überleben. |
+| C6 · Die Nacht von Aurelia | 5:34 | 5:35 | Mira entwaffnet Aldane nach drei Sekunden am Ziel. Die Garde greift erst 14 Sekunden danach an. Die Verstärkung gibt Mira und Brandt Deckung. |
+| C7 · Das Licht | 3:39 | 3:39 | Drei Warnungen nennen die Angriffsrichtungen. Für den Lichtschild muss Elin 40 Sekunden an der Kuppel bleiben. |
+| R1 · Die Halle in Kessel-Ost | 8:00 | – | Die letzte Welle erreicht die Basis vor Ablauf der Uhr. Bei 7:47 waren noch zwei Gegner im Umkreis von 73 Spieleinheiten übrig. |
+| R2 · Das Signal | 4:53 | 4:49 | Nastja muss für jede Messung am Mast bleiben. Die Bahnwache verstärkt ihre Eskorte. Erst nach dem Abfangen der markierten Verfolger beginnt der Heimweg. |
+| R3 · Der Pass | 4:11 | 4:16 | Funke muss während der Räumung am Tunnel bleiben. Die Eskorte sichert erst den Tunnelausgang und räumt dann die Straßensperre. Funke, Mischa und mindestens neun Gerettete müssen das Passdorf erreichen. |
+
+Die Missionsanzeige kann zusammengehörige Figuren auf Knopfdruck auswählen. Der Feldtest prüft die Auswahl und gibt reguläre Befehle für Marsch, Gefecht, Bau und Ausbildung. Die Figuren behalten ihre normalen Missionswerte. In R3 umfasst die Auswahl nach der Räumung alle 14 Personen. Mit Seed 41 lagen zwischen der Räumung und der Ankunft im Passdorf 105 Spielsekunden. Das Verfahren überspringt die Filme, spielt ohne Ton und lässt den Kampagnenfortschritt unangetastet. Es prüft weder die Kameraführung noch die Schwierigkeit für Menschen beim ersten Spielen.
+
+Im Kontrolllauf von S2 funktionierten die gemeinsame Auswahl und die Rückführung der drei Familienwagen mit dem bestehenden Feldtest. Das letzte Pflichtziel war bei 3:21 erreicht. In einigen Läufen meldete der Godot-Dummy-Renderer fehlende Materialien. Beim Beenden blieben teils Ressourcen geladen. Die Meldungen sind offen.
+
+Beispiel für Godot 4.7.2 mit dem im Test verwendeten Zeittakt
+
+```text
+godot --headless --audio-driver Dummy --fixed-fps 30 --script res://tools/campaign_core_test.gd -- --mission=r3 --missionauto --missionexit --seed=41 --speed=4
+godot --headless --audio-driver Dummy --script res://tools/campaign_core_rules.gd
+```
+
+Für den direkten Heimflug in C2 gilt zusätzlich `--direct`. Der zweite Aufruf prüft einzelne Sieg- und Niederlagebedingungen mit Testfiguren. Dazu gehören der Überflug der Brücke, die Pause zwischen den Wellen, die Ankunft nur eines Zeugen sowie die Mindestzahlen der Lkw und Geretteten.
 
 ## Abstimmung der erweiterten Kapitel
 

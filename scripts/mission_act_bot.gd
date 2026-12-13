@@ -16,11 +16,36 @@ func tick(r, t: float) -> bool:
 	if t < _t:
 		return true
 	_t = t + 4.0
+	var army := build_base(r)
+	var id: String = String(goal["id"])
+	if id in ["convoy_meet", "convoy_home"]:
+		var cargo: Array = r._alive("transport")
+		var destination: Vector3 = r._pos(goal.mark)
+		if not cargo.is_empty():
+			Game.issue(["move", Game.nids(cargo), _ring(destination, cargo.size()), false])
+		if not army.is_empty():
+			Game.ctrl._formation_move(army, destination, true)
+	elif army.is_empty():
+		return true
+	elif id.begins_with("a1_camp"):
+		var tg: Array = r.bld_tags.get(String(goal["c"]["tag"]), []).filter(func(b): return is_instance_valid(b) and b.alive)
+		if not tg.is_empty():
+			Game.issue(["move", Game.nids(army), _ring(tg[0].position, army.size()), true])
+	elif id == "intercept":
+		var tr: Array = r._alive("transport")
+		if not tr.is_empty():
+			Game.issue(["attack", Game.nids(army), Game.nid(tr[0])])
+	elif id == "a1_hold":
+		var destination: Vector3 = r._objective_destination(goal)
+		Game.issue(["move", Game.nids(army), _ring(destination, army.size()), true])
+	return true
+
+func build_base(r) -> Array:
 	var fac: String = Game.faction_of(0)
 	var mine: Array = Game.buildings.filter(func(b): return b.alive and b.owner_id == 0)
 	var dozers: Array = r._mine(func(u): return u.def["role"] == "dozer")
 	var heroes: Array = []
-	for h in r.m["auto"].get("heroes", []):
+	for h in r.m.get("auto", {}).get("heroes", []):
 		heroes.append_array(r._alive(h))
 	var army: Array = r._mine(func(u): return u.def["role"] == "combat" and not u.flying and not u.naval and not heroes.has(u))
 	var home: Vector3 = Game.players[0]["start"]
@@ -58,28 +83,7 @@ func tick(r, t: float) -> bool:
 			"supply":
 				if r._mine(func(u): return u.def["role"] == "harvester").size() < 5:
 					_train(b, fac + "_harv")
-	var id: String = String(goal["id"])
-	if id in ["convoy_meet", "convoy_home"]:
-		var cargo: Array = r._alive("transport")
-		var destination: Vector3 = r._pos(goal.mark)
-		if not cargo.is_empty():
-			Game.issue(["move", Game.nids(cargo), _ring(destination, cargo.size()), false])
-		if not army.is_empty():
-			Game.ctrl._formation_move(army, destination, true)
-	elif army.is_empty():
-		return true
-	elif id.begins_with("a1_camp"):
-		var tg: Array = r.bld_tags.get(String(goal["c"]["tag"]), []).filter(func(b): return is_instance_valid(b) and b.alive)
-		if not tg.is_empty():
-			Game.issue(["move", Game.nids(army), _ring(tg[0].position, army.size()), true])
-	elif id == "intercept":
-		var tr: Array = r._alive("transport")
-		if not tr.is_empty():
-			Game.issue(["attack", Game.nids(army), Game.nid(tr[0])])
-	elif id == "a1_hold":
-		var destination: Vector3 = r._objective_destination(goal)
-		Game.issue(["move", Game.nids(army), _ring(destination, army.size()), true])
-	return true
+	return army
 
 func _ring(p: Vector3, n: int) -> Array:
 	var out: Array = []
