@@ -334,6 +334,14 @@ In Kapitel 3 bis 5 jedes Feldzugs meldet sich ein Mitglied deiner Gruppe, sobald
 
 Wählst du am Lazarett oder am Viadukt die Versorgung, sammle beschädigte Bodeneinheiten im markierten Kreis. Die erste Behandlung erfolgt nach zwölf Sekunden, drei weitere folgen im Abstand von 18 Sekunden. Jeder Durchgang stellt bis zu 35 Prozent der maximalen Lebenspunkte wieder her. Eine offene Anfrage bleibt beim Speichern erhalten. Ältere Spielstände behalten ihren bisherigen Ablauf.
 
+**Die Nacht von Aurelia**
+
+In Kapitel 6 erlischt die Beleuchtung der Stadt Viertel für Viertel. Die Staffel des Westbunds kehrt über die Kuppel zurück, in der Roten Allianz steigt Dampf an der Kreuzung auf und Asha folgt den Lichtern im Nebel. Mit dem Erreichen der Kuppel antwortet das Prisma. In Kapitel 7 geht das Licht von der Metro aus wieder an. Welche Stationen als Nächstes aufleuchten, hängt von deinem Auftrag ab.
+
+Sobald eine Szene in Sicht ist, erscheint in der Zielliste **Kamerafahrt**. Ein Klick zeigt das Geschehen acht Spielsekunden lang und führt dich dann zurück. Du kannst jederzeit selbst schwenken oder zoomen. Die Partie läuft dabei weiter. Im [Spielbericht mit Bildern](docs/kampagnen-spieltest.md) siehst du die sechs Kapitel im Vergleich.
+
+Auch in den früheren Kapiteln reagieren die Menschen und Tiere rund um sichtbare Gefechte. Bewohner laufen in Deckung und kommen nach einer Ruhepause wieder hervor. Herden fliehen, Vögel steigen auf und in nahen Häusern flackert die Stromversorgung. Die sichtbaren Effekte verändern weder deine Sichtweite noch den Strom deiner Basis.
+
 **Die drei Finale in Aurelia**
 
 Die 21 Kapitel beginnen mit einer persönlichen Notiz und einem Porträt. Beim Westbund liest du das Logbuch, bei der Roten Allianz das Schichtbuch und bei der Schattenfront die Geschichten der Runde am Feuer.

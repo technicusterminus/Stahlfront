@@ -824,7 +824,9 @@ static func _furniture(node: Node3D, t, pts: PackedVector2Array, ruin: float) ->
 			_cyl(ln, 0.06, 0.1, hgt, Vector3(0, hgt * 0.5, 0), pole, 6)
 			if hgt > 4.0:
 				_box(ln, Vector3(1.3, 0.07, 0.07), Vector3(-nrm.x * sd * 0.6, hgt, -nrm.y * sd * 0.6), pole, atan2(nrm.x, nrm.y))
-				_box(ln, Vector3(0.4, 0.14, 0.22), Vector3(-nrm.x * sd * 1.2, hgt - 0.08, -nrm.y * sd * 1.2), glass if _rng.randf() > ruin * 0.6 else pole, atan2(nrm.x, nrm.y))
+				var lamp := _box(ln, Vector3(0.4, 0.14, 0.22), Vector3(-nrm.x * sd * 1.2, hgt - 0.08, -nrm.y * sd * 1.2), glass if _rng.randf() > ruin * 0.6 else pole, atan2(nrm.x, nrm.y))
+				if lamp.material_override == glass:
+					lamp.set_meta("street_lamp", true)
 		if acc_c > 26.0 and _rng.randf() < 0.55:
 			acc_c = 0.0
 			var cp: Vector2 = q + nrm * _rng.randf_range(-1.6, 1.6)

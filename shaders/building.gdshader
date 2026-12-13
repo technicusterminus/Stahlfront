@@ -18,6 +18,7 @@ uniform float win_fill = 0.55;   // Anteil Fensterflaeche je Feld (Glasfassade ~
 uniform float ruin = 0.0;
 uniform float seed = 1.0;
 uniform float lit_share = 0.35;
+uniform float grid_power = 1.0;
 uniform bool windows = true;
 uniform bool facade = false;       // fertige Fassadentextur (Hochhaus) statt Fensterraster
 uniform vec2 tile_m = vec2(30.0, 30.0);   // Meter je Texturwiederholung (Breite, Hoehe)
@@ -85,7 +86,7 @@ void fragment() {
 		mm = mix(metal, 0.35, clamp(glassy, 0.0, 1.0));
 		col *= mix(0.6, 1.0, smoothstep(0.0, 3.0, v));
 		float gridv = hash(floor(vec2(uv.x * cols, uv.y * cols * 1.2)) + seed);
-		if (lum < 0.2 && gridv < lit_share) {
+		if (lum < 0.2 && gridv < lit_share * grid_power) {
 			emit = night * (0.6 + 0.8 * gridv * 3.0);
 			col = mix(col, vec3(1.0, 0.82, 0.5) * 0.3, night);
 		}
@@ -120,7 +121,7 @@ void fragment() {
 					col = glass_col * (0.7 + sky + 0.5 * h2);
 					rr = 0.12;
 					mm = 0.35;
-					if (h2 < lit_share) {
+					if (h2 < lit_share * grid_power) {
 						emit = night * (0.5 + 0.8 * h1);
 						col = mix(col, vec3(1.0, 0.82, 0.5) * 0.3, night);
 					}

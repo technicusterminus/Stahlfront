@@ -298,6 +298,20 @@ func _physics_process(delta: float) -> void:
 		_update_flock(fl, delta)
 	_update_water(delta)
 
+func startle(origin: Vector3) -> void:
+	for fl in flocks:
+		if Game.flat_dist(fl.anchor, origin) > 68.0:
+			continue
+		fl.lift = Game.time
+		var away: Vector3 = fl.anchor - origin
+		away.y = 0
+		fl.anchor = (fl.anchor + away.normalized() * 24.0).clamp(
+			Vector3.ONE * (-Game.HALF + 20.0), Vector3.ONE * (Game.HALF - 20.0))
+	for h in herds:
+		if Game.flat_dist(h.center, origin) < 48.0:
+			h.check = 0.0
+			h.alarm = origin
+
 func _danger(p: Vector3, r: float) -> Vector3:
 	# Richtung der Bedrohung (Einheit in der Nähe oder frisches Gefecht), sonst null
 	for u in Game.units_near(p, r):
@@ -311,7 +325,8 @@ func _update_herd(h: Dictionary, delta: float) -> void:
 	h["check"] -= delta
 	if h["check"] <= 0.0:
 		h["check"] = 0.5
-		var dp = _danger(h["center"], 16.0)
+		var dp = h.alarm if h.has("alarm") else _danger(h["center"], 16.0)
+		h.erase("alarm")
 		if dp != Vector3.INF:
 			var away = (h["center"] - dp)
 			away.y = 0
@@ -383,9 +398,11 @@ func _update_flock(fl: Dictionary, delta: float) -> void:
 	var center = fl["anchor"] + Vector3(cos(a), 0, sin(a)) * fl["r"]
 	var tangent = Vector3(-sin(a), 0, cos(a))
 	var gy = Game.terrain.ground_y(center.x, center.z)
+	var elapsed: float = Game.time - fl.get("lift", -100.0)
+	var climb := smoothstep(0.0, 1.8, elapsed) * (1.0 - smoothstep(3.0, 9.0, elapsed))
 	for b in fl["birds"]:
 		var n: Node3D = b["node"]
-		var tgt = center + b["off"] + Vector3(0, gy + fl["h"] + sin(Game.time + b["phase"]) * 0.8, 0)
+		var tgt = center + b["off"] * (1.0 + climb) + Vector3(0, gy + fl["h"] + climb * 10 + sin(Game.time + b["phase"]) * 0.8, 0)
 		n.position = n.position.lerp(tgt, min(1.0, 1.5 * delta)) if n.position != Vector3.ZERO else tgt
 		n.rotation.y = atan2(tangent.x, tangent.z)
 		var flap = sin(Game.time * 9.0 + b["phase"]) * 0.7

@@ -1,5 +1,41 @@
 # Spieltest der drei Feldzüge
 
+## Aurelia bei Nacht
+
+In allen drei Feldzügen erleben wir dieselbe Stadt aus einem anderen Blickwinkel. In Kapitel 6 fällt das Licht am Brückenkopf oder am Tunnel aus. Der Ausfall erreicht die Viertel je nach Entfernung zeitversetzt. Wenn die Gruppe an der Kuppel eintrifft, leuchten die ersten Fenster wieder. Die Finale beginnen mit dieser schwachen Notbeleuchtung.
+
+| Westbund | Rote Allianz | Schattenfront |
+|---|---|---|
+| ![Drei Flugzeuge über der Kuppel](review/stadt_c6_bombers.png) | ![Dampf an der Kreuzung](review/stadt_r6_glass.png) | ![Wegweiser im Bodennebel](review/stadt_s6_rise.png) |
+| Nach dem Luftkampf fliegt die Staffel in Formation über die Stadt. | An Wolkows Kreuzung öffnen sich die Entlüftungen nacheinander. | Als Asha auftaucht, wandert der Nebel durch die Lichtreihe. |
+| ![Elins Lichtschild kurz vor dem vollständigen Aufbau](review/stadt_c7_hold.png) | ![Entlüftung an der Ostmetro](review/stadt_r7_final_east.png) | ![Die Runde lässt Laternen steigen](review/stadt_s7_asha.png) |
+| Beim Trennen des Netzes bleibt Brandts Notstrom im Ostviertel erhalten, falls der Schalter aktiv ist. Elins Kontakt lässt den Schild wachsen. | Von der Ostmetro geht es zu den Pumpen und zum Westschacht. Erst mit dem Fortschritt des Bautrupps kehrt das Licht zurück. | Nach den Gesprächen öffnet sich der beleuchtete Weg. Wenn Asha die Runde erreicht, steigen 32 Laternen über der Kuppel auf. |
+
+Die Bilder sind gezielt ausgelöste Szenen aus dem Vulkan-Bildtest. Die Zielliste zeigt dabei den Startzustand der Mission. Der Test setzt die Auslöser direkt und macht den Schauplatz für die Aufnahme sichtbar. Die vollständigen Feldtests spielen die Ziele separat mit regulären Befehlen und normaler Sicht.
+
+### Prüfungen vom 13. Dezember 2026
+
+Alle 21 automatisierten Feldtests mit Seed 41 endeten während der Entwicklung mit einem Sieg. In den sechs Aurelia-Kapiteln löste der reguläre Missionsfortschritt alle 22 Szenen aus. Die Tabelle zeigt die Spielzeit bis zum letzten Ziel in Minuten und Sekunden.
+
+| Kapitel | Westbund | Rote Allianz | Schattenfront |
+|---|---:|---:|---:|
+| 1 | 10:00 | 8:00 | 5:19 |
+| 2 | 6:36 | 4:53 | 4:59 |
+| 3 | 8:41 | 7:43 | 5:31 |
+| 4 | 4:33 | 6:52 | 5:28 |
+| 5 | 6:06 | 6:17 | 6:14 |
+| 6 | 5:33 | 8:07 | 6:12 |
+| 7 | 21:11 | 22:36 | 21:53 |
+
+Nach der Anpassung des Schildaufbaus gelang der Sieg im Westbund-Finale auch mit Seed 73 und `--route=hold`. Brandt schaltete bei 2:22 den Notstrom ein. Bei 20:12 brach das Hauptnetz zusammen. Elins Schild begann bei 21:37 zu wachsen und war bei 22:18 vollständig.
+
+Godot 4.7.2 lief stumm im Hintergrund. Die Vulkan-Bildtests auf einem unsichtbaren Desktop prüften alle 22 Szenen. Im fensterlosen Betrieb meldete Godots Dummy-Renderer fehlende Materialien und beim Beenden noch belegte Ressourcen und Objekte. Eine manuelle Beurteilung des Kameratempos und der Tonmischung steht aus.
+
+* Der Feldtest nutzt `tools/campaign_core_test.gd` für C1 bis C7 und R1 bis R3 und `tools/campaign_field_test.gd` für die übrigen Kapitel. Die gemeinsamen Parameter sind `--headless --disable-render-loop --audio-driver Dummy --fixed-fps 30` und nach `--` die Parameter `--mission=<id> --missionauto --missionexit --speed=4 --seed=41 --route=mobile`. Die Funkrufe in Kapitel 3 bis 5 erhalten Antwort 1. Die Zeiten messen den Abschluss des letzten Ziels, ohne abschließende Dialoge.
+* `tools/aurelia_smoke.gd` prüft mit `--mission=<id> --missionauto --bild` die Kamerafahrten, den manuellen Abbruch, die Rückkehr zum vorherigen Ausschnitt, die Stromversorgung und die Rekonstruktion der Szene. Bei Elin unterbricht der Test den Kontakt kurz vor dem Ziel. Der Schild muss sofort zusammenfallen. Zuletzt wechselt die Uhr auf Mittag und dann auf 23 Uhr. Auch bei gleichbleibender Netzleistung müssen die Straßenlampen ausgehen und wieder aufleuchten.
+* `tools/campaign_environment_smoke.gd` prüft mit `--mission=c3 --missionauto` das Passdorf. Die erste Fassung ließ Bewohner an der gesperrten Feuerstelle starten. Jetzt beginnen sie auf begehbarem Boden. Der Test prüft die Flucht, die Rückkehr nach der Ruhepause sowie die Reaktion einer Herde und zweier unterschiedlich weit entfernter Vogelschwärme.
+* `tools/save_match_smoke.gd -- --fall=s7` speichert während des Gesprächs am Brunnen. Nach einem zweiten Start mit `--laden` muss der Nebel die gespeicherte Spielzeit übernehmen. Nach elf weiteren Spielsekunden endet das Gespräch und die nächste Lichtreihe geht an.
+
 ## Funkentscheidungen in Kapitel 3 bis 5
 
 Ein erreichter Ort oder ein abgeschlossener Auftrag löst den Funkruf aus. Die Kamera bleibt beim Spieler. Wer auf das Fadenkreuz klickt, springt zum Schauplatz. Während der 30 Sekunden Antwortzeit laufen die bisherigen Aufträge weiter. Bei Ablauf gilt die erste Option. Das Pausenmenü hält die Frist an. Die Entscheidung steht anschließend unter „Erledigte Ziele“.

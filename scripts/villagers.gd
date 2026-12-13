@@ -16,6 +16,7 @@ var folk: Array = []
 var _check := 0.0
 var _test_reveal := OS.get_cmdline_user_args().has("--revealall")
 var _flat_cache := {}
+var _campaign := false
 
 func setup(sp: Dictionary, starts: Array) -> void:
 	rng.seed = int(sp["seed"]) * 13 + 5
@@ -139,6 +140,42 @@ func _spot(f: Dictionary) -> Vector2:
 func _world(p: Vector2) -> Vector3:
 	return Vector3(p.x, Game.terrain.height_at(p.x, p.y), p.y)
 
+func prepare_paths() -> void:
+	_campaign = true
+	# Ursprünglich wurden die Startpunkte um die Feuerstelle ausgelost.
+	# Feuerstelle und Hausgrundrisse sind jedoch gesperrte Zellen.
+	var occupied := {}
+	for f in folk:
+		var cell := Game.nearest_free(Game.world_to_cell(f.node.position))
+		var pos := Game.cell_center(cell)
+		var index: int = occupied.get(cell, 0)
+		occupied[cell] = index + 1
+		# Zwei nahe Startpunkte können auf derselben freien Zelle landen.
+		f.pos = Vector2(pos.x, pos.z) + Vector2.RIGHT.rotated(index * 2.4) * 0.6
+		f.node.position = _world(f.pos)
+		f.target = f.pos
+
+## Kurzer Sprint zum Rand der Siedlung. Den Weg vor dem Loslaufen
+## abtasten, damit niemand durch ein Haus oder über einen Fluss läuft.
+func shelter(origin: Vector3) -> void:
+	for f in folk:
+		if f.militia or f.hide > 0 or f.has("escape") or Game.flat_dist(f.node.position, origin) > 48.0:
+			continue
+		var away: Vector2 = f.pos - Vector2(origin.x, origin.z)
+		away = away.normalized() if away.length() > 0.1 else Vector2.RIGHT
+		var best: Vector2 = f.pos
+		for angle in [0.0, 0.65, -0.65, PI / 2, -PI / 2]:
+			var direction := away.rotated(angle)
+			for step in range(1, 10):
+				var next: Vector2 = f.pos + direction * step
+				var world := _world(next)
+				var cell := Game.world_to_cell(world)
+				if world.y <= Game.terrain.WATER_Y + 0.35 or not Game.is_free(cell):
+					break
+				if next.distance_squared_to(f.pos) > best.distance_squared_to(f.pos):
+					best = next
+		f.escape = best
+
 func _process(delta: float) -> void:
 	if not Game.running:
 		return
@@ -153,6 +190,21 @@ func _process(delta: float) -> void:
 			f["alert"] = _threat(f)
 		var alert: Vector3 = f.get("alert", Vector3.INF)
 		var scared: bool = alert != Vector3.INF
+		if scared and _campaign and not f.militia and f.hide == 0.0 and not f.has("escape"):
+			shelter(alert)
+		if f.has("escape"):
+			var path: Vector2 = f.escape - f.pos
+			f.pos = f.pos.move_toward(f.escape, 4.6 * delta)
+			n.position = _world(f.pos)
+			n.visible = Game.is_visible_cell(n.position) or _test_reveal
+			n.rotation.y = atan2(path.x, path.y)
+			f.phase += delta * 16.0
+			f.rig.position.y = absf(sin(f.phase)) * 0.13
+			if f.pos == f.escape:
+				f.erase("escape")
+				f.hide = 14.0
+				f.target = f.pos
+			continue
 		if f["militia"]:
 			f["hide"] = 0.0
 		elif scared:
@@ -180,6 +232,8 @@ func _process(delta: float) -> void:
 			if float(f["wait"]) <= 0.0:
 				f["wait"] = rng.randf_range(2.0, 9.0) if not f["militia"] else rng.randf_range(0.5, 2.5)
 				f["target"] = _spot(f)
+				if _campaign and not Game.line_clear(Game.world_to_cell(n.position), Game.world_to_cell(_world(f.target))):
+					f.target = p
 		f["phase"] = float(f["phase"]) + delta * (8.0 if moving else 1.2)
 		var rig: Node3D = f["rig"]
 		rig.position.y = abs(sin(f["phase"])) * 0.06 if moving else sin(f["phase"]) * 0.01

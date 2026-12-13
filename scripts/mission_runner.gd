@@ -24,6 +24,7 @@ var _survivors := []
 var _veteran_button: Button
 var _metro
 var _incident
+var _atmosphere
 var _communities := {}
 var _check_t := 0.0
 var _mark_t := 0.0
@@ -112,6 +113,10 @@ func setup(mission: Dictionary, main_node, restoring := false) -> void:
 		_metro = preload("res://scripts/campaign_stage.gd").new()
 		add_child(_metro)
 		_metro.setup(self)
+	if m.kind == "campaign":
+		_atmosphere = preload("res://scripts/campaign_atmosphere.gd").new()
+		add_child(_atmosphere)
+		_atmosphere.setup(self)
 	const Incident = preload("res://scripts/campaign_incident.gd")
 	if Incident.CALLS.has(m.id):
 		if not restoring:
@@ -929,6 +934,8 @@ func _process(delta: float) -> void:
 				_do(a)
 	if _incident != null:
 		_incident.tick()
+	if _atmosphere != null:
+		_atmosphere.tick()
 	_refresh_objectives()
 	for l in m.get("lose", []):
 		if _cond(l["c"]):
@@ -1037,6 +1044,8 @@ func _finish(won: bool, text: String) -> void:
 	if finished:
 		return
 	finished = true
+	if _atmosphere != null:
+		_atmosphere.stop()
 	if _incident != null:
 		_incident.hide()
 	result_won = won
@@ -1432,6 +1441,8 @@ func resume_play() -> void:
 	started = true
 	if _incident != null:
 		_incident.restore()
+	if _atmosphere != null:
+		_atmosphere.restore()
 	_refresh_objectives()
 	if _radio_left > 0.0 and not _current_line.is_empty():
 		_show_radio_line(_current_line)

@@ -73,6 +73,8 @@ func _save_game() -> void:
 			var meeting: Dictionary = runner._metro.sites.back()
 			runner._alive("army").front().place_at(meeting.node.position)
 			runner.flags[meeting.goal.c.key] = game.time - 7.0
+			runner._atmosphere.tick()
+			runner.flags.grid_time = game.time - 7.0
 			runner._refresh_objectives()
 			_check(meeting.node.visible and runner._cond(meeting.post), "Gespräch am Brunnen fehlt")
 		elif sample == "c5":
@@ -218,6 +220,8 @@ func _load_game() -> void:
 		_check(game.mission._objs.any(func(o): return o.id == "base_factory") and game.mission.done.has("base_supply"), "Falsche Ziele nach dem Laden")
 	if sample == "s7":
 		var r = game.mission
+		var city = r._atmosphere.city
+		_check(city.phase == 0 and city.scene.kind == "mist" and game.time - city.scene.start >= 7.0, "Nebel nach dem Laden neu gestartet")
 		var meeting: Dictionary = r._metro.sites.back()
 		_check(r.done.has("contact") and not r._metro.sites.front().node.visible and meeting.ring.visible, "Falscher Treffpunkt nach dem Laden")
 		_check(r._cond(meeting.post) and game.time - r.flags.get(meeting.goal.c.key, game.time) >= 7.0, "Gesprächsfortschritt verloren")
@@ -226,6 +230,7 @@ func _load_game() -> void:
 			if r.done.has("final_station"):
 				break
 		_check(r.done.has("final_station") and not meeting.node.visible, "Gespräch nach dem Laden nicht abgeschlossen")
+		_check(city.phase == 1 and city.scene.kind == "route", "Lichtweg nach dem Gespräch fehlt")
 	if sample in ["c6", "r4", "s1"]:
 		var tag: String = {"c6": "mira", "r4": "funke", "s1": "asha"}[sample]
 		var character = game.mission.tags[tag][0]
