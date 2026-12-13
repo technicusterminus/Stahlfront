@@ -2,6 +2,7 @@ extends Node
 const Strongholds = preload("res://scripts/strongholds.gd")
 const Upgrades = preload("res://scripts/upgrades.gd")
 const Heroes = preload("res://scripts/heroes.gd")
+const Transport = preload("res://scripts/transport.gd")
 ## Computergegner: Basisbau, Wirtschaft, Produktion, Angriffswellen, Fähigkeiten, Superwaffe.
 
 var pid = 0
@@ -127,6 +128,7 @@ func _physics_process(delta: float) -> void:
 			Heroes.ai_use(u)
 	_raids()
 	_naval()
+	_transports()
 	_powers()
 	_superweapon()
 
@@ -779,6 +781,11 @@ func _production() -> void:
 				var steel := float(ud["res"].get("steel", 0.0))
 				if steel > 0.0 and Game.players[pid]["res"]["steel"] - steel < naval_steel:
 					continue
+			if int(ud["transport"]) > 0:
+				if not _wants_transport(b, ud):
+					continue
+				options.append([uid, 1.5])
+				continue
 			var wgt = 3.0
 			if ud["carrier"] and _credits() < 5000.0:
 				continue   # der Träger frisst Wirtschaft: nur mit gut gefüllter Kasse
@@ -869,10 +876,10 @@ func _research() -> void:
 # ---------------------------------------------------------------- Militär
 
 func _army() -> Array:
-	return _mine_units().filter(func(u): return u.def["role"] == "combat" and not u.naval and (not Game.faction_openings or u.def["id"] != "west_drone"))
+	return _mine_units().filter(func(u): return u.def["role"] == "combat" and not u.naval and int(u.def["transport"]) == 0 and (not Game.faction_openings or u.def["id"] != "west_drone"))
 
 func _fleet() -> Array:
-	return _mine_units().filter(func(u): return u.naval and u.def["role"] == "combat")
+	return _mine_units().filter(func(u): return u.naval and u.def["role"] == "combat" and int(u.def["transport"]) == 0)
 
 ## Gegner für die nächste Welle: der stärkste (mit etwas Zufall), damit nicht der
 ## geografisch nächste Spieler von allen zugleich überrannt wird.
@@ -1210,6 +1217,83 @@ func _raid_target(from: Vector3):
 			bs = s
 			best = u
 	return best
+
+## Transporter baut die KI nur im freien Gefecht, höchstens zwei zugleich, und nur wenn genug Fußtruppen da sind.
+func _wants_transport(b, ud: Dictionary) -> bool:
+	if not free_match or Game.coastal_control != null or Game.time < [420.0, 300.0, 240.0][Game.difficulty] or _credits() < 1200.0:
+		return false
+	var mine := _mine_units()
+	if mine.filter(func(u): return int(u.def["transport"]) > 0).size() + b.queue.size() >= 2:
+		return false
+	if mine.any(func(u): return u.def["id"] == ud["id"]):
+		return false
+	return _spare_infantry().size() >= 4
+
+func _spare_infantry() -> Array:
+	return _army().filter(func(u):
+		return (Transport.can_ride(u) and not u.def["hero"] and u.weapon != null and u.garrison < 0 and u.order == "idle" and u.target == null
+			and not attackers.has(u) and not raiders.has(u) and not event_squad.has(u) and not logistics_guards.has(u) and not loading_guards.has(u)))
+
+## Transporter holen freie Fußtruppen ab und setzen sie neben einem schwach verteidigten Gebäude des Gegners ab.
+## Es gibt keinen eigenen Merker dafür: Befehl und Besetzung des Fahrzeugs sagen, was als Nächstes dran ist.
+func _transports() -> void:
+	for t in _mine_units():
+		if int(t.def["transport"]) == 0 or not free_match:
+			continue
+		var waiting := Transport.boarding(t)
+		if not t.passengers.is_empty() and t.hp < t.max_hp * 0.4 and t.order != "unload" and not t.naval:
+			t.cmd_unload(t.position)   # angeschlagen: lieber zu Fuß weiter als mit abstürzen
+			continue
+		if t.order != "idle" or not waiting.is_empty():
+			continue
+		var spot := _drop_site(t)
+		if t.passengers.size() >= 3:
+			if spot.is_empty():
+				t.cmd_unload(t.position)
+				continue
+			for u in t.passengers:
+				if not attackers.has(u):
+					attackers.append(u)
+			t.cmd_unload(spot["goal"])
+			if OS.get_cmdline_user_args().has("--verbose"):
+				print("TRANSPORT P%d %s bringt %d Mann nach (%d, %d) t=%d" % [pid, t.def["id"], t.passengers.size(), int(spot["goal"].x), int(spot["goal"].z), int(Game.time)])
+			continue
+		if Game.flat_dist(t.position, hq_pos) > (90.0 if t.naval else 45.0) and t.passengers.is_empty():
+			var back: Vector3 = hq_pos + (Vector3.ZERO - hq_pos).normalized() * 18.0
+			if t.naval:
+				var dock = _first_building("dock")
+				back = Game.cell_center(Game.nearest_free(Game.world_to_cell(dock.position if dock != null else hq_pos), 40, true))
+			if Game.flat_dist(t.position, back) > 12.0:
+				t.cmd_move(back)
+				continue
+		var crew := _spare_infantry()
+		if crew.size() + t.passengers.size() >= 4 and not spot.is_empty() and Game.time > next_attack - 60.0:
+			Transport.load_units(t, crew)
+		elif not t.passengers.is_empty():
+			t.cmd_unload(t.position)
+
+## Absetzstelle: vor dem Gebäude des Gegners, um das herum am wenigsten Abwehr steht. Leer, wenn der Transporter keines erreicht.
+func _drop_site(t) -> Dictionary:
+	var sites: Array = []
+	for b in Game.buildings:
+		if not b.alive or not Game.enemies(pid, b.owner_id) or Game.players[b.owner_id].get("neutral", false):
+			continue
+		var cost: float = Game.flat_dist(b.position, t.position) * 0.3
+		for d in Game.buildings:
+			if d.alive and d.weapon != null and Game.enemies(pid, d.owner_id) and Game.flat_dist(d.position, b.position) < float(d.weapon["range"]):
+				cost += 80.0
+		sites.append([cost, Game.nid(b), b])
+	sites.sort_custom(func(a, b): return a[0] < b[0] if a[0] != b[0] else a[1] < b[1])
+	for site in sites.slice(0, 4):
+		var b = site[2]
+		var away: Vector3 = (t.position - b.position)
+		away.y = 0.0
+		var goal: Vector3 = b.position + away.normalized() * (float(b.radius) + 12.0)
+		goal = Game.cell_center(Game.nearest_free(Game.world_to_cell(goal), 8))
+		var quay := Transport.landing(t, goal)
+		if not quay.is_empty() and Game.flat_dist(quay["exit"], b.position) < 60.0:
+			return {"goal": goal}
+	return {}
 
 ## Flotte: sammelt sich in der Heimatbucht und greift ab drei Schiffen die Bucht oder Küste des Gegners an.
 var next_fleet = 240.0

@@ -431,6 +431,7 @@ Rechtsklick mit Fabrik ausgewählt – Sammelpunkt setzen
 A – Angriffsbewegung · S – Stopp · Strg+A – alle Kampfeinheiten
 Shift+Rechtsklick – Wegpunkt anhängen · A, dann Shift+Klick – Angriffsmarsch anhängen
 V – Wachposten wählen · F – Fahrzeuge zum Mauszeiger drehen · Strg+F – Aufstellung speichern / lösen
+Infanterie + Rechtsklick auf Transporter – einsteigen · U – hier ausladen · L – Ort zum Absetzen wählen
 F2 – zur eigenen Heldenfigur springen · D / R – Heldenbefehl wählen, dann Ziel anklicken
 Strg+1…9 – Gruppe speichern · 1…9 – Gruppe wählen (2× = Kamera hin)
 Pfeiltasten / Bildschirmrand / mittlere Maustaste – Kamera · Mausrad – Zoom · Q/E – drehen
@@ -1568,7 +1569,7 @@ func _style_action(button: Button, text: String, kind: String, id: String, facti
 	caption.offset_right = -7
 	caption.offset_top = -27
 	caption.offset_bottom = -5
-	var key: String = {"stop": "S", "attackmove": "A", "guard": "V", "face": "F", "ability": "D"}.get(kind, "")
+	var key: String = {"stop": "S", "attackmove": "A", "guard": "V", "face": "F", "ability": "D", "unload": "U", "unload_at": "L"}.get(kind, "")
 	if kind == "ability" and not id.is_empty():
 		key = Heroes.ABILITY[id].key
 	if not key.is_empty():
@@ -1629,6 +1630,10 @@ func _rebuild_grid() -> void:
 			_add_cmd("Bewachen", "guard", "").tooltip_text = "V und Ziel wählen. Die Einheit verteidigt den Posten und kehrt dorthin zurück."
 		if troops.any(func(u): return u.can_face()):
 			_add_cmd("Ausrichten", "face", "").tooltip_text = "Richtung im Gelände anklicken. F dreht direkt zum Mauszeiger."
+		if troops.any(func(u): return int(u.def["transport"]) > 0):
+			action_grid.columns = 4
+			_add_cmd("Ausladen", "unload", "")
+			_add_cmd("Absetzen bei", "unload_at", "")
 		if troops.size() > 1:
 			var label := "Formation lösen" if c.formation_locked(troops) else "Formation halten"
 			_add_cmd(label, "formation", "").tooltip_text = "Strg+F speichert die Aufstellung der Auswahl für weitere Marschbefehle oder löst sie."
@@ -1743,6 +1748,16 @@ func _refresh_grid() -> void:
 				(e["badge"] as Label).text = "OK?" if _sell_armed > 0.0 else ""
 				(e["cost"] as Label).text = "+50 %"
 				btn.tooltip_text = "Gebäude abreißen und die Hälfte der Kosten zurückerhalten. Zweimal klicken zum Bestätigen."
+			"unload", "unload_at":
+				var seats := 0
+				var men := 0
+				for t in Game.ctrl.selected_carriers():
+					seats += int(t.def["transport"])
+					men += t.passengers.size()
+				btn.disabled = men == 0
+				(e["cost"] as Label).text = "%d/%d" % [men, seats] if e["kind"] == "unload" else ""
+				btn.tooltip_text = "Niemand an Bord. Infanterie auswählen und den Transporter mit Rechtsklick anklicken." if men == 0 else (
+					"Alle hier aussteigen lassen (U)." if e["kind"] == "unload" else "Ort anklicken: Der Transporter fährt hin und setzt alle ab (L).")
 			"cancel_build":
 				btn.tooltip_text = "Baustelle aufgeben. Du bekommst die vollen Kosten zurück."
 			"ability":
@@ -1791,6 +1806,10 @@ func _on_cmd(kind: String, id: String) -> void:
 			c.begin_attackmove()
 		"guard":
 			c.begin_guard()
+		"unload":
+			c.unload_here()
+		"unload_at":
+			c.begin_unload()
 		"face":
 			c.begin_face()
 		"formation":
@@ -1961,6 +1980,15 @@ func _draw_overlay() -> void:
 			overlay.draw_rect(Rect2(sp.x - w / 2, sp.y + 6, w * o.progress, 3), Color(0.4, 0.75, 1.0))
 		if o.is_building and o.complete and not o.queue.is_empty() and o.owner_id == Game.human:
 			overlay.draw_rect(Rect2(sp.x - w / 2, sp.y + 6, w * o.prod_progress(), 3), Color(0.4, 0.75, 1.0))
+		if o.is_unit and int(o.def["transport"]) > 0 and (o.owner_id == Game.human or Game.spectator):
+			# Sitzplätze: gefüllt = besetzt
+			var seats: int = int(o.def["transport"])
+			var sw: float = w / seats
+			for i in seats:
+				var seat := Rect2(sp.x - w / 2 + i * sw, sp.y + 6, sw - 1.0, 4)
+				overlay.draw_rect(seat, Color(0, 0, 0, 0.75))
+				if i < o.passengers.size():
+					overlay.draw_rect(seat, Color(1.0, 0.85, 0.4))
 		if o.is_unit and o.rank > 0:
 			for i in o.rank:
 				var x: float = sp.x + w / 2 + 4 + i * 6

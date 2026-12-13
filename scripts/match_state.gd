@@ -4,9 +4,10 @@ extends RefCounted
 
 const Projectile = preload("res://scripts/projectile.gd")
 const Maps = preload("res://scripts/maps.gd")
+const Transport = preload("res://scripts/transport.gd")
 const GAME := "time rain rain_target reveals _alert_t last_alert_pos last_combat_pos last_combat_t _fog_t _vic_t mission_faction"
-const UNIT := "transform def weapon hp max_hp suppress pinned order dest path waypoints march_speed _formation_slot guard_pos heading speed_now want tilt_n cd scan_t repath_t burst_left burst_t burst_pos xp ability_ready_t ability_state ability_t rank last_hit_t stuck_t _progress_point _best_distance _close_pass_until horde _horde_t _resume cargo h_state h_kind cargo_kind h_timer _home_t _weld_t _anim_t _fly_cur _bank shield max_shield upgrades speed_mult garrison garrison_slot enter_idx shield_link field_aid _shield_link_check _shield_fx_t _still_t _last_fire_t _last_animated_shot salvage aura _aura_t _hangar_t"
-const LINKS := "target burst_target ability_target h_depot h_home build_target"
+const UNIT := "transform def weapon hp max_hp suppress pinned order dest path waypoints march_speed _formation_slot guard_pos heading speed_now want tilt_n cd scan_t repath_t burst_left burst_t burst_pos xp ability_ready_t ability_state ability_t rank last_hit_t stuck_t _progress_point _best_distance _close_pass_until horde _horde_t _resume cargo h_state h_kind cargo_kind h_timer _home_t _weld_t _anim_t _fly_cur _bank shield max_shield upgrades speed_mult garrison garrison_slot enter_idx shield_link field_aid _shield_link_check _shield_fx_t _still_t _last_fire_t _last_animated_shot salvage aura _aura_t _hangar_t unload_goal drop_t drop_count land_t land_until"
+const LINKS := "target burst_target ability_target h_depot h_home build_target carrier board_target"
 const BUILDING := "transform def weapon hp max_hp progress queue prod_t research research_t rally has_rally cd scan_t burst_left burst_t super_t super_ready _income_t _chunk_acc last_hit_t"
 const AI := "process_mode order_list think_t wave _t_start next_attack first_bike_raid shadow_midgame expansion_site maintain_extra_pickup next_expansion_check next_raid hq_pos target_pid opening_training opening_rally _logistics_response_at _next_field_attempt _next_scout_depot"
 const MISSION := "t0 kills0 flags done fired _road tag_total _communities _check_t _mark_t _radio_queue _radio_left _current_line _win_since"
@@ -90,6 +91,7 @@ static func capture(main) -> Dictionary:
 			item.merge({"cell": o.center_cell, "complete": o.complete, "state": _fields(o, BUILDING), "refs": _refs(o, "target burst_target")})
 		else:
 			item.merge({"state": _fields(o, UNIT), "refs": _refs(o, LINKS), "wings": Game.nids(o._wings),
+				"riders": Game.nids(o.passengers),
 				"stealth": o.stealthed, "body": o.body.transform})
 			if not o.ability_state.is_empty() and not o.ability_option.is_empty():
 				item["ability_option"] = o.ability_option
@@ -241,6 +243,8 @@ static func restore(main, state: Dictionary) -> void:
 		_link(o, item.refs, LINKS if o.is_unit else "target burst_target")
 		if o.is_unit:
 			o._wings = _objects(item.wings)
+			for rider in _objects(item.get("riders", [])):
+				Transport.stow(rider, o)
 	for data in state.shots:
 		var shot = Projectile.new()
 		Game.fx_root.add_child(shot)

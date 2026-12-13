@@ -308,6 +308,9 @@ func checksum() -> int:
 		h = _mix(h, int(round(u.position.z * 64.0)))
 		h = _mix(h, int(round(u.hp * 16.0)))
 		h = _mix(h, u.garrison + 1)
+		for rider in u.passengers:
+			h = _mix(h, int(rider.get_meta("nid", 0)))
+			h = _mix(h, int(round(rider.hp * 16.0)))
 	for b in Game.buildings:
 		if not is_instance_valid(b) or not b.alive:
 			continue

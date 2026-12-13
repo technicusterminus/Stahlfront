@@ -556,7 +556,7 @@ static func _build_unit(model: String, col: Color, faction: String) -> Dictionar
 			custom["track_visual"] = track_visual
 			_add_bore_to_custom(custom["root"])
 			custom["chassis"] = custom["root"].find_child("Chassis", true, false)
-		if model in ["corvette", "cruiser", "gunboat", "battleship", "skiff", "frigate", "speedboat", "jetski", "submarine", "minisub", "carrier"]:
+		if model in ["corvette", "cruiser", "gunboat", "battleship", "skiff", "frigate", "speedboat", "jetski", "submarine", "minisub", "carrier", "landingcraft"]:
 			load("res://scripts/ships.gd").dress_custom(custom, model, faction)
 		return custom
 	var root = Node3D.new()

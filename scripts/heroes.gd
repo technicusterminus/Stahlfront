@@ -239,6 +239,7 @@ static func _convert(t, pid: int) -> void:
 	var pos: Vector3 = t.position
 	var heading: float = t.heading
 	var id: String = t.def["id"]
+	preload("res://scripts/transport.gd").evacuate(t)
 	t.alive = false
 	t.set_selected(false)
 	Game.remove_object(t)

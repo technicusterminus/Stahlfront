@@ -34,6 +34,7 @@ func _init() -> void:
 	_west()
 	_red()
 	_shadow()
+	_transports()
 	_field_buildings()
 	_faction_traits()
 	_resource_costs()
@@ -52,7 +53,7 @@ func U(id: String, d: Dictionary) -> void:
 		"shield": 0.0, "stealth": false, "pair": false, "salvage": false, "built_at": "",
 		"fixed_wing": false, "turn": 1.3, "naval": false, "submerged": false, "carrier": false,
 		"steer": 0.0, "radius": 0.0, "bike": false, "offroad": false, "raider": false,
-		"hero": false, "ability": ""}, false)
+		"hero": false, "ability": "", "transport": 0, "ground_h": 1.2}, false)
 	units[id] = d
 
 func B(id: String, d: Dictionary) -> void:
@@ -321,6 +322,31 @@ func res_text(r: Dictionary) -> String:
 		if r.has(k) and r[k] > 0.0:
 			parts.append("%d %s" % [int(r[k]), RES_NAMES[k]])
 	return ", ".join(parts)
+
+## Truppentransporter (scripts/transport.gd): jede Fraktion hat Radpanzer, Hubschrauber und Landungsboot für Fußtruppen.
+func _transports() -> void:
+	var ride := " Infanterie auswählen und mit Rechtsklick einsteigen lassen, U setzt hier ab, L an einem Ziel."
+	U("west_apc", {"name": "Mungo-Radpanzer", "cost": 650, "time": 8.0, "hp": 420.0, "speed": 9.0, "model": "apc", "built_at": "factory", "transport": 8, "offroad": true,
+		"weapon": W("bullet", 11.0, 15.0, 0.28), "desc": "Bringt acht Fußsoldaten unter Panzerschutz nach vorn, mit MG-Turm." + ride})
+	U("west_lift", {"name": "Albatros-Transportheli", "cost": 950, "time": 11.0, "hp": 420.0, "speed": 12.0, "armor": "air", "flying": true, "model": "heli_transport", "built_at": "airfield", "sight": 22.0, "transport": 8,
+		"desc": "Fliegt acht Fußsoldaten über jedes Gelände. Unbewaffnet, ein Abschuss kostet alle an Bord das Leben." + ride})
+	U("west_lander", {"name": "Delfin-Landungsboot", "cost": 600, "time": 8.0, "hp": 560.0, "speed": 8.5, "model": "landingcraft", "naval": true, "built_at": "dock", "sight": 20.0, "transport": 12,
+		"desc": "Setzt zwölf Fußsoldaten an jeder flachen Küste ab. Unbewaffnet." + ride})
+	U("red_apc", {"name": "Büffel-Schützenpanzer", "cost": 700, "time": 9.0, "hp": 560.0, "speed": 7.6, "model": "apc", "built_at": "factory", "transport": 10, "offroad": true,
+		"weapon": W("bullet", 12.0, 14.0, 0.3), "desc": "Zäher Radpanzer für zehn Fußsoldaten, mit MG-Turm." + ride})
+	U("red_lift", {"name": "Storch-Transportheli", "cost": 900, "time": 11.0, "hp": 480.0, "speed": 10.5, "armor": "air", "flying": true, "model": "heli_transport", "built_at": "airfield", "sight": 20.0, "transport": 10,
+		"desc": "Fliegt zehn Fußsoldaten über jedes Gelände. Unbewaffnet, ein Abschuss kostet alle an Bord das Leben." + ride})
+	U("red_lander", {"name": "Walross-Landungsboot", "cost": 550, "time": 8.0, "hp": 680.0, "speed": 7.5, "model": "landingcraft", "naval": true, "built_at": "dock", "sight": 18.0, "transport": 14,
+		"desc": "Setzt vierzehn Fußsoldaten an jeder flachen Küste ab. Unbewaffnet." + ride})
+	U("shadow_apc", {"name": "Schakal-Radpanzer", "cost": 500, "time": 7.0, "hp": 340.0, "speed": 10.0, "model": "apc", "built_at": "factory", "transport": 8, "offroad": true,
+		"weapon": W("bullet", 10.0, 15.0, 0.26), "desc": "Erbeuteter Radpanzer für acht Kämpfer: schnell, billig, dünn gepanzert." + ride})
+	U("shadow_lift", {"name": "Geier-Transportheli", "cost": 800, "time": 10.0, "hp": 360.0, "speed": 11.5, "armor": "air", "flying": true, "model": "heli_transport", "built_at": "airfield", "sight": 20.0, "transport": 8,
+		"desc": "Ausgemusterter Lastenheli für acht Kämpfer. Unbewaffnet, ein Abschuss kostet alle an Bord das Leben." + ride})
+	U("shadow_lander", {"name": "Schmuggler-Fähre", "cost": 450, "time": 7.0, "hp": 460.0, "speed": 9.0, "model": "landingcraft", "naval": true, "built_at": "dock", "sight": 18.0, "transport": 12,
+		"desc": "Setzt zwölf Kämpfer an jeder flachen Küste ab. Unbewaffnet." + ride})
+	for fac in ["west", "red", "shadow"]:
+		for pair in [["factory", "apc"], ["airfield", "lift"], ["dock", "lander"]]:
+			buildings["%s_%s" % [fac, pair[0]]]["produces"].append("%s_%s" % [fac, pair[1]])
 
 func _field_buildings() -> void:
 	B("west_relay", {"name": "Schildrelais", "cost": 850, "time": 13.0, "hp": 850.0, "power": -2, "prereq": ["factory"], "support_radius": 24.0,

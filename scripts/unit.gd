@@ -8,6 +8,7 @@ const Models = preload("res://scripts/models.gd")
 const FX = preload("res://scripts/fx.gd")
 const Veg = preload("res://scripts/vegetation.gd")
 const Weapons = preload("res://scripts/weapons.gd")
+const Transport = preload("res://scripts/transport.gd")
 
 var is_unit = true
 var is_building = false
@@ -109,6 +110,15 @@ var _shown_upgrades := 0   # wie viele davon schon am Modell zu sehen sind
 var garrison := -1          # Haus, in dem die Einheit steckt (Game.strongholds), -1 = keines
 var garrison_slot := 0
 var enter_idx := -1
+# Truppentransport (scripts/transport.gd)
+var carrier = null           # Transporter, in dem die Einheit gerade sitzt
+var board_target = null      # Transporter, zu dem sie läuft
+var passengers: Array = []   # nur beim Transporter
+var unload_goal := Vector3.ZERO
+var drop_t := 0.0
+var drop_count := 0
+var land_t := 0.0            # 0 = Reiseflug, LAND_TIME = steht am Boden
+var land_until := -99.0
 var shield_link := false
 var field_aid := false
 var _shield_link_check := 0.0
@@ -287,6 +297,8 @@ func trait_text() -> String:
 			parts.append("Schildnetz aktiv")
 	elif Game.faction_openings and def["id"] == "west_drone":
 		parts.append("Schildnetz für Bodenfahrzeuge · %d m" % int(Game.SHIELD_RELAY_RADIUS))
+	if int(def["transport"]) > 0 and owner_id == Game.human:
+		parts.append(Transport.cargo_text(self))
 	if def["carrier"]:
 		parts.append("Hangar %d/4" % _wings.size())
 	if def["stealth"]:
@@ -375,6 +387,72 @@ func _do_enter(delta: float) -> void:
 	elif _follow(delta):
 		cmd_stop()
 
+## Zum Transporter laufen und einsteigen, sobald er danebensteht.
+func cmd_board(t) -> void:
+	if not Transport.can_ride(self) or Transport.why_not(t, owner_id) != "":
+		return
+	cmd_move(t.position)
+	ability_state = ""
+	order = "board"
+	board_target = t
+
+func _do_board(delta: float) -> void:
+	var t = board_target
+	if Transport.why_not(t, owner_id) != "":
+		board_target = null
+		cmd_stop()
+		return
+	var gap: float = Game.flat_dist(position, t.position)
+	if t.flying and gap < 14.0:
+		t.land_until = Game.time + 0.3   # Heli bleibt unten, solange jemand angelaufen kommt
+	if gap <= Transport.reach(t):
+		if not t.flying or t.land_t >= Transport.LAND_TIME:
+			Transport.board(self, t)
+		return
+	if repath_t <= 0.0 and (path.is_empty() or Game.flat_dist(dest, t.position) > 2.0):
+		repath_t = 1.0
+		dest = t.position
+		_set_path(dest)
+	_follow(delta)
+
+## Zum Ziel fahren und dort alle absetzen.
+func cmd_unload(p: Vector3) -> void:
+	if int(def["transport"]) <= 0 or passengers.is_empty():
+		return
+	if Game.flat_dist(p, position) < 1.0:
+		cmd_stop()
+	else:
+		var spot := Transport.landing(self, p)
+		if spot.is_empty():
+			if owner_id == Game.human:
+				Game.notify("Dort kann %s nicht anlegen." % def["name"], Color(1, 0.6, 0.4))
+			return
+		cmd_move(spot["stop"])
+	order = "unload"
+	unload_goal = p
+	drop_t = 0.0
+	drop_count = 0
+
+func _do_unload(delta: float) -> void:
+	if not path.is_empty() and not _follow(delta):
+		return
+	if flying:
+		land_until = Game.time + 0.3
+		if land_t < Transport.LAND_TIME:
+			return
+	drop_t -= delta
+	if drop_t > 0.0:
+		return
+	drop_t = Transport.DROP_EVERY
+	if passengers.is_empty():
+		order = "idle"
+		guard_pos = position
+	elif not Transport.drop_next(self):
+		order = "idle"
+		guard_pos = position
+		if owner_id == Game.human:
+			Game.notify("Hier kann niemand aussteigen%s." % (": zu weit vom Ufer" if naval else ""), Color(1, 0.6, 0.4))
+
 func _do_garrison(delta: float) -> void:
 	# Alle schießen ab der Hausmitte gerechnet, sonst träfe nur das Fenster auf der Seite des Gegners
 	var mid: Vector3 = Game.strongholds[garrison]["pos"]
@@ -433,6 +511,7 @@ func cmd_stop() -> void:
 		target = null
 		return
 	enter_idx = -1
+	board_target = null
 	waypoints.clear()
 	_formation_slot = Vector3.INF
 	ability_state = ""
@@ -482,6 +561,8 @@ func _set_path(p: Vector3) -> void:
 func can_target(t) -> bool:
 	if weapon == null or t == null or not is_instance_valid(t) or not t.alive or t.is_depot:
 		return false
+	if t.is_unit and t.carrier != null:
+		return false
 	if not Game.enemies(owner_id, t.owner_id):
 		return false
 	if t.flying:
@@ -507,6 +588,12 @@ func status_text() -> String:
 	match order:
 		"enter":
 			return "Geht ins Haus"
+		"board":
+			return "Läuft zum Transporter"
+		"aboard":
+			return "Fährt mit"
+		"unload":
+			return "Setzt Truppen ab" if path.is_empty() else "Unterwegs zum Absetzen"
 		"garrison":
 			return "Im Haus – geschützt (Feuer und Gift wirken stärker)"
 		"move":
@@ -543,6 +630,11 @@ func status_text() -> String:
 func _physics_process(delta: float) -> void:
 	if not alive or not Game.running:
 		return
+	if carrier != null:
+		Transport.ride(self)
+		return
+	if flying and int(def["transport"]) > 0:
+		land_t = clampf(land_t + (delta if Game.time < land_until and speed_now < 1.5 else -delta), 0.0, Transport.LAND_TIME)
 	cd -= delta
 	if suppress > 0.0:
 		Game.Tactics.relax(self, delta, Game.time)
@@ -561,6 +653,12 @@ func _physics_process(delta: float) -> void:
 			_do_enter(delta)
 			if garrison >= 0:
 				return
+		"board":
+			_do_board(delta)
+			if carrier != null:
+				return
+		"unload":
+			_do_unload(delta)
 		"idle":
 			_do_idle(delta)
 		"face":
@@ -1187,7 +1285,9 @@ func _animate(delta: float) -> void:
 		transform.basis = Basis(Vector3.UP, heading)
 	if flying:
 		var target_h = (13.0 if fixed_wing else (9.0 if weapon != null else 6.0)) + sin(_anim_t * 1.3) * 0.3
-		_fly_cur = lerp(_fly_cur, target_h, min(1.0, 1.5 * delta))
+		if int(def["transport"]) > 0:
+			target_h = lerpf(target_h, float(def["ground_h"]), smoothstep(0.0, 1.0, land_t / Transport.LAND_TIME))
+		_fly_cur = lerp(_fly_cur, target_h, min(1.0, (4.0 if land_t > 0.0 else 1.5) * delta))
 		body.position.y = _fly_cur
 		body.rotation.x = clamp(speed_now / def["speed"], 0.0, 1.0) * (0.0 if fixed_wing else 0.18)
 		if fixed_wing:
@@ -1478,6 +1578,7 @@ func die(killer_pid: int, killer) -> void:
 	alive = false
 	set_selected(false)
 	Game.remove_object(self)
+	Transport.on_carrier_lost(self, killer_pid, killer)
 	Game.on_killed(self, killer_pid, killer)
 	if def["hero"] and not Game.spectator:
 		if owner_id == Game.human:

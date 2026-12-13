@@ -1,6 +1,7 @@
 extends Node
 const Strongholds = preload("res://scripts/strongholds.gd")
 const Heroes = preload("res://scripts/heroes.gd")
+const Transport = preload("res://scripts/transport.gd")
 ## Spielereingaben: Auswahl, Befehle, Bauplatzierung, Zielmodi, Kontrollgruppen.
 
 const FX = preload("res://scripts/fx.gd")
@@ -112,7 +113,7 @@ func _say(us: Array, kind: String) -> void:
 func clean_selection() -> void:
 	var changed = false
 	for o in selection.duplicate():
-		if not is_instance_valid(o) or not o.alive or (not own(o) and not o.visible):
+		if not is_instance_valid(o) or not o.alive or Transport.aboard(o) or (not own(o) and not o.visible):
 			selection.erase(o)
 			changed = true
 	if changed:
@@ -184,6 +185,9 @@ func _update_cursor() -> void:
 		"guard":
 			shape = Input.CURSOR_CROSS
 			hint = "Wachposten wählen · Rechtsklick bricht ab"
+		"unload":
+			shape = Input.CURSOR_CROSS
+			hint = "Absetzen: Ort anklicken · Rechtsklick bricht ab"
 		"face":
 			shape = Input.CURSOR_CROSS
 			hint = "Richtung wählen · Rechtsklick bricht ab"
@@ -201,6 +205,10 @@ func _update_cursor() -> void:
 			if hover_house >= 0:
 				shape = Input.CURSOR_POINTING_HAND
 				hint = "Rechtsklick: Haus besetzen (%d/%d)" % [Strongholds.inside(hover_house).size(), Strongholds.CAP]
+			elif not loading_at(hover).is_empty():
+				var t = loading_at(hover)[0]
+				shape = Input.CURSOR_POINTING_HAND
+				hint = "Rechtsklick: Einsteigen (%d/%d)" % [t.passengers.size(), int(t.def["transport"])]
 			elif hover != null and not hover.is_depot and Game.enemies(Game.human, hover.owner_id) and not selected_units().is_empty():
 				shape = Input.CURSOR_CROSS
 			elif hover != null:
@@ -438,6 +446,13 @@ func _mouse_button(mb: InputEventMouseButton) -> void:
 						guard_at(hover_ground)
 					cancel_mode()
 					return
+				"unload":
+					if hover_ground != null:
+						Game.issue(["unload", Game.nids(selected_carriers(true)), hover_ground])
+						FX.marker(hover_ground, Color(1.0, 0.85, 0.4))
+						_say(selected_carriers(true), "move")
+						cancel_mode()
+					return
 				"face":
 					if hover_ground != null:
 						face_at(hover_ground)
@@ -486,6 +501,16 @@ func _mouse_button(mb: InputEventMouseButton) -> void:
 				_formation_move(other, hover_ground, false)
 			FX.marker(Game.strongholds[hover_house]["pos"], Color(1.0, 0.85, 0.4))
 			_say(inf, "move")
+			return
+		var lift: Array = loading_at(hover) if not mb.shift_pressed else []
+		if not lift.is_empty():
+			var full: String = Transport.why_not(lift[0], Game.human)
+			if full != "":
+				Game.notify(full, Color(1, 0.6, 0.4))
+				return
+			Game.issue(["load", Game.nids(lift[1]), Game.nid(lift[0])])
+			FX.marker(lift[0].position, Color(1.0, 0.85, 0.4))
+			_say(lift[1], "move")
 			return
 		if hover_ground != null or hover != null:
 			command_at(hover_ground if hover_ground != null else hover.position, hover, false, mb.shift_pressed)
@@ -557,6 +582,36 @@ func _box_select(r: Rect2, shift: bool) -> void:
 	set_selection(arr)
 
 # ---------------------------------------------------------------- Befehle
+
+## Was ein Rechtsklick verladen würde: [Transporter, Mitfahrer], leer wenn nichts zum Verladen unter der Maus ist.
+func loading_at(obj) -> Array:
+	if not own(obj) or not obj.is_unit or selection.has(obj):
+		return []
+	if Transport.is_carrier(obj):
+		var riders: Array = selected_units().filter(func(u): return Transport.can_ride(u))
+		return [] if riders.is_empty() else [obj, riders]
+	if Transport.can_ride(obj):
+		var carriers: Array = selected_units().filter(func(u): return Transport.is_carrier(u) and Transport.free_seats(u) > 0)
+		return [] if carriers.is_empty() else [carriers[0], [obj]]
+	return []
+
+func selected_carriers(loaded := false) -> Array:
+	return selected_units().filter(func(u): return Transport.is_carrier(u) and (not loaded or not u.passengers.is_empty()))
+
+func unload_here() -> void:
+	var full := selected_carriers(true)
+	if full.is_empty():
+		if not selected_carriers().is_empty():
+			Game.notify("Niemand an Bord.", Color(1, 0.6, 0.4))
+		return
+	Game.issue(["unload", Game.nids(full), null])
+
+func begin_unload() -> void:
+	if not selected_carriers(true).is_empty():
+		cancel_mode()
+		mode = "unload"
+	elif not selected_carriers().is_empty():
+		Game.notify("Niemand an Bord.", Color(1, 0.6, 0.4))
 
 func command_at(g: Vector3, obj, attack: bool, append := false) -> void:
 	var us = selected_units()
@@ -760,6 +815,13 @@ func _key(k: InputEventKey) -> void:
 		elif groups.has(gi):
 			var arr: Array = groups[gi].filter(func(o): return is_instance_valid(o) and o.alive)
 			groups[gi] = arr
+			# Wer gerade mitfährt, wird über seinen Transporter ausgewählt.
+			var shown: Array = []
+			for o in arr:
+				var pick_o = o.carrier if Transport.aboard(o) else o
+				if not shown.has(pick_o):
+					shown.append(pick_o)
+			arr = shown
 			if k.shift_pressed:
 				for o in selection:
 					if not arr.has(o) and own(o):
@@ -787,6 +849,10 @@ func _key(k: InputEventKey) -> void:
 				Game.issue(["stop", Game.nids(selected_units())])
 		KEY_D:
 			begin_ability()
+		KEY_U:
+			unload_here()
+		KEY_L:
+			begin_unload()
 		KEY_R:
 			var hero = selected_hero()
 			if hero != null:

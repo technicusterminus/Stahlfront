@@ -121,6 +121,14 @@ func _draw() -> void:
 			draw_colored_polygon(shield, _metal.darkened(0.35))
 			_outline(shield, _highlight)
 			draw_line(Vector2(24, 8), Vector2(24, 27), signal_color.lightened(0.35), 3, true)
+		"unload", "unload_at":
+			_armor(Vector2(15, 15), _metal)
+			for k in 3:
+				var at := Vector2(30 + k * 6, 13 + k * 8)
+				draw_circle(at, 3.0, _highlight)
+				draw_line(at + Vector2(0, 3), at + Vector2(0, 8), _highlight, 2.5, true)
+			if command == "unload_at":
+				draw_arc(Vector2(14, 32), 6, 0, TAU, 18, signal_color.lightened(0.35), 2.0, true)
 		"face":
 			_armor(Vector2(24, 21), _metal)
 			draw_arc(Vector2(24, 20), 16, 0.45, 5.05, 22, signal_color.lightened(0.35), 2.5, true)

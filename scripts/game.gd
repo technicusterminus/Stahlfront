@@ -20,6 +20,7 @@ var rain_target := 0.0
 # Lockstep/Mehrspieler: gemeinsamer Zufall der Spiellogik (geseedet je Partie), Objektnummern über alle Rechner
 var rng := RandomNumberGenerator.new()
 const Tactics = preload("res://scripts/tactics.gd")
+const Transport = preload("res://scripts/transport.gd")
 var lockstep: Node = null
 var outposts: Node = null   # neutrale Anlagen (scripts/outposts.gd)
 var _next_nid := 0
@@ -881,7 +882,7 @@ func find_target(pid: int, pos: Vector3, r: float, air: bool, ground: bool, min_
 # ---------------------------------------------------------------- Schaden
 
 func apply_damage(t, dmg: float, wtype: String, attacker_pid: int, attacker = null) -> void:
-	if t == null or not is_instance_valid(t) or not t.alive:
+	if t == null or not is_instance_valid(t) or not t.alive or Transport.aboard(t):
 		return
 	var armor: String = "bldg" if t.is_building else t.def["armor"]
 	var mod: float = Defs.DMG_MOD[wtype].get(armor, 1.0)
@@ -1177,7 +1178,7 @@ func unit_count(pid: int) -> int:
 	var n := 0
 	for u in units:
 		if u.alive and u.owner_id == pid:
-			n += 1
+			n += 1 + u.passengers.size()
 	for b in buildings:
 		if b.alive and b.owner_id == pid:
 			for uid in b.queue:
@@ -1211,7 +1212,7 @@ func _own_units(pid: int, ids: Array) -> Array:
 	var out: Array = []
 	for i in ids:
 		var u = obj(int(i))
-		if u != null and u.is_unit and u.alive and u.owner_id == pid:
+		if u != null and u.is_unit and u.alive and u.owner_id == pid and u.carrier == null:
 			out.append(u)
 	return out
 
@@ -1266,7 +1267,7 @@ func exec_cmd(pid: int, cmd: Array) -> void:
 					u.march_to(goal, bool(cmd[3]), cmd.size() > 4 and bool(cmd[4]), float(cmd[5]) if cmd.size() > 5 else 0.0)
 		"attack":     # [attack, ids, ziel]
 			var t = obj(int(cmd[2]))
-			if t == null or not t.alive:
+			if t == null or not t.alive or Transport.aboard(t):
 				return
 			for u in _own_units(pid, cmd[1]):
 				u.ability_state = ""
@@ -1302,6 +1303,18 @@ func exec_cmd(pid: int, cmd: Array) -> void:
 		"garrison":   # [garrison, ids, haus]
 			for u in _own_units(pid, cmd[1]):
 				u.cmd_garrison(int(cmd[2]))
+		"load":       # [load, ids, transporter]
+			var carriers := _own_units(pid, [cmd[2]])
+			if not carriers.is_empty():
+				var no: String = Transport.why_not(carriers[0], pid)
+				if no != "":
+					if pid == human:
+						notify(no, Color(1, 0.6, 0.4))
+					return
+				Transport.load_units(carriers[0], _own_units(pid, cmd[1]))
+		"unload":     # [unload, ids, ort oder null = hier]
+			for u in _own_units(pid, cmd[1]):
+				u.cmd_unload(cmd[2] if cmd[2] is Vector3 and cmd[2].is_finite() else u.position)
 		"stop":
 			for u in _own_units(pid, cmd[1]):
 				u.cmd_stop()
@@ -1376,4 +1389,6 @@ func exec_cmd(pid: int, cmd: Array) -> void:
 					o._remove(true)
 			for o in units.duplicate():
 				if is_instance_valid(o) and o.owner_id == pid and o.alive:
+					for rider in o.passengers.duplicate():
+						rider.die(-1, null)
 					o.die(-1, null)
