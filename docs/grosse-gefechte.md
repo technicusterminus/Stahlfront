@@ -34,6 +34,10 @@ Die separate Messung ohne Grafik ruft für 90 Schritte mit je 1/60 Sekunde die B
 
 Ein früher Abstandstest sortiert Nachbarn aus, die sich nicht berühren können. Die Zielsuche prüft Bündnisse einmal je Spieler und Anfrage. Die Reihenfolge der Kandidaten bleibt erhalten. Die Prüfsumme erfasst Position und Besitzer der gefundenen Ziele sowie Endpositionen und Befehlszustände. Sie stimmt für beide Gruppengrößen mit dem Ausgangsstand überein.
 
+## Kontrolle mit den neuen Transportern
+
+Nach dem Zusammenführen mit dem Transporter-Commit fc9afb9 erreichte dieselbe Grafikprobe 19,2 FPS mit 200 und 14,1 FPS mit 400 Soldaten. Die Simulation brauchte für Marsch und Zielsuche zusammen 19,43 bzw. 45,02 ms pro Schritt. Beide Prüfsummen blieben gleich. Die Transporter wurden separat getestet. Ein- und Aussteigen, der Wechsel ans andere Ufer und das Wiederherstellen eines Spielstands mit Passagieren funktionierten.
+
 ## Tests wiederholen
 
 Unter Windows führt das Hilfsskript die Vulkan-Proben stumm auf einem unsichtbaren Desktop aus. Die Bilder liegen anschließend unter `.godot/gross_*.png`.
