@@ -819,11 +819,12 @@ func _smelt(delta: float) -> void:
 				r["oil"] -= 1.0
 				r["steel"] += 1.0
 
-func units_near(pos: Vector3, r: float) -> Array:
+func units_near(pos: Vector3, r: float, separation_radius := -1.0, hostile := PackedByteArray()) -> Array:
 	var out: Array = []
-	var k0 = Vector2i(int(floor((pos.x - r) / BUCKET)), int(floor((pos.z - r) / BUCKET)))
-	var k1 = Vector2i(int(floor((pos.x + r) / BUCKET)), int(floor((pos.z + r) / BUCKET)))
-	var r2 = r * r
+	var k0 := Vector2i(floori((pos.x - r) / BUCKET), floori((pos.z - r) / BUCKET))
+	var k1 := Vector2i(floori((pos.x + r) / BUCKET), floori((pos.z + r) / BUCKET))
+	var r2 := r * r
+	var enemies_only := not hostile.is_empty()
 	for kz in range(k0.y, k1.y + 1):
 		for kx in range(k0.x, k1.x + 1):
 			var arr = buckets.get(Vector2i(kx, kz))
@@ -832,10 +833,23 @@ func units_near(pos: Vector3, r: float) -> Array:
 			for u in arr:
 				if not is_instance_valid(u) or not u.alive:
 					continue
-				var dx: float = u.position.x - pos.x
-				var dz: float = u.position.z - pos.z
-				if dx * dx + dz * dz <= r2:
-					out.append(u)
+				if enemies_only:
+					var owner: int = u.owner_id
+					if owner < 0 or hostile[owner] == 0:
+						continue
+				var p: Vector3 = u.position
+				var dx := p.x - pos.x
+				var dz := p.z - pos.z
+				var d2 := dx * dx + dz * dz
+				if d2 > r2:
+					continue
+				if separation_radius >= 0.0:
+					# Der größte Abstandsfaktor in Unit._integrate ist 1,2.
+					# Kleine Reserve wegen der Rundung der Vector3-Länge.
+					var limit: float = (separation_radius + u.radius) * 1.2 + 0.001
+					if d2 > limit * limit:
+						continue
+				out.append(u)
 	return out
 
 func flat_dist(a: Vector3, b: Vector3) -> float:
@@ -845,9 +859,13 @@ func flat_dist(a: Vector3, b: Vector3) -> float:
 func find_target(pid: int, pos: Vector3, r: float, air: bool, ground: bool, min_r := 0.0):
 	var best = null
 	var bd = 1e9
-	for u in units_near(pos, r + 2.0):
-		if not enemies(pid, u.owner_id):
-			continue
+	# Bündnisse pro Anfrage nur einmal je Spieler auswerten. Die Reihenfolge
+	# gleichwertiger Ziele bleibt durch dieselbe Suche im Raster erhalten.
+	var hostile := PackedByteArray()
+	hostile.resize(players.size())
+	for i in players.size():
+		hostile[i] = int(enemies(pid,i))
+	for u in units_near(pos, r + 2.0, -1.0, hostile):
 		if u.flying and not air:
 			continue
 		if not u.flying and not ground:

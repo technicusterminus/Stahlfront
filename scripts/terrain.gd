@@ -555,17 +555,15 @@ func _cell_of(p: Vector2) -> Vector2i:
 	return Vector2i(int((p.x + Game.HALF) / 2.0), int((p.y + Game.HALF) / 2.0))
 
 func height_at(x: float, z: float) -> float:
-	var fx: float = clamp(x + Game.HALF, 0.0, SIZE - 0.001)
-	var fz: float = clamp(z + Game.HALF, 0.0, SIZE - 0.001)
-	var ix = int(fx)
-	var iz = int(fz)
-	var tx = fx - ix
-	var tz = fz - iz
-	var h00 = heights[iz * N + ix]
-	var h10 = heights[iz * N + ix + 1]
-	var h01 = heights[(iz + 1) * N + ix]
-	var h11 = heights[(iz + 1) * N + ix + 1]
-	return lerp(lerp(h00, h10, tx), lerp(h01, h11, tx), tz)
+	var fx := clampf(x + Game.HALF, 0.0, SIZE - 0.001)
+	var fz := clampf(z + Game.HALF, 0.0, SIZE - 0.001)
+	var ix := int(fx)
+	var iz := int(fz)
+	var tx := fx - ix
+	var index := iz * N + ix
+	var top := lerpf(heights[index], heights[index+1], tx)
+	var bottom := lerpf(heights[index+N], heights[index+N+1], tx)
+	return lerpf(top, bottom, fz-iz)
 
 func normal_at(x: float, z: float) -> Vector3:
 	var hl = height_at(x - 1.0, z)

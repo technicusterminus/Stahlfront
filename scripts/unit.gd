@@ -1148,7 +1148,7 @@ func _integrate(delta: float) -> void:
 		_fly_fixed(delta)
 		return
 	var sep = Vector3.ZERO
-	for o in Game.units_near(position, radius + 3.5):
+	for o in Game.units_near(position, radius + 3.5, radius):
 		if o == self or o.flying != flying or o.garrison >= 0:
 			continue
 		var dv = Vector3(position.x - o.position.x, 0, position.z - o.position.z)
@@ -1216,7 +1216,13 @@ func _integrate(delta: float) -> void:
 	np.z = clamp(np.z, -Game.HALF + 8.0, Game.HALF - 8.0)
 	np.y = Game.terrain.ground_y(np.x, np.z)
 	speed_now = Game.flat_dist(np, position) / max(delta, 0.0001)
-	position = np
+	if not is_vehicle and not flying and not naval:
+		# Einmal statt zweimal alle untergeordneten Körperteile aktualisieren.
+		var pose := Transform3D(Basis(Vector3.UP, heading), np)
+		if transform != pose:
+			transform = pose
+	elif position != np:
+		position = np
 
 func _animate(delta: float) -> void:
 	_anim_t += delta
@@ -1281,7 +1287,7 @@ func _animate(delta: float) -> void:
 				turret.rotation.y = rotate_toward(turret.rotation.y, 0.0, 1.6 * delta)
 		else:
 			_idle_turret_t = 0.0
-	else:
+	elif flying:
 		transform.basis = Basis(Vector3.UP, heading)
 	if flying:
 		var target_h = (13.0 if fixed_wing else (9.0 if weapon != null else 6.0)) + sin(_anim_t * 1.3) * 0.3

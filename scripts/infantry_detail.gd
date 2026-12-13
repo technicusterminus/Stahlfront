@@ -5,6 +5,9 @@ const M = preload("res://scripts/models.gd")
 static var _kits := {}
 var parts: Array[MeshInstance3D] = []
 var _delay := 0.0
+var _player: AnimationPlayer
+var _idle_time := 0.0
+var _idle_interval := 0.0
 
 func setup(root: Node3D, faction: String, model: String, team: Color) -> void:
 	var head = root.find_child("Equipment_head", true, false)
@@ -38,6 +41,8 @@ func setup(root: Node3D, faction: String, model: String, team: Color) -> void:
 		kit.skin = rig.create_skin_from_rest_transforms()
 		_kits[key] = kit
 	name = "Formation"
+	_player = root.find_children("*","AnimationPlayer",true,false).front()
+	_idle_interval = 0.16 + float(get_instance_id() % 11) * 0.005
 	mesh = kit.mesh
 	skin = kit.skin
 	skeleton = NodePath("..")
@@ -49,6 +54,17 @@ func setup(root: Node3D, faction: String, model: String, team: Color) -> void:
 			break
 
 func _process(delta: float) -> void:
+	# Aus der Distanz nur das leichte Atmen seltener abtasten. Die Zeit läuft
+	# weiter, bei einem Wechsel zu Bewegung oder Aktion sofort normal abspielen.
+	if _player.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
+		_idle_time += delta
+		if _player.current_animation != "Idle" or not visible:
+			_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+			_player.advance(delta)
+			_idle_time = 0.0
+		elif _idle_time >= _idle_interval:
+			_player.advance(_idle_time)
+			_idle_time = 0.0
 	_delay -= delta
 	if _delay > 0.0:
 		return
@@ -61,6 +77,8 @@ func _process(delta: float) -> void:
 		for part in parts:
 			part.visible = not far
 		visible = far
+	if far and _player.current_animation == "Idle" and _player.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE:
+		_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 
 func _merge(rig: Skeleton3D) -> ArrayMesh:
 	var points := PackedVector3Array()
@@ -85,22 +103,49 @@ func _merge(rig: Skeleton3D) -> ArrayMesh:
 					shade = Color(1,1,1,0) if surface == "Skin" else Color(0.65,0.65,0.65,0)
 				elif surface == "Hair":
 					shade = Color("#452f23")
-				var offset := points.size()
+				# Nur für das Fernmodell. Jeder gemeinsame Punkt bleibt auf genau
+				# einem Knochen und Material, damit Besätze und Gelenke intakt bleiben.
 				var vertices: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-				points.append_array(rest * vertices)
-				for n in a[Mesh.ARRAY_NORMAL]:
-					normals.append(rest.basis * n)
+				var dirs: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+				var triangles: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+				var cell := 0.023 if source != part else 0.046
+				var offset := points.size()
+				var remap := PackedInt32Array()
+				remap.resize(vertices.size())
+				var bins := {}
+				var linear := shade.srgb_to_linear()
+				for j in vertices.size():
+					var v := rest * vertices[j]
+					var grid := Vector3i((v/cell).round())
+					var slot: int = bins.get(grid,-1)
+					var normal := rest.basis * dirs[j]
+					if slot == -1:
+						slot = points.size()
+						bins[grid] = slot
+						points.append(v)
+						normals.append(normal)
+						colors.append(linear)
+					else:
+						normals[slot] += normal
+					remap[j] = slot
 				bones.resize(points.size()*4)
 				weights.resize(points.size()*4)
-				for j in range(offset, points.size()):
+				for j in range(offset,points.size()):
 					bones[j*4] = joint
 					weights[j*4] = 1.0
-					colors.append(shade.srgb_to_linear())
-					if a[Mesh.ARRAY_INDEX] == null:
-						indices.append(j)
-				if a[Mesh.ARRAY_INDEX] != null:
-					for index in a[Mesh.ARRAY_INDEX]:
-						indices.append(offset + index)
+					normals[j] = normals[j].normalized() if normals[j].length_squared() > 0.0001 else Vector3.UP
+				if triangles.is_empty():
+					triangles.resize(vertices.size())
+					for j in vertices.size():
+						triangles[j] = j
+				for j in range(0,triangles.size(),3):
+					var x := remap[triangles[j]]
+					var y := remap[triangles[j+1]]
+					var z := remap[triangles[j+2]]
+					if x != y and y != z and z != x:
+						indices.append(x)
+						indices.append(y)
+						indices.append(z)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
