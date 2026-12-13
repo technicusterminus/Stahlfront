@@ -45,6 +45,7 @@ static func build(world: Node3D, t, sp: Dictionary, starts: Array) -> Dictionary
 	world.add_child(root)
 	var found := {}
 	Game.strongholds.clear()
+	_claims.clear()
 	if OS.get_cmdline_user_args().has("--drygrid"):
 		print("DRY mid=", (starts[0] + starts[1]) * 0.5, " me=", starts[0], " en=", starts[1])
 		for gz in range(-int(Game.HALF) + 10, int(Game.HALF) - 9, 12):
@@ -196,7 +197,19 @@ static func _base_y(t, p: Vector2, hw: float, hd: float) -> float:
 			lo = min(lo, t.height_at(p.x + dx, p.y + dz))
 	return lo
 
-static func _block(t, p: Vector2, hw: float, hd: float) -> void:
+## Wie viele Bauten ein Feld sperren; von Natur aus gesperrte Felder zählen eins mehr und werden nie frei.
+static var _claims := {}
+
+## Ein Bau ist weg: Feld freigeben, sofern es kein anderer mehr sperrt. Rückgabe: jetzt frei?
+static func release(t, c: Vector2i) -> bool:
+	_claims[c] = int(_claims.get(c, 2)) - 1
+	if _claims[c] > 0:
+		return false
+	t.blocked[c.y * Game.GRID + c.x] = 0
+	return true
+
+static func _block(t, p: Vector2, hw: float, hd: float) -> Array:
+	var cells := []
 	var G: int = Game.GRID
 	var x0 := int(floor((p.x - hw + Game.HALF) / 2.0))
 	var x1 := int(floor((p.x + hw + Game.HALF) / 2.0))
@@ -204,7 +217,11 @@ static func _block(t, p: Vector2, hw: float, hd: float) -> void:
 	var z1 := int(floor((p.y + hd + Game.HALF) / 2.0))
 	for cz in range(max(z0, 0), min(z1, G - 1) + 1):
 		for cx in range(max(x0, 0), min(x1, G - 1) + 1):
+			var c := Vector2i(cx, cz)
+			_claims[c] = int(_claims.get(c, t.blocked[cz * G + cx])) + 1
 			t.blocked[cz * G + cx] = 1
+			cells.append(c)
+	return cells
 
 static func _rubble(parent: Node3D, center: Vector3, r: float, n: int, mat: Material) -> void:
 	for i in n:
@@ -397,8 +414,10 @@ static func _house(parent: Node3D, t, p: Vector2, w: float, d: float, h: float, 
 	hn.position = Vector3(p.x - parent.position.x, by - parent.position.y, p.y - parent.position.z)
 	hn.rotation.y = _yaw + _rng.randf_range(-0.04, 0.04)
 	parent.add_child(hn)
+	var house := {}
 	if ruin < 0.75:
 		Strongholds.register(Vector3(p.x, by, p.y), w, d, h, hn.rotation.y)
+		house = Game.strongholds.back()
 	var ok: bool = ruin < 0.4
 	var kind := _rng.randi() % 7
 	var tex := "brick" if brick else "plaster"
@@ -532,7 +551,13 @@ static func _house(parent: Node3D, t, p: Vector2, w: float, d: float, h: float, 
 				foot = 1.2
 	else:
 		_ruin_house(hn, pw, pd, h, ruin, tex, tone, roof, wood, brk, rub, kind)
-	_block(t, p, pw * 0.5 + foot * 0.5 + 0.4, pd * 0.5 + 0.4 + (foot if kind == 1 else 0.0) * 0.3)
+	var cells := _block(t, p, pw * 0.5 + foot * 0.5 + 0.4, pd * 0.5 + 0.4 + (foot if kind == 1 else 0.0) * 0.3)
+	if not house.is_empty():
+		house["cells"] = cells
+		house["node"] = hn
+		for mi in hn.get_children():
+			if mi is MeshInstance3D:
+				house["top"] = maxf(house["top"], (mi.transform * mi.mesh.get_aabb()).end.y)
 
 ## Ruine: je nach Bauform stehen Fassade, Giebel oder Schornstein noch; Dachreste, Laeden und Schutt liegen herum.
 static func _ruin_house(hn: Node3D, w: float, d: float, h: float, ruin: float, tex: String, tone: Color, roof: Material, wood: Material, brk: Material, rub: Material, kind: int) -> void:

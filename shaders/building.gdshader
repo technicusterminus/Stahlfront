@@ -16,6 +16,7 @@ uniform float floor_h = 3.0;
 uniform float win_w = 2.0;
 uniform float win_fill = 0.55;   // Anteil Fensterflaeche je Feld (Glasfassade ~0.9)
 uniform float ruin = 0.0;
+uniform float shot = 0.0;         // im Gefecht zerschossene Fenster, 0 bis 1
 uniform float seed = 1.0;
 uniform float lit_share = 0.35;
 uniform float grid_power = 1.0;
@@ -110,7 +111,7 @@ void fragment() {
 			if (inside > 0.5) {
 				float frame = step(f.x, lo.x + 0.07) + step(hi.x - 0.07, f.x) + step(f.y, lo.y + 0.06) + step(hi.y - 0.06, f.y);
 				float mullion = step(abs(f.x - 0.5), 0.025);
-				bool broken = h1 < ruin * 0.55;
+				bool broken = h1 < max(ruin * 0.55, shot * 0.9);
 				if (frame > 0.5 || mullion > 0.5) {
 					col = tint * 0.35;
 				} else if (broken) {

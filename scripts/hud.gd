@@ -431,6 +431,7 @@ Rechtsklick mit Fabrik ausgewählt – Sammelpunkt setzen
 A – Angriffsbewegung · S – Stopp · Strg+A – alle Kampfeinheiten
 Shift+Rechtsklick – Wegpunkt anhängen · A, dann Shift+Klick – Angriffsmarsch anhängen
 V – Wachposten wählen · F – Fahrzeuge zum Mauszeiger drehen · Strg+F – Aufstellung speichern / lösen
+Infanterie + Rechtsklick auf ein Haus – besetzen · Strg+Rechtsklick auf ein Haus – beschießen, bis es einstürzt
 Infanterie + Rechtsklick auf Transporter – einsteigen · U – hier ausladen · L – Ort zum Absetzen wählen
 F2 – zur eigenen Heldenfigur springen · D / R – Heldenbefehl wählen, dann Ziel anklicken
 Strg+1…9 – Gruppe speichern · 1…9 – Gruppe wählen (2× = Kamera hin)

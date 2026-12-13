@@ -368,6 +368,47 @@ func cmd_garrison(idx: int) -> void:
 	order = "enter"
 	enter_idx = idx
 
+func can_raze() -> bool:
+	return weapon != null and weapon["ground"] and weapon["type"] != "torpedo"
+
+## Ein Haus beschießen, bis es einstürzt.
+func cmd_raze(idx: int) -> void:
+	if not can_raze() or not Strongholds.standing(idx) or garrison == idx:
+		return
+	cmd_move(Game.strongholds[idx]["pos"])
+	ability_state = ""
+	board_target = null
+	order = "raze"
+	enter_idx = idx
+
+func _do_raze(delta: float) -> void:
+	if not Strongholds.standing(enter_idx):
+		cmd_stop()
+		return
+	var p: Vector3 = Game.strongholds[enter_idx]["pos"]
+	var d := Game.flat_dist(position, p)
+	if fixed_wing:
+		# fliegt an, wirft im Überflug und kehrt um
+		if path.is_empty() or (d > 40.0 and repath_t <= 0.0):
+			repath_t = 2.0
+			path.assign([p])
+		var off := absf(wrapf(heading - atan2(p.x - position.x, p.z - position.z), -PI, PI))
+		if cd <= 0.0 and burst_left == 0 and d <= float(weapon["range"]) + 1.0 and off < (0.7 if weapon["type"] == "bomb" else 0.32):
+			_fire_at(p)
+		return
+	d = Strongholds.wall_dist(enter_idx, position)
+	if d > float(weapon["range"]):
+		if repath_t <= 0.0 or path.is_empty():
+			repath_t = 1.0
+			_set_path(p)
+		_follow(delta)
+		return
+	path.clear()
+	if weapon["type"] == "demolition":
+		_detonate()
+	elif _aim(p, delta) and cd <= 0.0 and burst_left == 0 and d >= float(weapon["min_range"]) - 1.0:
+		_fire_at(p)
+
 func _do_enter(delta: float) -> void:
 	if Strongholds.why_not(enter_idx, owner_id) != "":
 		cmd_stop()
@@ -588,6 +629,8 @@ func status_text() -> String:
 	match order:
 		"enter":
 			return "Geht ins Haus"
+		"raze":
+			return "Beschießt das Haus"
 		"board":
 			return "Läuft zum Transporter"
 		"aboard":
@@ -653,6 +696,8 @@ func _physics_process(delta: float) -> void:
 			_do_enter(delta)
 			if garrison >= 0:
 				return
+		"raze":
+			_do_raze(delta)
 		"board":
 			_do_board(delta)
 			if carrier != null:
@@ -961,12 +1006,17 @@ func _horde_bonus() -> bool:
 	return horde
 
 func _fire(t) -> void:
+	_fire_at(t.position)
+	burst_target = t
+	if weapon["type"] != "artillery":
+		burst_pos = t.aim_point() if not t.is_building else t.position + Vector3(0, 1.5, 0)
+
+## Schuss auf einen Ort ohne Ziel (Haus).
+func _fire_at(p: Vector3) -> void:
 	burst_left = weapon["burst"]
 	burst_t = 0.0
-	burst_target = t
-	burst_pos = t.aim_point() if not t.is_building else t.position + Vector3(0, 1.5, 0)
-	if weapon["type"] == "artillery":
-		burst_pos = t.position
+	burst_target = null
+	burst_pos = p if weapon["type"] == "artillery" else p + Vector3(0, 1.5, 0)
 	cd = weapon["rof"] * (0.75 if _horde_bonus() else 1.0) * (0.85 if aura else 1.0) * (Game.Tactics.PIN_FIRE if pinned else 1.0)
 	_last_fire_t = Game.time
 	_set_stealth(false)

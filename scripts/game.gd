@@ -932,6 +932,7 @@ func damage_area(pos: Vector3, r: float, dmg: float, wtype: String, attacker_pid
 		var d = flat_dist(pos, b.position) - b.radius
 		if d <= r:
 			apply_damage(b, dmg * clamp(1.0 - max(d, 0.0) / (r + 0.01) * 0.6, 0.4, 1.0), wtype, attacker_pid, attacker)
+	Strongholds.hit_area(pos, r, dmg, wtype, attacker_pid)
 
 var last_combat_pos := Vector3.ZERO
 var last_combat_t := -99.0
@@ -1321,6 +1322,9 @@ func exec_cmd(pid: int, cmd: Array) -> void:
 		"garrison":   # [garrison, ids, haus]
 			for u in _own_units(pid, cmd[1]):
 				u.cmd_garrison(int(cmd[2]))
+		"raze":       # [raze, ids, haus]
+			for u in _own_units(pid, cmd[1]):
+				u.cmd_raze(int(cmd[2]))
 		"load":       # [load, ids, transporter]
 			var carriers := _own_units(pid, [cmd[2]])
 			if not carriers.is_empty():

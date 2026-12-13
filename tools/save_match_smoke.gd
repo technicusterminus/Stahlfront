@@ -326,5 +326,5 @@ func _reload_from_pause(original: String) -> void:
 func _compare(saved: Dictionary) -> void:
 	compared = true
 	var now: Dictionary = load("res://scripts/match_state.gd").capture(current_scene)
-	for k in ["people", "next_id", "rng", "tick", "jobs", "seq", "depots", "formations", "shots", "ai", "groups", "selection", "fog", "visible", "camera", "ground", "review", "day", "game", "objects", "mission", "outposts", "events", "coast"]:
+	for k in ["people", "next_id", "rng", "tick", "jobs", "seq", "depots", "formations", "shots", "ai", "groups", "selection", "fog", "visible", "camera", "ground", "review", "day", "game", "objects", "mission", "outposts", "events", "coast", "houses"]:
 		_check(now.get(k) == saved.get(k), "Abweichung bei " + k)

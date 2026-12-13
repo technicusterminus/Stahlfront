@@ -22,6 +22,7 @@ var super_bld = null
 var hover = null
 var hover_ground = null
 var hover_house := -1     # besetzbares Haus unter der Maus, nur mit ausgewählter Infanterie
+var raze_house := false   # das Haus unter der Maus wird beschossen statt besetzt
 var drag_start = Vector2.ZERO
 var dragging = false
 var box_active = false
@@ -155,13 +156,24 @@ func _input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed and Game.hud != null and Game.hud.mouse_over_ui(mb.position):
 			_finish_drag(mb, false)
 
+## Haus beschießen statt betreten: mit Strg immer, ohne Strg wenn sichtbar der Gegner darin sitzt.
+func wants_raze(idx: int, ctrl: bool) -> bool:
+	if not selected_units().any(func(u): return u.can_raze() and u.garrison != idx):
+		return false
+	var us: Array = Strongholds.inside(idx)
+	return ctrl or (not us.is_empty() and us[0].visible and Game.enemies(Game.human, us[0].owner_id))
+
 func _update_hover(mp: Vector2) -> void:
 	var over_ui: bool = Game.hud != null and Game.hud.mouse_over_ui(mp)
 	hover = null if over_ui else pick(mp)
 	hover_ground = null if over_ui else ground_at(mp)
 	hover_house = -1
-	if not over_ui and hover == null and selected_units().any(func(u): return Strongholds.can_enter(u)):
+	raze_house = false
+	if not over_ui and hover == null and selected_units().any(func(u): return Strongholds.can_enter(u) or u.can_raze()):
 		hover_house = Strongholds.pick(cam(), mp)
+		raze_house = hover_house >= 0 and wants_raze(hover_house, Input.is_key_pressed(KEY_CTRL))
+		if hover_house >= 0 and not raze_house and not selected_units().any(func(u): return Strongholds.can_enter(u)):
+			hover_house = -1
 
 func _process(_delta: float) -> void:
 	if not _match_input_active() or Game.cam == null:
@@ -202,9 +214,12 @@ func _update_cursor() -> void:
 			shape = Input.CURSOR_CROSS
 			hint = "Ziel anklicken (Rechtsklick oder Esc bricht ab)"
 		_:
-			if hover_house >= 0:
+			if hover_house >= 0 and raze_house:
+				shape = Input.CURSOR_CROSS
+				hint = "Rechtsklick: Haus beschießen (steht noch zu %d %%)" % maxi(1, roundi(Strongholds.hp_frac(hover_house) * 100.0))
+			elif hover_house >= 0:
 				shape = Input.CURSOR_POINTING_HAND
-				hint = "Rechtsklick: Haus besetzen (%d/%d)" % [Strongholds.inside(hover_house).size(), Strongholds.CAP]
+				hint = "Rechtsklick: Haus besetzen (%d/%d) · Strg+Rechtsklick: beschießen" % [Strongholds.inside(hover_house).size(), Strongholds.CAP]
 			elif not loading_at(hover).is_empty():
 				var t = loading_at(hover)[0]
 				shape = Input.CURSOR_POINTING_HAND
@@ -488,6 +503,12 @@ func _mouse_button(mb: InputEventMouseButton) -> void:
 	elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 		if mode != "":
 			cancel_mode()
+			return
+		if hover_house >= 0 and raze_house and not mb.shift_pressed:
+			var guns: Array = selected_units().filter(func(u): return u.can_raze())
+			Game.issue(["raze", Game.nids(guns), hover_house])
+			FX.marker(Game.strongholds[hover_house]["pos"], Color(1.0, 0.35, 0.25))
+			_say(guns, "attack")
 			return
 		if hover_house >= 0 and not mb.shift_pressed:
 			var inf: Array = selected_units().filter(func(u): return Strongholds.can_enter(u))

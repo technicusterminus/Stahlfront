@@ -1,10 +1,16 @@
 extends Node
 ## Besetzbare Häuser. Infanterie geht hinein (Rechtsklick aufs Haus), schießt aus den Fenstern und ist gut geschützt.
 ## Feuer und Gift wirken im Haus stärker: das ist das Mittel dagegen. Ein Marschbefehl holt die Truppe heraus.
-## Game.strongholds hält die Häuser: {pos, hx, hz, yaw, h}. Wer drin ist, steht an der Einheit (unit.garrison = Index).
-## Dieser Knoten zeigt nur an: Fahne mit Belegung und Umriss unter der Maus. Er verändert das Spiel nicht.
+## Game.strongholds hält die Häuser: {pos, hx, hz, yaw, h, hp, max_hp, cells, node, …}. Wer drin ist, steht an der Einheit
+## (unit.garrison = Index). Häuser gehen kaputt: Beschuss zieht Lebenspunkte ab, bei null stürzt das Haus ein, die Besatzung
+## rettet sich angeschlagen ins Freie und die Felder werden begehbar.
+## Dieser Knoten zeigt nur an: Fahne, Umriss unter der Maus, Schadensbild und Einsturz (house_ruin.gd).
+
+const Ruin = preload("res://scripts/house_ruin.gd")
 
 const CAP := 6
+const BAIL_HP := 0.4       # so viel Leben bleibt der Besatzung höchstens nach dem Einsturz
+const AI_MIN := 0.4        # die KI bezieht kein Haus darunter
 const COVER := {"flame": 1.4, "toxin": 1.4, "artillery": 0.6, "bomb": 0.6, "demolition": 0.6}
 const COVER_DEFAULT := 0.25
 const RANGE_BONUS := 5.0   # aus dem Haus schießt man weiter, gemessen ab der Hausmitte
@@ -15,7 +21,91 @@ var _ring: MeshInstance3D
 var _ring_idx := -1
 
 static func register(pos: Vector3, w: float, d: float, h: float, yaw: float) -> void:
-	Game.strongholds.append({"pos": pos, "hx": w * 0.5, "hz": d * 0.5, "yaw": yaw, "h": h})
+	var hp := roundf(1500.0 + 15.0 * w * d)
+	Game.strongholds.append({"pos": pos, "hx": w * 0.5, "hz": d * 0.5, "yaw": yaw, "h": h, "hp": hp, "max_hp": hp,
+		"cells": [], "node": null, "top": h, "fires": [], "stage": 0, "ruin": null, "instant": false})
+
+static func standing(idx: int) -> bool:
+	return idx >= 0 and idx < Game.strongholds.size() and float(Game.strongholds[idx]["hp"]) > 0.0
+
+static func hp_frac(idx: int) -> float:
+	var s: Dictionary = Game.strongholds[idx]
+	return float(s["hp"]) / float(s["max_hp"])
+
+## Abstand eines Punkts zur Hauswand, 0 = innerhalb.
+static func wall_dist(idx: int, p: Vector3) -> float:
+	var s: Dictionary = Game.strongholds[idx]
+	var l := Vector2(p.x - s["pos"].x, p.z - s["pos"].z).rotated(float(s["yaw"]))
+	return Vector2(maxf(absf(l.x) - float(s["hx"]), 0.0), maxf(absf(l.y) - float(s["hz"]), 0.0)).length()
+
+## Treffer auf ein Haus. Wer Verbündete darin hat, beschädigt es nicht (wie bei Einheiten und Gebäuden).
+static func hit(idx: int, dmg: float, wtype: String, pid: int) -> void:
+	if not standing(idx):
+		return
+	var us := inside(idx)
+	if not us.is_empty() and pid >= 0 and not Game.enemies(pid, us[0].owner_id):
+		return
+	var s: Dictionary = Game.strongholds[idx]
+	s["hp"] = maxf(0.0, float(s["hp"]) - dmg * float(Defs.DMG_MOD[wtype].get("bldg", 1.0)))
+	if s["hp"] <= 0.0:
+		fall(idx)
+
+## Flächenschaden, gerufen aus Game.damage_area.
+static func hit_area(pos: Vector3, r: float, dmg: float, wtype: String, pid: int) -> void:
+	for i in Game.strongholds.size():
+		if standing(i) and Game.flat_dist(pos, Game.strongholds[i]["pos"]) < r + 12.0:
+			var d := wall_dist(i, pos)
+			if d <= r:
+				hit(i, dmg * clampf(1.0 - d / (r + 0.01) * 0.6, 0.4, 1.0), wtype, pid)
+
+## Waffen ohne Flächenwirkung: Wer auf die Besatzung schießt, trifft auch das Haus. Ein Schuss ohne lebendes Ziel trifft,
+## was an der Stelle steht.
+static func hit_direct(target, tpos: Vector3, dmg: float, wtype: String, pid: int) -> void:
+	if target != null and is_instance_valid(target) and target.alive:
+		if target.is_unit and target.garrison >= 0:
+			hit(target.garrison, dmg, wtype, pid)
+		return
+	for i in Game.strongholds.size():
+		if standing(i) and wall_dist(i, tpos) < 1.0:
+			hit(i, dmg, wtype, pid)
+			return
+
+static func fall(idx: int) -> void:
+	var s: Dictionary = Game.strongholds[idx]
+	s["hp"] = 0.0
+	var us := inside(idx)
+	free_cells(s)
+	if OS.get_cmdline_user_args().has("--verbose"):
+		print("HAUS %d eingestürzt t=%d, Besatzung %d" % [idx, int(Game.time), us.size()])
+	for u in us:
+		u.target = null
+		u._leave_house()
+		u.guard_pos = u.position
+		u.hp = minf(u.hp, u.max_hp * BAIL_HP)
+	if not us.is_empty() and us[0].owner_id == Game.human:
+		Game.notify("Das Haus ist eingestürzt! %s." % ("Ein Mann rettet sich verwundet ins Freie" if us.size() == 1 else "%d Mann retten sich verwundet ins Freie" % us.size()), Color(1, 0.55, 0.4))
+
+static func free_cells(s: Dictionary) -> void:
+	var open := []
+	for c in s["cells"]:
+		if load("res://scripts/settlement.gd").release(Game.terrain, c):
+			open.append(c)
+	s["cells"] = []
+	Game.set_cells(open, false)
+
+## Spielstand: Lebenspunkte der Reihe nach.
+static func state() -> Array:
+	return Game.strongholds.map(func(s): return s["hp"])
+
+static func restore(values: Array) -> void:
+	if values.size() != Game.strongholds.size():
+		return
+	for i in values.size():
+		var s: Dictionary = Game.strongholds[i]
+		s["hp"] = float(values[i])
+		if s["hp"] <= 0.0:
+			s["instant"] = true
+			free_cells(s)
 
 static func cover(wtype: String) -> float:
 	return float(COVER.get(wtype, COVER_DEFAULT))
@@ -30,6 +120,8 @@ static func inside(idx: int) -> Array:
 static func why_not(idx: int, pid: int) -> String:
 	if idx < 0 or idx >= Game.strongholds.size():
 		return "Kein Haus"
+	if not standing(idx):
+		return "Das Haus ist zerstört."
 	var us := inside(idx)
 	if not us.is_empty() and not Game.allied(us[0].owner_id, pid):
 		return "Das Haus ist vom Gegner besetzt."
@@ -58,6 +150,8 @@ static func pick(cam: Camera3D, mp: Vector2) -> int:
 	var best := -1
 	var bd := 1e9
 	for i in Game.strongholds.size():
+		if not standing(i):
+			continue
 		var s: Dictionary = Game.strongholds[i]
 		var c: Vector3 = s["pos"] + Vector3(0, minf(float(s["h"]), 6.0) * 0.5, 0)
 		if cam.is_position_behind(c) or not (Game.spectator or Game.is_explored(c)):
@@ -143,6 +237,7 @@ func _process(delta: float) -> void:
 	if not Game.running:
 		return
 	_show_hover()
+	_show_damage()
 	_t -= delta
 	if _t > 0.0:
 		return
@@ -162,6 +257,8 @@ func _process(delta: float) -> void:
 			var lb := Label3D.new()
 			lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			lb.no_depth_test = true
+			lb.render_priority = 21   # vor Rauch und Feuer
+			lb.outline_render_priority = 20
 			lb.font_size = 56
 			lb.outline_size = 14
 			lb.pixel_size = 0.014
@@ -169,12 +266,36 @@ func _process(delta: float) -> void:
 			lb.position = Game.strongholds[i]["pos"] + Vector3(0, float(Game.strongholds[i]["h"]) + 4.0, 0)
 			_flags[i] = lb
 		var us: Array = groups[i]
-		_flags[i].text = "⚑ %d/%d" % [us.size(), CAP]
+		var left := hp_frac(i)
+		_flags[i].text = "⚑ %d/%d" % [us.size(), CAP] + ("" if left >= 1.0 else " · Haus %d %%" % maxi(1, roundi(left * 100.0)))
 		_flags[i].modulate = Game.players[us[0].owner_id]["color"].lightened(0.35)
 		_flags[i].visible = us[0].visible
 
+func _show_damage() -> void:
+	for i in Game.strongholds.size():
+		var s: Dictionary = Game.strongholds[i]
+		var seen: bool = Game.spectator or Game.is_visible_cell(s["pos"])
+		for f in s["fires"]:
+			if is_instance_valid(f):
+				f.visible = seen
+		if s["hp"] <= 0.0:
+			if s["ruin"] == null:
+				Ruin.collapse(s, s["instant"] or not seen)
+			elif is_instance_valid(s["ruin"]):
+				# auf der freien Fläche wurde gebaut
+				s["ruin"].visible = not Game.astar.is_point_solid(Game.world_to_cell(s["pos"]))
+			continue
+		var st: int = Ruin.Wreck.stage(hp_frac(i))
+		if st != s["stage"]:
+			s["stage"] = st
+			Ruin.show_damage(s, hp_frac(i))
+			if seen:
+				Ruin.FX.dust(s["pos"] + Vector3(0, float(s["top"]) * 0.6, 0), 1.8)
+
 func _show_hover() -> void:
 	var idx: int = Game.ctrl.hover_house if Game.ctrl != null else -1
+	if not standing(idx):
+		idx = -1
 	if idx == _ring_idx:
 		return
 	_ring_idx = idx

@@ -1,6 +1,7 @@
 extends Node3D
 ## Fliegendes Geschoss: Granate, Rakete oder Artilleriegeschoss.
 
+const Strongholds = preload("res://scripts/strongholds.gd")
 const FX = preload("res://scripts/fx.gd")
 const Veg = preload("res://scripts/vegetation.gd")
 
@@ -136,6 +137,9 @@ func _impact() -> void:
 	elif target != null and is_instance_valid(target) and target.alive:
 		if Game.flat_dist(target.position, tpos) < target.radius + 2.5:
 			Game.apply_damage(target, dmg, wt, pid, src)
+			Strongholds.hit_direct(target, tpos, dmg, wt, pid)
+	else:
+		Strongholds.hit_direct(null, tpos, dmg, wt, pid)
 	match wt:
 		"artillery":
 			FX.explosion(tpos, 1.6 if not toxic else 2.2, toxic)

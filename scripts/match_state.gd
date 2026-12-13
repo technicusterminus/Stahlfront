@@ -4,6 +4,7 @@ extends RefCounted
 
 const Projectile = preload("res://scripts/projectile.gd")
 const Maps = preload("res://scripts/maps.gd")
+const Strongholds = preload("res://scripts/strongholds.gd")
 const Transport = preload("res://scripts/transport.gd")
 const GAME := "time rain rain_target reveals _alert_t last_alert_pos last_combat_pos last_combat_t _fog_t _vic_t mission_faction"
 const UNIT := "transform def weapon hp max_hp suppress pinned order dest path waypoints march_speed _formation_slot guard_pos heading speed_now want tilt_n cd scan_t repath_t burst_left burst_t burst_pos xp ability_ready_t ability_state ability_t rank last_hit_t stuck_t _progress_point _best_distance _close_pass_until horde _horde_t _resume cargo h_state h_kind cargo_kind h_timer _home_t _weld_t _anim_t _fly_cur _bank shield max_shield upgrades speed_mult garrison garrison_slot enter_idx shield_link field_aid _shield_link_check _shield_fx_t _still_t _last_fire_t _last_animated_shot salvage aura _aura_t _hangar_t unload_goal drop_t drop_count land_t land_until"
@@ -78,6 +79,7 @@ static func capture(main) -> Dictionary:
 		"camera": _fields(Game.cam, CAMERA), "selection": Game.nids(Game.ctrl.selection),
 		"groups": _id_lists(Game.ctrl.groups), "fog": Game.fog_exp, "visible": Game.fog_vis,
 		"ground": Game.occ_img.get_data(), "opening_complete": Game.hud._opening_complete,
+		"houses": Strongholds.state(),
 		"trees_down": preload("res://scripts/vegetation.gd").felled.duplicate(),
 		"day": _fields(Game.daynight, "start_hour cycle_minutes hour"), "review": _fields(Game.battle_review, REVIEW)}
 	for d in Game.depots:
@@ -152,6 +154,8 @@ static func valid(s: Dictionary) -> bool:
 	for k in ["people", "depots", "objects", "shots", "formations", "selection", "jobs"]:
 		if not s.get(k) is Array:
 			return false
+	if not s.get("houses", []) is Array or not s.get("houses", []).all(func(v): return v is float and is_finite(v)):
+		return false
 	for k in ["rng", "next_id", "seq", "tick"]:
 		if not s.get(k) is int:
 			return false
@@ -188,6 +192,7 @@ static func valid(s: Dictionary) -> bool:
 static func restore(main, state: Dictionary) -> void:
 	for c in state.get("trees_down", []):
 		preload("res://scripts/vegetation.gd").knock(c, Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)), true)
+	Strongholds.restore(state.get("houses", []))
 	# Startgebäude belegen bereits Rasterzellen. Die gespeicherten Gebäude ersetzen sie vollständig.
 	for o in Game.units + Game.buildings:
 		if o.is_building:

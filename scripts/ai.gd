@@ -840,13 +840,17 @@ func _garrison() -> void:
 	if Game.mission != null or Game.time < 90.0 or Game.strongholds.is_empty():
 		return
 	var mine: Array = _mine_units()
+	# raus, bevor das Haus einstürzt
+	for u in mine:
+		if u.garrison >= 0 and Strongholds.hp_frac(u.garrison) < 0.15:
+			u.cmd_move(hq_pos, true)
 	if mine.filter(func(u): return u.garrison >= 0 or u.order == "enter").size() >= 6:
 		return
 	var best := -1
 	var bd := 110.0
 	for i in Game.strongholds.size():
 		var d: float = Game.flat_dist(Game.strongholds[i]["pos"], hq_pos)
-		if d < bd and Strongholds.why_not(i, pid) == "":
+		if d < bd and Strongholds.why_not(i, pid) == "" and Strongholds.hp_frac(i) >= Strongholds.AI_MIN:
 			bd = d
 			best = i
 	if best < 0:
