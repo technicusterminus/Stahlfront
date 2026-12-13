@@ -246,7 +246,7 @@ func _cond(c: Dictionary) -> bool:
 		"units":
 			var id: String = _def_id("me", c["key"])
 			return _mine(func(u): return u.def["id"] == id).size() >= int(c.get("n", 1))
-		"count", "tag_dead":
+		"count", "tag_dead", "tag_reach":
 			return _objective_amount(c) >= int(c.get("n", 1))
 		"credits":
 			return float(Game.players[0]["credits"]) >= float(c["n"])
@@ -281,6 +281,8 @@ func _cond(c: Dictionary) -> bool:
 			return Game.hud.powers_panel.visible
 		"flag":
 			return flags.has(c["f"])
+		"completed":
+			return done.has(c.id)
 		"tag_hurt":
 			for u in _alive(c["tag"]):
 				if u.hp < u.max_hp * float(c.get("frac", 0.99)):
@@ -307,17 +309,16 @@ func _cond(c: Dictionary) -> bool:
 		"bld_dead":
 			var blds: Array = bld_tags.get(c["tag"], [])
 			return blds.all(func(b): return not is_instance_valid(b) or not b.alive)
-		"tag_reach":
-			var at2: Vector3 = _pos(c["at"])
-			var n2 = 0
-			for u in _alive(c["tag"]):
-				if Game.flat_dist(u.position, at2) <= float(c.get("r", 10.0)):
-					n2 += 1
-			return n2 >= int(c.get("n", 1))
 	return false
+
+func _arrivals(tag: String, spec: Array, radius: float) -> Array:
+	var center := _pos(spec)
+	return _alive(tag).filter(func(u): return Game.flat_dist(u.position, center) <= radius)
 
 func _objective_amount(c: Dictionary) -> int:
 	match String(c["t"]):
+		"tag_reach":
+			return _arrivals(c.tag, c.at, c.get("r", 10.0)).size()
 		"tag_dead":
 			return int(tag_total.get(c["tag"], 0)) - _alive(c["tag"]).size()
 		"credits":
@@ -342,6 +343,17 @@ func _do(a: Dictionary) -> void:
 			Music.combat_alert()
 		"flag":
 			flags[a["f"]] = Game.time
+		"register":
+			# Nur tatsächlich eingetroffene Fahrzeuge erhalten den Folgeauftrag.
+			var group: Array = tags.get(a.tag, [])
+			for u in _arrivals(a.source, a.at, a.r):
+				if not group.has(u):
+					group.append(u)
+					if a.has("name"):
+						u.def = u.def.duplicate()
+						u.def.name = a.name
+			tags[a.tag] = group
+			tag_total[a.tag] = group.size()
 		"ai":
 			_set_ai(bool(a.get("on", true)))
 		"cam":
@@ -604,9 +616,15 @@ func _auto_generic(t: float) -> void:
 		break
 
 var _act_bot = null
+var _west_bot = null
 
 func _autoplay() -> void:
 	var t = Game.time - t0
+	if m.id in ["c2", "c3", "c4", "c7"]:
+		if _west_bot == null:
+			_west_bot = load("res://scripts/mission_west_bot.gd").new(self)
+		_west_bot.tick(t)
+		return
 	if _act_bot == null:
 		_act_bot = load("res://scripts/mission_act_bot.gd").new()
 	if _act_bot.tick(self, t):
@@ -634,24 +652,6 @@ func _autoplay() -> void:
 			_play_step = 4
 	elif m["id"] == "c1":
 		_autoplay_port_meridian(t)
-	elif m["id"] == "c2":
-		var wg = _alive("wing")
-		var legs = [[1.0, "mid", -34.0, 6.0], [25.0, "mid", 18.0, -30.0], [55.0, "en", -4.0, 4.0], [105.0, "me", 0.0, 10.0]]
-		# Heimflug sofort nach dem letzten Messpunkt, nicht erst nach Zeitplan (sonst kreisen die Jets über der Flak)
-		if _play_step < legs.size() and (t > float(legs[_play_step][0]) or (_play_step == 3 and done.has("p3"))):
-			print("AUTO c2 Etappe %d t=%d: Flieger %d" % [_play_step, int(t), wg.size()])
-			for u in wg:
-				u.cmd_move(_pos([legs[_play_step][1], legs[_play_step][2], legs[_play_step][3]]))
-			_play_step += 1
-	elif m["id"] == "c3":
-		if _play_step == 0 and t > 1.0:
-			for u in _mine(func(u): return u.def["role"] != "dozer"):
-				u.cmd_move(_pos(["mid", 0, 0]) + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6)), u.def["role"] == "combat")
-			_play_step = 1
-		elif _play_step == 1 and t > 150.0:
-			for u in _alive("drone"):
-				Game.apply_damage(u, 99999.0, "rocket", 1, null)   # Testhilfe: Drohne gilt als abgeschossen
-			_play_step = 2
 	elif m["id"] == "r1":
 		if _play_step == 0 and t > 2.0:
 			for r in ["supply", "power", "barracks", "factory"]:
@@ -715,21 +715,6 @@ func _autoplay() -> void:
 						if Game.flat_dist(u.position, goal) > 30.0 and int(t) % 8 == 0:
 							u.global_position = u.global_position.move_toward(goal, 14.0)   # Testhilfe: Vorankommen sichern
 				break
-	elif m["id"] == "c7":
-		for u in _alive("elin") + _alive("mira") + _alive("brandt"):
-			u.hp = u.max_hp   # Testhilfe: Schutzbefohlene fallen im Autoplay nicht
-		if _play_step == 0 and t > 1.0:
-			for u in _alive("elin"):
-				u.cmd_move(_pos(["mid", 0, 45]))
-			_play_step = 1
-		elif _play_step == 1 and not done.has("cut") and int(t) % 4 == 0:
-			for u in _alive("elin"):
-				u.cmd_move(_pos(["mid", 0, 45]))
-				if Game.flat_dist(u.position, _pos(["mid", 0, 45])) > 30.0 and int(t) % 8 == 0:
-					u.global_position = u.global_position.move_toward(_pos(["mid", 0, 45]), 14.0)   # Testhilfe: Vorankommen sichern
-		elif done.has("hold") and int(t * 2.0) % 6 == 0:
-			for u in _alive("foe"):
-				Game.apply_damage(u, 99999.0, "shell", 0, null)   # Testhilfe: Angriffe gelten als abgewehrt
 	elif m["id"] == "c6":
 		var army = _alive("army")
 		for u in _alive("mira") + _alive("brandt"):
@@ -783,22 +768,6 @@ func _autoplay() -> void:
 			for u in _mine(func(u): return u.def["role"] == "combat" and not u.flying):
 				u.cmd_move(_pos(["me", 0, 6]) + Vector3(randf_range(-8, 8), 0, randf_range(-8, 8)), true)
 			_play_step = 3
-	elif m["id"] == "c4":
-		var gs = _mine(func(u): return u.def["role"] == "combat" and not u.flying)
-		if t > 200.0 and done.has("cross"):
-			for cu in _alive("counter"):
-				Game.apply_damage(cu, 99999.0, "rocket", 1, null)   # Testhilfe: Gegenangriff gilt als abgewehrt
-		var marks = [[1.0, -22.0, 0.0], [45.0, 0.0, 0.0], [90.0, 26.0, 0.0], [140.0, 38.0, 10.0], [200.0, 8.0, -4.0], [260.0, -4.0, -4.0], [320.0, 26.0, 0.0], [380.0, 38.0, 12.0], [440.0, 30.0, 6.0], [520.0, 36.0, 12.0]]
-		if _play_step < marks.size() and t > float(marks[_play_step][0]):
-			for bu in _alive("bridge"):
-				print("  Rest: %s bei %s (Abstand zur Mitte %d), naval=%s" % [bu.def["id"], str(bu.position), int(Game.flat_dist(bu.position, _anchor("mid"))), str(bu.naval)])
-			var avg := Vector3.ZERO
-			for u in gs:
-				avg += u.position / float(gs.size())
-			print("AUTO c4 Schritt %d t=%d: Brueckenverteidiger %d, eigene Bodeneinheiten %d (Mitte %s), Gegner gesamt %d" % [_play_step, int(t), _alive("bridge").size(), gs.size(), str(avg.round()), Game.units.filter(func(u): return u.owner_id == 1 and u.alive).size()])
-			for u in gs:
-				u.cmd_move(_pos(["mid", marks[_play_step][1], marks[_play_step][2]]) + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)), true)
-			_play_step += 1
 	elif m["id"] == "t3":
 		var us = _mine(func(u): return u.def["role"] == "combat")
 		if _play_step == 0 and t > 1.0:
@@ -897,6 +866,8 @@ func _process(delta: float) -> void:
 			continue
 		if m.get("sequential", false) and not gate_open:
 			continue
+		if not _unlocked(o):
+			continue
 		var condition: Dictionary = o.c
 		if condition.t == "station_time":
 			if _cond(condition.presence):
@@ -932,6 +903,11 @@ func _process(delta: float) -> void:
 		for o in _objs:
 			if done.has(o["id"]) or not _visible(o):
 				continue
+			var stations := _stations(o.c)
+			if not stations.is_empty():
+				for post in stations:
+					FX.marker(_pos(post.at), Color(0.4, 1.0, 0.6) if _cond(post) else Color(1.0, 0.85, 0.3))
+				continue
 			var pos := _objective_destination(o)
 			if pos != Vector3.INF:
 				FX.marker(pos, Color(1.0, 0.85, 0.3))
@@ -946,7 +922,15 @@ func _process(delta: float) -> void:
 			return
 		_finish(true, "")
 
+func _stations(c: Dictionary) -> Array:
+	if c.t == "station_time" and c.presence.t == "all":
+		return c.presence.c.filter(func(part): return part.t == "count" and part.has("label"))
+	return []
+
 func _objective_destination(o: Dictionary) -> Vector3:
+	for post in _stations(o.c):
+		if not _cond(post):
+			return _pos(post.at)
 	if o.get("c", {}).get("t", "") == "bld_dead":
 		for building in bld_tags.get(o.c.tag, []):
 			if is_instance_valid(building) and building.alive:
@@ -963,7 +947,17 @@ func _focus_objective(o: Dictionary) -> void:
 		Game.cam.look_at_pos(pos)
 		FX.marker(pos, Color(1.0, 0.85, 0.3))
 
+func _unlocked(o: Dictionary) -> bool:
+	if o.has("until") and done.has(o.until):
+		return false
+	for prerequisite in o.get("after", []):
+		if not done.has(prerequisite):
+			return false
+	return true
+
 func _visible(o: Dictionary) -> bool:
+	if not _unlocked(o):
+		return false
 	if not m.get("sequential", false):
 		return true
 	for p in _objs:
@@ -1241,6 +1235,9 @@ func _objective_progress(o: Dictionary) -> String:
 				return "\nWelle %d/%d in %s" % [i + 1, waves.size(), _clock(float(waves[i]) - elapsed)]
 		return "\nLetzte Welle · Verbliebene Angreifer: %d" % _alive(c.tag).size()
 	match String(c.t):
+		"tag_reach":
+			if c.get("n", 1) > 1:
+				return "  (%d/%d vor Ort)" % [mini(_objective_amount(c), int(c.n)), int(c.n)]
 		"all":
 			for part in c.c:
 				if part.t == "count" and part.has("at"):
@@ -1251,6 +1248,11 @@ func _objective_progress(o: Dictionary) -> String:
 		"station_time":
 			if flags.has(c.key):
 				return "  (%s)" % _clock(float(c.s) - (Game.time - float(flags[c.key])))
+			var counts := PackedStringArray()
+			for post in _stations(c):
+				counts.append("%s %d/%d" % [post.label, mini(_objective_amount(post), post.n), post.n])
+			if not counts.is_empty():
+				return "\n" + " · ".join(counts)
 			return "  (Einheit fehlt am Einsatzort)"
 		"time":
 			return "  (%s)" % _clock(float(c.s) - (Game.time - t0))
@@ -1305,6 +1307,14 @@ func _show_radio_line(r: Dictionary) -> void:
 	_radio_frame.add_theme_stylebox_override("panel", _style(Color(0.0, 0.0, 0.0, 0.7), r.col))
 
 func resume_play() -> void:
+	# Frühere Spielstände haben die Landung bzw. Netztrennung schon hinter sich.
+	if m.id == "c2" and done.has("home") and not tag_total.has("recorder"):
+		flags["landed"] = Game.time
+		for id in ["search", "relay", "tape"]:
+			done[id] = true
+	if m.id == "c7" and done.has("cut"):
+		for id in ["archive", "names", "handover"]:
+			done[id] = true
 	# In älteren Spielständen erschien der komplette Gegenangriff direkt beim Übergang.
 	if m.id == "c4" and done.has("cross") and not flags.has("north"):
 		flags["second_wave"] = Game.time

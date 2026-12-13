@@ -110,7 +110,8 @@ static func _transport(m: Dictionary, op: Dictionary, activate: Array) -> Array:
 		tasks.append({"id": "convoy_all_home", "optional": true,
 			"text": "Alle drei Familienwagen ins Lager bringen.", "result": "Alle drei Familienwagen gerettet",
 			"c": {"t": "tag_reach", "tag": TAG, "at": op.to, "n": 3, "r": 14.0},
-			"done": [{"do": "banner", "text": "ALLE DREI FAMILIENWAGEN GERETTET"}]})
+			"done": [{"do": "banner", "text": "DREI WAGEN GERETTET – DIE HIRTEN HELFEN"},
+				{"do": "spawn", "side": "me", "def": "buggy", "n": 2, "at": op.to, "tag": "army"}]})
 	tasks.append({"id": "convoy_home", "act": true, "text": op.arrival, "mark": op.to,
 		"c": {"t": "tag_reach", "tag": TAG, "at": op.to, "n": 2, "r": 14.0}, "done": [{"do": "flag", "f": "delivered"}]})
 	if op.has("pickups"):

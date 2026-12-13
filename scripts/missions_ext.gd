@@ -461,12 +461,15 @@ static func _s1(maps: Dictionary) -> Dictionary:
 static func _s2(maps: Dictionary) -> Dictionary:
 	return {
 		"id": "s2", "kind": "campaign", "title": "Kapitel 2: Das Pochen", "faction": "shadow", "enemy_faction": "west", "next": "s3",
-		"brief": "Das Signal erreicht die Schattenfront nicht durch Funk. Es kommt durch die Felsen. Mutter Karga, achtzig, winzig, uralt, hört es zuerst, nachts, im Schlaf: ein Pochen unter den Füßen, regelmäßig wie ein Puls.\n\nDie Runde streitet. Manche wollen nichts damit zu tun haben, andere sehen eine Chance. Karga will hinhören, nicht marschieren. Sie muss die drei Orte besuchen, an denen das Pochen am lautesten ist.\n\nAuftrag: Führe Mutter Karga zu den drei Horchstellen. Westbund-Späher sind in der Nähe. Karga darf nicht fallen.",
+		"brief": "Das Signal erreicht die Schattenfront nicht durch Funk. Es kommt durch die Felsen. Mutter Karga, achtzig, winzig, uralt, hört es zuerst, nachts, im Schlaf: ein Pochen unter den Füßen, regelmäßig wie ein Puls.\n\nDie Runde streitet. Manche wollen nichts damit zu tun haben, andere sehen eine Chance. Karga will hinhören, nicht marschieren. Sie muss die drei Orte besuchen, an denen das Pochen am lautesten ist.\n\nAuftrag: Führe Mutter Karga zu den drei Horchstellen. Rette mindestens zwei Familienwagen. Für den dritten schicken die Hirten Verstärkung. Unterbrich die Störung der zweiten Horchstelle und bring Karga nach der letzten Messung zur Runde zurück.",
 		"map": _map(maps["pass"], "Die Horchstellen"), "rain": 0.0,
 		"hour": 3.0, "difficulty": 1, "credits": 2000, "ai": "off", "sequential": true,
 		"setup": [
 			_me("inf", 1, ["me", 0, 18], "karga", 1.0, 6.0, 0.7),
-			_me("inf", 8, ["me", 3, 24], "army", 5.0), _me("buggy", 2, ["me", -4, 26], "army", 4.0)],
+			_me("inf", 8, ["me", 3, 24], "army", 5.0), _me("buggy", 2, ["me", -4, 26], "army", 4.0),
+			{"do": "build", "side": "enemy", "role": "power", "near": ["path:0.68", 0, 0], "tag": "jammer"},
+			{"do": "spawn", "side": "enemy", "def": "inf", "n": 6, "at": ["path:0.68", 0, 0], "tag": "sentries"},
+			{"do": "spawn", "side": "enemy", "def": "tank", "n": 1, "at": ["path:0.68", 4, 0], "tag": "sentries"}],
 		"intro": _intro("s_s2_intro", ["me", 0, 18], 80.0, 38.0, 200.0, "KAPITEL 2", "DAS POCHEN", [
 			["Mutter Karga", C_KARGA, "Es atmet, Kinder. Etwas atmet unter Aurelia. Ich habe es drei Nächte gehört, ehe ich es euch gesagt habe. Ihr hättet mich ausgelacht.", {"tag": "karga", "dist": 24.0, "yaw": 175.0, "pitch": -18.0}],
 			["Asha Karim", C_ASHA, "Wir lachen nicht über dich, Karga."],
@@ -488,11 +491,16 @@ static func _s2(maps: Dictionary) -> Dictionary:
 				{"do": "flag", "f": "h2"}, _banner("HORCHSTELLE 2 – WESTBUND-SPÄHER", Color(1.0, 0.45, 0.35)), {"do": "sfx", "name": "siren"},
 				radio("Asha Karim", C_ASHA, "Späher! Sie haben Kargas Lampe gesehen. Deckt sie!", 6.0),
 				radio("Pip", C_PIP, "Und vorhin war ein Vogel aus Blech über uns, so tief, dass ich die Schrift am Flügel lesen konnte!", 6.0)]),
-			_hold("l2", "h2", 18.0, "Halte die Stellung gegen die Späher."),
+			_hold("l2", "h2", 18.0, "Halte die Stellung gegen die Späher.", [
+				radio("Mutter Karga", C_KARGA, "Das ist kein Herzschlag. Da oben läuft ein Generator. Stellt ihn ab, ich bleibe hier.")]),
+			{"id": "a1_camp_jammer", "act": true, "text": "Schalte den Generator des Störsenders aus. Lass Karga bei der Horchstelle und schicke die Eskorte.",
+				"mark": ["path:0.68", 0, 0], "c": {"t": "bld_dead", "tag": "jammer"},
+				"done": [_banner("DER STÖRSENDER SCHWEIGT", Color(0.6, 1.0, 0.7))]},
 			_reach("h3", "Zur dritten Horchstelle, dem alten Tunnel (gelbe Markierung).", ["mid", -12, 7], "tag:karga", [
 				{"do": "flag", "f": "h3"}, _banner("HORCHSTELLE 3 – DIE TIEFE", Color(0.7, 0.9, 1.0)), {"do": "flash", "col": Color(0.5, 0.8, 1.0), "secs": 0.8},
 				radio("Mutter Karga", C_KARGA, "Hier ist es am lautesten. Es ruft uns, Kinder. Nicht mit Worten, mit Wärme. Ich bin noch nie so gerufen worden.", 8.0)]),
-			_hold("l3", "h3", 16.0, "Bleibe bei Karga, bis die Runde entschieden hat.").merged({"mark": ["mid", -12, 7]})],
+			_hold("l3", "h3", 16.0, "Decke Karga, bis sie den Puls wieder hört.").merged({"mark": ["mid", -12, 7]}),
+			_reach("round", "Begleite Karga mit den Aufzeichnungen zurück zur Runde im Lager.", ["me", 0, 18], "tag:karga", [], 14.0)],
 		"events": [
 			{"when": {"t": "time", "s": 3.0}, "do": [_banner("KAPITEL 2 BEGINNT", Color(1, 0.85, 0.4), 2.4)]},
 			{"when": {"t": "since", "f": "h2", "s": 4.0}, "do": [_wave(4, "inf", ["mid", 30, 8], "karga"), _wave(1, "tank", ["mid", 32, 6], "karga", 0.6)]},

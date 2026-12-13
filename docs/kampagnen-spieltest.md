@@ -1,5 +1,31 @@
 # Spieltest der drei Feldzüge
 
+## Fünf kurze Kapitel mit neuen Aufträgen
+
+Im letzten Durchlauf auf Stand `24d0d89` endeten fünf Kapitel mit Seed 41 vor Minute vier. Gemessen ist die Spielzeit vom Missionsbeginn bis zum letzten Pflichtziel, ohne Filme und abschließende Funksprüche. Zusammen stieg sie mit Seed 41 von 12:20 auf 30:34. Alle zehn unten aufgeführten neuen Partien erreichten die Siegmeldung.
+
+| Kapitel | Vorher 41 | Neu 41 | Neu 73 | Neue Entscheidung |
+|---|---:|---:|---:|---|
+| C2 · Der Falke fliegt | 1:05 | 6:37 | 6:28 | Direkt heimfliegen oder die Kaverne fotografieren und zwei Begleitfahrzeuge für den Funkwagen erhalten. Am Empfänger muss die Gruppe den Kopiervorgang decken und das Band zurückbringen. |
+| C3 · Der Pass | 1:32 | 8:26 | 4:58 | Erst Medizin liefern und die Dorfwache mitnehmen oder zuerst die Kennung der Drohne sichern. Nur die am Mast beladenen Lkw zählen bei der Rückkehr. |
+| C4 · Die Brücke über Lysa | 2:43 | 5:11 | 4:39 | Zwei Gruppen halten die Peilpunkte gleichzeitig. Wer Lena ziehen lässt, bekommt Hilfe am Westufer. Nach dem Suchtrupp folgt die Suche nach dem Sender im Süddorf. |
+| C7 · Das Licht | 3:39 | 5:21 | 6:14 | Elin sichert die Namenslisten und übergibt sie den Sanitätern. Brandt kann vor der Netztrennung den Notstrom einschalten und Hilfe aus der Metro holen. |
+| S2 · Das Pochen | 3:21 | 4:59 | 4:55 | Für den dritten Familienwagen kommen zwei Buggys. Nach der zweiten Messung kann die Eskorte den Störsender ausschalten, während Karga zurückbleibt. Nach der dritten geht es heim zur Runde. |
+
+In C2 und C7 verzichtete Seed 41 mit `--direct` auf die freiwillige Unterstützung, Seed 73 holte sie. Im ersten Versuch ohne Hilfe fiel Elin nach der letzten Welle. Bei der Übergabe versorgen die Sanitäter sie jetzt einmalig und stellen eine Eskorte. An der Brücke löste die erste Position des Senders das letzte Ziel bereits beim Sieg über den Suchtrupp aus. Im Süddorf lagen nun 49 und 48 Sekunden dazwischen.
+
+In C3 fuhr die Kolonne zuerst zum Dorf (41) beziehungsweise zum Mast (73, `--mast-first`). Beim ersten Aufteilen mit Seed 101 blieben nach Verlusten zu wenige Lkw auf der Dorfroute. Der Testspieler räumt jetzt nach dem Auslesen die Sperre und kann die Gruppen wieder zusammenführen. Mit `--split` waren bei der Abfahrt aus dem Dorf noch fünf Lkw unterwegs, davon zwei mit Aufzeichnungen. Sieg bei 4:12. Die Routen wurden mit unterschiedlichen Seeds gespielt, daher sind die Zeiten kein direkter Vergleich der Strategien. In S2 gelang mit Seed 73 auch die Rückkehr nach dem gezielt ausgelösten Verlust eines Wagens bei 5:41 (`--lost-wagons=1`).
+
+Die automatischen Feldtests liefen ohne Fenster und Ton mit Godot 4.7.2. Die vier Westbund-Kapitel verwenden auch für `--missionplay` reguläre Befehle. Kameraführung, Sprachausgabe und Schwierigkeit für Erstspieler bleiben ungeprüft. Der Dummy-Renderer meldete in S2 fehlende Materialien. Bei einzelnen Läufen blieben beim Beenden Objekte geladen.
+
+```text
+godot --headless --audio-driver Dummy --fixed-fps 30 --script res://tools/campaign_core_test.gd -- --mission=c3 --missionauto --missionexit --seed=101 --speed=4 --split
+godot --headless --audio-driver Dummy --fixed-fps 30 --script res://tools/campaign_field_test.gd -- --mission=s2 --missionauto --missionexit --seed=73 --speed=4 --lost-wagons=1
+godot --headless --audio-driver Dummy --script res://tools/campaign_core_rules.gd
+```
+
+Die folgenden Abschnitte dokumentieren die früheren Durchläufe.
+
 ## Westbund und die ersten drei Kapitel der Roten Allianz
 
 Der erste Durchlauf auf Basis von `ffc445e` mit Seed 41 endete an der Südbrücke mit dem Verlust der Bodentruppen, in Aurelia mit Miras Tod und am dritten Messpunkt mit Nastjas Tod. Am Pass der Roten Allianz galt die Rettung bei 2:41 schon im Augenblick der Tunnelräumung als abgeschlossen. In einem weiteren Test des Lazaretts mit Seed 73 meldete das Spiel trotz Falkes Tod einen Sieg.

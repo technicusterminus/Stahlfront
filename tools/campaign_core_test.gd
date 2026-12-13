@@ -3,6 +3,7 @@ extends SceneTree
 var game
 var r
 var builder
+var west
 var last_id := ""
 var since := 0.0
 
@@ -32,19 +33,29 @@ func _run() -> void:
 		push_error("C1–C7 oder R1–R3 wählen.")
 		quit(2)
 		return
+	west = load("res://scripts/mission_west_bot.gd").new(r)
 	builder = load("res://scripts/mission_act_bot.gd").new()
 	print("FELDTEST ", r.m.id, " Seed ", scenario_seed, " Mission ", r.mission_rng.seed)
 	var next_order := 1.0
 	var snapshot := 0.0
+	var split_orders := false
 	while not r.finished:
 		await process_frame
 		var t: float = game.time - r.t0
 		if not r.started or t < next_order:
 			continue
 		next_order = t + 3.0
+		if t > 900.0:
+			push_error("Zeitlimit bei %s / %s" % [r.m.id, last_id])
+			quit(1)
+			return
 		var pending: Array = r._objs.filter(func(o):
-			var detour: bool = o.id == "cavern" and not args.has("--direct")
-			return not r.done.has(o.id) and (detour or not o.get("optional", false)))
+			var detour: bool = o.id in ["cavern", "backup"] and not args.has("--direct")
+			return not r.done.has(o.id) and r._visible(o) and (detour or not o.get("optional", false)))
+		if args.has("--mast-first") and pending.any(func(o): return o.id == "readout"):
+			pending = pending.filter(func(o): return o.id == "readout")
+		if split_orders and pending.any(func(o): return o.id == "roadblock"):
+			pending = pending.filter(func(o): return o.id == "roadblock")
 		if pending.is_empty():
 			continue
 		var goal: Dictionary = pending.front()
@@ -61,10 +72,29 @@ func _run() -> void:
 					quit(1)
 					return
 				print("GRUPPE ", last_id, " ", game.ctrl.selected_units().size())
-		if t > 900.0 or (t - since > 270.0 and r.m.id not in ["c1", "r1"]):
+		if t - since > 360.0 and r.m.id not in ["c1", "r1"]:
 			push_error("Zeitlimit bei %s / %s" % [r.m.id, goal.id])
 			quit(1)
 			return
+		if args.has("--split") and goal.id in ["clinic", "readout"]:
+			if not split_orders:
+				var trucks: Array = r._alive("convoy")
+				var squad := _ground()
+				if trucks.size() < 4:
+					push_error("Für die Aufteilung fehlen vier Lkw.")
+					quit(1)
+					return
+				for delivery in pending:
+					var village: bool = delivery.id == "clinic"
+					var destination: Vector3 = r._objective_destination(delivery)
+					_move(trucks.slice(2) if village else trucks.slice(0, 2), destination, false)
+					_move(squad.slice(4) if village else squad.slice(0, 4), destination)
+				split_orders = true
+				print("FELDTEST Konvoi aufgeteilt")
+				continue
+			# Nach Verlusten kann der andere Teil der Kolonne aushelfen.
+			if not r.done.has("roadblock") and t - since < 90.0:
+				continue
 		_play(goal, t - since)
 
 func _report(t: float, goal: Dictionary) -> void:
@@ -102,20 +132,8 @@ func _play(goal: Dictionary, elapsed: float) -> void:
 			var home: Vector3 = r._anchor("me")
 			var front: Vector3 = home.direction_to(r._anchor("en"))
 			_move(army.filter(func(u): return u.order == "idle" and game.flat_dist(u.position, home + front * 19) > 12), home + front * 19)
-		"c2":
-			_move(r._alive("wing"), dest, false)
-		"c3":
-			_move(_ground(), r._pos(["mid", 0, 0]))
-			_move(r._alive("convoy"), r._pos(["mid", 0, 0]), false)
-			_attack(_ground(), "drone")
-		"c4":
-			if goal.id in ["bridge", "counter"]:
-				var foes: Array = r._alive(goal.id)
-				if not foes.is_empty():
-					_move(_ground(), foes.front().position)
-					_attack(r._alive("wing"), goal.id)
-			else:
-				_move(_ground(), dest)
+		"c2", "c3", "c4", "c7":
+			west.play(goal, elapsed)
 		"c5":
 			if goal.id == "fetch":
 				_move(r._alive("escort"), dest)
@@ -136,10 +154,6 @@ func _play(goal: Dictionary, elapsed: float) -> void:
 			elif goal.id == "final":
 				_move(r._alive("mira") + r._alive("brandt"), dome, false)
 				_attack(r._alive("wing"), "guard")
-		"c7":
-			_move(r._alive("army"), dome)
-			if goal.id in ["cut", "shield"]:
-				_move(r._alive("elin"), dest, false)
 		"r2":
 			if goal.id == "clear":
 				_move(r._alive("escort"), dest)

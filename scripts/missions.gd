@@ -536,7 +536,7 @@ static func _c1() -> Dictionary:
 static func _c2() -> Dictionary:
 	return {
 		"id": "c2", "kind": "campaign", "title": "Kapitel 2: Der Falke fliegt", "faction": "west", "enemy_faction": "red", "next": "c3",
-		"brief": "Major Kai Laurent, den alle Falke nennen, hält jeden Tag für den letzten und fliegt entsprechend. Elin schickt ihn über den Eisenkamm: Messwerte holen, sonst nichts. Das ist ein Befehl, und Falke hat noch nie einen Befehl so gründlich nach seinen Lücken durchsucht.\n\nDu führst zwei Jäger und eine Spähdrohne über drei Messpunkte. An jedem sitzt Flugabwehr der Roten Allianz. Halte Abstand, wo es geht, schick die Drohne als Köder voraus und kämpfe nur, wenn du musst. Am letzten Punkt wartet eine Falle.\n\nAuftrag: Überfliege alle drei Messpunkte und kehre zur Basis zurück. Auf dem Rückflug kannst du das Leuchten über der Kaverne untersuchen. Ein Umweg kostet Zeit, während der Abfangjäger hinter dir ist. Gehen alle Flugzeuge verloren, ist die Mission gescheitert.",
+		"brief": "Major Kai Laurent, den alle Falke nennen, hält jeden Tag für den letzten und fliegt entsprechend. Elin schickt ihn über den Eisenkamm: Messwerte holen, sonst nichts. Das ist ein Befehl, und Falke hat noch nie einen Befehl so gründlich nach seinen Lücken durchsucht.\n\nDu führst zwei Jäger und eine Spähdrohne über drei Messpunkte. An jedem sitzt Flugabwehr der Roten Allianz. Halte Abstand, wo es geht, schick die Drohne als Köder voraus und kämpfe nur, wenn du musst. Am letzten Punkt wartet eine Falle.\n\nAuftrag: Überfliege alle drei Messpunkte und kehre zur Basis zurück. Auf dem Rückflug kannst du das Leuchten über der Kaverne untersuchen. Ein Umweg kostet Zeit, während der Abfangjäger hinter dir ist. Nach der Landung muss ein Funkwagen die Rohdaten am abgelegenen Lager sichern und heimbringen. Ein Foto der Kaverne überzeugt die Küstenwache, euch Verstärkung zu schicken.",
 		"map": {"name": "Eisenkamm", "size": 512, "water": 0.2, "islands": 0.05, "resources": 0.5, "hills": 0.9, "forest": 0.4, "layout": 0, "seed": 5202, "biome": "alpine", "sites": EISENKAMM_SITES},
 		"hour": 12.0, "difficulty": 1, "credits": 3000, "ai": "off", "sequential": true,
 		"setup": [
@@ -588,10 +588,24 @@ static func _c2() -> Dictionary:
 					radio("Falke", C_FALKE, "Zurückgehalten? Das gibt es doch gar nicht. ORAKEL, die Leute da unten laufen um ihr Leben. Die haben keine Waffen, die haben Angst.", 7.0)]},
 			{"id": "p3", "text": "Überfliege Messpunkt 3 nahe der Gegnerbasis.", "c": {"t": "reach", "at": ["en", -4, 4], "r": 14.0, "who": "tag:wing"}, "mark": ["en", -4, 4],
 				"done": [radio("Falke", C_FALKE, "Messwerte im Kasten. Jetzt nach Hause, solange Sprit und Glück noch reichen.", 6.0)]},
-			{"id": "cavern", "text": "Optional: Überfliege die Kaverne und sichere ein Bild des blauen Leuchtens.", "optional": true,
+			{"id": "cavern", "until": "home", "text": "Optional: Fotografiere die Kaverne für die Küstenwache. Dafür erhältst du zwei Begleitfahrzeuge.", "optional": true,
 				"mark": ["site:kaverne", 0, 0], "c": {"t": "reach", "at": ["site:kaverne", 0, 0], "r": 14.0, "who": "tag:wing"},
-				"done": [{"do": "banner", "text": "AUFNAHME GESICHERT – ZURÜCK ZUR BASIS", "secs": 4.0}]},
-			{"id": "home", "text": "Kehre mit mindestens einem Flugzeug zur Basis zurück.", "c": {"t": "reach", "at": ["me", 0, 10], "r": 16.0, "who": "tag:wing"}, "mark": ["me", 0, 10]},
+				"done": [{"do": "spawn", "side": "me", "def": "tank", "n": 2, "at": ["me", 12, 18], "tag": "escort"},
+					{"do": "banner", "text": "AUFNAHME GESICHERT – KÜSTENWACHE VOR ORT", "secs": 4.0}]},
+			{"id": "home", "text": "Kehre mit mindestens einem Flugzeug zur Basis zurück.", "c": {"t": "reach", "at": ["me", 0, 10], "r": 16.0, "who": "tag:wing"}, "mark": ["me", 0, 10],
+				"done": [{"do": "flag", "f": "landed"}, {"do": "banner", "text": "AKT 3 – EINE KOPIE FÜR ELIN", "secs": 5.0},
+					radio("Falke", C_FALKE, "Die Aufzeichnung ist weg. Im Lager am Kamm steht noch der alte Empfänger. Der schreibt alles auf Band."),
+					{"do": "spawn", "side": "me", "def": "harv", "n": 1, "at": ["me", 0, 18], "tag": "recorder", "name": "Funkwagen", "speed": 0.55, "hp": 1.6},
+					{"do": "spawn", "side": "me", "def": "inf", "n": 6, "at": ["me", 0, 24], "tag": "escort"},
+					{"do": "spawn", "side": "me", "def": "tank", "n": 3, "at": ["me", 6, 26], "tag": "escort"},
+					{"do": "spawn", "side": "enemy", "def": "inf", "n": 5, "at": ["path:0.32", 0, 0], "tag": "search"}]},
+			{"id": "search", "text": "Fange den Suchtrupp am Kamm ab. Die Staffel kann die Bodentruppen unterstützen.", "mark_tag": "search",
+				"c": {"t": "not", "c": {"t": "tag_alive", "tag": "search", "n": 1}}},
+			{"id": "relay", "text": "Bring den Funkwagen zum Empfänger im Lager. Halte die Verbindung für die Kopie 30 Sekunden.", "select_party": "Funkwagen",
+				"mark": ["site:lager", 0, 0], "c": {"t": "station_time", "key": "copy", "s": 30.0, "presence": {"t": "tag_reach", "tag": "recorder", "at": ["site:lager", 0, 0], "r": 16.0}},
+				"done": [{"do": "banner", "text": "KOPIE AN BORD – FUNKWAGEN ZURÜCKBRINGEN", "secs": 4.0}]},
+			{"id": "tape", "text": "Eskortiere den Funkwagen mit der Aufnahme zurück zur Basis.", "mark": ["me", 0, 18], "select_party": "Funkwagen",
+				"c": {"t": "tag_reach", "tag": "recorder", "at": ["me", 0, 18], "r": 19.0}},
 		],
 		"events": [
 			{"when": {"t": "time", "s": 3.0}, "do": [{"do": "banner", "text": "AKT 1 – ANFLUG ÜBER DEN KAMM", "secs": 3.4}]},
@@ -603,14 +617,20 @@ static func _c2() -> Dictionary:
 				{"do": "spawn", "side": "enemy", "def": "aa", "n": 1, "at": ["en", -6, 30], "spread": 5.0, "dmg": 0.15},
 				{"do": "explode", "at": ["en", -12, -6], "size": 2.0},
 				radio("Falke", C_FALKE, "Die haben auf mich gewartet! Ein Jäger auf sechs Uhr, und von unten kommen Raketen. Dann gehe ich eben noch tiefer!", 8.0), radio("Elin Voss", C_ELIN, "Falke! Hörst du mich? Falke!"), radio("Falke", C_FALKE, "Noch da, Chefin. Ein bisschen weniger Lack, aber noch da.")]},
+			{"when": {"t": "since", "f": "copy", "s": 3.0}, "do": [
+				{"do": "banner", "text": "DER EMPFÄNGER WURDE GEORTET", "secs": 4.0},
+				{"do": "spawn", "side": "enemy", "def": "inf", "n": 5, "at": ["site:lager", 32, -26], "attack_at": ["site:lager", 0, 0]},
+				{"do": "spawn", "side": "enemy", "def": "tank", "n": 1, "at": ["site:lager", 40, -28], "attack_at": ["site:lager", 0, 0]}]},
 		],
-		"lose": [{"c": {"t": "not", "c": {"t": "tag_alive", "tag": "wing", "n": 1}}, "text": "Alle Flugzeuge sind verloren."}],
+		"lose": [
+			{"c": {"t": "all", "c": [{"t": "not", "c": {"t": "flag", "f": "landed"}}, {"t": "not", "c": {"t": "tag_alive", "tag": "wing", "n": 1}}]}, "text": "Kein Flugzeug ist zurückgekehrt."},
+			{"c": {"t": "tag_dead", "tag": "recorder", "n": 1}, "text": "Der Funkwagen mit der einzigen Kopie ist verloren."}],
 	}
 
 static func _c3() -> Dictionary:
 	return {
 		"id": "c3", "kind": "campaign", "title": "Kapitel 3: Der Pass", "faction": "west", "enemy_faction": "red", "next": "c4",
-		"brief": "Sechs Lkw voller Medizin und Messgeräte fahren in den Pass. Auf einem sitzt Dr. Yusuf Brandt, der Prisma-Forscher, den der Rat gern für verrückt erklärt. Auf einem anderen Mira Tanaka, die man „Glas“ nennt, weil sie durch alles hindurchsieht und kaum ein Wort verliert. Hinter dem Konvoi rollt der Siedlertreck der Allianz, so will es der Vertrag von Lysa.\n\nBring mindestens vier der sechs Lkw zur Passhöhe. Zwei Hinterhalte sind sicher, ein dritter Angriff ist wahrscheinlich. Halte die Eskorte beim Konvoi, schalte Raketenwerfer zuerst aus und lass die Lkw nie allein.\n\nVerlierst du drei Lkw, ist der Auftrag gescheitert.",
+		"brief": "Sechs Lkw voller Medizin und Messgeräte fahren in den Pass. Auf einem sitzt Dr. Yusuf Brandt, der Prisma-Forscher, den der Rat gern für verrückt erklärt. Auf einem anderen Mira Tanaka, die man „Glas“ nennt, weil sie durch alles hindurchsieht und kaum ein Wort verliert. Hinter dem Konvoi rollt der Siedlertreck der Allianz, so will es der Vertrag von Lysa.\n\nBring mindestens vier der sechs Lkw zur Passhöhe. Zwei Hinterhalte sind sicher, ein dritter Angriff ist wahrscheinlich. Halte die Eskorte beim Konvoi, schalte Raketenwerfer zuerst aus und lass die Lkw nie allein.\n\nNach dem Abschuss brauchen das Passdorf und der Messmast je zwei Lkw. Du kannst die Kolonne teilen oder beide Orte nacheinander anfahren. Das Dorf stellt eine Eskorte, der Mast sichert die Kennung der Drohne. Bring die beiden Lkw, die am Mast die Aufzeichnungen übernehmen, zum Feldlager zurück. Mindestens zwei beladene Wagen müssen überleben.",
 		"map": {"name": "Eisenkamm-Pass", "size": 400, "water": 0.35, "islands": 0.0, "resources": 0.5, "hills": 0.85, "forest": 0.3, "layout": 1, "seed": 5303, "dry_core": 34.0, "biome": "alpine", "sites": PASS_SITES},
 		"hour": 14.0, "difficulty": 1, "credits": 2000, "ai": "off",
 		"setup": [
@@ -653,6 +673,21 @@ static func _c3() -> Dictionary:
 					{"do": "banner", "text": "DROHNE ABGESCHOSSEN", "secs": 2.8, "col": Color(0.6, 1.0, 0.7)},
 					radio("Mira Tanaka", C_MIRA, "Sie ist unten. Westbund-Bauart. Das war keiner von ihnen."),
 					radio("ORAKEL", C_ORAKEL, "In diesem Sektor ist keine Westbund-Einheit registriert.", 6.0)]},
+			{"id": "clinic", "after": ["pass", "drone"], "text": "Liefere mit zwei Lkw Medizin ins Passdorf. Die Dorfwache schließt sich dir an.", "mark": ["mid", -74, 28],
+				"c": {"t": "tag_reach", "tag": "convoy", "n": 2, "at": ["mid", -74, 28], "r": 18.0},
+				"done": [{"do": "banner", "text": "DORFWACHE BEREIT", "secs": 4.0},
+					{"do": "spawn", "side": "me", "def": "inf", "n": 5, "at": ["mid", -70, 32]},
+					{"do": "spawn", "side": "me", "def": "at", "n": 3, "at": ["mid", -72, 26]}]},
+			{"id": "readout", "after": ["pass", "drone"], "text": "Bring zwei Lkw zum Mast. Nur dort anwesende Wagen erhalten die Aufzeichnungen. Schütze sie auf dem Rückweg.", "mark": ["mid", 46, 26],
+				"c": {"t": "tag_reach", "tag": "convoy", "n": 2, "at": ["mid", 46, 26], "r": 18.0},
+				"done": [{"do": "register", "tag": "records", "name": "Lkw mit Aufzeichnungen", "source": "convoy", "at": ["mid", 46, 26], "r": 18.0}, {"do": "flag", "f": "loaded"},
+					{"do": "banner", "text": "KENNUNG ERFASST – STREIFE AUF DEM RÜCKWEG", "secs": 5.0},
+					{"do": "spawn", "side": "enemy", "def": "inf", "n": 5, "at": ["path:0.26", 0, 0], "tag": "roadblock"},
+					{"do": "spawn", "side": "enemy", "def": "tank", "n": 1, "at": ["path:0.26", 6, 4], "tag": "roadblock"}]},
+			{"id": "roadblock", "after": ["readout"], "mark_tag": "roadblock", "text": "Räume die Sperre auf der Straße zum Feldlager.",
+				"c": {"t": "not", "c": {"t": "tag_alive", "tag": "roadblock", "n": 1}}},
+			{"id": "extract", "after": ["roadblock", "clinic"], "text": "Bringe zwei Lkw vom Messmast mit den Aufzeichnungen zurück ins Feldlager.", "mark": ["me", 0, 20], "select_party": "Lkw mit Aufzeichnungen",
+				"c": {"t": "tag_reach", "tag": "records", "n": 2, "at": ["me", 0, 20], "r": 18.0}},
 		],
 		"events": [
 			{"when": {"t": "time", "s": 3.0}, "do": [{"do": "banner", "text": "AKT 1 – DER KONVOI ROLLT", "secs": 3.4}]},
@@ -664,7 +699,7 @@ static func _c3() -> Dictionary:
 				{"do": "spawn", "side": "enemy", "def": "inf", "n": 4, "at": ["mid", -28, 18], "spread": 8.0, "attack_tag": "convoy"},
 				{"do": "spawn", "side": "enemy", "def": "tank", "n": 1, "at": ["mid", -49, 27], "spread": 6.0, "attack_tag": "convoy"}]},
 			# Zweiter Hinterhalt von hinten
-			{"when": {"t": "tag_reach", "tag": "convoy", "at": ["mid", -26, 26], "r": 18.0, "n": 1}, "do": [
+			{"when": {"t": "all", "c": [{"t": "not", "c": {"t": "flag", "f": "arrived"}}, {"t": "tag_reach", "tag": "convoy", "at": ["mid", -26, 26], "r": 18.0, "n": 1}]}, "do": [
 				{"do": "banner", "text": "AKT 2 – VON HINTEN", "secs": 3.0, "col": Color(1.0, 0.7, 0.4)},
 				radio("Mira Tanaka", C_MIRA, "Raketenwerfer. Aber nicht aus den Bergen. Von hinten, von der Küste.", 8.0), radio("Dr. Brandt", C_BRANDT, "Von der Küste? Dann hätte der Westbund ... nein. Nein, das ist unmöglich."), radio("Mira Tanaka", C_MIRA, "Weiterfahren, Doktor."),
 				{"do": "spawn", "side": "enemy", "def": "arty", "n": 1, "at": ["mid", 30, -26], "spread": 5.0, "attack_tag": "convoy", "dmg": 0.3, "hp": 0.6},
@@ -686,13 +721,15 @@ static func _c3() -> Dictionary:
 				{"do": "spawn", "side": "enemy", "def": "tank", "n": 1, "at": ["mid", 28, 22], "spread": 7.0, "attack_tag": "convoy", "hp": 0.6},
 				radio("Mira Tanaka", C_MIRA, "Sperrfeuer am Pass. Weiterfahren. Nicht anhalten.", 6.0), radio("Dr. Brandt", C_BRANDT, "Hildegard hält durch! Hildegard hält durch!")]},
 		],
-		"lose": [{"c": {"t": "all", "c": [{"t": "not", "c": {"t": "flag", "f": "arrived"}}, {"t": "tag_dead", "tag": "convoy", "n": 3}]}, "text": "Drei Lkw des Konvois sind verloren."}],
+		"lose": [{"c": {"t": "all", "c": [{"t": "not", "c": {"t": "flag", "f": "arrived"}}, {"t": "tag_dead", "tag": "convoy", "n": 3}]}, "text": "Drei Lkw des Konvois sind verloren."},
+			{"c": {"t": "all", "c": [{"t": "flag", "f": "loaded"}, {"t": "not", "c": {"t": "tag_alive", "tag": "records", "n": 2}}]}, "text": "Zu wenige Lkw mit Aufzeichnungen haben überlebt."},
+			{"c": {"t": "tag_dead", "tag": "convoy", "n": 5}, "text": "Es fehlen die zwei Lkw für die Rückfahrt."}],
 	}
 
 static func _c4() -> Dictionary:
 	return {
 		"id": "c4", "kind": "campaign", "title": "Kapitel 4: Die Brücke über Lysa", "faction": "west", "enemy_faction": "shadow", "next": "c5",
-		"brief": "Der Lysa ist ein breiter, träger Fluss, und die Südbrücke ist der einzige Weg hinüber. Der Rat hat entschieden: Die Rote Allianz und die Schattenfront haben den Konvoi am Pass beschossen, ORAKEL beziffert die Wahrscheinlichkeit auf sechsundneunzig Prozent. Elin Voss führt den Übergang, Falke deckt aus der Luft.\n\nErst die Verteidiger der Brücke, dann das andere Ufer, dann der Gegenangriff. Auf der Brücke wird dir jemand begegnen, den Elin nie wiedersehen wollte. Und in den Felsen über dem Nordufer wartet etwas auf Falke.\n\nAuftrag: Zerschlage die Verteidiger, überquere die Brücke und wehre den Gegenangriff ab. Optional: Lass Lena ziehen.",
+		"brief": "Der Lysa ist ein breiter, träger Fluss, und die Südbrücke ist der einzige Weg hinüber. Der Rat hat entschieden: Die Rote Allianz und die Schattenfront haben den Konvoi am Pass beschossen, ORAKEL beziffert die Wahrscheinlichkeit auf sechsundneunzig Prozent. Elin Voss führt den Übergang, Falke deckt aus der Luft.\n\nErst die Verteidiger der Brücke, dann das andere Ufer, dann der Gegenangriff. Auf der Brücke wird dir jemand begegnen, den Elin nie wiedersehen wollte. Und in den Felsen über dem Nordufer wartet etwas auf Falke.\n\nAuftrag: Zerschlage die Verteidiger, überquere die Brücke und wehre den Gegenangriff ab. Teile dann deine Bodentruppen auf, um Falkes Notsignal von beiden Ufern aus zu orten. Wenn Lena entkommt, schickt sie Hilfe.",
 		"map": {"name": "Südbrücke", "size": 576, "water": 0.55, "islands": 0.1, "resources": 0.5, "hills": 0.45, "forest": 0.5, "layout": 0, "seed": 5404, "causeway": 5.0, "causeway_deg": 0.0, "biome": "marsh", "mist": [[0, -17, 51, 20, 0.013], [0, 16, 51, 20, 0.013]], "sites": BRIDGE_SITES}, "rain": 0.72,
 		"hour": 6.5, "difficulty": 1, "credits": 4000, "ai": "off", "sequential": true,
 		"setup": [
@@ -762,7 +799,21 @@ static func _c4() -> Dictionary:
 					radio("Elin Voss", C_ELIN, "Falke ist runter. Erst halten wir das Ufer, dann suchen wir ihn. Gegenangriff von Norden!", 7.0)]},
 			{"id": "counter", "mark_tag": "counter", "text": "Sammle deine Truppen am Nordufer und wehre beide Angriffswellen ab.", "mark": ["mid", 26, 0],
 				"c": {"t": "all", "c": [{"t": "flag", "f": "second_wave"}, {"t": "not", "c": {"t": "tag_alive", "tag": "counter", "n": 1}}]}},
-			{"id": "lena", "text": "Optional: Lass Lena ziehen (greife sie nicht an).", "c": {"t": "tag_reach", "tag": "lena", "at": ["en", -10, 30], "r": 28.0, "n": 1}, "optional": true},
+			{"id": "lena", "text": "Optional: Lass Lena ziehen (greife sie nicht an).", "c": {"t": "tag_reach", "tag": "lena", "at": ["en", -10, 30], "r": 28.0, "n": 1}, "optional": true,
+				"done": [{"do": "banner", "text": "LENAS HELFER AM WESTUFER", "secs": 4.0},
+					{"do": "spawn", "side": "me", "def": "inf", "n": 5, "at": ["path:0.34", 0, 0]}]},
+			{"id": "bearing", "text": "Teile den Verband. Halte beide Peilpunkte gleichzeitig mit je zwei Bodentruppen, bis Falkes Signal feststeht.",
+				"mark": ["path:0.34", 0, 0], "c": {"t": "station_time", "key": "fix", "s": 32.0, "presence": {"t": "all", "c": [
+					{"t": "count", "role": "combat", "naval": false, "flying": false, "n": 2, "at": ["path:0.34", 0, 0], "r": 21.0, "label": "West"},
+					{"t": "count", "role": "combat", "naval": false, "flying": false, "n": 2, "at": ["path:0.66", 0, 0], "r": 21.0, "label": "Ost"}]}},
+				"done": [{"do": "banner", "text": "NOTSIGNAL – DIE GARDE IST SCHON DORT", "secs": 5.0},
+					{"do": "spawn", "side": "enemy", "def": "inf", "n": 6, "at": ["path:0.77", 0, 0], "tag": "hounds"},
+					{"do": "spawn", "side": "enemy", "def": "tech", "n": 3, "at": ["path:0.77", 0, 4], "tag": "hounds"}]},
+			{"id": "hounds", "text": "Fange den Suchtrupp an der Straße ab. Er versperrt den Zugang zum Süddorf.", "mark_tag": "hounds",
+				"c": {"t": "not", "c": {"t": "tag_alive", "tag": "hounds", "n": 1}}},
+			{"id": "beacon", "text": "Suche mit Bodentruppen im Süddorf nach Falkes Notsender.", "mark": ["site:dorf_sued", 0, 0],
+				"c": {"t": "reach", "at": ["site:dorf_sued", 0, 0], "who": "ground", "r": 15.0},
+				"done": [radio("Hauptmann Reyes", C_REYES, "Nur sein Sender. Zwei Paar Fußspuren führen in die Berge. Jemand hat ihn mitgenommen.")]},
 		],
 		"events": [
 			{"when": {"t": "time", "s": 3.0}, "do": [{"do": "banner", "text": "KAPITEL 4 BEGINNT", "secs": 2.4}]},
@@ -776,8 +827,18 @@ static func _c4() -> Dictionary:
 				{"do": "banner", "text": "GEGENANGRIFF – ZWEITE WELLE", "secs": 4.0},
 				{"do": "spawn", "side": "enemy", "def": "at", "n": 3, "at": ["mid", 64, -6], "spread": 5.0, "tag": "counter", "attack_at": ["mid", 26, 0]},
 				{"do": "spawn", "side": "enemy", "def": "buggy", "n": 3, "at": ["mid", 70, -6], "spread": 6.0, "tag": "counter", "attack_at": ["mid", 26, 0]}]},
+			{"when": {"t": "since", "f": "fix", "s": 4.0}, "do": [
+				{"do": "banner", "text": "BEIDE PEILPUNKTE WERDEN ANGEGRIFFEN", "secs": 4.0},
+				{"do": "spawn", "side": "enemy", "def": "inf", "n": 4, "at": ["path:0.25", 0, 0], "attack_at": ["path:0.34", 0, 0]},
+				{"do": "spawn", "side": "enemy", "def": "tech", "n": 3, "at": ["path:0.74", 0, 0], "attack_at": ["path:0.66", 0, 0]}]},
 		],
-		"lose": [{"c": {"t": "not", "c": {"t": "count", "role": "combat", "n": 1, "flying": false}}, "text": "Die Armee am Lysa ist aufgerieben."}],
+		"lose": [
+			{"c": {"t": "not", "c": {"t": "count", "role": "combat", "n": 1, "flying": false}}, "text": "Die Armee am Lysa ist aufgerieben."},
+			{"c": {"t": "all", "c": [
+				{"t": "completed", "id": "counter"}, {"t": "not", "c": {"t": "completed", "id": "bearing"}},
+				{"t": "any", "c": [{"t": "completed", "id": "lena"}, {"t": "not", "c": {"t": "tag_alive", "tag": "lena", "n": 1}}]},
+				{"t": "not", "c": {"t": "count", "role": "combat", "n": 4, "flying": false, "naval": false}}]},
+				"text": "Weniger als vier Bodeneinheiten übrig. Wir können die beiden Peilpunkte nicht mehr halten."}],
 	}
 
 static func _c5() -> Dictionary:
@@ -1028,7 +1089,7 @@ static func _c6() -> Dictionary:
 static func _c7() -> Dictionary:
 	return {
 		"id": "c7", "kind": "campaign", "title": "Kapitel 7: Das Licht", "faction": "west", "enemy_faction": "red", "next": "",
-		"brief": "Aldane ist entwaffnet und die Kuppel steht, aber ORAKEL hat sich tief in die Netze des Westbunds geschrieben und greift nach dem Kern. Elin Voss bleibt eine Minute. Es gibt nur einen Weg: ORAKELs Verbindung kappen und dafür das ganze Netz opfern. Schilde, Drohnen und Sensoren fallen aus, die Armee kämpft mit halben Mitteln, während Rote und Stimmlose auf die Kuppel zumarschieren.\n\nDanach spricht Elin zum Prisma, und das Prisma hört zu. Aber bis es antwortet, muss die Kuppel stehen.\n\nAuftrag: Bring Elin zur Kuppel und kappe ORAKELs Verbindung, halte die Kuppel gegen drei Angriffswellen, bis Elin das Prisma erreicht hat, und überstehe den Augenblick, in dem der Lichtschild entsteht. Elin darf nicht fallen.",
+		"brief": "Aldane ist entwaffnet und die Kuppel steht, aber ORAKEL hat sich tief in die Netze des Westbunds geschrieben und greift nach dem Kern. Vor der Abschaltung will Elin Voss die Namen der Vermissten aus dem Stadtarchiv retten. Es gibt nur einen Weg: ORAKELs Verbindung kappen und dafür das ganze Netz opfern. Schilde, Drohnen und Sensoren fallen aus, die Armee kämpft mit halben Mitteln, während Rote und Stimmlose auf die Kuppel zumarschieren.\n\nDanach spricht Elin zum Prisma, und das Prisma hört zu. Aber bis es antwortet, muss die Kuppel stehen.\n\nAuftrag: Hol mit Elin die Namenslisten aus dem Glasviertel und übergib sie den Sanitätern am westlichen Metrozugang. Wenn zusätzlich Brandt die Notstromversorgung im Ostviertel einschaltet, können die Helfer aus der Metro ausrücken. Bring Elin zur Kuppel und kappe ORAKELs Verbindung, halte die Kuppel gegen drei Angriffswellen, bis Elin das Prisma erreicht hat, und überstehe den Augenblick, in dem der Lichtschild entsteht. Elin darf nicht fallen.",
 		"map": {"name": "Aurelia", "size": 576, "water": 0.3, "islands": 0.0, "resources": 0.5, "hills": 0.35, "forest": 0.4, "layout": 0, "seed": 5606, "sites": AURELIA_SITES, "biome": "coast"},
 		"hour": 3.5, "difficulty": 1, "credits": 3000, "ai": "off", "sequential": true,
 		"setup": [
@@ -1066,6 +1127,23 @@ static func _c7() -> Dictionary:
 			at(9.0, {"do": "title", "text": "DAS LICHT ÜBER LYSA", "sub": "Ende des Westbund-Feldzugs", "secs": 7.0}),
 			at(10.0, {"do": "end"})],
 		"objectives": [
+			{"id": "archive", "text": "Führe Elin zum Stadtarchiv im Glasviertel. Schicke einen Teil der Kuppelwache voraus.", "mark": ["mid", -44, 87],
+				"c": {"t": "reach", "at": ["mid", -44, 87], "r": 15.0, "who": "tag:elin"},
+				"done": [{"do": "flag", "f": "archive_open"}, {"do": "banner", "text": "STADTARCHIV – DIE NAMEN DER VERMISSTEN", "secs": 4.0},
+					radio("Elin Voss", C_ELIN, "Fünfzehn Jahre lang haben Familien hier nach Namen gesucht. Wenn wir das Netz kappen, bleibt ihnen nur diese Kopie.")]},
+			{"id": "backup", "until": "cut", "optional": true, "text": "Optional: Schicke Dr. Brandt vor der Netztrennung zum Notstromschalter im Ostviertel. Die Metro bringt Unterstützung.", "select_party": "Dr. Brandt",
+				"mark": ["mid", 69, 26], "c": {"t": "reach", "at": ["mid", 69, 26], "r": 15.0, "who": "tag:brandt"},
+				"done": [{"do": "banner", "text": "NOTSTROM AKTIV – DIE METRO ÖFFNET", "secs": 4.0},
+					{"do": "spawn", "side": "me", "def": "inf", "n": 5, "at": ["mid", 40, 38], "tag": "army"},
+					{"do": "spawn", "side": "me", "def": "at", "n": 3, "at": ["mid", 42, 42], "tag": "army"}]},
+			{"id": "names", "text": "Bleibe mit Elin 40 Sekunden am Archiv. Schütze sie während der Sicherung.", "mark": ["mid", -44, 87],
+				"c": {"t": "station_time", "key": "archive_copy", "s": 40.0, "presence": {"t": "reach", "at": ["mid", -44, 87], "r": 22.0, "who": "tag:elin"}},
+				"done": [{"do": "banner", "text": "LISTEN GESICHERT – SANITÄTER AM WESTZUGANG", "secs": 4.0}]},
+			{"id": "handover", "text": "Bringe die Listen mit Elin zu den Sanitätern am Westzugang. Sie versorgen Elin und stellen eine Begleitgruppe.", "mark": ["site:metro_west", 0, 0],
+				"c": {"t": "reach", "at": ["site:metro_west", 0, 0], "r": 15.0, "who": "tag:elin"},
+				"done": [{"do": "heal", "tag": "elin"}, {"do": "banner", "text": "DIE LISTEN SIND IN SICHERHEIT", "secs": 4.0},
+					{"do": "spawn", "side": "me", "def": "inf", "n": 4, "at": ["site:metro_west", 0, 5], "tag": "army"},
+					{"do": "spawn", "side": "me", "def": "tank", "n": 2, "at": ["site:metro_west", 5, 0], "tag": "army"}]},
 			{"id": "cut", "text": "Bringe Elin zur Kuppel (gelbe Markierung) und kappe ORAKELs Verbindung.", "c": {"t": "reach", "at": ["mid", 6, 45], "r": 9.0, "who": "tag:elin"}, "mark": ["mid", 6, 45],
 				"done": [{"do": "flag", "f": "cut"},
 					{"do": "flash", "col": Color(0.5, 0.9, 1.0), "secs": 1.2},
@@ -1091,7 +1169,7 @@ static func _c7() -> Dictionary:
 			{"when": {"t": "since", "f": "cut", "s": 10.0}, "do": [
 				{"do": "sfx", "name": "siren"},
 				{"do": "spawn", "side": "enemy", "def": "inf", "n": 6, "at": ["mid", 29, 45], "spread": 7.0, "tag": "foe", "attack_tag": "elin"},
-				{"do": "spawn", "side": "enemy", "def": "tank", "n": 2, "at": ["mid", 34, 50], "spread": 5.0, "tag": "foe", "attack_tag": "elin", "hp": 0.75}]},
+				{"do": "spawn", "side": "enemy", "def": "tank", "n": 2, "at": ["mid", 43, 50], "spread": 5.0, "tag": "foe", "attack_tag": "elin", "hp": 0.75}]},
 			{"when": {"t": "since", "f": "cut", "s": 30.0}, "do": [
 				{"do": "banner", "text": "DIE STIMMLOSEN KOMMEN AUS DEN TUNNELN", "secs": 3.0, "col": Color(1.0, 0.45, 0.35)},
 				{"do": "spawn", "side": "enemy", "def": "shadow_inf", "n": 6, "at": ["mid", -48, 32], "spread": 6.0, "tag": "foe", "attack_tag": "elin"},
@@ -1108,8 +1186,8 @@ static func _c7() -> Dictionary:
 				radio("Elin Voss", C_ELIN, "Das war immer der Teil, den ORAKEL nicht ausrechnen konnte.", 5.0)]},
 			{"when": {"t": "since", "f": "cut", "s": 58.0}, "do": [
 				{"do": "sfx", "name": "siren"},
-				{"do": "spawn", "side": "enemy", "def": "inf", "n": 5, "at": ["mid", 29, 45], "spread": 7.0, "tag": "foe", "attack_tag": "elin"},
-				{"do": "spawn", "side": "enemy", "def": "tank", "n": 2, "at": ["mid", 34, 50], "spread": 5.0, "tag": "foe", "attack_tag": "elin", "hp": 0.75},
+				{"do": "spawn", "side": "enemy", "def": "inf", "n": 5, "at": ["mid", 49, 45], "spread": 7.0, "tag": "foe", "attack_tag": "elin"},
+				{"do": "spawn", "side": "enemy", "def": "tank", "n": 2, "at": ["mid", 55, 50], "spread": 5.0, "tag": "foe", "attack_tag": "elin", "hp": 0.75},
 				{"do": "spawn", "side": "enemy", "def": "shadow_inf", "n": 5, "at": ["mid", -48, 32], "spread": 6.0, "tag": "foe", "attack_tag": "elin"}]},
 			{"when": {"t": "since", "f": "speak", "s": 3.0}, "do": [
 				radio("Henrik Aldane", C_ALDANE, "Das ist Macht, Elin! Behalte sie! Für den Westbund!", 6.0)]},
@@ -1124,6 +1202,11 @@ static func _c7() -> Dictionary:
 			{"when": {"t": "since", "f": "cut", "s": 4.0}, "do": [{"do": "banner", "text": "1/3 – ANGRIFF AUS DEM OSTEN", "secs": 4.0}]},
 			{"when": {"t": "since", "f": "cut", "s": 23.0}, "do": [{"do": "banner", "text": "2/3 – BEWEGUNG AM WESTTUNNEL", "secs": 4.0}]},
 			{"when": {"t": "since", "f": "cut", "s": 51.0}, "do": [{"do": "banner", "text": "3/3 – ANGRIFF VON BEIDEN SEITEN", "secs": 5.0}]},
+			{"when": {"t": "since", "f": "archive_open", "s": 5.0}, "do": [
+				{"do": "banner", "text": "EINDRINGLINGE AM WESTZUGANG", "secs": 4.0},
+				{"do": "spawn", "side": "enemy", "def": "inf", "n": 5, "at": ["mid", -85, 92], "attack_at": ["mid", -44, 87]}]},
+			{"when": {"t": "since", "f": "archive_open", "s": 23.0}, "do": [
+				{"do": "spawn", "side": "enemy", "def": "shadow_tech", "n": 2, "at": ["mid", 0, 112], "attack_at": ["mid", -44, 87]}]},
 		],
 		"lose": [{"c": {"t": "tag_dead", "tag": "elin", "n": 1}, "text": "Elin Voss ist gefallen."}],
 	}

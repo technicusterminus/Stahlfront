@@ -87,6 +87,73 @@ func _run() -> void:
 	_check(runner._cond(carry.c) and not losses.any(func(l): return runner._cond(l.c)), "Neun Gerettete müssen genügen.")
 	runner.tags.rescued[3].alive = false
 	_check(not runner._cond(carry.c) and losses.any(func(l): return runner._cond(l.c)), "Mit acht Geretteten ist der Auftrag verloren.")
+	_test_deliveries()
+	_test_posts()
+	runner.done.clear()
+	var backup := _goal("c7", "backup")
+	_check(runner._unlocked(backup), "Vor dem Abschalten ist Notstrom möglich.")
+	runner.done["cut"] = true
+	_check(not runner._unlocked(backup), "Nach dem Abschalten darf die Metro keine Hilfe mehr schicken.")
 	runner.free()
 	print("KAMPAGNENREGELN Fehler ", failures)
 	quit(1 if failures else 0)
+
+func _reset_figures() -> void:
+	game.units.clear()
+	runner.done.clear()
+	runner.tags.clear()
+	runner.tag_total.clear()
+	runner.flags.clear()
+
+func _test_deliveries() -> void:
+	_reset_figures()
+	var readout := _goal("c3", "readout")
+	var extract := _goal("c3", "extract")
+	runner.done["pass"] = true
+	_check(not runner._unlocked(readout), "Die Drohne ist noch unterwegs.")
+	runner.done["drone"] = true
+	_check(runner._unlocked(readout) and runner._unlocked(_goal("c3", "clinic")), "Beide Lieferungen müssen gleichzeitig offen sein.")
+	var mast: Vector3 = runner._pos(readout.mark)
+	var base: Vector3 = runner._pos(extract.mark)
+	var first := _add("convoy", mast)
+	var second := _add("convoy", mast)
+	_add("convoy", base)
+	_add("convoy", mast).alive = false
+	runner._do(readout.done[0])
+	_check(runner._alive("records") == [first, second], "Nur lebende Wagen am Mast übernehmen die Aufzeichnungen.")
+	runner.done["readout"] = true
+	runner.done["roadblock"] = true
+	_check(not runner._unlocked(extract), "Die Medizin fehlt noch im Dorf.")
+	runner.done["clinic"] = true
+	first.position = base
+	_check(runner._unlocked(extract) and not runner._cond(extract.c), "Ein leerer Wagen darf die Rückfahrt nicht vervollständigen.")
+	second.position = base
+	_check(runner._cond(extract.c), "Zwei beladene Lkw müssen genügen.")
+	runner.flags.loaded = 0.0
+	second.alive = false
+	_check(runner.Missions.by_id("c3").lose.any(func(l): return runner._cond(l.c)), "Ein verbliebener Datenträger reicht nicht.")
+
+func _test_posts() -> void:
+	_reset_figures()
+	runner._road = [Vector3(-200, 0, 0), Vector3(200, 0, 0)]
+	var bearing := _goal("c4", "bearing")
+	var posts: Array = runner._stations(bearing.c)
+	var losses: Array = runner.Missions.by_id("c4").lose
+	var west: Vector3 = runner._pos(posts[0].at)
+	var east: Vector3 = runner._pos(posts[1].at)
+	runner.done["counter"] = true
+	_add("team", west)
+	_add("team", west)
+	_add("team", east)
+	var fourth := _add("team", west)
+	_check(not runner._cond(bearing.c.presence) and runner._objective_destination(bearing) == east, "Drei am Westufer ersetzen keinen zweiten Posten im Osten.")
+	fourth.position = east
+	_check(runner._cond(bearing.c.presence), "Beide Peilpunkte sind besetzt.")
+	fourth.flying = true
+	_check(not runner._cond(bearing.c.presence) and losses.any(func(l): return runner._cond(l.c)), "Mit nur drei Bodeneinheiten ist die Peilung unmöglich.")
+	var lena := _add("lena", west)
+	lena.owner_id = 1
+	_check(not losses.any(func(l): return runner._cond(l.c)), "Lenas Helfer können noch eintreffen.")
+	lena.alive = false
+	runner.done["bearing"] = true
+	_check(not losses.any(func(l): return runner._cond(l.c)), "Nach der Peilung sind vier Bodeneinheiten nicht mehr Pflicht.")
