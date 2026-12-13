@@ -24,6 +24,8 @@ Auf Basis von `6d55391` starteten alle elf Kapitel mit Seed 41 und der jeweils e
 
 Die automatisierten Feldtests verwenden reguläre Spielbefehle, Baukosten, Laufwege und Schadenswerte. Sie überspringen die Filme. Bedienung und Schwierigkeit für menschliche Erstspieler bleiben separat zu prüfen. Wiederholbar mit `godot --headless --fixed-fps 30 --script res://tools/campaign_field_test.gd -- --mission=s6 --missionauto --missionexit --seed=41 --speed=4`.
 
+Die Gegenprobe mit Seed 101 endete ebenfalls in allen drei angepassten Kapiteln mit einem Sieg. Die letzten Pflichtziele waren in R4 bei 6:57, in R7 bei 7:10 und in S6 bei 6:14 erfüllt. Godot lief dabei ohne Fenster und mit dem Dummy-Audiotreiber.
+
 ## Früherer Spieltest
 
 Dieser Bericht beschreibt die Fassung vor dem zusätzlichen Basisaufbau in R4–R7 und S1–S7. Die Zeiten und Gefechtsbeobachtungen der erweiterten Kapitel stehen im [aktuellen Vergleich](vergleich-generals.md#kampagnenergebnisse).
