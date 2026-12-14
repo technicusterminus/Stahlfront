@@ -1,5 +1,34 @@
 # Große Gefechte mit 200 und 400 Soldaten
 
+## Bewegungsberechnung unter Windows x64
+
+Die optionale [C++-Erweiterung](../README.md#grafik-und-technik) berechnet den nächsten Bewegungsschritt, die Abstände zu anderen Einheiten, das Ausweichen an gesperrten Zellen, die Bodenhöhe, den Hangfaktor für Fußtruppen und die Neigung von Bodenfahrzeugen. Godot bestimmt weiter die Route, die Reihenfolge der Nachbarn, die Fahrzeuglenkung samt Hangfaktor und den Flug von Starrflüglern. Bei blockierter Ausgangszelle oder wenn schwere Fahrzeuge Hindernisse beseitigen könnten, übernimmt der Skriptpfad den Schritt. Dadurch bleiben Geländeveränderungen und die Suche nach einer freien Zelle beim Spiel.
+
+| Figuren | Skript | C++ | Zeitersparnis |
+|---:|---:|---:|---:|
+| 200 | 5,65 ms | 4,27 ms | 24 % |
+| 400 | 10,18 ms | 8,86 ms | 13 % |
+
+Der Test mit Seed 41 setzt für jede Variante den gleichen Marschzustand wieder ein. Nach einem Aufwärmlauf je Variante folgen drei Messungen je zwölf Schritte in wechselnder Reihenfolge. Angegeben ist der Median der mittleren Zeit pro Schritt über alle Figuren. Gemessen wird nur die Bewegung einschließlich Datenübergabe und Kontaktabfrage. Rasteraufbau, Befehle, Zielwahl, Prüfsummen und Grafik liegen außerhalb des Zeitfensters. Parallel liefen Funktionstests. Die Werte sind rechnerabhängig.
+
+### Gegenprobe
+
+Mit `--verify-motion` berechnet die Erweiterung den Schritt zuerst, dann führt das Skript ihn aus. Verglichen werden Position, Tempo, Blickrichtung, Bewegungswunsch und bei Bodenfahrzeugen die Geländeneigung. Schritte mit reinem Skriptrückfall werden nicht mitgezählt. Die folgenden fünf Prüfungen ergaben keine Abweichung.
+
+| Test | Verglichene Einzelschritte |
+|---|---:|
+| Marsch mit 200 und 400 Figuren | 53.951 |
+| Erster Kontakt mit 400 Figuren | 54.729 |
+| Engstelle | 13.048 |
+| Südbrücke | 13.483 |
+| Transport und Spielstand | 13.611 |
+
+Im ersten Engstellentest fehlten die künstlichen Mauern im C++-Raster. Jetzt nutzen Testaufbau, Gebäude und gefällte Bäume die gemeinsame Aktualisierung der begehbaren Landzellen. Alle acht Einheiten erreichten auf beiden Teststrecken ihre Zielaufstellung.
+
+Nach der Zusammenführung mit der Gebäudeeinnahme auf Basis von 4a5449a brauchte das Gefecht mit Vulkan für 150 Schritte 5,39 s. Das entspricht 3,53 FPS bei 19 Bildern. Es blieben 320 Einheiten und die Prüfsumme 1933317251. Das Einzelresultat belegt keine stabile Verbesserung der Bildrate. 30 FPS bleiben offen.
+
+Für den Zeitvergleich beim unten beschriebenen Test ohne Grafik `--compare-motion` ergänzen. Für die Gegenprobe separat `--verify-motion` verwenden. `--require-motion` prüft im laufenden Gefecht, ob native Schritte ausgeführt wurden.
+
 ## Erste C++-Komponente für die Simulation
 
 Unter Windows x64 kann die Zielsuche ab 80 Einheiten eine native Vorauswahl verwenden. Der [lokale Build](../README.md#grafik-und-technik) ist optional. Godot behält die Entscheidung über gültige Ziele und die Reihenfolge bei Gleichstand. C++ bewertet einen Positionsstand aus dem Feinraster und gibt bis zu acht Kandidaten sowie eine Schranke für die übrigen zurück. Bei einem zu knappen Abstand, ungültigem Raster oder fehlender Erweiterung entscheidet die komplette Skriptsuche. Eine neue Markierung von Mira verwirft die zwischengespeicherten Daten.
