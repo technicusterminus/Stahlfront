@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $labels = @{
     west_face='Mira Tanaka · Gesicht'; red_face='Dmitri Karpow · Gesicht'; shadow_face='Asha Karim · Gesicht'
+    west_profil='Mira Tanaka · Profil'; red_profil='Dmitri Karpow · Profil'; shadow_profil='Asha Karim · Profil'
     west_speech_step0='Mira Tanaka · Mimik'; red_speech_step0='Dmitri Karpow · Mimik'; shadow_speech_step0='Asha Karim · Mimik'
     west_stand='Westbund · Stand'; red_stand='Rote Allianz · Stand'; shadow_stand='Schattenfront · Stand'
     west_step0='Westbund · Gehen'; red_step0='Rote Allianz · Gehen'; shadow_step0='Schattenfront · Gehen'
@@ -88,7 +89,7 @@ function show(){
   get('motion').style.display=frames.length>1?'flex':'none';
   stage.style.maxWidth=menu.value.startsWith('p_')?'500px':'';
   get('note').textContent=menu.value.startsWith('p_')?'Stumme Mimikprobe mit vorgegebenem Sprachpegel. Im Spiel folgt der Mund der Aufnahme.':'Ziehe die Trennlinie oder wähle eine ganze Ansicht.';
-  if(menu.value.endsWith('_speech_step')) get('note').textContent='Stumme 3D-Probe mit festen Mundformen und Lidschluss. Links bleibt die frühere Aufnahme unbewegt. Im Spiel steuert die Stimme die Lippen.';
+  if(menu.value.endsWith('_speech_step')) get('note').textContent='Stumme 3D-Probe mit festen Mundformen und Lidschluss. Im Spiel steuert die Stimme die Lippen.';
   render();
   animate(frames.length>1);
 }

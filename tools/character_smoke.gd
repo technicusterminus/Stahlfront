@@ -40,6 +40,12 @@ func _run() -> void:
 		for i in 6:
 			await process_frame
 		await shot(f+"_face")
+		if current_scene.args.has("profil"):
+			view(head,1.15,1.02,-3)
+			await process_frame
+			await shot(f+"_profil")
+			view(head,1.22,0.14,-4)
+			await process_frame
 		if motion != null and current_scene.args.has("mimik"):
 			for i in 12:
 				var jaw: float = [0,0.35,0.86,0.55,0.1,0.0,0.43,0.61,0.13,0.38,0.7,0.22][i]
@@ -92,6 +98,23 @@ func check_voice(hero, faction: String) -> void:
 func check_rig(id: String) -> void:
 	var unit := (load("res://models/units/"+id+".glb") as PackedScene).instantiate()
 	root.add_child(unit)
+	if id.ends_with("_hero"):
+		var face := unit.find_child("Portrait",true,false) as MeshInstance3D
+		check(face != null,id+" Kopf")
+		if face != null:
+			check(face.get_blend_shape_count()==6,id+" Mimik")
+			var found := false
+			for index in face.mesh.get_surface_count():
+				var mat := face.get_active_material(index) as BaseMaterial3D
+				if mat == null or mat.resource_name != "PortraitSkin":
+					continue
+				found = true
+				check(mat.normal_enabled and mat.normal_texture != null,id+" Normalen")
+				check(mat.albedo_texture != null,id+" Haut")
+				if mat.normal_texture != null and mat.albedo_texture != null:
+					check(mat.normal_texture.get_size()==Vector2(1024,768) and mat.normal_texture.get_size()==mat.albedo_texture.get_size(),id+" Auflösung")
+				check((face.mesh.surface_get_format(index) & Mesh.ARRAY_FORMAT_TANGENT)!=0,id+" Tangenten")
+			check(found,id+" Hautmaterial")
 	var ap: AnimationPlayer = unit.find_children("*","AnimationPlayer",true,false)[0]
 	var rig: Skeleton3D = unit.find_children("*","Skeleton3D",true,false)[0]
 	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL

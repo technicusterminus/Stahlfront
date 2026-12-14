@@ -360,6 +360,73 @@ def head_shape(nx, ny, nz):
     d += 0.05*_G(a,z,0.68,-0.43,0.17,0.22)
     return x, ny*(1+d), z
 
+# Querschnitte in Millimetern ab Kinn. Halbe Breite, Vorder- und Hinterkante.
+# Das Kinn liegt vor dem Hals, der Kieferwinkel unterhalb des Ohrs.
+SECTIONS = (
+    (0, 0, -81, -81), (6, 22, -100, -49), (15, 37, -108, -21),
+    (29, 52, -111, 27), (45, 63, -107, 62), (66, 71, -113, 87),
+    (86, 76, -116, 103), (108, 82, -117, 111), (126, 84, -118, 115),
+    (141, 82, -116, 117), (157, 82, -119, 116), (181, 83, -115, 108),
+    (206, 79, -102, 94), (234, 65, -79, 73), (254, 42, -48, 42),
+    (264, 0, -4, -4))
+
+def section(z):
+    h = min(264,max(0,(z-1.558)*1000))
+    i = next(i for i in range(len(SECTIONS)-1) if h<=SECTIONS[i+1][0])
+    a,b,c,d = (SECTIONS[j] for j in (max(0,i-1),i,i+1,min(i+2,len(SECTIONS)-1)))
+    span = c[0]-b[0]
+    t = (h-b[0])/span
+    def curve(k):
+        m = span*(c[k]-a[k])/(c[0]-a[0])
+        n = span*(d[k]-b[k])/(d[0]-b[0])
+        return (b[k]*(1-t)**2*(1+2*t)+c[k]*t*t*(3-2*t)+t*(1-t)*(m*(1-t)-n*t))*0.001
+    width,front,back = map(curve,(1,2,3))
+    jawline = _G(h,0,40,0,42,1)
+    width *= 1+(0.185-profile[0])*jawline+0.035*(profile[1]-0.9)
+    width += 0.004*_G(h,0,86,0,36,1)*min(1,h/20)
+    front -= (profile[1]-0.95)*0.035*jawline
+    return width,front,back
+
+def facial_relief(x,z):
+    # Weiche Übergänge von Schläfe und Jochbein zur Augenhöhle.
+    a = abs(x)
+    red = profile==PORTRAITS["red"]
+    d = -0.008*_G(a,z,profile[2],1.698,0.024,0.013)
+    d += (0.007 if red else 0.004)*_G(a,z,0.033,1.715,0.032,0.011)
+    d += (0.008 if red else 0.006)*_G(a,z,0.051,1.675,0.027,0.026)
+    d += (0.001 if red else 0.004)*_G(a,z,0.049,1.648,0.024,0.023)
+    d -= 0.004*_G(a,z,0.072,1.708,0.012,0.023)
+    # Nasenwurzel, Rücken, Flügel und Übergang zum Philtrum.
+    d += profile[1]*(0.015*_G(x,z,0,1.683,0.009,0.032)+
+                     0.016*_G(x,z,0,1.663,0.011,0.010))
+    d += 0.010*_G(a,z,0.013,1.659,0.006,0.006)
+    d += 0.005*_G(x,z,0,1.654,0.004,0.006)
+    d -= 0.003*_G(a,z,0.009,1.656,0.004,0.003)
+    d += 0.005*_G(x,z,0,1.637,0.029,0.018)
+    d += 0.002*_G(a,z,0.004,1.644,0.003,0.007)
+    d -= 0.002*_G(a,z,0.019+0.51*(1.655-z),1.642,0.004,0.014)
+    d -= 0.003*_G(x,z,0,1.617,0.018,0.005)
+    d += 0.002*_G(x,z,0,1.593,0.026,0.014)
+    return d
+
+def facial_depth(x,z,ring=None):
+    width,front,back = ring or section(z)
+    c = math.sqrt(max(0,1-(x/max(1e-7,width))**2))
+    return (front+back)*0.5+(front-back)*0.5*c**0.88-facial_relief(x,z)*min(1,3*c)
+
+def sculpt(v):
+    z = HEAD_C.z+HEAD_A.z*v.z
+    ring = section(z)
+    width,front,back = ring
+    angle = math.atan2(v.x,-v.y)
+    x = width*math.sin(angle)
+    y = facial_depth(x,z,ring) if v.y<0 else (front+back-(back-front)*math.cos(angle))*0.5
+    # Die Kinnhöhe läuft vor der Mundlinie aus. Die Ansatzpunkte der Lippen bleiben fest.
+    chin = max(0,min(1,(1.620-z)/0.062))
+    raise_by = 0.008 if profile==PORTRAITS["red"] else 0.016
+    z += raise_by*chin*chin*(3-2*chin)
+    return Vector((x/HEAD_A.x,(y-HEAD_C.y)/HEAD_A.y,(z-HEAD_C.z)/HEAD_A.z))
+
 def depth(x, z):
     v = (z-HEAD_C.z)/HEAD_A.z
     u = x/(HEAD_A.x*jaw(v))
@@ -391,13 +458,13 @@ def complexion(p, beard, portrait=False):
     shade = max(0.08,1-shadow)
     return (shade,shade*(1-0.23*flush),shade*(1-0.17*flush))
 
-def patch(name, mat, nu, nv, sample, reverse=False):
+def patch(name, mat, nu, nv, sample, reverse=False, portrait=False):
     # Stetige Bänder statt einzelner Kugeln für Lid, Augenfläche und Lippen.
     points, faces, colors = [], [], []
     for j in range(nv+1):
         for i in range(nu+1):
             x,z,lift,col = sample(i/nu,j/nv)
-            points.append((x,depth(x,z)-lift,z))
+            points.append((x,(facial_depth(x,z) if portrait else depth(x,z))-lift,z))
             colors.append(col)
             if i and j:
                 k = len(points)-1
@@ -414,30 +481,64 @@ def patch(name, mat, nu, nv, sample, reverse=False):
     return ob
 
 def portrait_skin(faction, base):
-    """Verfahrensbasierte Farbkarte im selben lokalen X/Z-Raum wie die Mimik."""
+    """Abgestimmte Farb- und Tangentennormalkarten für die Kopfabwicklung."""
     import numpy as np
     rng = np.random.default_rng({"red":13,"west":38,"shadow":76}[faction])
-    n = 512
-    z,x = np.mgrid[0:n,0:n]/(n-1)
-    x = (x-0.5)*0.22
-    z = 1.54+z*0.30
+    rows,cols = 768,1024
+    z = 1.54+0.30*(np.arange(rows)[:,None]+0.5)/rows
+    phi = math.tau*((np.arange(cols)[None,:]+0.5)/cols-0.5)
+    x = np.sin(phi)*np.array([section(v)[0] for v in z[:,0]])[:,None]
     a = np.abs(x)
-    cheek = np.exp(-((a-0.043)/0.035)**2-((z-1.673)/0.013)**2)
-    noise = rng.normal(0,0.028,x.shape)
-    pigment = np.ones_like(x)+noise
-    dots = rng.random(x.shape)
-    freckles = (dots>0.984)*cheek
-    pigment -= 0.29*freckles+0.17*np.roll(freckles,1,axis=1)+0.16*np.roll(freckles,1,axis=0)
+    front = np.clip(2.5*np.cos(phi),0,1)
+    shape = x.shape
+    def spot(cx,cz,sx,sz):
+        return np.exp(-((a-cx)/sx)**2-((z-cz)/sz)**2)*front
+    def noise(radius):
+        # Frequenzbänder für größere Farbzonen, kleine Gefäße und Hautrelief.
+        field = rng.standard_normal(shape)
+        for step in range(radius):
+            stride = 1<<step
+            for axis in (0,1):
+                field = (2*field+np.roll(field,stride,axis)+np.roll(field,-stride,axis))/4
+        return field/field.std()
+    cheek = spot(0.044,1.671,0.031,0.015)
+    nose = spot(0.0,1.662,0.019,0.012)
+    socket = spot(profile[2],1.697,0.024,0.014)
+    blush = 0.68*cheek+0.6*nose+0.34*spot(0,1.591,0.033,0.016)
+    speckle = noise(0)
+    grain = noise(2)
+    blood = noise(4)
+    pigment = 1+0.021*speckle+0.018*grain+0.019*blood
+    dots = rng.random(shape)
+    freckles = (dots>0.991)*(cheek+0.4*nose)
+    pigment -= (0.3*freckles+0.14*np.roll(freckles,1,axis=1)+0.14*np.roll(freckles,1,axis=0))
+    pores = np.maximum(0,-speckle-1.0)*(1+0.55*nose+0.3*cheek)
+    height = 0.009*grain-0.026*pores
     if faction=="red":
-        line = 1.601+0.072*(a/0.084)**1.6
+        line = 1.601+0.078*(a/0.084)**1.6+0.001*blood
         chin = np.clip((line-z)*95,0,1)*np.clip((1.7-z)*54,0,1)
-        beard = np.maximum(chin, np.exp(-((a-0.016)/0.015)**2-((z-1.641)/0.005)**2))
-        pigment -= ((dots>0.7)*0.4+0.31*np.roll(dots>0.7,1,axis=0))*beard
-    rgba = np.ones((n,n,4),dtype=np.float32)
+        beard = np.maximum(chin,spot(0.014,1.641,0.016,0.005))*np.clip(1.8-np.abs(phi),0,1)
+        stubble = ((dots>0.77)*0.46+0.32*np.roll(dots>0.77,1,axis=0))*beard
+        pigment -= stubble
+        height += 0.071*stubble
+    # Kleine Höhen in mm. Falten laufen am Lid, Mundwinkel und seitlich am Auge aus.
+    crease = spot(0.019+0.52*(1.656-z),1.644,0.0018,0.015)
+    crease += spot(profile[2],1.685+0.004*((a-profile[2])/0.019)**2,0.016,0.0012)
+    for slope in (-0.4,0.08,0.41):
+        crease += 0.58*spot(0.058,1.697+slope*(a-0.050),0.008,0.00085)
+    for level in (1.728,1.734):
+        crease += 0.42*spot(0.012,level+0.002*np.sin(a*83)+0.0004*grain,0.036,0.00085)
+    strength = {"red":1.0,"west":0.42,"shadow":0.62}[faction]
+    height -= 0.18*strength*crease
+    pigment -= 0.14*strength*crease+0.05*pores
+    pigment *= 1-0.21*socket-0.12*spot(0.015,1.655,0.008,0.006)
+    rgba = np.ones((*shape,4),dtype=np.float32)
     color = base.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value
     rgba[:,:,:3] = pigment[:,:,None]*np.array(color[:3])
-    rgba[:,:,1] *= 1-0.07*cheek
-    image = bpy.data.images.new("Complexion_"+faction,n,n)
+    rgba[:,:,0] *= 1+0.043*blush+0.017*blood
+    rgba[:,:,1] *= 1-0.12*blush-0.045*socket
+    rgba[:,:,2] *= 1-0.055*blush+0.057*socket
+    image = bpy.data.images.new("Complexion_"+faction,cols,rows)
     # Lineare Materialfarben für die 8-Bit-sRGB-Textur kodieren.
     rgb = np.clip(rgba[:,:,:3],0,1)
     rgba[:,:,:3] = np.where(rgb<=0.0031308,12.92*rgb,1.055*rgb**(1/2.4)-0.055)
@@ -448,8 +549,56 @@ def portrait_skin(faction, base):
     nodes = mat.node_tree.nodes
     tex = nodes.new("ShaderNodeTexImage")
     tex.image = image
-    mat.node_tree.links.new(tex.outputs["Color"],nodes["Principled BSDF"].inputs["Base Color"])
+    links = mat.node_tree.links
+    bsdf = nodes["Principled BSDF"]
+    links.new(tex.outputs["Color"],bsdf.inputs["Base Color"])
+    dy,dx = np.gradient(height,300/rows,math.tau*85/cols)
+    vectors = np.stack((-dx,-dy,np.ones(shape)),axis=-1)
+    vectors /= np.linalg.norm(vectors,axis=-1,keepdims=True)
+    rgba[:,:,:3] = vectors*0.5+0.5
+    detail = bpy.data.images.new("SkinNormal_"+faction,cols,rows,is_data=True)
+    detail.colorspace_settings.name = "Non-Color"
+    detail.pixels.foreach_set(rgba.ravel())
+    detail.pack()
+    relief = nodes.new("ShaderNodeTexImage")
+    relief.image = detail
+    normal = nodes.new("ShaderNodeNormalMap")
+    normal.uv_map = "PortraitUV"
+    links.new(relief.outputs["Color"],normal.inputs["Color"])
+    links.new(normal.outputs["Normal"],bsdf.inputs["Normal"])
     return mat
+
+def auricle(side,skin):
+    """Ohrmuschel von der Concha über die innere Falte bis zum Helixrand."""
+    points,faces,colors = [],[],[]
+    rings = [(0.025,0.083,0.46),(0.27,0.085,0.52),(0.42,0.091,0.79),
+             (0.53,0.096,0.91),(0.67,0.093,0.63),(0.76,0.094,0.71),
+             (0.87,0.099,0.94),(0.96,0.097,0.88),(1,0.088,0.78),
+             (0.91,0.075,0.51),(0.25,0.071,0.48)]
+    count = 40
+    for j,(radius,width,shade) in enumerate(rings):
+        for i in range(count):
+            theta = math.tau*i/count
+            v = radius*math.sin(theta)
+            u = radius*math.cos(theta)*(0.92+0.22*v)
+            outer = width+u*0.006+v*0.003
+            points.append((side*outer,0.005+u*0.019+v*0.006,1.679+v*0.033))
+            colors.append((shade,0.84*shade,0.77*shade))
+            if j:
+                a = (j-1)*count+i
+                b = (j-1)*count+(i+1)%count
+                quad = (a,a+count,b+count,b)
+                faces.append(quad if side>0 else quad[::-1])
+    faces.append(tuple(range(count)) if side>0 else tuple(reversed(range(count))))
+    mesh = bpy.data.meshes.new("Ear")
+    mesh.from_pydata(points,[],faces)
+    mesh.materials.append(skin)
+    pigmented(mesh,colors)
+    for p in mesh.polygons:
+        p.use_smooth = True
+    ear = bpy.data.objects.new("Ear",mesh)
+    bpy.context.collection.objects.link(ear)
+    return ear
 
 def expressive_head(rig, faction, M):
     """Gemeinsame lokale Formziele für Haut, Lidkanten, Lippen und Zähne."""
@@ -467,7 +616,7 @@ def expressive_head(rig, faction, M):
         if 0.74 < v < 0.95:
             shade += 0.59*arch**2*(0.84+0.15*math.cos(25*t))
         return width*t,z,0.0018+0.0006*arch,(shade,shade*0.87,shade*0.83)
-    parts.append((patch("Oral",oral,40,12,cavity),"head"))
+    parts.append((patch("Oral",oral,40,12,cavity,portrait=True),"head"))
     for ob,_ in parts:
         kind = ob.name.split(".")[0]
         ob.shape_key_add(name="Basis")
@@ -518,9 +667,20 @@ def expressive_head(rig, faction, M):
     bpy.ops.object.join()
     face.name = "Portrait"
     uv = face.data.uv_layers.new(name="PortraitUV")
-    for loop in face.data.loops:
-        x,y,z = face.data.vertices[loop.vertex_index].co
-        uv.data[loop.index].uv = (0.5+x/0.22,(z-1.54)/0.30)
+    # Abwicklung nach Winkel statt Frontalprojektion. Die Naht liegt am Hinterkopf.
+    coords = []
+    for vertex in face.data.vertices:
+        x,y,z = vertex.co
+        w,front,back = section(z)
+        phi = math.asin(max(-1,min(1,x/max(w,1e-7))))
+        if y > (front+back)*0.5:
+            phi = math.copysign(math.pi,phi)-phi
+        coords.append((0.5+phi/math.tau,(z-1.54)/0.30))
+    for poly in face.data.polygons:
+        corners = [coords[i] for i in poly.vertices]
+        wraps = max(u for u,v in corners)-min(u for u,v in corners)>0.5
+        for loop,(u,v) in zip(poly.loop_indices,corners):
+            uv.data[loop].uv = (u+1 if wraps and u<0.5 else u,v)
     attach(face,rig,"head")
 
 def seam(t,faction):
@@ -530,13 +690,17 @@ def features(parts, M, faction, portrait=False):
     _, _, spacing, tilt, mouth = profile
     white = (1,1,1)
     def add(*args):
-        parts.append((patch(*args),"head"))
+        parts.append((patch(*args,portrait=portrait),"head"))
     for sign in [-1,1]:
         def orbit(u):
             t = 2*u-1
             arch = max(0.01,1-t*t)**0.8
             mid = 1.697 + tilt*t
+            if portrait:
+                mid += 0.0012*arch*(0.6-t)
             height = 0.73 if faction=="red" else (0.8 if faction=="west" else 0.91)
+            if portrait:
+                height *= 1.14
             return sign*(spacing+0.016*t),mid-0.005*arch*height,mid+0.006*arch*height,arch
         def eye(u,v):
             x,lo,hi,arch = orbit(u)
@@ -550,6 +714,13 @@ def features(parts, M, faction, portrait=False):
                     c = (0.009,0.007,0.006)
                 if math.hypot(dx+0.002,dz-0.002)<0.0011:
                     c = white
+            if portrait:
+                if radius>=0.0059:
+                    c = (0.37,0.322,0.294)
+                elif 0.0029<radius<0.0049:
+                    fiber = 1+0.28*math.sin(33*math.atan2(dz,dx))
+                    c = tuple(q*fiber for q in c)
+                return x,z,0.0008+arch*(0.0018+0.0007*math.sin(v*math.pi)),tuple(q*(1-0.76*v**3) for q in c)
             return x,z,0.0013+arch*(0.003+0.001*math.sin(v*math.pi)),tuple(q*(1-0.53*v**3) for q in c)
         add("Eye",M["eyew"],32,12,eye,sign<0)
         for upper in [False,True]:
@@ -558,13 +729,13 @@ def features(parts, M, faction, portrait=False):
                 z = hi+(0.006 if portrait else 0.009)*v*arch if upper else lo-(0.004 if portrait else 0.006)*v*arch
                 lift = (0.0016+0.003*arch)*(1-v)+0.0013*arch*math.sin(math.pi*v)
                 if portrait:
-                    lift *= 1-0.6*v
+                    lift *= 0.61*(1-0.45*v)
                 value = 0.63+0.34*v-0.18*math.exp(-((v-0.74)/0.15)**2)
                 return x,z,lift,(value,value*0.86,value*0.82)
             add("Lid",M["skin"],20,5,lid,(sign<0)==upper)
         def lash(u,v):
             x,lo,hi,arch = orbit(u)
-            return x,hi+(v-0.56)*0.0015*arch,0.0021+arch*0.003,white
+            return x,hi+(v-0.56)*0.0015*arch,(0.0014+arch*0.0019 if portrait else 0.0021+arch*0.003),white
         add("Lash",M["pupil"],22,1,lash,sign<0)
         def brow(u,v):
             x = sign*(0.014+0.048*u)
@@ -603,7 +774,7 @@ def make_head(name, scale, mat_skin, mat_lip, keep=None, smooth=0, portrait=Fals
     segments = (144,96) if portrait else ((64,40) if keep is None else (40,26))
     bmesh.ops.create_uvsphere(bm, u_segments=segments[0], v_segments=segments[1], radius=1.0)
     for v in bm.verts:
-        v.co.x, v.co.y, v.co.z = head_shape(v.co.x, v.co.y, v.co.z)
+        v.co = sculpt(v.co) if portrait else Vector(head_shape(*v.co))
     if keep is not None:
         dele = []
         for f in bm.faces:
@@ -667,13 +838,16 @@ def swept_hair(parts, faction, hair):
                  (s*0.097,-0.104+0.053*t,1.797+0.022*t),
                  (s*(0.103+0.006*t),-0.025+0.045*t,1.654+0.043*t),
                  0.014+0.004*math.sin(i*0.8),0.58+0.37*math.cos(i*1.43)**2)
-        for i in range(10):
-            y = -0.06+0.014*i
-            lock((s*0.077,y,1.788),(s*0.111,y-0.021,1.73),
-                 (s*0.13,y-0.028,1.62 if bob else 1.72),
-                 (s*(0.082+i*0.003),y-0.008 if bob else 0.101,
-                  1.546+0.025*math.sin(2*i) if bob else 1.645),
-                 0.014,0.62+0.36*(i%3)/2)
+        for i in range(32):
+            t = i/31
+            y = -0.069+0.156*t
+            arc = math.sin(3.7*i)
+            lock((s*0.048,y*0.64,1.785+0.02*math.sin(math.pi*t)),
+                 (s*(0.128+0.007*arc),y-0.045,1.769-0.027*t),
+                 (s*(0.116+0.009*arc),y+0.012*t,1.627 if bob else 1.711),
+                 (s*(0.086+0.015*arc) if bob else s*0.024,y+0.018*arc if bob else 0.155,
+                  1.543+0.048*t+0.012*arc if bob else 1.64+0.015*arc),
+                 0.005+0.004*math.cos(i*8)**2,0.45+0.63*math.sin(i*3.9)**2)
         # Dünne, versetzte Kontursträhnen am Haaransatz.
         for i in range(24):
             t = i/23
@@ -833,6 +1007,9 @@ def gear(faction, variant, rig, M):
         if faction != "west" or variant=="worker":
             features(objs,M,faction)
     for sx in (-0.043, 0.043):
+        if variant=="hero":
+            objs.append((auricle(1 if sx>0 else -1,M["skin"]),"head"))
+            continue
         ex = sx * (2.24 if faction=="red" else 2.08)
         objs.append((prim("sphere","Ear",(ex,0.012,1.682),(0.022,0.036,0.056),M["skin"]),"head"))
         objs.append((prim("sphere","EarInner",(ex,0.0,1.682),(0.012,0.02,0.033),M["skin_dark"]),"head"))
