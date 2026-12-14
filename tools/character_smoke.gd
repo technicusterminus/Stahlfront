@@ -30,11 +30,27 @@ func _run() -> void:
 			player.play("Idle",0)
 			player.seek(0.0,true)
 		var hero = group[1]
+		var motion = hero.face_motion
+		check(motion != null,f+" Gesichtsnetz fehlt")
+		if motion != null:
+			motion.set_process(false)
+			motion.pose(Vector2.ZERO,Vector3.ZERO,0)
 		var head: Vector3 = hero.position+Vector3.UP*hero.body.scale.y*1.3*1.66
 		view(head,1.22,0.14,-4)
 		for i in 6:
 			await process_frame
 		await shot(f+"_face")
+		if motion != null and current_scene.args.has("mimik"):
+			for i in 12:
+				var jaw: float = [0,0.35,0.86,0.55,0.1,0.0,0.43,0.61,0.13,0.38,0.7,0.22][i]
+				var roundness: float = [0,0.13,0,0.43,0.08,0,0.8,0.69,0.1,0,0,0][i]
+				var expression := Vector3(0.55,0,0.78) if i<6 else Vector3(0,0,-0.8)
+				motion.pose(Vector2(jaw,roundness),expression*sin(PI*(i%6)/6.0),1.0 if i==5 else 0.0)
+				await process_frame
+				await shot(f+"_speech_step"+str(i))
+			motion.pose(Vector2.ZERO,Vector3.ZERO,0.0)
+		if motion != null and current_scene.args.has("dialog"):
+			await check_voice(hero,f)
 		view(origin+Vector3.UP*1.34,5.9,0.0,-9)
 		await process_frame
 		await shot(f+"_stand")
@@ -52,6 +68,26 @@ func _run() -> void:
 		await process_frame
 		print("FIGUREN ",f," Fehler ",errors)
 	quit(1 if errors else 0)
+
+func check_voice(hero, faction: String) -> void:
+	var sound = root.get_node("Audio")
+	var motion = hero.face_motion
+	motion.set_process(true)
+	var line: String = {"west":"Ich sehe es.","red":"Was brennt heute?","shadow":"Wohin?"}[faction]
+	sound.hero_line(line,hero)
+	var peak := Vector2.ZERO
+	var began := Time.get_ticks_msec()
+	while Time.get_ticks_msec()-began < 4500:
+		await process_frame
+		peak = peak.max(motion.voice)
+		if motion.player == null and Time.get_ticks_msec()-began>1400:
+			break
+	await create_timer(0.35).timeout
+	check(peak.x>0.1 and peak.y>0.01,faction+" Artikulation")
+	check(motion.voice.length()<0.01,faction+" Sprechpause")
+	print("STIMME ",faction," Kiefer/Rundung ",peak," Pause ",motion.voice)
+	motion.set_process(false)
+	motion.pose(Vector2.ZERO,Vector3.ZERO,0)
 
 func check_rig(id: String) -> void:
 	var unit := (load("res://models/units/"+id+".glb") as PackedScene).instantiate()

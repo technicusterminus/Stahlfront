@@ -36,7 +36,7 @@ var elapsed := 0.0
 func _init() -> void:
 	material.shader = preload("res://scripts/radio_expression.gdshader")
 
-func emotion(line: String) -> Vector3:
+static func emotion(line: String) -> Vector3:
 	var s := line.to_lower()
 	for word in ["verloren","verletzt","angst","tot ","gefallen","leider","sorge","gestorben"]:
 		if s.contains(word):

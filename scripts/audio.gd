@@ -13,6 +13,7 @@ var _last_voice := -10.0
 var _last_pick := {}
 var _last_sfx := {}
 var _line_player: AudioStreamPlayer
+var _hero_player: AudioStreamPlayer
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -23,13 +24,21 @@ func _ready() -> void:
 		_pool.append(p)
 	_line_player = AudioStreamPlayer.new()
 	# Nur der Missionsfunk soll die Lippen bewegen, auch bei gleichzeitigem Gefechtslärm.
-	if AudioServer.get_bus_index("MissionRadio") < 0:
+	for channel in ["MissionRadio","HeroVoice"]:
+		if AudioServer.get_bus_index(channel) >= 0:
+			continue
 		var index := AudioServer.bus_count
 		AudioServer.add_bus()
-		AudioServer.set_bus_name(index, "MissionRadio")
+		AudioServer.set_bus_name(index, channel)
 		AudioServer.set_bus_send(index, "Master")
+		var spectrum := AudioEffectSpectrumAnalyzer.new()
+		spectrum.fft_size = AudioEffectSpectrumAnalyzer.FFT_SIZE_512
+		AudioServer.add_bus_effect(index,spectrum)
 	_line_player.bus = "MissionRadio"
 	add_child(_line_player)
+	_hero_player = AudioStreamPlayer.new()
+	_hero_player.bus = "HeroVoice"
+	add_child(_hero_player)
 	var path = "res://audio/voice/index.json"
 	if FileAccess.file_exists(path):
 		var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -86,7 +95,7 @@ func voice(u, kind: String) -> void:
 		var k2 := kind if hl.has(kind) else "select"
 		if hl.has(k2):
 			var pick: Array = hl[k2][randi() % hl[k2].size()]
-			hero_line(String(pick[1]), u.position)
+			hero_line(String(pick[1]), u)
 		return
 	var now = Time.get_ticks_msec() / 1000.0
 	if now - _last_voice < 1.1:
@@ -110,12 +119,39 @@ func voice(u, kind: String) -> void:
 	_play(_stream("res://audio/voice/%s/%s_%d.wav" % [fac, k, i]), voice_db)
 
 ## Heldenzeile (Datei nach dem Hash des Textes wie bei Funkzeilen), höchstens alle 1,1 s.
-func hero_line(text: String, _pos: Vector3) -> void:
+func hero_line(text: String, unit) -> void:
 	var now = Time.get_ticks_msec() / 1000.0
 	if not enabled or now - _last_voice < 1.1:
 		return
+	var stream = _stream("res://audio/lines/%s.wav" % text.md5_text().substr(0, 10))
+	if stream == null or _hero_player.playing:
+		return
 	_last_voice = now
-	_play(_stream("res://audio/lines/%s.wav" % text.md5_text().substr(0, 10)), voice_db + 1.0)
+	_hero_player.stream = stream
+	_hero_player.volume_db = voice_db + 1.0
+	_hero_player.play()
+	if unit.face_motion != null:
+		unit.face_motion.speak(_hero_player,preload("res://scripts/radio_expression.gd").emotion(text))
+
+func radio_actor(unit, mood: Vector3) -> void:
+	if unit.face_motion != null:
+		unit.face_motion.speak(_line_player,mood)
+
+func articulation(player: AudioStreamPlayer) -> Vector2:
+	var bus := AudioServer.get_bus_index(player.bus)
+	if bus < 0:
+		return Vector2.ZERO
+	var level := _level(bus)
+	var spec := AudioServer.get_bus_effect_instance(bus,0) as AudioEffectSpectrumAnalyzerInstance
+	if spec == null or level < 0.02:
+		return Vector2(level,0)
+	# Tiefe Formanten begünstigen eine Rundung. Zischlaute öffnen den Kiefer kaum.
+	var low := spec.get_magnitude_for_frequency_range(90,600).length()
+	var mid := spec.get_magnitude_for_frequency_range(600,2300).length()
+	var high := spec.get_magnitude_for_frequency_range(2300,7500).length()
+	var voiced := (low+mid)/(low+mid+high+0.0001)
+	var rounded := smoothstep(0.52,0.93,low/(low+mid+0.0001))
+	return Vector2(level*(0.28+0.72*voiced)*(1.0-0.36*rounded),level*rounded)
 
 ## Gesprochene Funkzeile einer Mission (Datei nach dem Hash des Textes); liefert die Länge in Sekunden, 0 wenn keine Aufnahme existiert.
 func line(text: String) -> float:
@@ -140,6 +176,9 @@ func radio_level() -> float:
 	if not radio_playing():
 		return 0.0
 	var bus := AudioServer.get_bus_index("MissionRadio")
+	return _level(bus)
+
+func _level(bus: int) -> float:
 	if bus < 0:
 		return 0.0
 	var peak := maxf(AudioServer.get_bus_peak_volume_left_db(bus, 0),

@@ -1399,6 +1399,11 @@ func _radio_tick(delta: float) -> void:
 		_radio_left = secs if secs > 0.0 else clamp(3.0 + String(r["text"]).length() / 16.0, 4.0, 11.0)
 		var spoken: float = Audio.line(String(r["text"]))
 		if spoken > 0.0:
+			var portrait: String = PORTRAITS.get(r.who,"")
+			for actor in Game.units:
+				if actor.alive and actor.face_motion != null and preload("res://scripts/heroes.gd").PORTRAITS.get(actor.character_id) == portrait:
+					Audio.radio_actor(actor,_expression.mood)
+					break
 			_radio_left = spoken + 0.9
 			print("MISSION %s: gesprochen %.1f s | %s" % [m["id"], spoken, String(r["text"]).substr(0, 50)])
 		# Kameraeinstellung zur Zeile: der Schnitt fällt genau dann, wenn die Figur zu sprechen beginnt

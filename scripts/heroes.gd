@@ -188,7 +188,7 @@ static func _say(u, kind: String) -> void:
 	if pick is Array and not pick.is_empty() and pick[0] is Array:
 		pick = pick[randi() % pick.size()]
 	if u.owner_id == Game.human or Game.is_visible_cell(u.position):
-		Audio.hero_line(String(pick[1]), u.position)
+		Audio.hero_line(String(pick[1]), u)
 
 static func _fire(u, t) -> void:
 	var id: String = u.def.ability if u.ability_option == "" else u.ability_option

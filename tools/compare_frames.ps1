@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $labels = @{
     west_face='Mira Tanaka · Gesicht'; red_face='Dmitri Karpow · Gesicht'; shadow_face='Asha Karim · Gesicht'
+    west_speech_step0='Mira Tanaka · Mimik'; red_speech_step0='Dmitri Karpow · Mimik'; shadow_speech_step0='Asha Karim · Mimik'
     west_stand='Westbund · Stand'; red_stand='Rote Allianz · Stand'; shadow_stand='Schattenfront · Stand'
     west_step0='Westbund · Gehen'; red_step0='Rote Allianz · Gehen'; shadow_step0='Schattenfront · Gehen'
     p_mira_step0='Funk · Mira · Alarm'; p_funke_step0='Funk · Dmitri · Freude'; p_asha_step0='Funk · Asha · Frage'
@@ -20,7 +21,13 @@ $labels = @{
 $pairs = foreach ($scene in $Scenes) {
     $size = $null
     $images = foreach ($prefix in $Before,$After) {
-        $bytes = [IO.File]::ReadAllBytes((Join-Path $root ".godot/$prefix$scene.png"))
+        $file = Join-Path $root ".godot/$prefix$scene.png"
+        # Ältere Helden besitzen keine Gesichtsmuskulatur. Dieselbe neutrale
+        # Aufnahme dient dann für sämtliche Phasen als Vergleich.
+        if ($prefix -eq $Before -and $scene -match '^([a-z]+)_speech_step\d+$' -and !(Test-Path -LiteralPath $file)) {
+            $file = Join-Path $root ".godot/$prefix$($Matches[1])_face.png"
+        }
+        $bytes = [IO.File]::ReadAllBytes($file)
         $dimensions = [BitConverter]::ToString($bytes,16,8)
         if ($size -and $size -ne $dimensions) { throw "Abweichende Auflösung bei $scene" }
         $size = $dimensions
@@ -81,6 +88,7 @@ function show(){
   get('motion').style.display=frames.length>1?'flex':'none';
   stage.style.maxWidth=menu.value.startsWith('p_')?'500px':'';
   get('note').textContent=menu.value.startsWith('p_')?'Stumme Mimikprobe mit vorgegebenem Sprachpegel. Im Spiel folgt der Mund der Aufnahme.':'Ziehe die Trennlinie oder wähle eine ganze Ansicht.';
+  if(menu.value.endsWith('_speech_step')) get('note').textContent='Stumme 3D-Probe mit festen Mundformen und Lidschluss. Links bleibt die frühere Aufnahme unbewegt. Im Spiel steuert die Stimme die Lippen.';
   render();
   animate(frames.length>1);
 }

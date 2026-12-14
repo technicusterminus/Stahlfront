@@ -95,6 +95,7 @@ var build_target = null
 var _weld_t = 0.0
 
 var model: Dictionary
+var face_motion: Node
 var body: Node3D
 var turret: Node3D
 var ring: MeshInstance3D
@@ -187,6 +188,13 @@ func setup(d: Dictionary, pid: int, story_tag := "") -> void:
 	_has_shoot = _foot_player != null and _foot_player.has_animation(&"Shoot")
 	body.scale = Vector3.ONE * float(d["scale"])
 	add_child(body)
+	if not character_id.is_empty():
+		var motion := preload("res://scripts/face_motion.gd").new()
+		if motion.bind(body):
+			face_motion = motion
+			add_child(motion)
+		else:
+			motion.free()
 	turret = model["turret"]
 	muzzle_local = model["muzzle"]
 	radius = (1.6 if is_vehicle else 0.55) * float(d["scale"])
