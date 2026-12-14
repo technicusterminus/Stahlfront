@@ -178,6 +178,31 @@ func _check_shadow(game, pid: int, home: Vector3, squad: Array) -> void:
 		game.time += 15.0
 		worker.build_target.alive = false
 		check(not brain._try_shadow_outpost(worker) and p.credits == 3500.0,"Kein sofortiger Neubau nach Verlust")
+		brain.shadow_midgame = true
+		first.alive = false
+		p.logistics_hit_at = game.time
+		p.logistics_hit_pos = first.position
+		worker.cmd_build(academy)
+		p.credits = 1499.0
+		brain._recover_supply([worker])
+		check(p.credits == 1499.0 and brain._count_role("supply") == 0,"Kein kostenloser Wiederaufbau")
+		p.credits = 1500.0
+		brain._recover_supply([worker])
+		var replacement = worker.build_target
+		check(replacement != academy and brain._count_role("supply") == 1 and p.credits == 0.0,"Letztes Lager geht vor Reparatur")
+		if replacement != academy:
+			check(game.flat_dist(replacement.position,p.logistics_hit_pos) >= 32.0,"Wiederaufbau abseits des Beschusses")
+			p.credits = 1500.0
+			brain._recover_supply([worker])
+			check(p.credits == 1500.0,"Keine doppelte Baustelle")
+			replacement.construct(30.0)
+			var drivers: Array = brain._mine_units().filter(func(u): return u.def.role == "harvester")
+			check(replacement.complete and drivers.size() == 1,"Fertiges Ersatzlager startet wieder mit Fahrer")
+			for driver in drivers:
+				driver.alive = false
+			p.logistics_hit_pos = replacement.position
+			brain._economy()
+			check(replacement.queue == ["shadow_harv"] and p.credits == 1000.0,"Ersatzfahrer nach Entwarnung sofort bestellt")
 	brain.free()
 
 func _check_scouting(game,brain) -> void:

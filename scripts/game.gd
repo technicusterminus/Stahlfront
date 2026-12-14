@@ -210,14 +210,18 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	verify_motion = args.has("--verify-motion")
 	group_contacts = not args.has("--single-contacts")
-	if OS.has_feature("windows") and Engine.get_architecture_name() == "x86_64" and FileAccess.file_exists("res://native/search.dll"):
-		GDExtensionManager.load_extension("res://native/search.gdextension")
+	if OS.has_feature("windows") and Engine.get_architecture_name() == "x86_64":
+		var native_dir := "res://native" if OS.has_feature("editor") else OS.get_executable_path().get_base_dir().path_join("native")
+		if FileAccess.file_exists(native_dir.path_join("search.dll")) and FileAccess.file_exists(native_dir.path_join("search.gdextension")):
+			GDExtensionManager.load_extension(native_dir.path_join("search.gdextension"))
 		if Engine.has_meta("stahlfront_motion_v1") and not args.has("--script-motion"):
 			native_motion = Engine.get_meta("stahlfront_motion_v1")
 			if Engine.has_meta("stahlfront_group_v3") and not args.has("--single-motion"):
 				native_group = Engine.get_meta("stahlfront_group_v3")
 		if Engine.has_meta("stahlfront_search_v1") and not args.has("--script-search"):
 			native_search = Engine.get_meta("stahlfront_search_v1")
+		if args.has("--verbose"):
+			print("NATIVE Suche=",native_search.is_valid()," Bewegung=",native_motion.is_valid())
 	UnitScript = load("res://scripts/unit.gd")
 	BuildingScript = load("res://scripts/building.gd")
 	DepotScript = load("res://scripts/depot.gd")

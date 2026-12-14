@@ -1,5 +1,24 @@
 # Schattenfront zwischen Minute fünf und fünfzehn
 
+## Wiederaufbau nach dem Großangriff
+
+Im freien Gefecht mit mehreren Gegnern erhält die Schattenfront nach dem ersten Überfall ab Minute fünf einen Vorrang für den Wiederaufbau. Fehlt ein Lager oder ist das letzte nach einem Logistikangriff auf höchstens 70 Prozent seiner Lebenspunkte gefallen, darf ein Arbeiter eine Reparatur unterbrechen. Er sucht einen erreichbaren Standort an einem Vorkommen mit mindestens einer Wagenladung. Die KI meidet belegte Lagerplätze, gegnerische Startpositionen, die unmittelbare Umgebung des jüngsten Logistiktreffers und die Reichweite sichtbarer Gegner. Ein bezahlter Ersatz kostet 1.500 Credits. Nach einem Bauauftrag wartet die KI mindestens 20 Spielsekunden bis zum nächsten Ersatzauftrag.
+
+Ist das letzte Lager noch im Bau, erhält die Baustelle beim Verlust des Arbeiters einen Ersatz. Ein fertiges Lager kann nach dem Verlust des letzten Fahrers bereits vor Ablauf der 14 Sekunden langen Vorsichtsfrist einen Ersatzfahrer bestellen, wenn es keine sichtbare Bedrohung in Reichweite gibt. Die normale Ausbildung kostet 500 Credits.
+
+Der isolierte Test in `tools/base_defense_smoke.gd` prüft das Budget, die Unterbrechung einer Reparatur, den Abstand zum Angriffsort, den Schutz vor doppelter Bezahlung, die Fertigstellung mit Fahrer und die Nachbestellung. Für den Praxistest im entpackten Windows-Paket wird der folgende Befehl mit den KI-Seeds 41 und 73 ausgeführt.
+
+```text
+Stahlfront.exe --headless --audio-driver Dummy --disable-render-loop --fixed-fps 60 -- --demo --enemies=2 --seed=41 --aiseed=41 --verbose --speed=6 --quit=485 --economy-log
+```
+
+| Seed | Ersatzauftrag | Fahrer / fertige Lager bei 7:00 | Ende der Messung |
+| --- | --- | --- | --- |
+| 41 | 6:00 und 6:20 | 0 / 0 | Niederlage bei 7:58 |
+| 73 | 5:46 | 0 / 0 | Bei 8:05 noch drei Einheiten und drei Gebäude, bei 8:00 keine Fahrer und kein fertiges Lager |
+
+Eine weitere Variante ersetzte ein verlorenes Außenlager schon bei intaktem Stammlager ab 3.500 Credits. Beide Aufträge erfolgten bei 5:00. Auch hier fehlte bei 7:00 die Versorgung. Die Schattenfront verlor bei 7:06 und 7:46. Deshalb blieb die vorsorgliche Ausgabe aus dem Spiel. Die isolierten Prüfungen belegen einen funktionierenden Ersatz bei freier Strecke. Unter anhaltendem Druck ist die Rückkehr zu einem stabilen Einkommen weiterhin offen.
+
 ## Frühe Wachposten und Sichtprüfung im Dreiergefecht
 
 Vergleich mit `a49f4c3` nach dem unten beschriebenen Verfahren auf der Standardkarte. Die Schattenfront verteilt vor ihrer ersten Welle freie Einheiten ab zwölf verfügbaren Kämpfern auf direkt erreichbare Posten. Nach dem ersten Überfall kann sie bei Basisalarm und mindestens vier sichtbaren Angreifern in der Nähe bis zu 16 Verteidiger einsetzen, auch aus nahen Angriffstrupps. Neue Wellen warten dann auf Entwarnung. Es gibt keine zusätzlichen Ressourcen.

@@ -4,6 +4,22 @@
 
 > Stand: spielbarer Prototyp (Skirmish gegen KI oder Zuschauermodus). Vier Tutorials und drei Kampagnen (21 Kapitel), Ton (Stimmen und Geräusche), Mehrspieler im lokalen Netz (zwei bis acht Plätze) mit Wiederholungen. Siehe [Stand und bekannte Lücken](#stand-und-bekannte-lücken).
 
+## Windows-Version ohne Installation
+
+Die ZIP-Datei `Stahlfront-Windows-x64.zip` vollständig entpacken und im Ordner `Stahlfront` die Datei `Stahlfront.exe` starten. Die gleichnamige PCK-Datei und der optionale Ordner `native` bleiben daneben. Zum Spielen sind weder Python noch Godot, Blender oder die Visual Studio Build Tools erforderlich. Getestet unter Windows 11 x64. Für die Grafik wird eine Vulkan-fähige Grafikkarte benötigt.
+
+Der GitHub-Quellcode enthält keine fertige EXE. Auch beim Start aus dem Quellcode mit Godot ist Python nicht erforderlich. Die Python-Skripte unter `tools` dienen der Entwicklung und der Erzeugung von Spielinhalten.
+
+### Windows-Paket selbst erstellen
+
+Godot 4.7.2 mit den passenden Exportvorlagen installieren. Optional zuerst `native\build.cmd` für die C++-Beschleunigung ausführen. Dann im Projektordner mit PowerShell:
+
+```powershell
+.\tools\build_portable.ps1
+```
+
+Das Skript erstellt die Spieldaten und Lizenzhinweise, kopiert die Windows-Laufzeit sowie die vorhandene C++-Erweiterung und testet ein kurzes Dreiergefecht ohne Python oder Godot im Suchpfad. Die fertige ZIP liegt unter `export\Stahlfront-Windows-x64.zip`. Mit `-Godot` und `-Template` können die Pfade zur Godot-Konsolen-EXE und zu `windows_release_x86_64.exe` direkt angegeben werden. Für einen erneuten Starttest dient `.\tools\test_portable.ps1 -Folder .\export\Stahlfront`.
+
 ## Visuelle Testfassung
 
 Öffne `project.godot` mit Godot 4.7, lass die Modelle importieren und starte mit F5. Unter Windows startet `Start-Stahlfront.cmd` das Spiel mit einem installierten Godot-4.7-Build. Beim ersten Durchlauf importiert Godot Land-, Luft- und Seemodelle sowie Gebäude und Texturen. Das kann einige Minuten dauern.

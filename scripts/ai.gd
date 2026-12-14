@@ -250,7 +250,10 @@ func _economy() -> void:
 				var p: Dictionary = Game.players[pid]
 				if shadow_midgame and Game.time - float(p.get("logistics_hit_at", -99.0)) < RECENT_HIT_WINDOW:
 					if Game.flat_dist(building.position, p["logistics_hit_pos"]) < 30.0:
-						continue
+						# Nach dem letzten Fahrer nur bei noch sichtbarer Gefahr warten.
+						if harv > 0 or not free_match or not _multiple_fronts() or _spotted_units(true).any(func(e):
+								return Game.flat_dist(e.position,building.position) < e.weapon.range + building.radius + 5.0):
+							continue
 				building.queue_unit(Defs.harv_of(faction))
 				break
 	if use_loading_posts and free_match and Game.faction_openings and faction == "red":
@@ -522,6 +525,59 @@ func _repair_under_fire(buildings: Array, dozers: Array) -> void:
 					worker.cmd_build(b)
 			return
 
+var _next_recovery_check := 0.0
+
+# Einen Arbeiter aus Reparaturen lösen, bevor die letzte Einnahmequelle ausfällt.
+func _recover_supply(dozers: Array) -> bool:
+	if not free_match or not shadow_midgame or not _multiple_fronts():
+		return false
+	var sites := _mine_buildings().filter(func(b): return b.def.role == "supply")
+	var p: Dictionary = Game.players[pid]
+	var hit: bool = Game.time - float(p.get("logistics_hit_at",-99.0)) < RECENT_HIT_WINDOW
+	if sites.size() > 1 or (sites.size() == 1 and sites[0].complete and (not hit or sites[0].hp > sites[0].max_hp*0.7)):
+		return false
+	var workers := dozers.filter(func(u): return u.carrier == null and u.garrison < 0)
+	if workers.is_empty():
+		return false
+	if sites.size() == 1 and not sites[0].complete:
+		var target = sites[0]
+		if not workers.any(func(u): return u.order == "build" and u.build_target == target):
+			workers.sort_custom(func(a,b): return a.position.distance_squared_to(target.position) < b.position.distance_squared_to(target.position))
+			workers[0].cmd_build(target)
+		return true
+	var cost: Dictionary = Defs.buildings.shadow_supply
+	if Game.time < _next_recovery_check or Game.afford_why(pid,cost) != "" or Game.missing_prereq(cost,pid) != "":
+		return sites.is_empty()
+	_next_recovery_check = Game.time + 5.0
+	var threats := _spotted_units(true)
+	var choices := Game.depots.filter(func(d):
+		return d.kind == "supply" and d.supply >= Defs.units.shadow_harv.cargo and not Game.players.any(func(q):
+			return q.alive and Game.enemies(pid,q.id) and Game.flat_dist(q.start,d.position) < 55.0))
+	choices.sort_custom(func(a,b): return a.position.distance_squared_to(hq_pos) < b.position.distance_squared_to(hq_pos))
+	for depot in choices:
+		if Game.buildings.any(func(b): return b.alive and b.def.role == "supply" and Game.flat_dist(b.position,depot.position) < 25.0):
+			continue
+		var cell = Game.suggest_supply_site("shadow_supply",pid,depot)
+		if cell == null:
+			continue
+		var pos := Game.cell_center(cell)
+		if hit and Game.flat_dist(pos,p.logistics_hit_pos) < 32.0:
+			continue
+		if threats.any(func(e): return Game.flat_dist(pos,e.position) < e.weapon.range+10.0):
+			continue
+		workers.sort_custom(func(a,b): return a.position.distance_squared_to(pos) < b.position.distance_squared_to(pos))
+		for worker in workers:
+			var route := Game.find_path(worker.position,pos)
+			if route.is_empty() or Game.world_to_cell(route.back()) != cell:
+				continue
+			Game.pay(pid,cost)
+			worker.cmd_build(Game.spawn_building("shadow_supply",pid,cell,false))
+			if _log_economy:
+				print("WIEDERAUFBAU t=",int(Game.time)," Ort=",cell)
+			_next_recovery_check = Game.time + 20.0
+			return true
+	return sites.is_empty()
+
 func _construction() -> void:
 	var dozers: Array = _mine_units().filter(func(u): return u.def["role"] == "dozer")
 	if dozers.size() < (1 if Game.difficulty == 0 else 2):
@@ -529,6 +585,8 @@ func _construction() -> void:
 		if hq != null and hq.queue.is_empty() and _credits() >= Defs.units[Defs.dozer_of(faction)]["cost"]:
 			hq.queue_unit(Defs.dozer_of(faction))
 	if dozers.is_empty():
+		return
+	if _recover_supply(dozers):
 		return
 	var buildings := _mine_buildings()
 	_repair_under_fire(buildings, dozers)
