@@ -40,11 +40,15 @@ func _run() -> void:
 				await process_frame
 			check(absf(runner._radio_panel.get_global_rect().get_center().x - root.get_visible_rect().size.x/2) < 1.0, "Funkfenster nicht mittig")
 			check((runner._live_face != null) == live, names[i])
+			var portrait = runner._portrait(runner.PORTRAITS[names[i]])
+			check(portrait != null and runner._radio_pic.texture == portrait and runner._expression.active, "Gezeichnetes Funkporträt fehlt")
+			check(runner._cine_closeup.visible == live, "Filmebene")
 			if live and runner._live_face != null:
 				check(runner._live_face.face_motion.indices.size() == 6, "Mimik fehlt")
 				var peak := 0.0
 				for frame in 90:
 					await process_frame
+					runner._radio_tick(0.016)
 					peak = maxf(peak, runner._live_face.face_motion.voice.x)
 					if peak > 0.08:
 						break
@@ -52,6 +56,6 @@ func _run() -> void:
 				check(peak > 0.01, "Keine Artikulation")
 			await shot(("neu_" if live else "alt_") + ["mira","funke","asha"][i])
 	runner._end_cine()
-	check(runner._live_face == null, "Porträt nach Filmende aktiv")
+	check(runner._live_face == null and not runner._cine_closeup.visible, "Porträt nach Filmende aktiv")
 	print("FILM Fehler ", errors)
 	quit(errors)

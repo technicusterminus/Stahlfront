@@ -43,6 +43,7 @@ var _radio_frame: PanelContainer
 var _radio_pic: TextureRect
 const CinePortrait = preload("res://scripts/cine_portrait.gd")
 var _live_face: CinePortrait
+var _cine_closeup: TextureRect
 var _expression := preload("res://scripts/radio_expression.gd").new()
 var _still: TextureRect
 var _still_tw: Tween
@@ -1194,6 +1195,28 @@ func _build_ui() -> void:
 	_radio_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_radio_pic.custom_minimum_size = Vector2(88, 88)
 	_radio_frame.add_child(_radio_pic)
+	# Eigene Bildebene für die Filmkamera. Im Funk bleibt die Illustration.
+	_cine_closeup = TextureRect.new()
+	# Das Bild erst beim Einblenden auslaufen lassen. Der 3D-Puffer bleibt
+	# undurchsichtig, damit die Haut weiterhin Licht streuen kann.
+	var fade := ShaderMaterial.new()
+	fade.shader = Shader.new()
+	fade.shader.code = """shader_type canvas_item;
+	void fragment() {
+		vec4 shot = texture(TEXTURE, UV);
+		float edge = smoothstep(0.0, 0.23, UV.y) * (1.0 - smoothstep(0.66, 1.0, UV.x));
+		float shade = smoothstep(0.68, 1.0, UV.y);
+		COLOR = vec4(mix(shot.rgb, vec3(0.01,0.02,0.03), 0.86 * shade), edge);
+	}"""
+	_cine_closeup.material = fade
+	_cine_closeup.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_cine_closeup.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cine_closeup.hide()
+	_layer.add_child(_cine_closeup)
+	_cine_closeup.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_cine_closeup.offset_top = -336
+	_cine_closeup.offset_bottom = -94
+	_cine_closeup.offset_right = 315
 	var rv = VBoxContainer.new()
 	rv.add_theme_constant_override("separation", 2)
 	rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1442,10 +1465,10 @@ func _center_radio() -> void:
 func _clear_face() -> void:
 	if _live_face == null:
 		return
-	_radio_pic.texture = null
+	_cine_closeup.hide()
+	_cine_closeup.texture = null
 	_live_face.queue_free()
 	_live_face = null
-	_radio_pic.custom_minimum_size = Vector2(88, 88)
 
 func _show_radio_line(r: Dictionary) -> void:
 	_clear_face()
@@ -1455,19 +1478,17 @@ func _show_radio_line(r: Dictionary) -> void:
 	_radio_text.text = r.text
 	var tex = _portrait(String(PORTRAITS.get(String(r.who), "")))
 	_radio_pic.texture = tex
+	_radio_pic.custom_minimum_size = Vector2(124, 124) if _cine else Vector2(88, 88)
 	_expression.begin(_radio_pic, PORTRAITS.get(String(r.who), ""), r.text)
 	var id: String = PORTRAITS.get(r.who, "")
 	if _cine and CinePortrait.CAST.has(id) and DisplayServer.get_name() != "headless":
 		_live_face = CinePortrait.new()
 		add_child(_live_face)
 		if _live_face.setup(id, r.col):
-			_expression.active = false
-			_radio_pic.material = null
-			_radio_pic.texture = _live_face.get_texture()
-			_radio_pic.custom_minimum_size = Vector2(208, 160)
+			_cine_closeup.texture = _live_face.get_texture()
+			_cine_closeup.show()
 		else:
 			_clear_face()
-			_radio_pic.texture = tex
 	_radio_frame.visible = _radio_pic.texture != null
 	_center_radio()
 	_radio_frame.add_theme_stylebox_override("panel", _style(Color(0.0, 0.0, 0.0, 0.7), r.col))

@@ -34,8 +34,8 @@ func setup(id: String, accent: Color) -> bool:
 	cam.near = 0.02
 	cam.far = 5.0
 	cam.fov = 34.0
-	cam.position = Vector3(0.12, 2.23, 0.97)
-	cam.look_at(Vector3(0, 2.16, 0.06))
+	cam.position = Vector3(-0.17, 2.22, 0.91)
+	cam.look_at(Vector3(0.05, 2.19, 0.06))
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("101827").lerp(accent, 0.16)
