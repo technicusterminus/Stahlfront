@@ -778,7 +778,8 @@ func start_match(cfg: Dictionary, saved := {}) -> void:
 	Game.update_fog()
 	Game.hud.on_match_started()
 	# Spielertest: Partiebericht für alles, was ein Mensch spielt; automatische Testläufe nur mit --spielertest
-	var test_run: bool = DisplayServer.get_name() == "headless" or ["autostart", "missionauto", "duel", "uitest"].any(args.has)
+	var test_run: bool = DisplayServer.get_name() == "headless" or ["autostart", "missionauto", "duel", "uitest"].any(
+		func(flag): return args.has(flag))
 	if not Game.spectator and not Game.lockstep.replaying and (not test_run or args.has("spielertest")):
 		var report := preload("res://scripts/playtest.gd").new()
 		report.name = "Spielertest"
