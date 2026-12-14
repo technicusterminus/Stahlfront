@@ -36,3 +36,16 @@ Die drei Szenarien wurden mit unveränderten Preisen für Volksmunition und unve
 | Mangrovenküste (42) | Rote Allianz | über 15:00 → 11:41 |
 
 Der Siegerwechsel auf Goldbucht trat nur mit dem Gesamtpaket auf. Auf Mangrovenküste reichte die Einzeländerung bereits für das Ausscheiden der Schattenfront vor 15:00. Das Gesamtpaket verkürzte ihre Partie dort weiter auf 7:23. Die Voraussetzung für Wolframkern bleibt auf `main` beim Forschungszentrum. Die beiden anderen Änderungen wurden in dieser Gegenprobe nur gemeinsam mit Wolframkern getestet.
+
+## Acht Fähigkeiten und acht Upgrades je Fraktion
+
+Vergleich von `e64ad3e` (vorher) mit `aa1538d` (nachher): Seeds 7, 31 und 55, jede Fraktion einmal auf dem ersten Startplatz, drei KI-Parteien, 900 s, neun Partien je Stand. Aufruf: `--headless -- --demo --enemies=2 --seed=S --faction=F --speed=6 --quit=900 --verbose`. Während der Läufe mit Seed 7 wechselte der neue Stand noch seine Grundlage; dazu kam nur eine Änderung am Tempo der Berechnung.
+
+| Überlebt (von 9 Partien) | Westbund | Rote Allianz | Schattenfront |
+|---|---:|---:|---:|
+| vorher | 5 | 3 | 1 |
+| nachher | 6 | 3 | 2 |
+
+Alle 18 Partien liefen ohne Skriptfehler. Eine Verschiebung zwischen den Fraktionen ist bei neun Partien nicht erkennbar. Die Reihenfolge ist in beiden Ständen gleich: Westbund vorn, Schattenfront hinten. Das Einnehmen gegnerischer Gebäude ist in dieser Reihe nicht enthalten.
+
+In drei weiteren Partien mit Einnehmen (Seeds 11, 12 und 13, Westbund auf dem ersten Startplatz, 1100 s) überlebte jedes Mal nur der Westbund. Die KI erforschte das Einnehmen in zwei Partien und übernahm insgesamt ein Gebäude. Ein Vergleich ohne Einnehmen fehlt.

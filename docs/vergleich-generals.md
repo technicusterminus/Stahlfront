@@ -6,6 +6,8 @@ Im Gesamturteil liegt Generäle für mich noch vorn. Besonders ins Gewicht falle
 
 Auf einer 100-Punkte-Skala würde ich Stahlfront auf Stand `16809ca` bei **81 Punkten** einordnen. Für mich tragen vor allem die Küstengefechte und die schnelleren Einstiege in die Figurenaufträge diese Wertung. Beim Original schafft schon die Wahl der Partei andere Entscheidungen, etwa wenn ein amerikanischer Chinook für einen Truppentransport seine Nachschubroute verlässt. GameStar selbst vergab in Heft 03/2003 **91 Punkte für das ursprüngliche C&C Generals** und in Heft 10/2003 **89 Punkte für die überarbeitete deutsche Fassung C&C Generäle**. [GameStars Rückblick auf beide Tests](https://www.gamestar.de/artikel/gamestar-jubilaeum-wir-feiern-15-jahre-gamestar,3004169,seite8.html)
 
+Nachtrag zu Stand `dceff39`: Seit dieser Wertung kamen Truppentransporter, zerstörbare Häuser, je acht Generalsfähigkeiten, neun Upgrades und das Einnehmen gegnerischer Gebäude dazu. Damit schätze ich Stahlfront auf **87 Punkte**. Wie in Generäle produziert ein erbeutetes Werk die Einheiten seiner ursprünglichen Partei. In Stahlfront geht das nur im freien Gefecht und im Mehrspieler, nicht im Feldzug. Offen bleiben vor allem die Bildrate in sehr großen Gefechten, der Vorsprung des Westbunds in KI-Partien, Partien zwischen Menschen und eine Online-Spielersuche.
+
 | Priorität | Disziplin | Einordnung und nächster Nachweis |
 |---|---|---|
 | 1 | Gefechte und Balance | Gegen die Schattenfront verlor der Westbund auf Weites Land vor dem Umbau sechs von sechs KI-Gefechten bei normalem Tempo. Der neue Ausbau bringt ihn früher mit Bodenverbänden ins Gefecht. Für die Balancebewertung zählen außerdem weitere Karten, gegnerische Strategien und Partien zwischen Menschen. |
