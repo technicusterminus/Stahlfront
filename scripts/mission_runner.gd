@@ -430,12 +430,15 @@ func _do(a: Dictionary) -> void:
 			_title(String(a.get("text", "")), String(a.get("sub", "")), float(a.get("secs", 4.5)))
 		"banner":
 			_banner(String(a.get("text", "")), float(a.get("secs", 3.2)), a.get("col", Color(1.0, 0.85, 0.4)))
+			Music.mission_banner(String(a.get("text", "")), a.get("col", Color(1.0, 0.85, 0.4)))
 		"shake":
 			Game.cam.shake(float(a.get("n", 1.4)), Game.cam.position)
 		"flash":
 			_flash_screen(a.get("col", Color(1, 1, 1)), float(a.get("secs", 0.7)))
 		"sfx":
 			Audio.sfx(String(a["name"]), float(a.get("db", 0.0)))
+			if a["name"] == "siren":
+				Music.mission_siren()
 		"hour":
 			Game.daynight.configure(float(a["h"]), 0.0)
 		"weather":

@@ -251,6 +251,7 @@ func fire_super(b, pos: Vector3) -> void:
 	b.super_ready = false
 	b.super_t = sw["charge"]
 	Music.combat_alert()
+	Music.superweapon(b.def["faction"])
 	if Game.enemies(pid, Game.human) and not Game.spectator:
 		Game.notify("Achtung: %s wurde abgefeuert! (Leertaste springt hin)" % sw["name"], Color(1, 0.3, 0.25))
 		Game.last_alert_pos = pos

@@ -6,6 +6,9 @@ extends Node
 ##   Aufbau        <fraktion>_build, ruhig
 ##   Gefecht       <fraktion>_combat, sobald in Sichtweite gekämpft wird; nach COOLDOWN Sekunden Ruhe zurück zum Aufbau
 ##   Sieg, Niederlage   <fraktion>_victory, <fraktion>_defeat (einmalig, ohne Schleife)
+## Ereignisse legen sich als kurzes Stück über die laufende Musik; sie tritt solange zurück und läuft stumm weiter:
+##   Superwaffe    <fraktion>_super im Stil der Fraktion, der die Waffe gehört; der Höhepunkt fällt auf den Einschlag
+##   Wendepunkt    <fraktion>_threat (Gefahr), _hope (Rettung), _turn (neuer Akt, Entdeckung), aus den Einblendungen der Mission
 ## Stücke: res://audio/music/<name>.ogg aus tools/audio/make_music.py. Aufbau und Gefecht einer Fraktion sind gleich lang
 ## und im gleichen Takt; der Wechsel überblendet deshalb an derselben Taktstelle. Alles läuft über den Bus „Musik“,
 ## dessen Lautstärke die Optionen einstellen (gespeichert in user://settings.cfg). F8 (Ton aus) schaltet auch die Musik ab.
@@ -19,6 +22,13 @@ const FADE_STINGER := 0.8    # Sieg und Niederlage setzen schneller ein
 const COOLDOWN := 20.0       # so lange nach dem letzten Treffer bleibt die Gefechtsmusik
 const MIN_COMBAT := 14.0     # Gefechtsmusik läuft mindestens so lange
 const RADIO_DUCK_DB := -7.0
+const DUCK_IN := 0.3         # so schnell tritt die laufende Musik für ein Ereignis zurück ...
+const DUCK_OUT := 3.0        # ... und so lange braucht sie, um unter dem Ausklang zurückzukommen
+const TURN_GAP := 30.0       # Mindestabstand zweier Wendepunkte; eine Superwaffe erklingt immer
+const SUPER_GAP := 6.0       # feuern zwei Superwaffen fast gleichzeitig, bleibt die erste hörbar
+const LOOPS := ["menu", "build", "combat", "brief"]
+const EVENTS := ["super", "threat", "hope", "turn"]
+const EVENT_NAMES := {"super": "Superwaffe", "threat": "Gefahr", "hope": "Rettung", "turn": "Wendung"}
 const SCAN := 0.5            # Abstand der Gefechtsprüfung
 const STATE_NAMES := {"": "Stille", "menu": "Menü", "campaign": "Kampagne", "briefing": "Einsatzbesprechung",
 	"build": "Aufbau", "combat": "Gefecht", "victory": "Sieg", "defeat": "Niederlage"}
@@ -37,6 +47,13 @@ var _last_fight := -100.0
 var _result := ""            # "victory" / "defeat", sobald ein Gefecht entschieden ist
 var _clock := 0.0            # Echtzeit seit Start (läuft auch in der Pause)
 var _radio_gain_db := 0.0
+var _event_decks: Array = [] # zwei Spieler für Ereignisse, damit eine zweite Superwaffe die erste weich ablöst
+var _event := ""             # laufendes Ereignisstück, sonst leer
+var _event_since := -100.0
+var _turn_since := -100.0
+var _duck := 1.0             # Anteil der laufenden Musik, 0 = stumm unter einem Ereignis
+var _pending := ""           # in diesem Bild gemeldeter Wendepunkt
+var _siren := false
 var _test: Dictionary = {}
 var _log := false            # --musiclog / --musictest: jeden Wechsel in der Konsole melden
 
@@ -53,6 +70,11 @@ func _ready() -> void:
 		p.volume_db = -80.0
 		add_child(p)
 		_decks.append({"p": p, "g": 0.0, "to": 0.0, "rate": 1.0, "name": ""})
+	for i in 2:
+		var p := AudioStreamPlayer.new()
+		p.bus = BUS
+		add_child(p)
+		_event_decks.append({"p": p, "g": 0.0, "to": 0.0})
 	_load_settings()
 	Game.match_ended.connect(func(won: bool): _result = "victory" if won else "defeat")
 	var args := OS.get_cmdline_user_args()
@@ -112,17 +134,20 @@ func _stream(name: String):
 			s = load(path)
 			break
 	if s is AudioStreamOggVorbis:
-		s.loop = not (name.ends_with("_victory") or name.ends_with("_defeat"))
-	elif s is AudioStreamWAV and not (name.ends_with("_victory") or name.ends_with("_defeat")):
+		s.loop = _loops(name)
+	elif s is AudioStreamWAV and _loops(name):
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_end = int(round(s.get_length() * s.mix_rate))
 	_cache[name] = s
 	return s
 
+static func _loops(name: String) -> bool:
+	return name == "campaign" or name.get_slice("_", 1) in LOOPS
+
 static func track_names() -> Array:
 	var out: Array = ["campaign"]
 	for f in ["west", "red", "shadow"]:
-		for k in ["menu", "build", "combat", "brief", "victory", "defeat"]:
+		for k in ["menu", "build", "combat", "brief", "victory", "defeat"] + EVENTS:
 			out.append("%s_%s" % [f, k])
 	return out
 
@@ -203,10 +228,95 @@ func _fade(delta: float) -> void:
 			continue
 		d["g"] = move_toward(d["g"], d["to"], delta * d["rate"])
 		# Überblendung mit gleicher Leistung: sin/cos-Verlauf statt linear
-		p.volume_db = linear_to_db(maxf(sin(d["g"] * PI * 0.5), 0.00001)) + _radio_gain_db
+		p.volume_db = linear_to_db(maxf(sin(d["g"] * PI * 0.5), 0.00001)) + _radio_gain_db + linear_to_db(maxf(_duck, 0.00001))
 		if d["g"] <= 0.0 and d["to"] <= 0.0:
 			p.stop()
 			d["name"] = ""
+
+# ---------------------------------------------------------------- Ereignisse
+
+## Eine Superwaffe wurde abgefeuert: das Stück der Fraktion, der sie gehört.
+func superweapon(fac: String) -> void:
+	if _event.ends_with("_super") and _clock - _event_since < SUPER_GAP:
+		return
+	_start_event(fac, "super")
+
+## Einblendung einer Mission. Farbe und Sirene sagen, welche Art Wendepunkt sie ist.
+func mission_banner(text: String, col: Color) -> void:
+	var kind := banner_kind(text, col)
+	if kind != "":
+		_pending = kind
+
+## Eine Sirene im selben Bild macht aus jedem Wendepunkt eine Gefahr.
+func mission_siren() -> void:
+	_siren = true
+
+## "threat" (rot), "hope" (grün, Morgenlicht), "turn" (blau, bernstein, neuer Akt) oder "" (nur ein Hinweis).
+static func banner_kind(text: String, col: Color) -> String:
+	if (col.g > col.r + 0.05 and col.g > col.b) or (col.r >= 0.95 and col.g >= 0.88 and col.b >= 0.5):
+		return "hope"
+	if col.b > col.r + 0.05:
+		return "turn"
+	if col.r >= 0.95 and col.g <= 0.66:
+		return "threat"
+	if text.begins_with("AKT 1"):      # der Anfang gehört der Aufbaumusik
+		return ""
+	return "turn" if col.g <= 0.82 or text.begins_with("AKT ") else ""
+
+func _flush_banner() -> void:
+	var kind := "threat" if _siren and _pending != "" else _pending
+	_pending = ""
+	_siren = false
+	if kind == "" or _event != "" or _clock - _turn_since < TURN_GAP:
+		return
+	_turn_since = _clock
+	_start_event(faction, kind)
+
+func _start_event(fac: String, kind: String) -> void:
+	if not Audio.enabled or not state in ["build", "combat"]:
+		return
+	var name := "%s_%s" % [fac, kind]
+	var st = _stream(name)
+	if st == null:
+		return
+	_event_decks.reverse()             # der andere Spieler übernimmt, der bisherige blendet aus
+	_event_decks[1]["to"] = 0.0
+	var d: Dictionary = _event_decks[0]
+	d["g"] = 1.0
+	d["to"] = 1.0
+	d["p"].stream = st
+	d["p"].volume_db = _radio_gain_db
+	d["p"].play()
+	_event = name
+	_event_since = _clock
+	if _log:
+		print("MUSIK %6.1f s  Ereignis %s: Stück %s (%.1f s), %s tritt zurück" % [_clock, EVENT_NAMES[kind], name, st.get_length(), track])
+
+func _run_events(delta: float) -> void:
+	if _pending != "" or _siren:
+		_flush_banner()
+	if _event != "" and not state in ["build", "combat"]:
+		_event_decks[0]["to"] = 0.0    # Sieg, Niederlage, Menü oder Ton aus gehen vor
+		_event = ""
+	var back := true
+	for d in _event_decks:
+		var p: AudioStreamPlayer = d["p"]
+		if not p.playing:
+			continue
+		d["g"] = move_toward(d["g"], d["to"], delta / 0.5)
+		p.volume_db = linear_to_db(maxf(d["g"], 0.00001)) + _radio_gain_db
+		if d["g"] <= 0.0:
+			p.stop()
+		elif d["to"] > 0.0 and p.get_playback_position() < p.stream.get_length() - DUCK_OUT:
+			back = false
+	if _event != "" and not _event_decks[0]["p"].playing:
+		if _log:
+			print("MUSIK %6.1f s  Ereignis zu Ende, %s läuft weiter" % [_clock, track])
+		_event = ""
+	if state in ["build", "combat"]:
+		_duck = move_toward(_duck, 1.0 if back else 0.0, delta / (DUCK_OUT if back else DUCK_IN))
+	else:
+		_duck = move_toward(_duck, 1.0, delta / 0.5)
 
 # ---------------------------------------------------------------- Spiellage
 
@@ -219,6 +329,7 @@ func _process(delta: float) -> void:
 		if _log:
 			print("MUSIK %6.1f s  Zustand %s -> %s" % [_clock, STATE_NAMES.get(prev, prev), STATE_NAMES.get(st, st)])
 	_play(_track_for(state, faction))
+	_run_events(delta)
 	_fade(delta)
 	if _test.size() > 0:
 		_run_test(delta)
@@ -324,7 +435,7 @@ func _bus_peak() -> float:
 	return maxf(AudioServer.get_bus_peak_volume_left_db(i, 0), AudioServer.get_bus_peak_volume_right_db(i, 0))
 
 ## Ablauf: Aufbau abwarten, Gegner neben der eigenen Basis absetzen, Gefecht erkennen,
-## Gegner entfernen, Rückkehr zum Aufbau nach der Abklingzeit. Jeder Schritt erscheint in der Konsole.
+## Gegner entfernen, Rückkehr zum Aufbau nach der Abklingzeit, danach Superwaffe und die drei Wendepunkte. Jeder Schritt erscheint in der Konsole.
 func _run_test(delta: float) -> void:
 	_test["t"] += delta
 	if state in ["build", "combat"]:
@@ -361,9 +472,48 @@ func _run_test(delta: float) -> void:
 			if state == "build":
 				print("MUSIK Prüfung Rückkehr: nach %.1f s wieder Aufbau, Stück %s" % [_test["t"], track])
 				_test["calm_ok"] = track.ends_with("_build")
-				_finish_test("")
+				_test["todo"] = ["super", "threat", "hope", "turn"]
+				_test["events_ok"] = true
+				_next_event()
 			elif _test["t"] > COOLDOWN + MIN_COMBAT + 20.0:
 				_finish_test("keine Rückkehr zum Aufbau")
+		"event":
+			_test["peak_ev"] = maxf(_test["peak_ev"], _bus_peak())
+			_test["duck"] = minf(_test["duck"], _duck)
+			if _event == "" and _duck >= 1.0:
+				var ok: bool = _test["seen"] and _test["duck"] <= 0.0 and _test["peak_ev"] > -30.0
+				print("MUSIK Prüfung %s: %s, Pegel %.1f dB, Grundmusik auf %d %%, nach %.1f s wieder voll" % [EVENT_NAMES[_test["kind"]],
+					"gespielt" if _test["seen"] else "nicht gespielt", _test["peak_ev"], int(_test["duck"] * 100), _test["t"]])
+				_test["events_ok"] = _test["events_ok"] and ok
+				_next_event()
+			elif _event != "":
+				_test["seen"] = _event.ends_with("_" + String(_test["kind"]))
+			elif _test["t"] > 30.0:
+				_finish_test("Ereignis endet nicht")
+
+## Löst das nächste Ereignis so aus, wie das Spiel es tut: Superwaffe über ihren Feuerbefehl, Wendepunkte über eine Einblendung.
+func _next_event() -> void:
+	if _test["todo"].is_empty():
+		_finish_test("")
+		return
+	var kind: String = _test["todo"].pop_front()
+	_test.merge({"phase": "event", "t": 0.0, "kind": kind, "seen": false, "peak_ev": -200.0, "duck": 1.0}, true)
+	_turn_since = -100.0
+	match kind:
+		"super":
+			var me: int = Game.human
+			var home: Vector3 = Game.players[me]["start"]
+			var b = Game.spawn_building(_player_faction() + "_super", me, Game.nearest_free(Game.world_to_cell(home + Vector3(26, 0, 0))), true)
+			b.super_ready = true
+			Game.powers.fire_super(b, home + Vector3(70, 0, 70))
+		"threat":
+			mission_banner("HINTERHALT!", Color(1.0, 0.45, 0.35))
+		"hope":
+			mission_banner("VERSTÄRKUNG", Color(0.6, 1.0, 0.7))
+		"turn":
+			mission_banner("AKT 2", Color(0.6, 0.85, 1.0))
+	_run_events(0.0)
+	_test["seen"] = _event.ends_with("_" + kind)
 
 func _spawn_raid() -> void:
 	var me: int = Game.human
@@ -389,13 +539,13 @@ func _spawn_raid() -> void:
 
 func _finish_test(err: String) -> void:
 	var ok: bool = err == "" and bool(_test.get("loaded", false)) and bool(_test.get("build_ok", false)) \
-		and bool(_test.get("combat_ok", false)) and bool(_test.get("calm_ok", false))
+		and bool(_test.get("combat_ok", false)) and bool(_test.get("calm_ok", false)) and bool(_test.get("events_ok", false))
 	var audible: bool = float(_test["peak"]) > -60.0
 	print("MUSIK Pegel Musik-Bus höchstens %.1f dB (%s)" % [_test["peak"], "hörbar" if audible else "kein Pegel messbar, Audiotreiber ohne Ausgabe?"])
 	print("MUSIK Wechsel: %s" % " -> ".join(_test["switches"]))
 	print("MUSIKTEST %s%s" % ["bestanden" if ok else "fehlgeschlagen", "" if err == "" else ": " + err])
 	_test = {}
-	for d in _decks:
+	for d in _decks + _event_decks:
 		d["p"].stop()
 		d["p"].stream = null
 	_cache.clear()

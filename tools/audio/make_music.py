@@ -5,7 +5,8 @@
   Schattenfront  rau, perkussiv: verzerrte Gitarre, Handtrommeln, Schrott, Bordun
 
 Je Fraktion: <f>_menu, <f>_build (ruhiger Aufbau), <f>_combat (Gefecht), <f>_brief (Einsatzbesprechung),
-<f>_victory und <f>_defeat (kurze Abschlüsse ohne Schleife). Dazu campaign (Kampagnenmenü, fraktionslos).
+<f>_victory und <f>_defeat (kurze Abschlüsse ohne Schleife), <f>_super (Superwaffe) und
+<f>_threat, <f>_hope, <f>_turn (Wendepunkte in Missionen). Dazu campaign (Kampagnenmenü, fraktionslos).
 Aufbau und Gefecht einer Fraktion teilen Tonart, Tempo, Akkordfolge und Länge: Das Spiel überblendet
 an derselben Taktstelle, das Gefecht klingt dadurch wie eine Verstärkung des Aufbaus.
 
@@ -209,11 +210,13 @@ def loudness(x):
 class Song:
     """Ein Stück: Spuren (Busse) mit Effekten, Raumhall, Summenkompressor, Lautheit."""
 
-    def __init__(self, name, bpm, bars, beats=4, loop=True, level=-18.0, tail=6.0, room=(2.2, 0.5)):
+    def __init__(self, name, bpm, bars, beats=4, loop=True, level=-18.0, tail=6.0, room=(2.2, 0.5), event=False, knee=0.66):
         global rng
         rng = np.random.default_rng(zlib.crc32(name.encode()))
         self.name, self.bpm, self.bars, self.beats, self.loop, self.level = name, bpm, bars, beats, loop, level
         self.beat = 60.0 / bpm
+        self.event = event             # Ereignis: etwas mehr Luft nach oben, stiller Ausklang wird abgeschnitten
+        self.knee = 0.56 if event else knee
         self.L = ns(bars * beats * self.beat)
         self.N = self.L if loop else self.L + ns(tail)
         self.bus, self.cfg, self.kicks = {}, {}, []
@@ -324,9 +327,12 @@ class Song:
         out *= 10 ** (-gr / 20.0)
         out *= 10 ** ((self.level - loudness(out)) / 20.0)
         a = np.abs(out)
-        knee = 0.66   # Obergrenze knapp 0,89 (-1 dB): Platz für das Überschwingen der OGG-Kodierung
+        knee = self.knee   # Obergrenze knapp 0,89 (-1 dB): Platz für das Überschwingen der OGG-Kodierung
         over = a > knee
         out[over] = np.sign(out[over]) * (knee + 0.23 * np.tanh((a[over] - knee) / 0.23))
+        if self.event:                 # Ende dort, wo der Nachhall unter -42 dB fällt: so lange schweigt die Grundmusik im Spiel
+            pw = np.sqrt(_movavg((out ** 2).mean(axis=0), 0.2, False))
+            out = out[:, :min(out.shape[1], int(np.nonzero(pw > 10 ** (-42 / 20.0))[0][-1]) + ns(0.3))]
         if not self.loop:
             fade = ns(0.6)
             out[:, -fade:] *= np.linspace(1.0, 0.0, fade) ** 2
@@ -482,67 +488,169 @@ def sweep_down(sec, f0=320.0, f1=28.0):
 
 # ================================================================ Instrumente: Orchester (Rote Allianz)
 
-def brass(m, dur, vel=0.8, players=3, det=7.0, bright=1.0, a=None):
-    f0 = hz(m)
-    K = int(min(22, 7500.0 / f0))
-    n = ns(dur + 0.35)
-    t = tt(n)
-    k = np.arange(1, K + 1)[:, None]
-    p_peak = 1.3 + (1.0 - vel) * 0.9 - (bright - 1.0) * 0.5
-    p = np.where(t < 0.08, 3.4 + (p_peak - 3.4) * t / 0.08, p_peak + 0.35 * (1 - np.exp(-np.maximum(t - 0.08, 0) / 0.3)))
-    amps = np.exp(-p[None, :] * np.log(k))
-    out = np.zeros((2, n))
-    for j in range(players):
-        cents = (j - (players - 1) / 2.0) * det + rng.normal(0, 1.5)
-        scoop = -0.018 * np.exp(-t / 0.03)
-        vib = 0.0035 * np.sin(TAU * (4.8 + rng.random() * 0.7) * t + rng.random() * 6) * np.clip((t - 0.3) / 0.3, 0, 1)
-        f = f0 * 2 ** (cents / 1200.0) * (1 + scoop + vib + drift(n, 3.0, 0.0012))
-        ph = TAU * np.cumsum(f) / SR
-        x = (amps * np.sin(k * ph[None, :])).sum(axis=0)
-        off = ns(rng.random() * 0.012)
-        x = np.concatenate([np.zeros(off), x[:n - off]])
-        pp = ((j / (players - 1)) * 2 - 1) * 0.45 if players > 1 else 0.0
-        out += pan2(x, pp)
-    att = a if a is not None else 0.035 + 0.04 * (1.0 - vel)
-    env = adsr(dur, a=att, d=0.35, s=0.78, r=0.22, n=n)
-    breath = filt(noise(n), lp=3500, hp=900) * 0.03
-    out = (out + breath[None, :]) * env[None, :]
-    return norm(out, 0.35 + 0.65 * vel)
-
-
-VOWELS = {  # Formanten (Hz, Gewicht, Breite); breit genug, dass kein einzelner Oberton herauspfeift
-    "a": [(700, 1.0, 170), (1150, 0.55, 210), (2600, 0.16, 420), (3300, 0.06, 480)],
-    "o": [(460, 1.0, 150), (820, 0.5, 190), (2800, 0.07, 450)],
-    "u": [(330, 1.0, 130), (720, 0.22, 170), (2500, 0.04, 450)],
-    "m": [(260, 1.0, 120), (1000, 0.05, 300)],
+# Blech: Jeder Bläser spielt einzeln. Das Spektrum ist keine feste Obertonreihe, sondern hängt wie beim echten
+# Instrument am Blasdruck: bis zur Grenzfrequenz des Schalltrichters etwa gleich stark, darüber fällt es ab,
+# leise steil und laut flach (der schmetternde Klang entsteht erst im Forte).
+BRASS = {  # Grenzfrequenz (Hz), Trichterresonanzen (Hz, Verstärkung, Breite in Oktaven), Obergrenze (Hz), Einschwingen (s), Vibrato
+    "trp": (1150.0, [(1250, 0.9, 0.45), (2400, 0.35, 0.35)], 11000.0, 0.030, 0.0022),
+    "bone": (620.0, [(560, 0.7, 0.45), (1500, 0.35, 0.4)], 8000.0, 0.042, 0.0012),
+    "horn": (430.0, [(400, 0.8, 0.5), (780, 0.3, 0.35)], 5000.0, 0.055, 0.0),
+    "tuba": (270.0, [(240, 0.7, 0.5), (620, 0.25, 0.4)], 3200.0, 0.060, 0.0),
 }
 
 
-def choir(m, dur, vowel="a", voices=3, vel=0.7, a=0.35, r=0.7):
+def _level(x, vel):
+    """Auf gleiche Lautheit im klingenden Teil bringen (Spitzen schwanken bei echten Gruppen zu stark)."""
+    pw = (x ** 2).mean(axis=0)
+    act = pw[pw > pw.max() * 0.02]
+    return x * (0.35 + 0.65 * vel) * 0.22 / (np.sqrt(act.mean()) + 1e-9)
+
+
+def _late(x, sec):
+    d = ns(max(0.0, sec))
+    return np.concatenate([np.zeros(d), x[:len(x) - d]]) if d else x
+
+
+def brass(m, dur, vel=0.8, players=3, kind=None, bright=1.0, a=None):
+    if kind is None:
+        kind = "tuba" if m < 48 else ("bone" if m < 60 else "trp")
+    fc, bell, fmax, rise, vibd = BRASS[kind]
     f0 = hz(m)
-    n = ns(dur + r)
+    n = ns(dur + 0.40)
     t = tt(n)
-    kk = np.arange(1, int(5200 / f0) + 1)
-    fk = kk * f0
-    W = sum(g * np.exp(-((fk - F) / bw) ** 2) for F, g, bw in VOWELS[vowel]) + 0.03 / kk
-    keep = W > 0.015
-    kk, W = kk[keep], W[keep]
+    step = 64
+    tc = np.arange(0, n + step, step) / SR       # Steuersignale laufen gröber und werden interpoliert
+    K = max(3, int(min(fmax, SR * 0.45) / f0))
+    att = a if a is not None else rise * (1.5 - 0.6 * vel)
+    out = np.zeros((2, n))
+    for j in range(players):
+        ap = att * rng.uniform(0.8, 1.3)
+        dp = dur * rng.uniform(0.97, 1.0)
+        # Blasdruck: Anstieg, kurzer Überschwung beim Anstoß, leichtes Nachgeben, lange Töne schwellen an
+        pr = np.clip(tc / ap, 0, 1)
+        pr = pr * pr * (3 - 2 * pr)
+        bump = (0.16 if a is None else 0.03) * vel * np.exp(-((tc - ap * 1.3) / (0.03 + ap * 0.5)) ** 2)
+        swell = 0.10 * np.sin(np.pi * np.clip(tc / max(dp, 0.1), 0, 1)) * min(1.0, dur / 1.5)
+        pr = pr * (0.88 + bump + swell + drift(len(tc), 7.0, 0.022) + drift(len(tc), 1.6, 0.025))
+        rel = np.clip((tc - dp) / rng.uniform(0.09, 0.15), 0, None)
+        pr = pr * np.exp(-2.2 * rel ** 1.4)
+        loud = np.clip(vel * pr * rng.uniform(0.94, 1.06), 0.0, 1.1)
+        # Lippe sucht den Ton: unsicherer Beginn, dann ruhige, nie ganz stille Tonhöhe
+        wob = rng.uniform(-38, 16) * np.exp(-t / 0.028) + rng.uniform(-9, 9) * np.exp(-t / 0.16)
+        cents = rng.normal(0, 4.0) + wob + 1200 * (drift(n, 2.2, 0.0011) + drift(n, 11.0, 0.0006))
+        vib = vibd * np.sin(TAU * np.cumsum(rng.uniform(4.6, 5.4) * (1 + drift(n, 1.5, 0.06))) / SR) * np.clip((t - 0.45) / 0.6, 0, 1)
+        f = f0 * 2 ** (cents / 1200.0) * (1 + vib)
+        z = np.exp(1j * TAU * np.cumsum(f) / SR)
+        zk = np.ones(n, complex)
+        slope = 5.6 - 3.5 * loud ** 0.8 - 0.9 * (bright - 1.0)      # Abfall über der Grenzfrequenz
+        cut = fc * (0.75 + 0.5 * loud) * rng.uniform(0.93, 1.07) * (0.6 + 0.4 * bright)
+        x = np.zeros(n)
+        for k in range(1, K + 1):
+            zk *= z
+            fk = k * f0
+            amp = np.exp(-0.5 * slope * np.log1p((fk / cut) ** 2)) * (0.35 + 0.65 * min(1.0, fk / (0.55 * fc)))
+            amp = amp * np.clip(pr, 0, None) ** (1.0 + 0.10 * min(k, 12))   # hohe Teiltöne sprechen später an
+            if amp.max() < 3e-5:
+                break
+            if k <= 16:
+                amp = amp * (1.0 + drift(len(tc), 8.0, 0.07))
+            x += np.interp(t, tc, amp) * zk.imag
+        pa = np.interp(t, tc, pr)
+        puls = 0.45 + 0.55 * np.clip(z.real, 0, 1)                  # Luftgeräusch pulst mit der Lippe
+        ref = np.sqrt((x ** 2).mean()) + 1e-9
+        air = filt(noise(n), lp=fc * 2.2, hp=fc * 0.5)
+        x += air * puls * pa * ref * 0.022 / (air.std() + 1e-9)
+        if a is None:                                             # Zungenstoß
+            ton = filt(noise(n), lp=fc * 2.6, hp=fc * 0.6) * np.exp(-((t - ap * 0.5) / 0.011) ** 2)
+            x += ton * ref * (0.35 + 0.5 * vel) / 0.45
+        x = filt(x, peaks=bell)
+        spread = 0.006 if a is None else 0.02
+        x = _late(x, abs(rng.normal(0, spread)) + 0.0022 * j)
+        out += pan2(x, (((j + 0.5) / players) * 2 - 1) * 0.5 + rng.uniform(-0.08, 0.08)) * rng.uniform(0.85, 1.1)
+        out += pan2(_late(filt(x, lp=fc * 4.0), 0.011 + 0.007 * rng.random()), rng.uniform(-0.9, 0.9)) * 0.20   # Bühnenwand
+    return _level(out, vel)
+
+
+# Chor: Jeder Sänger hat eine Stimmquelle (Stimmlippen) und einen Vokaltrakt aus fünf Resonanzen. Weil sich die
+# Tonhöhe unter den festen Resonanzen bewegt, lebt jeder Oberton von selbst, wie bei einer echten Stimme.
+VOWELS = {  # Resonanzen (Hz) und Bandbreiten (Hz) für Bass und Tenor; Werte aus der Phonetik
+    "a": ([600, 1040, 2250, 2450, 2750], [650, 1080, 2650, 2900, 3250], [70, 90, 130, 150, 170]),
+    "o": ([400, 750, 2400, 2600, 2900], [420, 800, 2600, 2800, 3000], [60, 90, 130, 150, 160]),
+    "e": ([400, 1620, 2400, 2800, 3100], [420, 1700, 2600, 3200, 3580], [60, 100, 130, 150, 160]),
+    "u": ([340, 620, 2400, 2675, 2950], [350, 650, 2700, 2900, 3300], [60, 90, 140, 160, 170]),
+    "m": ([250, 950, 2100, 2600, 3100], [270, 1050, 2250, 2800, 3200], [90, 260, 320, 350, 400]),
+}
+
+
+def _tract(f, vowel, m, size, f0):
+    """Übertragungsfunktion des Vokaltrakts: fünf Resonatoren hintereinander (komplex, also ohne Vorklingen)."""
+    lo, hi, bw = VOWELS[vowel]
+    w = float(np.clip((m - 46) / 14.0, 0, 1))
+    H = np.ones(len(f), complex)
+    for i in range(5):
+        F = (lo[i] * (1 - w) + hi[i] * w) * size
+        if i == 0:
+            F = max(F, 1.06 * f0)         # hohe Töne: Sänger öffnen den Mund, die erste Resonanz wandert mit
+        H *= F * F / (F * F - f * f + 1j * f * bw[i] * 1.35)
+    for F, b in ((3900.0, 350.0), (4900.0, 480.0), (5900.0, 620.0), (7000.0, 800.0)):   # höhere Resonanzen: Luft und Glanz
+        F *= size
+        H *= F * F / (F * F - f * f + 1j * f * b)
+    if vowel == "m":
+        H *= 0.5 / (1.0 + (f / 900.0) ** 2) ** 0.5
+    return H
+
+
+def choir(m, dur, vowel="a", voices=7, vel=0.7, a=0.35, r=0.7, syl="m"):
+    """syl: Lautbeginn. „m“ öffnet weich aus dem geschlossenen Mund, „d“ setzt mit Verschluss ein, „h“ mit Hauch."""
+    f0 = hz(m)
+    n = ns(dur + r + 0.12)
+    t = tt(n)
+    N = _fastlen(n + 4096)
+    f = np.fft.rfftfreq(N, 1.0 / SR)
+    tilt = 1.0 / np.sqrt(1.0 + (f / (900.0 + 3200.0 * vel ** 1.5)) ** 2)   # leise Stimmen sind dunkler
     out = np.zeros((2, n))
     for v in range(voices):
-        cents = rng.normal(0, 6)
-        vib = 0.0055 * np.sin(TAU * (5.0 + rng.random() * 0.9) * t + rng.random() * 6) * np.clip(t / 0.7, 0, 1)
-        f = f0 * 2 ** (cents / 1200.0) * (1 + vib + drift(n, 4.0, 0.002))
-        ph = TAU * np.cumsum(f) / SR
-        x = np.zeros(n)
-        for kv, wv in zip(kk, W):
-            x += wv * np.sin(kv * ph + rng.random() * TAU)
-        off = ns(rng.random() * 0.05)
-        x = np.concatenate([np.zeros(off), x[:n - off]])
-        out += pan2(x, rng.uniform(-0.6, 0.6))
-    F1 = VOWELS[vowel][0][0]
-    breath = filt(noise(n), lp=4000, hp=300, peaks=[(F1, 3.0, 0.4), (VOWELS[vowel][1][0], 2.0, 0.4)]) * 0.05
-    out = (out + breath[None, :]) * adsr(dur, a=a, d=0.6, s=0.9, r=r, n=n)[None, :]
-    return norm(out, 0.3 + 0.7 * vel)
+        size = rng.uniform(0.93, 1.08)
+        ap, rp = a * rng.uniform(0.75, 1.35), r * rng.uniform(0.75, 1.2)
+        late = abs(rng.normal(0, 0.022 if syl == "d" else 0.045))
+        # Tonhöhe: von unten herangezogen, eigenes Vibrato mit wanderndem Tempo, Zittern der Stimmlippen
+        cents = rng.normal(0, 7.0) - rng.uniform(15, 70) * np.exp(-t / rng.uniform(0.04, 0.10))
+        rate = rng.uniform(4.5, 6.1) * (1 + drift(n, 0.8, 0.07))
+        depth = rng.uniform(0.0022, 0.0065) * np.clip((t - rng.uniform(0.15, 0.5)) / 0.8, 0, 1) * (1 + drift(n, 0.9, 0.25))
+        vib = depth * np.sin(TAU * (np.cumsum(rate) / SR + rng.random()))
+        fr = f0 * 2 ** (cents / 1200.0) * (1 + vib + drift(n, 1.8, 0.0022) + drift(n, 45.0, 0.0022))
+        ph, dt = _phase(fr, n)
+        src = 2.0 * ph - 1.0 - _blep(ph, dt)
+        src *= 1.0 + drift(n, 50.0, 0.05) + drift(n, 3.0, 0.08)
+        breath = noise(n) * (0.35 + 0.65 * np.sin(np.pi * ph) ** 2) * (0.045 + 0.05 * (1 - vel))
+        if syl == "h":
+            breath *= 1.0 + 5.0 * np.exp(-t / 0.06)
+        X = np.fft.rfft(src, N) * tilt + np.fft.rfft(breath, N) * np.minimum(1.0, f / 900.0)
+        opened = np.fft.irfft(X * _tract(f, vowel, m, size, f0), N)[:n]
+        if vowel != "m":
+            closed = np.fft.irfft(X * _tract(f, "m", m, size, f0), N)[:n]
+            go = 0.05 if syl == "d" else ap * 0.8
+            mix = np.clip((t - 0.25 * go) / (go * rng.uniform(0.8, 1.3)), 0, 1)
+            end = np.clip((t - dur) / (rp * 0.9), 0, 1)
+            mix = mix * mix * (3 - 2 * mix) * (1 - 0.7 * end)      # Mund öffnet sich, schließt am Ende wieder
+            x = closed * np.cos(mix * np.pi / 2) + opened * np.sin(mix * np.pi / 2)
+        else:
+            x = opened
+        e = np.clip(t / ap, 0, 1)
+        e = e * e * (3 - 2 * e)
+        e *= 1.0 + 0.18 * np.sin(np.pi * np.clip(t / max(dur, 0.1), 0, 1)) * min(1.0, dur / 2.0)
+        if syl == "d":
+            e *= 0.78 + 0.22 * np.exp(-np.maximum(t - ap, 0) / 0.25)
+        e *= np.where(t > dur, np.exp(-3.5 * np.clip((t - dur) / rp, 0, None) ** 1.3), 1.0)
+        x *= e
+        if syl == "d":
+            b = filt(noise(n), lp=3200, hp=350, order=1) * np.exp(-((t - 0.012) / 0.008) ** 2)
+            x += b * np.sqrt((x ** 2).mean()) * 1.1
+        p = float(np.clip(((v + 0.5) / voices * 2 - 1) * 0.8 + rng.uniform(-0.12, 0.12), -1, 1))
+        x = _late(x, late + 0.006 * rng.random()) * rng.uniform(0.75, 1.1)
+        out += pan2(x, p)
+        out += pan2(_late(x, 0.013 + 0.012 * rng.random()), -p) * 0.22
+    return _level(out, vel)
 
 
 def timpani(m, vel=0.8, dec=1.5):
@@ -992,6 +1100,7 @@ R_MEL_A2 = [(0, 72, 1), (1, 72, .5), (1.5, 74, .5), (2, 75, 1), (3, 72, 1), (4, 
             (24, 67, 1), (25, 68, .5), (25.5, 71, .5), (26, 74, 1), (27, 79, 1), (28, 77, 1), (29, 75, 1), (30, 74, 2)]
 R_MEL_B = [(0, 63, 2), (2, 60, 1), (3, 56, 1), (4, 58, 2), (6, 60, 2), (8, 65, 2), (10, 68, 1), (11, 67, 1), (12, 65, 4),
            (16, 67, 1.5), (17.5, 65, .5), (18, 63, 1), (19, 62, 1), (20, 60, 4), (24, 59, 1), (25, 62, 1), (26, 65, 1), (27, 68, 1), (28, 67, 4)]
+R_SHOUT = [(0, 1.5, "o"), (1.5, 0.5, "e"), (2, 2.0, "a")]   # Silben des Chors im Gefecht: (Schlag, Dauer, Vokal)
 SNARE_A = [(0, 1.0, "f"), (0.75, 0.45, ""), (1, 0.7, ""), (1.5, 0.55, ""), (2, 0.9, "f"), (2.5, 0.5, ""), (2.75, 0.5, ""), (3, 0.8, ""), (3.5, 0.55, "r")]
 SNARE_B = [(0, 1.0, "f"), (0.5, 0.5, ""), (1, 0.8, ""), (1.25, 0.4, ""), (1.5, 0.6, ""), (2, 0.9, ""), (2.5, 0.6, "r"), (3, 0.9, "f"), (3.5, 0.6, ""), (3.75, 0.5, "")]
 
@@ -1007,7 +1116,7 @@ def _snare_hit(s, bar, b, v, kind):
 
 def red_loop(mode):
     combat = mode == "combat"
-    s = Song("red_" + mode, 108, 32, level=-14.0 if combat else -18.0, room=(2.6, 0.45))
+    s = Song("red_" + mode, 108, 32, level=-14.0 if combat else -18.0, room=(2.6, 0.45), knee=0.58 if combat else 0.66)
     s.fx("choir", rev=0.45, lvl=(-10 if combat else -8), width=1.3)
     s.fx("horn", rev=0.35, lvl=-11)
     s.fx("trp", rev=0.3, lvl=-6)
@@ -1020,27 +1129,32 @@ def red_loop(mode):
     for bar, ln, name in spans(R_PROG, 32):
         tuba, ch, hn = R_CH[name]
         d = ln * 4 * s.beat
-        for m in ch:
-            s.add("choir", choir(m, d - 0.1, "a" if combat else ("m" if bar < 16 else "o"), vel=0.75 if combat else 0.5), s.at(bar))
+        if not combat or 16 <= bar < 24:
+            for m in ch:
+                s.add("choir", choir(m, d - 0.1, "o" if combat or bar >= 16 else "m", vel=0.75 if combat else 0.5), s.at(bar))
         s.add("timp", timpani(tuba + 12 if tuba + 12 <= 53 else tuba, 0.85 if combat else 0.45), s.at(bar))
         if not combat:
-            s.add("tuba", brass(tuba, d - 0.15, vel=0.35, players=2, bright=0.6, a=0.4), s.at(bar))
+            s.add("tuba", brass(tuba, d - 0.15, kind="tuba", vel=0.35, players=2, bright=0.6, a=0.4), s.at(bar))
             if bar >= 8:
                 for m in hn:
-                    s.add("horn", brass(m - 12, d - 0.2, vel=0.35, players=2, bright=0.7, a=0.5), s.at(bar), gain=0.6)
+                    s.add("horn", brass(m - 12, d - 0.2, kind="horn", vel=0.35, players=2, bright=0.7, a=0.5), s.at(bar), gain=0.6)
     for bar in range(32):
         tuba, ch, hn = R_CH[chord_at(R_PROG, bar)]
         end = bar % 8 == 7
         if combat:
+            if not 16 <= bar < 24:       # Männerchor: gestoßene Silben im Marschtakt, jeder zweite Takt ausgehalten
+                for b, ln, vow in (R_SHOUT if bar % 2 == 0 else [(0, 3.6, "a")]):
+                    for m in ch:
+                        s.add("choir", choir(m, ln * s.beat * 0.9, vow, vel=0.85, a=0.05, r=0.22, syl="d"), s.at(bar, b))
             for b in (0, 2):
                 s.add("bd", bass_drum(0.9 if b == 0 else 0.7), s.at(bar, b))
                 s.add("cym", cymbal(0.35, 0.5), s.at(bar, b), pan=-0.3)
             fifth = tuba + 7 if tuba + 7 <= 50 else tuba - 5
-            s.add("tuba", brass(tuba, 0.45 * s.beat, vel=0.8, players=2, bright=0.7), s.at(bar, 0))
-            s.add("tuba", brass(fifth, 0.45 * s.beat, vel=0.7, players=2, bright=0.7), s.at(bar, 2))
+            s.add("tuba", brass(tuba, 0.45 * s.beat, kind="tuba", vel=0.8, players=2, bright=0.7), s.at(bar, 0))
+            s.add("tuba", brass(fifth, 0.45 * s.beat, kind="tuba", vel=0.7, players=2, bright=0.7), s.at(bar, 2))
             for b in (1, 3):
                 for m in hn:
-                    s.add("horn", brass(m - 12, 0.35 * s.beat, vel=0.6, players=1, bright=0.9), s.at(bar, b), pan=rng.uniform(-0.4, 0.4))
+                    s.add("horn", brass(m - 12, 0.35 * s.beat, kind="horn", vel=0.6, players=1, bright=0.9), s.at(bar, b), pan=rng.uniform(-0.4, 0.4))
             if end:
                 for b, v, k in SNARE_A[:5]:
                     _snare_hit(s, bar, b, v, k)
@@ -1057,13 +1171,13 @@ def red_loop(mode):
             if end:
                 s.add("snare", snare_roll(3 * s.beat, 0.08, 0.4), s.at(bar, 1), pan=0.1)
     if combat:
-        play_line(s, "trp", R_MEL_A, 0, brass, legato=0.92, vel=0.85, players=3, bright=1.2)
-        play_line(s, "trp", R_MEL_A2, 8, brass, legato=0.92, vel=0.85, players=3, bright=1.2)
-        play_line(s, "bone", R_MEL_B, 16, brass, legato=0.95, vel=0.8, players=3, bright=0.9)
-        play_line(s, "trp", R_MEL_A, 24, brass, legato=0.92, vel=0.95, players=3, bright=1.3)
-        play_line(s, "horn", R_MEL_A, 24, brass, tonic_shift=-12, legato=0.92, vel=0.8, players=2)
+        play_line(s, "trp", R_MEL_A, 0, brass, kind="trp", legato=0.92, vel=0.85, players=3, bright=1.2)
+        play_line(s, "trp", R_MEL_A2, 8, brass, kind="trp", legato=0.92, vel=0.85, players=3, bright=1.2)
+        play_line(s, "bone", R_MEL_B, 16, brass, kind="bone", legato=0.95, vel=0.8, players=3, bright=0.9)
+        play_line(s, "trp", R_MEL_A, 24, brass, kind="trp", legato=0.92, vel=0.95, players=3, bright=1.3)
+        play_line(s, "horn", R_MEL_A, 24, brass, kind="horn", tonic_shift=-12, legato=0.92, vel=0.8, players=2)
     else:
-        play_line(s, "bone", R_MEL_B, 16, brass, legato=1.0, vel=0.4, players=2, bright=0.6, a=0.15, gain=0.7)
+        play_line(s, "bone", R_MEL_B, 16, brass, kind="bone", legato=1.0, vel=0.4, players=2, bright=0.6, a=0.15, gain=0.7)
     return s
 
 
@@ -1083,9 +1197,9 @@ def red_menu():
         d = ln * 4 * s.beat
         for m in ch:
             s.add("choir", choir(m, d - 0.1, "a" if bar >= 8 else "o", vel=0.7), s.at(bar))
-        s.add("tuba", brass(tuba, d - 0.2, vel=0.5, players=2, bright=0.6, a=0.25), s.at(bar))
+        s.add("tuba", brass(tuba, d - 0.2, kind="tuba", vel=0.5, players=2, bright=0.6, a=0.25), s.at(bar))
         for m in hn:
-            s.add("horn", brass(m - 12, d - 0.2, vel=0.45, players=2, bright=0.7, a=0.3), s.at(bar), gain=0.55)
+            s.add("horn", brass(m - 12, d - 0.2, kind="horn", vel=0.45, players=2, bright=0.7, a=0.3), s.at(bar), gain=0.55)
         s.add("timp", timpani(tuba + 12 if tuba + 12 <= 53 else tuba, 0.75), s.at(bar))
     for bar in range(24):
         s.add("bd", bass_drum(0.55), s.at(bar))
@@ -1094,11 +1208,11 @@ def red_menu():
             s.add("snare", snare_roll(2 * s.beat, 0.15, 0.6), s.at(bar, 2), pan=0.1)
         if bar in (8, 16):
             s.add("cym", cymbal(3.0, 0.9), s.at(bar), gain=1.5)
-    play_line(s, "trp", motif(72), 0, brass, legato=0.95, vel=0.7, players=3, bright=1.0)
-    play_line(s, "trp", motif(72), 8, brass, legato=0.95, vel=0.85, players=3, bright=1.15)
-    play_line(s, "horn", motif(60), 8, brass, legato=0.95, vel=0.7, players=2)
-    play_line(s, "trp", [(0, 75, 2), (2, 77, 1), (3, 79, 1), (4, 80, 3), (7, 79, 1), (8, 79, 4)], 16, brass, legato=0.95, vel=0.8, players=3)
-    play_line(s, "trp", [(0, 75, 2), (2, 74, 2), (4, 72, 4), (8, 71, 4)], 20, brass, legato=0.95, vel=0.75, players=3)
+    play_line(s, "trp", motif(72), 0, brass, kind="trp", legato=0.95, vel=0.7, players=3, bright=1.0)
+    play_line(s, "trp", motif(72), 8, brass, kind="trp", legato=0.95, vel=0.85, players=3, bright=1.15)
+    play_line(s, "horn", motif(60), 8, brass, kind="horn", legato=0.95, vel=0.7, players=2)
+    play_line(s, "trp", [(0, 75, 2), (2, 77, 1), (3, 79, 1), (4, 80, 3), (7, 79, 1), (8, 79, 4)], 16, brass, kind="trp", legato=0.95, vel=0.8, players=3)
+    play_line(s, "trp", [(0, 75, 2), (2, 74, 2), (4, 72, 4), (8, 71, 4)], 20, brass, kind="trp", legato=0.95, vel=0.75, players=3)
     return s
 
 
@@ -1115,18 +1229,18 @@ def red_brief():
         d = ln * 4 * s.beat
         for m in ch[:3]:
             s.add("choir", choir(m, d - 0.2, "m", vel=0.55, a=1.0), s.at(bar))
-        s.add("tuba", brass(tuba, d - 0.3, vel=0.3, players=2, bright=0.5, a=0.8), s.at(bar))
+        s.add("tuba", brass(tuba, d - 0.3, kind="tuba", vel=0.3, players=2, bright=0.5, a=0.8), s.at(bar))
     for bar in range(16):
         s.add("timp", timpani(48, 0.6, 1.0), s.at(bar, 0))
         s.add("timp", timpani(48, 0.35, 0.8), s.at(bar, 0.6))
         if bar % 4 == 3:
             s.add("snare", snare_roll(4 * s.beat, 0.05, 0.5), s.at(bar), pan=0.1)
-    play_line(s, "horn", motif(60), 8, brass, legato=0.95, vel=0.45, players=2, bright=0.8)
+    play_line(s, "horn", motif(60), 8, brass, kind="horn", legato=0.95, vel=0.45, players=2, bright=0.8)
     return s
 
 
 def red_victory():
-    s = Song("red_victory", 108, 5, loop=False, level=-15.0, tail=5.0, room=(3.0, 0.5))
+    s = Song("red_victory", 108, 5, loop=False, level=-15.0, tail=5.0, room=(3.0, 0.5), knee=0.58)
     s.fx("trp", rev=0.4, lvl=-6)
     s.fx("horn", rev=0.4, lvl=-9)
     s.fx("choir", rev=0.5, lvl=-9, width=1.3)
@@ -1134,12 +1248,12 @@ def red_victory():
     s.fx("cym", rev=0.4, lvl=-12)
     s.fx("bd", lvl=-10)
     fan = [(0, 67, 1 / 3), (1 / 3, 67, 1 / 3), (2 / 3, 67, 1 / 3), (1, 72, 1), (2, 76, 1), (3, 79, 1), (4, 79, 1.5), (5.5, 76, 0.5), (6, 72, 0.5), (6.5, 76, 0.5), (7, 79, 1)]
-    play_line(s, "trp", fan, 0, brass, legato=0.9, vel=0.95, players=3, bright=1.3)
-    play_line(s, "horn", [(b, m - 12, d) for b, m, d in fan[3:]], 0, brass, legato=0.9, vel=0.8, players=2)
+    play_line(s, "trp", fan, 0, brass, kind="trp", legato=0.9, vel=0.95, players=3, bright=1.3)
+    play_line(s, "horn", [(b, m - 12, d) for b, m, d in fan[3:]], 0, brass, kind="horn", legato=0.9, vel=0.8, players=2)
     for m in (72, 76, 79, 84):
-        s.add("trp", brass(m, 4 * s.beat * 1.3, vel=0.95, players=2, bright=1.2), s.at(2))
+        s.add("trp", brass(m, 4 * s.beat * 1.3, kind="trp", vel=0.95, players=2, bright=1.2), s.at(2))
     for m in (48, 52, 55, 60, 64):
-        s.add("choir", choir(m, 5.0, "a", vel=0.9), s.at(2))
+        s.add("choir", choir(m, 5.0, "a", vel=0.9, a=0.10, syl="d"), s.at(2))
     s.add("timp", timp_roll(48, 4 * s.beat, 0.3, 1.0), s.at(1))
     s.add("timp", timpani(48, 1.0, 2.0), s.at(2))
     s.add("bd", bass_drum(1.0), s.at(2))
@@ -1157,8 +1271,8 @@ def red_defeat():
     for name, b, d in seq:
         tuba, ch, hn = R_CH[name]
         for m in hn:
-            s.add("bone", brass(m - 12, d * s.beat * 0.95, vel=0.5, players=2, bright=0.6, a=0.15), s.at(0, b))
-        s.add("tuba", brass(tuba - 12 if tuba >= 40 else tuba, d * s.beat * 0.95, vel=0.5, players=2, bright=0.5), s.at(0, b))
+            s.add("bone", brass(m - 12, d * s.beat * 0.95, kind="bone", vel=0.5, players=2, bright=0.6, a=0.15), s.at(0, b))
+        s.add("tuba", brass(tuba - 12 if tuba >= 40 else tuba, d * s.beat * 0.95, kind="tuba", vel=0.5, players=2, bright=0.5), s.at(0, b))
         for m in ch[:3]:
             s.add("choir", choir(m, d * s.beat, "o", vel=0.5), s.at(0, b))
     s.add("timp", timp_roll(36 + 12, 6.0, 0.6, 0.1), s.at(0, 8))
@@ -1396,9 +1510,298 @@ def campaign():
             s.add("piano", piano(m, 0.9, 0.42 + (0.12 if i == 0 else 0)), s.at(bar, i * 0.5), pan=-0.15)
     play_line(s, "piano", motif(69), 0, piano, legato=1.0, vel=0.65)
     play_line(s, "bell", motif(81), 4, fm_bell, legato=0.8, dec=2.0)
-    play_line(s, "horn", motif(57), 8, brass, legato=0.95, vel=0.5, players=2, bright=0.8, a=0.12)
+    play_line(s, "horn", motif(57), 8, brass, kind="horn", legato=0.95, vel=0.5, players=2, bright=0.8, a=0.12)
     play_line(s, "gclean", motif(69), 16, ks, legato=1.0, bright=0.7, t60=3.0)
     play_line(s, "piano", motif(81), 16, piano, legato=1.0, vel=0.55)
+    return s
+
+
+# ================================================================ Ereignisse: Superwaffen und Wendepunkte
+# Kurze Stücke ohne Schleife. Sie legen sich über die laufende Musik, die solange zurücktritt (scripts/music.gd).
+#   <f>_super    Superwaffe der Fraktion f abgefeuert; der Höhepunkt liegt auf dem Einschlag im Spiel
+#   <f>_threat   Wendepunkt zum Schlechten: Hinterhalt, Alarm, Angriff
+#   <f>_hope     Wendepunkt zum Guten: Verstärkung, das Licht kehrt zurück, der Morgen graut (Leitmotiv in Dur)
+#   <f>_turn     neuer Akt, eine Entdeckung: offen und geheimnisvoll
+
+def west_super():
+    # Orbitalkanone: Der Strahl brennt von 0,4 s bis 2,9 s nach dem Feuerbefehl.
+    s = Song("west_super", 120, 3, loop=False, level=-14.0, tail=6.5, room=(3.4, 0.7), event=True)
+    s.fx("beam", rev=0.4, lvl=-8, width=1.3)
+    s.fx("bass", rev=0.15, lvl=-8)
+    s.fx("arp", delay=(0.1875, 0.4, 0.3), rev=0.35, lvl=-11)
+    s.fx("hit", rev=0.35, lvl=-8)
+    s.fx("fx", rev=0.5, lvl=-12)
+    s.fx("bell", delay=(0.5, 0.4, 0.3), rev=0.6, lvl=-11)
+    s.add("fx", riser(0.42, 900, 11000), 0.0)
+    s.add("bell", fm_bell(98, 0.3, idx=1.0, ratio=2.0, dec=0.5), 0.0)
+    s.add("hit", e_kick(1.2, 0.8), 0.4)
+    s.add("fx", e_crash(2.6), 0.4, gain=1.4)
+    beam = e_pad([38, 50, 57, 62, 63, 69], 2.6, cut=6500, a=0.01, r=1.2, det=0.16)
+    t = tt(beam.shape[1])
+    cut = 700 + 5200 * np.clip(t / 2.4, 0, 1) ** 1.6
+    s.add("beam", np.stack([tv_lowpass(c, cut) for c in beam]) * (0.75 + 0.25 * np.sin(TAU * 11.0 * t)), 0.4)
+    s.add("bass", e_bass(26, 2.5, cut=260, sub=1.1), 0.4)
+    for i in range(20):
+        s.add("arp", e_pluck([74, 75, 81, 86, 87][i % 5], 0.08, bright=2500 + 260 * i, dark=700, adec=0.12), 0.4 + i * 0.125, pan=-0.6 if i % 2 else 0.6, gain=0.5 + 0.025 * i)
+    s.add("hit", e_kick(1.4, 1.3), 2.95, gain=1.3)
+    s.add("hit", sweep_down(2.8, 240.0, 24.0), 2.95, gain=0.8)
+    s.add("fx", e_crash(3.2), 2.95, gain=1.8)
+    s.add("beam", e_pad([38, 45, 50, 53, 57, 64], 3.6, cut=1100, a=0.02, r=2.6), 3.0, gain=0.6)
+    for b, m in ((4.0, 74), (4.5, 81), (5.25, 79), (5.75, 77), (6.75, 74)):     # Nachhall: das Leitmotiv, allein
+        s.add("bell", fm_bell(m, 0.6, dec=1.8), b, pan=0.2)
+    return s
+
+
+def red_super():
+    # Atomrakete: vier Sekunden Flug, dann der Einschlag.
+    hit = 4.0
+    s = Song("red_super", 120, 4, loop=False, level=-13.5, tail=7.0, room=(3.6, 0.45), event=True)
+    s.fx("choir", rev=0.5, lvl=-8, width=1.3)
+    s.fx("trp", rev=0.4, lvl=-9)
+    s.fx("bone", rev=0.35, lvl=-7)
+    s.fx("tuba", rev=0.25, lvl=-9)
+    s.fx("timp", rev=0.35, lvl=-9)
+    s.fx("snare", rev=0.25, lvl=-13)
+    s.fx("bd", rev=0.3, lvl=-8)
+    s.fx("cym", rev=0.4, lvl=-12)
+    for i, ch in enumerate(([48, 55], [48, 56, 60], [48, 54, 60, 63], [50, 56, 59, 65])):   # Chor steigt Sekunde um Sekunde
+        for m in ch:
+            s.add("choir", choir(m, 0.92, "o" if i < 2 else "a", vel=0.45 + 0.16 * i, a=0.12, r=0.2, syl="d"), i * 1.0, gain=0.6 + 0.2 * i)
+    for i in range(8):
+        s.add("bone", brass([48, 48, 49, 49, 51, 51, 53, 54][i], 0.36, kind="bone", vel=0.5 + 0.06 * i, players=3), i * 0.5, gain=0.6 + 0.06 * i)
+        s.add("tuba", brass(36, 0.36, kind="tuba", vel=0.6 + 0.05 * i, players=2, bright=0.9), i * 0.5)
+        s.add("bd", bass_drum(0.35 + 0.06 * i), i * 0.5)
+    s.add("snare", snare_roll(hit - 0.05, 0.08, 1.0), 0.0, pan=0.1)
+    s.add("timp", timp_roll(43, hit - 0.05, 0.2, 0.9), 0.0)
+    s.add("timp", timpani(36, 1.0, 2.6), hit, gain=1.4)
+    s.add("bd", bass_drum(1.0), hit, gain=1.8)
+    s.add("bd", sweep_down(3.5, 110.0, 22.0), hit)
+    s.add("cym", cymbal(4.2, 1.0), hit, gain=1.8)
+    for m in (36, 43):
+        s.add("tuba", brass(m, 3.2, kind="tuba", vel=0.95, players=3, bright=1.1), hit, gain=1.2)
+    for m in (48, 55, 60, 63):
+        s.add("bone", brass(m, 3.2, kind="bone", vel=1.0, players=2, bright=1.2), hit)
+    for m in (67, 72, 75):
+        s.add("trp", brass(m, 3.2, kind="trp", vel=1.0, players=2, bright=1.2), hit)
+    for m in (48, 55, 60, 63, 67):
+        s.add("choir", choir(m, 3.4, "a", vel=1.0, a=0.06, r=1.2, syl="d"), hit, gain=1.2)
+    for b, m in ((7.9, 48), (9.1, 48), (10.5, 48)):      # danach nur noch Pauke und ein summender Chor
+        s.add("timp", timpani(m, 0.45, 1.3), b)
+    for m in (36, 43, 48, 51):
+        s.add("choir", choir(m, 3.0, "m", vel=0.45, a=0.8, r=1.3), 7.8, gain=0.8)
+    return s
+
+
+def shadow_super():
+    # Giftsalve: sechs Raketen schlagen zwischen 3,5 s und 4,5 s ein.
+    s = Song("shadow_super", 120, 4, loop=False, level=-14.0, tail=6.0, room=(2.8, 0.5), event=True)
+    s.fx("gdist", drive=9.0, hp=80, lp=4800, peaks=[(1700, 0.6, 0.8), (110, 0.5, 0.6)], rev=0.2, lvl=-7)
+    s.fx("lead", drive=6.0, hp=150, lp=4200, peaks=[(1500, 0.8, 0.7)], delay=(0.375, 0.4, 0.3), rev=0.45, lvl=-9)
+    s.fx("perc", rev=0.22, lvl=-8)
+    s.fx("metal", rev=0.4, lvl=-12)
+    s.fx("drone", rev=0.3, lvl=-12)
+    s.add("drone", drone(28, 9.0, cut=420, a=0.8, r=2.5, trem=0.5), 0.0)
+    t, gap = 0.0, 0.5
+    i = 0
+    while t < 3.45:                                     # Trommeln werden immer schneller, wie ein Herzschlag auf der Flucht
+        s.add("perc", doum(0.5 + 0.12 * t), t)
+        s.add("perc", tek(0.4 + 0.12 * t), t + gap * 0.5, pan=0.4 if i % 2 else -0.4)
+        s.add("gdist", power_chord([40, 40, 41, 41, 43, 43, 45, 46, 47, 47, 47][min(i, 10)], gap * 0.7, mute=True, bright=0.6), t, gain=0.6 + 0.1 * t)
+        t += gap
+        gap = max(0.14, gap * 0.87)
+        i += 1
+    s.add("lead", fuzz_lead(76, 2.2, glide_from=64, vib=0.012), 1.4, gain=0.6)
+    for k in range(6):
+        h = 3.5 + 0.2 * k
+        s.add("perc", stomp(1.0), h, gain=1.2)
+        s.add("metal", metal_hit(170 + 35 * k, 1.0, 0.9), h, pan=-0.7 + 0.28 * k)
+        s.add("gdist", power_chord([40, 41, 40, 43, 41, 40][k], 0.17 if k < 5 else 3.8, bright=0.85), h, pan=-0.4 if k % 2 else 0.4, gain=1.2)
+    s.add("gdist", power_chord(41, 1.5, bright=0.8), 5.5, pan=0.4, gain=0.8)
+    s.add("perc", frame_drum(1.0), 4.5, gain=1.4)
+    for b, m, d in ((4.6, 77, 1.1), (5.7, 76, 2.4)):
+        s.add("lead", fuzz_lead(m, d, glide_from=79 if m == 77 else 77, vib=0.014), b)
+    for b in (6.5, 7.5, 8.7):
+        s.add("perc", frame_drum(0.5), b)
+    return s
+
+
+def west_threat():
+    s = Song("west_threat", 120, 4, loop=False, level=-16.5, tail=3.5, room=(2.6, 0.6), event=True)
+    s.fx("bass", rev=0.1, lvl=-7)
+    s.fx("stab", delay=(0.375, 0.35, 0.3), rev=0.35, lvl=-8, width=1.3)
+    s.fx("drum", rev=0.15, lvl=-8)
+    s.fx("lead", delay=(0.25, 0.4, 0.3), rev=0.4, lvl=-10)
+    s.fx("fx", rev=0.4, lvl=-13)
+    s.add("drum", e_kick(1.3, 0.6), 0.0, gain=1.3)
+    s.add("fx", e_crash(2.0), 0.0, gain=1.4)
+    for bar, (root, ch) in enumerate(((38, [62, 65, 69]), (38, [62, 63, 69]), (39, [63, 67, 70]), (33, [61, 64, 70]))):
+        for b in (0, 1.5, 2.75, 3.25):
+            s.add("bass", e_bass(root - 12, 0.2, cut=600), s.at(bar, b))
+            s.add("drum", e_kick(1.0, 0.25), s.at(bar, b), gain=0.8)
+        s.add("stab", e_pad(ch, 0.28, cut=3600, a=0.004, r=0.3), s.at(bar))
+        s.add("stab", e_pad(ch, 0.16, cut=3000, a=0.004, r=0.2), s.at(bar, 1.5), gain=0.7)
+        s.add("lead", e_lead(ch[2] + 12, 0.9, glide_from=ch[0] + 12), s.at(bar, 2))     # wie eine ferne Sirene
+        s.add("drum", e_snare(), s.at(bar, 3), gain=0.7)
+    s.add("fx", riser(2.0, 300, 9000), s.at(3))
+    s.add("drum", e_kick(1.2, 1.0), s.at(4), gain=1.2)
+    s.add("bass", e_bass(26, 1.6, cut=300, sub=1.0), s.at(4))
+    return s
+
+
+def west_hope():
+    s = Song("west_hope", 120, 5, loop=False, level=-16.0, tail=4.0, room=(3.4, 0.8), event=True)
+    s.fx("pad", rev=0.5, lvl=-7, width=1.4)
+    s.fx("arp", delay=(0.375, 0.35, 0.3), rev=0.4, lvl=-12)
+    s.fx("bell", delay=(0.5, 0.35, 0.25), rev=0.6, lvl=-8)
+    s.fx("kick", rev=0.1, lvl=-13)
+    for bar, ln, ch in ((0, 1, [46, 53, 58, 62, 65]), (1, 1, [48, 55, 60, 64, 67]), (2, 3, [38, 50, 57, 62, 66, 69])):
+        s.add("pad", e_pad(ch, ln * 4 * s.beat, cut=2200 + 700 * bar, a=0.25, r=1.8), s.at(bar))
+    for i in range(48):
+        s.add("arp", e_pluck([62, 66, 69, 74, 78, 81][i % 6] if i >= 32 else [62, 65, 67, 70, 74, 77][i % 6], 0.1, bright=1800 + 50 * i, adec=0.2), s.at(0, i * 0.25), pan=0.5 if i % 2 else -0.5, gain=0.5 + 0.01 * i)
+    play_line(s, "bell", [(1, 74, .5), (1.5, 77, .5), (2, 81, 1.5), (3.5, 79, .5), (4, 79, 1), (5, 76, 1), (6, 79, 2), (8, 78, 1.5), (9.5, 81, .5), (10, 86, 4)], 0, fm_bell, legato=0.9, dec=1.8)
+    for b in (0, 4, 8):
+        s.add("kick", e_kick(0.7, 0.5), s.at(0, b))
+    return s
+
+
+def west_turn():
+    s = Song("west_turn", 120, 5, loop=False, level=-17.0, tail=4.0, room=(3.6, 0.7), event=True)
+    s.fx("pad", rev=0.55, lvl=-8, width=1.4)
+    s.fx("bell", delay=(0.75, 0.45, 0.4), rev=0.6, lvl=-8)
+    s.fx("bass", rev=0.15, lvl=-10)
+    s.fx("fx", rev=0.4, lvl=-16)
+    s.add("bass", e_kick(0.5, 1.0), 0.0)
+    for bar, ln, root, ch in ((0, 2, 34, [58, 62, 65, 69]), (2, 1, 31, [55, 58, 62, 69]), (3, 2, 33, [57, 62, 64, 71])):
+        s.add("pad", e_pad(ch, ln * 4 * s.beat, cut=1300, a=0.5, r=1.8), s.at(bar))
+        s.add("bass", e_bass(root, ln * 4 * s.beat * 0.9, cut=240, sub=1.0), s.at(bar), gain=0.7)
+    play_line(s, "bell", [(1, 74, 1), (2, 81, 1.5), (3.5, 79, .5), (4, 77, 1), (5, 76, 3), (9, 74, 1), (10, 81, 2), (12, 83, 4)], 0, fm_bell, legato=0.9, dec=1.9)
+    for i in range(10):
+        s.add("fx", e_hat(), s.at(0, i * 2 + 1.5), pan=0.5 if i % 2 else -0.5)
+    return s
+
+
+def red_threat():
+    s = Song("red_threat", 120, 4, loop=False, level=-15.0, tail=3.5, room=(2.8, 0.45), event=True)
+    s.fx("bone", rev=0.35, lvl=-7)
+    s.fx("trp", rev=0.35, lvl=-10)
+    s.fx("tuba", rev=0.2, lvl=-9)
+    s.fx("choir", rev=0.45, lvl=-9, width=1.3)
+    s.fx("timp", rev=0.3, lvl=-9)
+    s.fx("snare", rev=0.2, lvl=-12)
+    s.fx("bd", rev=0.25, lvl=-10)
+    s.fx("cym", rev=0.35, lvl=-14)
+    s.add("cym", cymbal(2.6, 1.0), 0.0, gain=1.4)
+    for bar, (root, ch) in enumerate(((36, [48, 55, 60]), (36, [48, 54, 60]), (37, [49, 56, 61]), (43, [50, 55, 59]))):
+        for b, d in ((0, 0.4), (1.5, 0.4), (2, 1.6)):
+            for m in ch:
+                s.add("bone", brass(m, d * s.beat, kind="bone", vel=0.9, players=2, bright=1.1), s.at(bar, b))
+            s.add("tuba", brass(root, d * s.beat, kind="tuba", vel=0.85, players=2), s.at(bar, b))
+            s.add("timp", timpani(root + 12 if root < 41 else root, 0.9), s.at(bar, b))
+            s.add("bd", bass_drum(0.8), s.at(bar, b))
+        for m in ch:
+            s.add("choir", choir(m, 1.5 * s.beat, "a", vel=0.9, a=0.05, r=0.25, syl="d"), s.at(bar, 2))
+        for b, v, k in SNARE_B:
+            _snare_hit(s, bar, b, v, k)
+    play_line(s, "trp", [(2, 72, 2), (6, 72, 1), (7, 73, 1), (8, 75, 2), (10, 73, 2), (12, 71, 4)], 0, brass, kind="trp", vel=0.85, players=3, bright=1.1)
+    s.add("timp", timp_roll(43, 4 * s.beat, 0.3, 1.0), s.at(3))
+    s.add("timp", timpani(36, 1.0, 2.0), s.at(4), gain=1.3)
+    s.add("bd", bass_drum(1.0), s.at(4), gain=1.3)
+    s.add("tuba", brass(36, 1.2, kind="tuba", vel=0.9, players=3), s.at(4))
+    return s
+
+
+def red_hope():
+    s = Song("red_hope", 108, 5, loop=False, level=-16.0, tail=4.5, room=(3.2, 0.5), event=True)
+    s.fx("choir", rev=0.5, lvl=-8, width=1.3)
+    s.fx("horn", rev=0.4, lvl=-7)
+    s.fx("trp", rev=0.45, lvl=-10)
+    s.fx("tuba", rev=0.25, lvl=-12)
+    s.fx("timp", rev=0.35, lvl=-13)
+    s.fx("cym", rev=0.4, lvl=-17)
+    for bar, ln, root, ch in ((0, 1, 44, [48, 56, 60, 63]), (1, 1, 46, [50, 53, 58, 65]), (2, 3, 36, [48, 55, 60, 64])):
+        d = ln * 4 * s.beat
+        for m in ch:
+            s.add("choir", choir(m, d - 0.1, "o" if bar < 2 else "a", vel=0.55 + 0.1 * bar, a=0.3), s.at(bar))
+        s.add("tuba", brass(root, d - 0.2, kind="tuba", vel=0.5, players=2, bright=0.8, a=0.2), s.at(bar))
+        s.add("timp", timpani(root if root > 40 else 48, 0.6), s.at(bar))
+    line = [(0, 60, 1), (1, 67, 1.5), (2.5, 65, .5), (3, 63, 1), (4, 65, 1), (5, 62, 1), (6, 65, 2), (8, 64, 1), (9, 67, 1), (10, 72, 5)]
+    play_line(s, "horn", line, 0, brass, kind="horn", legato=1.0, vel=0.75, players=4, bright=1.1)
+    play_line(s, "trp", [(8, 76, 1), (9, 79, 1), (10, 84, 5)], 0, brass, kind="trp", legato=1.0, vel=0.6, players=2)
+    s.add("cym", cymbal(3.2, 0.7), s.at(2))
+    return s
+
+
+def red_turn():
+    s = Song("red_turn", 108, 5, loop=False, level=-17.0, tail=4.5, room=(3.4, 0.4), event=True)
+    s.fx("choir", rev=0.5, lvl=-8, width=1.3)
+    s.fx("horn", rev=0.5, lvl=-8)
+    s.fx("tuba", rev=0.25, lvl=-12)
+    s.fx("timp", rev=0.35, lvl=-12)
+    for bar, ln, root, ch in ((0, 2, 36, [43, 48, 51]), (2, 1, 44, [44, 51, 56]), (3, 2, 43, [43, 50, 55])):
+        d = ln * 4 * s.beat
+        for m in ch:
+            s.add("choir", choir(m, d - 0.1, "m" if bar < 2 else "u", vel=0.5, a=0.6), s.at(bar))
+        s.add("tuba", brass(root, d - 0.3, kind="tuba", vel=0.35, players=2, bright=0.7, a=0.5), s.at(bar))
+    for b in (0, 0.6, 8, 8.6, 12):
+        s.add("timp", timpani(48 if b < 12 else 43, 0.55), s.at(0, b))
+    play_line(s, "horn", [(1, 60, 1), (2, 67, 1.5), (3.5, 65, .5), (4, 63, 1), (5, 62, 1), (6, 63, 2), (9, 60, 1), (10, 68, 2), (12, 67, 5)], 0, brass, kind="horn", legato=1.0, vel=0.5, players=2)
+    return s
+
+
+def shadow_threat():
+    s = Song("shadow_threat", 120, 4, loop=False, level=-15.0, tail=3.5, room=(2.2, 0.5), event=True)
+    s.fx("gdist", drive=9.0, hp=90, lp=4800, peaks=[(1700, 0.6, 0.8), (110, 0.4, 0.6)], rev=0.15, lvl=-7)
+    s.fx("lead", drive=5.0, hp=150, lp=4000, delay=(0.375, 0.3, 0.25), rev=0.35, lvl=-10)
+    s.fx("perc", rev=0.2, lvl=-8)
+    s.fx("metal", rev=0.35, lvl=-12)
+    for bar, root in enumerate((40, 41, 40, 43)):
+        _riff_bar(s, bar, root, RIFF_END if bar == 3 else RIFF[bar % 2])
+        for b in (0, 0.75, 1.5, 2, 2.75, 3.25):
+            s.add("perc", stomp(0.9), s.at(bar, b))
+            s.add("perc", doum(0.8), s.at(bar, b))
+        for i in range(8):
+            s.add("perc", tek(0.5 + 0.3 * (i % 2)), s.at(bar, i * 0.5), pan=0.4)
+        s.add("metal", metal_hit(300 + 40 * bar, 1.0, 0.5), s.at(bar), pan=-0.3)
+        s.add("metal", metal_hit(420, 0.8, 0.3), s.at(bar, 3), pan=0.3)
+    play_line(s, "lead", [(0, 76, 1.5), (1.5, 77, 2.5), (8, 76, 1), (9, 74, 1), (10, 77, 2), (12, 76, 4)], 0, fuzz_lead, legato=0.97, vib=0.012)
+    s.add("gdist", power_chord(40, 2.2, bright=0.8), s.at(4))
+    s.add("perc", frame_drum(1.0), s.at(4), gain=1.5)
+    return s
+
+
+def shadow_hope():
+    s = Song("shadow_hope", 96, 4, loop=False, level=-16.0, tail=5.0, room=(2.8, 0.6), event=True)
+    s.fx("gclean", drive=1.4, hp=80, lp=6500, delay=(0.469, 0.35, 0.3), rev=0.45, lvl=-7)
+    s.fx("lead", drive=3.0, hp=150, lp=3600, delay=(0.469, 0.35, 0.3), rev=0.5, lvl=-9)
+    s.fx("perc", rev=0.25, lvl=-12)
+    s.fx("drone", rev=0.35, lvl=-13)
+    for bar, ln, root, arp in ((0, 1, 43, [43, 50, 55, 59]), (1, 1, 45, [45, 52, 57, 61]), (2, 2, 40, [40, 47, 52, 56])):   # G, A, E-Dur
+        s.add("drone", drone(root - 12, ln * 4 * s.beat, cut=500, a=0.5, r=1.8), s.at(bar))
+        for i in range(8 * ln):
+            s.add("gclean", ks(arp[[0, 1, 2, 3, 2, 1, 3, 2][i % 8]] + 12, 0.9, bright=0.65, t60=2.8), s.at(bar, i * 0.5), pan=-0.3 + 0.2 * (i % 4), gain=0.8 if i % 4 == 0 else 0.55)
+    play_line(s, "lead", [(0, 67, 1), (1, 74, 1.5), (2.5, 72, .5), (3, 71, 1), (4, 73, 2), (6, 76, 2), (8, 80, 1.5), (9.5, 78, .5), (10, 76, 5)], 0, fuzz_lead, legato=0.98, vib=0.006)
+    for bar in range(4):
+        s.add("perc", frame_drum(0.6), s.at(bar))
+        s.add("perc", doum(0.4), s.at(bar, 2.5))
+        for i in range(4):
+            s.add("perc", shaker(0.4), s.at(bar, i + 0.5), pan=-0.4)
+    return s
+
+
+def shadow_turn():
+    s = Song("shadow_turn", 96, 4, loop=False, level=-17.0, tail=5.0, room=(3.0, 0.5), event=True)
+    s.fx("gclean", drive=1.5, hp=80, lp=5500, delay=(0.625, 0.45, 0.4), rev=0.5, lvl=-7)
+    s.fx("drone", rev=0.35, lvl=-10)
+    s.fx("perc", rev=0.35, lvl=-11)
+    s.fx("metal", rev=0.5, lvl=-17)
+    s.add("drone", drone(28, 16 * s.beat, cut=360, a=1.2, r=2.0, trem=0.4), 0.0)
+    for b, m, d in ((0.5, 64, 1), (1.5, 71, 1.5), (3, 69, .5), (3.5, 67, 1), (4.5, 65, 1), (5.5, 67, 2), (8.5, 64, 1), (9.5, 72, 2), (11.5, 71, 4)):
+        s.add("gclean", ks(m, d * s.beat * 1.4, bright=0.6, t60=3.0), s.at(0, b), pan=-0.15)
+        s.add("gclean", ks(m - 12, d * s.beat * 1.4, bright=0.45, t60=3.0), s.at(0, b) + 0.02, pan=0.2, gain=0.5)
+    for b in (0, 0.5, 4, 8, 8.5, 12):
+        s.add("perc", frame_drum(0.6 if b % 1 == 0 else 0.35), s.at(0, b))
+    for b, f in ((2.5, 520.0), (7.0, 690.0), (14.0, 440.0)):
+        s.add("metal", metal_hit(f, 0.5, 1.2), s.at(0, b), pan=rng.uniform(-0.7, 0.7))
     return s
 
 
@@ -1412,6 +1815,9 @@ TRACKS = {
     "shadow_menu": shadow_menu, "shadow_build": lambda: shadow_loop("build"), "shadow_combat": lambda: shadow_loop("combat"),
     "shadow_brief": shadow_brief, "shadow_victory": shadow_victory, "shadow_defeat": shadow_defeat,
     "campaign": campaign,
+    "west_super": west_super, "west_threat": west_threat, "west_hope": west_hope, "west_turn": west_turn,
+    "red_super": red_super, "red_threat": red_threat, "red_hope": red_hope, "red_turn": red_turn,
+    "shadow_super": shadow_super, "shadow_threat": shadow_threat, "shadow_hope": shadow_hope, "shadow_turn": shadow_turn,
 }
 
 
@@ -1429,4 +1835,5 @@ def main():
         print("  -> %s  %.1f s  Spitze %.1f dB  RMS %.1f dB  (%.0f s Rechenzeit)" % (os.path.relpath(path, ROOT), data.shape[1] / SR, peak, rms, time.time() - t0))
 
 
-main()
+if __name__ == "__main__":
+    main()
