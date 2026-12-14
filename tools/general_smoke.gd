@@ -167,7 +167,7 @@ func _run() -> void:
 			var prey = spawn(theirs, 1, site)
 			var cr: float = me["credits"]
 			prey.die(0, null)
-			check(is_equal_approx(me["credits"] - cr, float(prey.def["cost"]) * 0.35), "Kopfgeld 35 % (%d)" % int(me["credits"] - cr))
+			check(is_equal_approx(me["credits"] - cr, float(prey.def["cost"]) * 0.35), "Kopfgeld 35 %% (%d)" % int(me["credits"] - cr))
 			await give("wreckers")
 			var w = game.spawn_building("shadow_factory", 0, game.world_to_cell(site + Vector3(0, 0, 30)), true)
 			w._spawn("shadow_tech")
