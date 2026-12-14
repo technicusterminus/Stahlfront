@@ -94,7 +94,7 @@ Im freien Gefecht haben die drei Fraktionen unterschiedliche Eröffnungen. Der W
 - **Neutrale Anlagen:** Im freien Gefecht und im Mehrspieler nimmst du mit Infanterie Anlagen ein (8 s im Umkreis von 7 m, kein Gegner daneben). Jede Partei hat eine Ölpumpe auf halbem Weg zur Kartenmitte (100 Credits alle 10 s). In der Mitte liegen Feldlazarett (heilt Infanterie auf der ganzen Karte), Reparaturhof (repariert Fahrzeuge im Umkreis von 14 m) und Funkturm (Sicht 45 m). Die KI nimmt sie ebenfalls ein. Die Übersichtskarte zeigt sie als Quadrate in der Farbe des Besitzers (`scripts/outposts.gd`). In 108 KI-Duellen ([Messung](docs/anlagen-balance.md)) gewann die Rote Allianz mit Anlagen etwas häufiger, die Spieldauer blieb fast gleich.
 - **KI-Nachschubschutz:** Nach Beschuss auf Sammler oder Nachschubzentren schickt die KI bis zu drei verfügbare Kampfeinheiten aus der Nähe. Bauplätze für Feldbauten sucht sie in der Nähe ihres Nachschubs, sobald passende Truppen und Mittel vorhanden sind.
 
-Gegen einen menschlichen Spieler setzt die KI auf Leicht und Mittel offensive Generalsfähigkeiten (Sperrfeuer, Luftschlag, Gift, Fallschirmjäger) erst 180 Sekunden nach Gefechtsbeginn ein, damit der erste Wirtschaftsaufbau nicht sofort beschossen wird; auf Schwer sowie in KI gegen KI (Zuschauermodus, Balance-Messungen) gilt keine Sperre. Beim ersten Bauschritt markiert das Spiel Baudrohne und Nachschubdepot über der Szene.
+Gegen einen menschlichen Spieler setzt die KI auf Leicht und Mittel offensive Generalsfähigkeiten (Sperrfeuer, Luftschlag, Gift, Fallschirmjäger) erst 180 Sekunden nach Gefechtsbeginn ein, damit der erste Wirtschaftsaufbau nicht sofort beschossen wird; auf Schwer gilt keine Sperre. Im freien Gefecht gilt sie auch zwischen KI-Gegnern. Beim ersten Bauschritt markiert das Spiel Baudrohne und Nachschubdepot über der Szene.
 
 Du startest mit einem Hauptquartier, 5.000 Credits und einem Bautrupp. Die Schattenfront beginnt mit zwei Arbeitern. Die Kommandoleiste zeigt während des Einstiegs den nächsten Bauschritt für deine Fraktion. Der Hinweis bleibt auch bei ausgewählten Einheiten sichtbar und endet mit der ersten fertigen Fahrzeugfabrik.
 
@@ -240,7 +240,7 @@ Kosten in Credits. *(T)* = braucht das Forschungsgebäude.
 | Baudrohne | 800 | Fliegender Baumeister, baut über jedes Gelände |
 | Logistik-Lkw | 600 | Sammler |
 | Marinesoldat / Panzerjäger | 150 / 300 | Infanterie / Raketen gegen Fahrzeuge und Luft |
-| Sandviper-Buggy | 600 | Dünenbuggy mit schwerem MG: Aufklärer, jagt Nachschub und Infanterie |
+| Sandviper-Buggy | 640 | Dünenbuggy mit schwerem MG: Aufklärer, jagt Nachschub und Infanterie |
 | Falke-Kampfpanzer | 900 | Standardpanzer |
 | Hornet-Flakwagen | 700 | Flugabwehr |
 | Lanzen-Raketenwerfer *(T)* | 1.200 | Weitreichende Raketenartillerie |
@@ -260,8 +260,8 @@ Gebäude: Kommandozentrale, Fusionsreaktor, Nachschubzentrum, Kaserne, Waffenfab
 | Nachschub-Lkw | 600 | Sammler |
 | Volksgrenadier / Panzerfaust-Trupp | 170 / 480 | Infanterie, je **ein Paar** |
 | Bär-Kampfpanzer | 800 | Standardpanzer |
-| Drache-Flammpanzer | 800 | Flammen gegen Infanterie und Gebäude |
-| Gatling-Flakpanzer | 850 | Flugabwehr |
+| Drache-Flammpanzer | 700 | Flammen gegen Infanterie und Gebäude |
+| Gatling-Flakpanzer | 750 | Flugabwehr |
 | Sturm-Haubitze *(T)* | 1.100 | Schwere Artillerie |
 | Koloss-Panzer *(T)* | 2.000 | Doppelkanone, 1.500 Leben |
 | Taifun-Kampfheli | 1.400 | Gatling-Hubschrauber |
@@ -634,6 +634,7 @@ powershell -File tools/balance_test.ps1 -Godot <pfad\zu\godot_console.exe> -Seed
 - Mira, Funke und Asha tragen im Gefecht und in ihren Kampagneneinsätzen eigene Ausrüstung. Ausgebildet in der Kaserne kann Mira einen Gegner direkt treffen oder ein Fahrzeug für ihren Verband markieren. Funke legt eine Sprengladung oder repariert einen eigenen oder verbündeten Panzer. Asha bewegt eine Besatzung zum Seitenwechsel oder leitet Credits aus einem gegnerischen Nachschubgebäude um. [Die drei Helden im Bild](docs/review/heldenmodelle.jpg)
 - **Upgrades:** Im Vergleich über je 24 KI-Partien stieg das Überleben des Westbunds mit Upgrades von 10 auf 15, Rot von 9 auf 11, Schattenfront sank von 11 auf 10. Die Streuung ist groß, abgestimmt wurde daraus noch nichts. Mit acht Fähigkeiten und acht Upgrades blieb die Reihenfolge über je neun Partien gleich: Westbund vorn, Schattenfront hinten ([Messung](docs/upgrade-balance.md)).
 - **Truppentransporter:** Wirkung auf die Balance zwischen den Fraktionen noch nicht gemessen.
+- **Fraktionen:** In KI-Duellen liegen die Fraktionen nach der [letzten Abstimmung](docs/fraktionen-balance.md) näher beieinander (16, 21 und 13 Siege statt 25, 15 und 12). Offen sind der Vorsprung des Westbunds in Dreierpartien, seine Schwäche gegen Rot auf der Goldbucht und Partien zwischen Menschen.
 - **Einnehmen:** Wirkung auf die Balance noch nicht gemessen. Die KI nutzt es selten: ein Gebäude in drei Partien.
 - **Häuser:** Wirkung des Besetzens und Zerstörens auf Balance und Kampagne noch nicht gemessen.
 - **Kampagne.** 21 Kapitel in drei Feldzügen. Der [Spielbericht](docs/kampagnen-spieltest.md) dokumentiert die automatisierten Durchläufe aller 21 Kapitel mit regulären Spielbefehlen, die Missionszeiten und die Änderungen an den Aufträgen. Den Stand nach dem Ausbau der elf Kapitel und die offenen Vergleichspunkte beschreibt der [Vergleich mit Generäle](docs/vergleich-generals.md).

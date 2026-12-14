@@ -483,6 +483,12 @@ func _next_role() -> String:
 	if Defs.factions[faction]["uses_power"] and p["power_use"] > p["power_prod"] - 1 and _count_role("power") <= _count_role("power", false):
 		if _count_role("barracks") > 0 or p["power_use"] > p["power_prod"]:
 			return "power"
+	if free_match and Game.faction_openings and faction == "red" and _count_role("supply") == 1 and _first_building("supply") != null and _first_building("factory") != null:
+		# Mit einem Lager bleibt Rot bei vier Lkw und wenig Stahl, während Credits liegen bleiben.
+		var depot: Dictionary = Defs.buildings["red_supply"]
+		if (Game.time - float(p.get("logistics_hit_at", -99.0)) > RECENT_HIT_WINDOW and Game.afford_why(pid, depot).is_empty()
+				and _credits() >= depot["cost"] + Defs.units["red_harv"]["cost"] + Defs.units["red_tank"]["cost"]):
+			return "supply"
 	if west_land_skirmish:
 		var barracks = _first_building("barracks")
 		var factory = _first_building("factory")
@@ -1828,9 +1834,10 @@ func _best_group(r: float, fits: Callable) -> Array:
 func _power_locked_by_grace(pw: Dictionary) -> bool:
 	if Game.difficulty >= 2 or NON_OFFENSIVE_POWERS.has(pw["id"]):
 		return false
-	# Die Sperre schützt nur den Einstieg eines menschlichen Spielers; KI gegen KI (Zuschauermodus, Balance-Messungen) bleibt unverändert.
+	# Im freien Gefecht gilt sie auch zwischen KI-Gegnern: Ein Luftschlag in der ersten Sekunde trifft Arbeiter am Boden,
+	# das Gift der Schattenfront dagegen keine fliegende Baudrohne. Im Feldzug schützt sie nur den menschlichen Spieler.
 	# (über die Spielerliste statt Game.human, damit es im Mehrspieler auf allen Rechnern gleich ausfällt)
-	if Game.spectator or not Game.players.any(func(q): return not q["ai"] and Game.enemies(pid, q["id"])):
+	if not free_match and not Game.players.any(func(q): return not q["ai"] and Game.enemies(pid, q["id"])):
 		return false
 	return Game.time - _t_start < OFFENSIVE_POWER_GRACE_S
 
