@@ -1,5 +1,18 @@
 # Große Gefechte mit 200 und 400 Einheiten
 
+## Befehle und Zielwahl
+
+Der unten beschriebene Test mit `--live --profile-steps --require-group` erfasst zusätzlich die automatische Zielsuche in `_scan` und die Prüfung vorhandener Ziele in `_valid_target`. Beide Zeiten sind im Befehlswert enthalten. Die Prüfung liest Team und Neutralität bei jedem Aufruf neu. Gebäude nutzen dieselbe Gegnerauswahl wie Einheiten innerhalb derselben Suchanfrage.
+
+| Messung in ms für 150 Schritte | vorher (2 Läufe) | nachher (3 Läufe) |
+| --- | --- | --- |
+| Befehle | 1025 / 1009 | 921 / 967 / 880 |
+| Zielprüfung | 234 / 234 | 215 / 229 / 202 |
+| Zielsuche | 108 / 102 | 104 / 108 / 96 |
+| Gesamtzeit | 5678 / 5679 | 5709 / 5930 / 5484 |
+
+Der Befehlsaufwand sank im Mittel um 9,3 %. Die Gesamtzeit schwankte, im zweiten Lauf nach der Änderung liefen weitere Tests auf anderen logischen Prozessoren. Ein Vorteil für die Gesamtsimulation ist daraus nicht abzuleiten. Alle fünf Durchläufe endeten mit Prüfsumme 1933317251. Ohne `--live` prüft der Test zusätzlich die Gebäudewahl bei Teamwechsel und Neutralität.
+
 ## Kontakte in der Gruppenbewegung (v3)
 
 C++ berechnet jetzt auch die Verdrängung bei normalen Bodenkontakten. Eine Bitmaske hält fest, welche Nachbarn zum Ergebnis beitragen. Godot prüft deren tatsächliche Position und die Regeln für Vorfahrt und Ausweichen. Weichen sie ab oder kommt ein unerwarteter Kontakt hinzu, wird die Bewegung einzeln berechnet. Nach dem Update unter Windows x64 einmal `native\build.cmd` ausführen. Ältere DLLs verwenden weiter die Einzelbewegung.

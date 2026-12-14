@@ -197,7 +197,7 @@ var group_calls := 0
 var motion_cells := PackedByteArray()
 var motion_steps := 0
 var profile_steps := false
-var step_us := PackedInt64Array([0,0,0,0,0,0,0,0])
+var step_us := PackedInt64Array([0,0,0,0,0,0,0,0,0,0])
 var verify_motion := false
 var motion_errors := 0
 var _search_data := PackedFloat64Array()
@@ -743,7 +743,13 @@ func allied(a: int, b: int) -> bool:
 	return a == b or (players[a].team > 0 and players[a].team == players[b].team)
 
 func enemies(a: int, b: int) -> bool:
-	return a >= 0 and b >= 0 and not allied(a, b) and not players[a].get("neutral", false) and not players[b].get("neutral", false)
+	if a == b or a < 0 or b < 0 or a >= players.size() or b >= players.size():
+		return false
+	# Pro Zielprüfung die aktuellen Spielerdaten nur einmal lesen.
+	var left: Dictionary = players[a]
+	var right: Dictionary = players[b]
+	var team: int = left.team
+	return (team <= 0 or team != right.team) and not left.get("neutral", false) and not right.get("neutral", false)
 
 func selection_color(pid: int) -> Color:
 	if pid == human:
@@ -1133,7 +1139,7 @@ func find_target(pid: int, pos: Vector3, r: float, air: bool, ground: bool, min_
 						best = u
 	if ground:
 		for b in buildings:
-			if not b.alive or not enemies(pid, b.owner_id):
+			if not b.alive or b.owner_id < 0 or (hostile & (1 << b.owner_id)) == 0:
 				continue
 			var d = flat_dist(pos, b.position) - b.radius
 			if d > r or d < min_r:

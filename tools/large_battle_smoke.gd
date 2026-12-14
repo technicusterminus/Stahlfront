@@ -44,6 +44,7 @@ func _run() -> void:
 		print("KONTAKT Fehler ",errors)
 		quit(1 if errors else 0)
 		return
+	_check_target_teams()
 	var cpu := DisplayServer.get_name() == "headless"
 	for n in ([400] if current_scene.args.has("only400") else [200,400]):
 		_spawn(n)
@@ -107,7 +108,7 @@ func _contact() -> void:
 	var duration := Time.get_ticks_usec()-started
 	if game.profile_steps:
 		game.profile_steps = false
-		var labels := ["Raster + Gruppe","Welt","Status","Befehle","Bewegung","Animation","davon Einzelbewegung","Flugobjekte"]
+		var labels := ["Raster + Gruppe","Welt","Status","Befehle","Bewegung","Animation","davon Einzelbewegung","Flugobjekte","davon Zielsuche (_scan)","davon Zielprüfung"]
 		if _tick_started != 0:
 			_physics_us += Time.get_ticks_usec()-_tick_started
 		var rest := _physics_us
@@ -339,6 +340,23 @@ func _compare_grid() -> void:
 	game.refresh_unit_index()
 	check(game.close_valid,"Raster nach Positionswechsel erneuert")
 	check(troops[0].close_candidates == null,"Alte Kandidaten verworfen")
+
+func _check_target_teams() -> void:
+	# Vor dem ersten Spawn ein einzelnes Gebäude ohne konkurrierende Ziele prüfen.
+	var building := {"alive":true, "owner_id":1, "position":origin, "radius":1.0, "def":{"weapon":null}}
+	game.buildings.append(building)
+	var pos := origin + Vector3.RIGHT*5.0
+	check(game.find_target(0,pos,10.0,false,true) == building,"Gegnerisches Gebäude erkannt")
+	game.players[0].team = 1
+	game.players[1].team = 1
+	check(game.find_target(0,pos,10.0,false,true) == null,"Teamwechsel sofort berücksichtigt")
+	game.players[0].team = 0
+	game.players[1].team = 0
+	game.players[1].neutral = true
+	check(game.find_target(0,pos,10.0,false,true) == null,"Neutrales Gebäude ignoriert")
+	game.players[1].erase("neutral")
+	check(game.find_target(0,pos,10.0,false,true) == building,"Ziel nach Ende der Neutralität erkannt")
+	game.buildings.pop_back()
 
 func _compare_targets() -> void:
 	# Vorherige, vollständige Suche als Referenz, auch für Gleichstände.

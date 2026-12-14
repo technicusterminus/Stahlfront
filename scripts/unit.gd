@@ -43,7 +43,7 @@ var waypoints: Array[Dictionary] = []
 var march_speed := 0.0
 var _formation_slot := Vector3.INF
 var guard_pos = Vector3.ZERO
-var heading = 0.0
+var heading := 0.0
 var speed_now = 0.0
 var want = Vector3.ZERO
 var group_slot := -1
@@ -945,12 +945,19 @@ func _scan() -> void:
 	if scan_t > 0.0:
 		return
 	scan_t = 0.35 + Game.rng.randf() * 0.15
+	var start := Time.get_ticks_usec() if Game.profile_steps else 0
 	var t = Game.find_target(owner_id, position, _scan_range(), weapon["air"], weapon["ground"], weapon["min_range"])
+	if Game.profile_steps:
+		Game.step_us[8] += Time.get_ticks_usec()-start
 	if t != null:
 		target = t
 
 func _valid_target() -> bool:
-	return target != null and is_instance_valid(target) and target.alive and can_target(target)
+	var start := Time.get_ticks_usec() if Game.profile_steps else 0
+	var valid := can_target(target)
+	if Game.profile_steps:
+		Game.step_us[9] += Time.get_ticks_usec()-start
+	return valid
 
 func _do_idle(delta: float) -> void:
 	if _formation_slot.is_finite() and target == null and path.is_empty() and repath_t <= 0.0:
@@ -1026,23 +1033,27 @@ func _engage(t, delta: float) -> void:
 		if cd <= 0.0 and burst_left == 0 and dd <= weapon["range"] and df < (0.7 if bomber else 0.32):
 			_fire(t)
 		return
-	var d = Game.flat_dist(position, t.position) - t.radius
+	var goal: Vector3 = t.position
+	var here := position
+	var d: float = Vector2(here.x-goal.x, here.z-goal.z).length() - t.radius
 	if d > weapon["range"]:
 		if repath_t <= 0.0 or path.is_empty():
 			repath_t = 1.0
-			_set_path(t.position)
+			_set_path(goal)
 		_follow(delta)
 	else:
-		path.clear()
+		if not path.is_empty():
+			path.clear()
 		if weapon["type"] == "demolition":
 			_detonate()
 			return
-		_face_ai_threat(t, delta)
-		if _aim(t.position, delta) and cd <= 0.0 and burst_left == 0 and d >= weapon["min_range"] - 1.0:
+		if turret != null:
+			_face_ai_threat(t, delta)
+		if _aim_angle(atan2(goal.x-here.x, goal.z-here.z), delta) and cd <= 0.0 and burst_left == 0 and d >= weapon["min_range"] - 1.0:
 			_fire(t)
 
 func _face_ai_threat(threat, delta: float) -> void:
-	if Game.Tactics.off or not Game.Tactics.ai_faces_threats or turret == null or not can_face() or not Game.players[owner_id]["ai"]:
+	if Game.Tactics.off or not Game.Tactics.ai_faces_threats or not can_face() or not Game.players[owner_id]["ai"]:
 		return
 	if not threat.is_unit or threat.flying or threat.weapon == null or Game.Tactics.AREA.has(threat.weapon.type) or not threat.can_target(self):
 		return
@@ -1064,12 +1075,15 @@ func _detonate() -> void:
 	die(-1, null)
 
 func _aim(p: Vector3, delta: float) -> bool:
-	var a = atan2(p.x - position.x, p.z - position.z)
+	var here := position
+	return _aim_angle(atan2(p.x-here.x, p.z-here.z), delta)
+
+func _aim_angle(a: float, delta: float) -> bool:
 	if turret != null:
-		var local = wrapf(a - heading, -PI, PI)
+		var local := wrapf(a - heading, -PI, PI)
 		turret.rotation.y = rotate_toward(turret.rotation.y, local, 4.5 * delta)
 		return abs(wrapf(turret.rotation.y - local, -PI, PI)) < 0.12
-	var turn = 6.0 if not is_vehicle or flying else 2.6
+	var turn := 6.0 if not is_vehicle or flying else 2.6
 	heading = rotate_toward(heading, a, turn * delta)
 	return abs(wrapf(heading - a, -PI, PI)) < 0.15
 
