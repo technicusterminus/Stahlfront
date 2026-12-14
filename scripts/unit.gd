@@ -46,6 +46,9 @@ var guard_pos = Vector3.ZERO
 var heading = 0.0
 var speed_now = 0.0
 var want = Vector3.ZERO
+var group_slot := -1
+var group_goal := Vector3.ZERO
+var group_speed := -1.0
 var tilt_n = Vector3.UP
 
 var cd = 0.0
@@ -726,6 +729,7 @@ func status_text() -> String:
 # ---------------------------------------------------------------- Simulation
 
 func _physics_process(delta: float) -> void:
+	group_speed = -1.0
 	if not alive or not Game.running:
 		return
 	if carrier != null:
@@ -893,6 +897,8 @@ func _follow(delta: float) -> bool:
 		# Vor einer engen Kurve so weit abbremsen, dass das Fahrzeug den Wegpunkt treffen kann.
 		spd = minf(spd, maxf(3.5, d * 2.0))
 	want = dir * spd
+	group_goal = p
+	group_speed = spd
 	# Seitliches Schieben im Gedränge zählt nicht als Fortschritt zum nächsten Wegpunkt.
 	if p != _progress_point or d < _best_distance - 0.3:
 		_progress_point = p
@@ -1265,19 +1271,32 @@ func _integrate(delta: float) -> void:
 	if Game.native_motion.is_valid() and Game.HALF == Game.GRID and not Game.motion_cells.is_empty():
 		var original_want: Vector3 = want
 		var original_heading: float = heading
-		var result := _motion_step(delta)
-		if result[7] == 0:
+		var rows := Game.group_result
+		var i := group_slot
+		# Nur eine unveränderte Anfrage darf das vorberechnete Ergebnis nutzen.
+		var grouped: bool = (Game.close_valid and i >= 10 and i+12 < rows.size()
+			and rows[i+11] >= 0.0 and rows[0] == delta
+			and Game._indexed_units[(i-10)/Game.GROUP_STRIDE] == self
+			and position.x == rows[i] and position.z == rows[i+1]
+			and original_want == Vector3(rows[i+5],0,rows[i+6]))
+		var result := PackedFloat64Array()
+		if grouped:
+			Game.group_steps += 1
+		else:
+			result = _motion_step(delta)
+		if grouped or result[7] == 0:
 			Game.motion_steps += 1
-			var next := Vector3(result[0],result[5],result[1])
+			var next := Vector3(rows[i+9],rows[i+12],rows[i+10]) if grouped else Vector3(result[0],result[5],result[1])
+			var speed := rows[i+11] if grouped else result[6]
 			if not is_vehicle or flying:
-				want = Vector3(result[2],result[3],result[4])
+				want = Vector3(rows[i+7],0,rows[i+8]) if grouped else Vector3(result[2],result[3],result[4])
 				_turn_foot(delta)
 			if is_vehicle and not flying and not naval:
 				_surface_normal = Vector3(result[8],2.0,result[9]).normalized()
 				if Game.verify_motion and _surface_normal != Game.terrain.normal_at(next.x,next.z):
 					Game.motion_errors += 1
 			if not Game.verify_motion:
-				speed_now = result[6]
+				speed_now = speed
 				_apply_position(next)
 				return
 			# Vergleich am identischen Zustand. Nur der Skriptschritt verändert die Szene.
@@ -1286,10 +1305,10 @@ func _integrate(delta: float) -> void:
 			heading = original_heading
 			want = original_want
 			_integrate_script(delta)
-			if next != position or speed_now != result[6] or predicted_heading != heading or predicted_want != want:
+			if next != position or speed_now != speed or predicted_heading != heading or predicted_want != want:
 				Game.motion_errors += 1
 				if Game.motion_errors <= 3:
-					print("MOTION Abweichung ",def.id," ",next-position," Tempo ",result[6]-speed_now," Richtung ",predicted_heading-heading," Wunsch ",predicted_want-want)
+					print("MOTION Abweichung ",def.id," ",next-position," Tempo ",speed-speed_now," Richtung ",predicted_heading-heading," Wunsch ",predicted_want-want)
 			return
 		heading = original_heading
 		want = original_want

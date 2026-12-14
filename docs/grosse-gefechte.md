@@ -1,5 +1,33 @@
 # Große Gefechte mit 200 und 400 Soldaten
 
+## Gemeinsame Bewegung von Infanterie
+
+Ab 80 Einheiten bereitet die native Erweiterung für jeden Simulationsschritt eine gemeinsame Berechnung vor. Sie sortiert die Positionen nach der X-Koordinate und prüft, ob eine andere Einheit nahe genug für einen Kontakt sein könnte. Dabei berücksichtigt sie, wie weit die anderen Einheiten seit dem Aufbau des Feinrasters rücken dürfen. Fahrzeuge, Schiffe und Fluggeräte werden weiter einzeln bewegt.
+
+Für Infanterie auf freiem Weg berechnet C++ den nächsten Schritt aus Wegpunkt und Tempo. Die Spielsimulation prüft in ihrer bisherigen Reihenfolge, ob Ausgangsposition, Bewegungswunsch und Zeitschritt noch stimmen. Ändert sich die Belegung einer Landzelle, verwirft das Spiel alle übrigen vorbereiteten Schritte. Bei möglichen Berührungen greift die Einzelberechnung auf die aktuellen Nachbarpositionen zu.
+
+Die native Erweiterung nach dem Aktualisieren mit `native\build.cmd` neu bauen. Eine ältere DLL mit Einzelbewegung funktioniert weiterhin. Die folgenden Parameter ergänzen den Test `tools/large_battle_smoke.gd` mit `--seed=41`.
+
+| Parameter | Prüfung |
+|---|---|
+| `--compare-group --require-group` | Zwölf Bewegungsschritte aus demselben Marschzustand, abwechselnd einzeln und gemeinsam. Für beide Varianten zählen Rasteraufbau, Datenübergabe und Bewegung. Jede Zwischenposition, Blickrichtung, Bewegungsanforderung und Geschwindigkeit geht in die Prüfsumme ein. |
+| `--verify-motion --require-group` | Beim Marsch mit regulären Befehlen das vorberechnete Ergebnis pro Einheit gegen den Skriptschritt prüfen. |
+| `--live --verify-motion --require-group` | Dasselbe im laufenden Gefecht mit 400 Startfiguren. |
+| `--single-motion` | Nur die gemeinsame Berechnung abschalten. Die bisherige native Einzelbewegung bleibt aktiv. |
+
+### Messergebnis mit Seed 41
+
+| Zustand | Figuren | C++ einzeln | C++ gemeinsam |
+|---|---:|---:|---:|
+| Anmarsch | 200 | 7,20 ms | 5,51 ms |
+| Anmarsch | 400 | 16,62 ms | 12,72 ms |
+| Kontakt | 200 | 10,23 ms | 10,17 ms |
+| Kontakt | 400 | 19,27 ms | 17,16 ms |
+
+Der Vergleich nimmt nach fünf und nach 90 Marschschritten jeweils denselben Ausgangszustand für beide Varianten. Für den isolierten Test wird der Bewegungswunsch ohne neue Befehle fortgeschrieben. Angegeben ist der Median aus drei Läufen je Variante nach je einem Aufwärmlauf, jeweils als mittlere Zeit pro Schritt über zwölf Schritte. Godot lief ohne Grafik auf einem logischen Prozessor unter hoher Hintergrundlast. Im dichten Verband schwankten die Zeiten stärker. Bei 200 Figuren war dort kein eindeutiger Vorteil messbar. Die Zahlen umfassen den Aufbau des Rasters und sind deshalb mit der älteren Tabelle unten nur eingeschränkt vergleichbar.
+
+Im Marschtest mit regulären Befehlen übernahm die Gruppenberechnung 41.242 von 53.951 nativen Einzelschritten. Im Gefecht übernahm sie mit 150 Aufrufen 24.602 von 54.729. Beide Vergleiche mit dem Skript ergaben null Abweichungen. Bei möglichen Kontakten und neuen Befehlen nutzte das Spiel weiterhin die Einzelberechnung. Die Messung erlaubt keine Aussage über die Bildrate mit Grafik.
+
 ## Bewegungsberechnung unter Windows x64
 
 Die optionale [C++-Erweiterung](../README.md#grafik-und-technik) berechnet den nächsten Bewegungsschritt, die Abstände zu anderen Einheiten, das Ausweichen an gesperrten Zellen, die Bodenhöhe, den Hangfaktor für Fußtruppen und die Neigung von Bodenfahrzeugen. Godot bestimmt weiter die Route, die Reihenfolge der Nachbarn, die Fahrzeuglenkung samt Hangfaktor und den Flug von Starrflüglern. Bei blockierter Ausgangszelle oder wenn schwere Fahrzeuge Hindernisse beseitigen könnten, übernimmt der Skriptpfad den Schritt. Dadurch bleiben Geländeveränderungen und die Suche nach einer freien Zelle beim Spiel.

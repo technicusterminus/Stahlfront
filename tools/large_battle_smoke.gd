@@ -56,6 +56,9 @@ func _run() -> void:
 	quit(1 if errors else 0)
 
 func _check_motion() -> void:
+	print("GRUPPE Aufrufe ",game.group_calls," Schritte ",game.group_steps)
+	if current_scene.args.has("require-group"):
+		check(game.group_steps>0 and game.motion_errors==0,"Gruppenschritte verwendet")
 	print("MOTION Schritte ",game.motion_steps," Abweichungen ",game.motion_errors)
 	if game.verify_motion or current_scene.args.has("require-motion"):
 		check(game.motion_steps > 0 and game.motion_errors == 0,"Native Bewegung und Skript stimmen überein")
@@ -180,10 +183,13 @@ func _simulate() -> void:
 	for tick in 90:
 		game.time += 1.0/60
 		var start := Time.get_ticks_usec()
-		game.refresh_unit_index()
+		game.refresh_unit_index(1.0/60)
 		for u in troops:
 			u._physics_process(1.0/60)
 		total += Time.get_ticks_usec()-start
+		if tick == 4 and current_scene.args.has("compare-group"):
+			_bench_motion("Anmarsch")
+			game.refresh_unit_index()
 		start = Time.get_ticks_usec()
 		for i in range(tick%15,troops.size(),15):
 			var u = troops[i]
@@ -197,39 +203,53 @@ func _simulate() -> void:
 	game.running = false
 	check(hits > 0, "Zielsuche")
 	print("TAKT ",troops.size()," Marsch ms ",total/90000.0," Suche ms ",queries/90000.0," Treffer ",hits," Kontrolle ",checksum)
-	if current_scene.args.has("compare-motion"):
+	if current_scene.args.has("compare-motion") or current_scene.args.has("compare-group"):
 		_bench_motion()
 	_compare_grid()
 	_compare_targets()
 
-func _bench_motion() -> void:
+func _restore_march(states: Array) -> void:
+	for i in troops.size():
+		var u = troops[i]
+		var s = states[i]
+		u.transform = s[0]
+		u.heading = s[1]
+		u.want = s[2]
+		u.speed_now = s[3]
+		u._ground_sample = s[4]
+		u.group_speed = s[5]
+	game.close_valid = false
+
+func _bench_motion(phase := "Kontakt") -> void:
 	# Auf denselben Marschzustand zurücksetzen, ohne weitere Szenenprozesse.
 	var module: Callable = game.native_motion
+	var group: Callable = game.native_group
+	var compare_group: bool = current_scene.args.has("compare-group")
+	if compare_group:
+		check(group.is_valid(),"Gruppenmodul verfügbar")
 	check(module.is_valid() and not game.verify_motion,"Beide Bewegungsvarianten verfügbar")
 	if not module.is_valid() or game.verify_motion:
 		return
 	var states := []
 	for u in troops:
-		states.append([u.transform,u.heading,u.want,u.speed_now,u._ground_sample])
+		states.append([u.transform,u.heading,u.want,u.speed_now,u._ground_sample,u.group_speed])
 	var timings := [[],[]]
 	var reference := 0
 	for trial in 8:
 		var mode := (trial+trial/2)%2
-		game.native_motion = module if mode else Callable()
-		for i in troops.size():
-			var u = troops[i]
-			var s = states[i]
-			u.transform = s[0]
-			u.heading = s[1]
-			u.want = s[2]
-			u.speed_now = s[3]
-			u._ground_sample = s[4]
-		game.close_valid = false
+		game.native_motion = module if mode or compare_group else Callable()
+		game.native_group = group if compare_group and mode else Callable()
+		_restore_march(states)
+		# Der isolierte Test wiederholt den Bewegungswunsch ohne neue Wegbefehle.
+		for u in troops:
+			u.group_speed = -1.0
 		var elapsed := 0
 		var trace := 0
 		for tick in 12:
-			game.refresh_unit_index()
 			var start := Time.get_ticks_usec()
+			game.refresh_unit_index(1.0/60)
+			if not compare_group:
+				start = Time.get_ticks_usec()
 			for u in troops:
 				u._integrate(1.0/60)
 			elapsed += Time.get_ticks_usec()-start
@@ -240,8 +260,13 @@ func _bench_motion() -> void:
 		check(trace == reference,"Bewegung in allen zwölf Schritten gleich")
 		if trial >= 2:
 			timings[mode].append(elapsed/12000.0)
+	_restore_march(states)
 	game.native_motion = module
-	print("MARSCH ",troops.size()," Skript ms ",timings[0]," C++ ms ",timings[1])
+	game.native_group = group
+	if compare_group:
+		print("VERBAND ",phase," ",troops.size()," Einzeln ms ",timings[0]," Gruppe ms ",timings[1])
+	else:
+		print("MARSCH ",troops.size()," Skript ms ",timings[0]," C++ ms ",timings[1])
 
 func _compare_grid() -> void:
 	game.close_valid = false

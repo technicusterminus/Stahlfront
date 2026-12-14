@@ -184,6 +184,11 @@ const PLAYER_COLORS := [Color(0.22, 0.5, 1.0), Color(0.95, 0.2, 0.15), Color(0.9
 
 var native_search := Callable()
 var native_motion := Callable()
+var native_group := Callable()
+const GROUP_STRIDE := 13
+var group_result := PackedFloat64Array()
+var group_steps := 0
+var group_calls := 0
 var motion_cells := PackedByteArray()
 var motion_steps := 0
 var verify_motion := false
@@ -201,6 +206,8 @@ func _ready() -> void:
 		GDExtensionManager.load_extension("res://native/search.gdextension")
 		if Engine.has_meta("stahlfront_motion_v1") and not args.has("--script-motion"):
 			native_motion = Engine.get_meta("stahlfront_motion_v1")
+			if Engine.has_meta("stahlfront_group_v1") and not args.has("--single-motion"):
+				native_group = Engine.get_meta("stahlfront_group_v1")
 		if Engine.has_meta("stahlfront_search_v1") and not args.has("--script-search"):
 			native_search = Engine.get_meta("stahlfront_search_v1")
 	UnitScript = load("res://scripts/unit.gd")
@@ -218,6 +225,7 @@ func _ready() -> void:
 ## Weltgröße (Meter) festlegen: Raster, Nebel- und Belegungstexturen neu anlegen.
 func setup_world(size: int) -> void:
 	motion_cells.clear()
+	group_result.clear()
 	GRID = int(size / CELL)
 	HALF = size * 0.5
 	RenderingServer.global_shader_parameter_set("world_size", float(size))
@@ -277,6 +285,7 @@ func resource_material(tex_id: String, tint: Color, rough: float, tex_scale: flo
 # ---------------------------------------------------------------- Raster
 
 func init_grid() -> void:
+	group_result.clear()
 	motion_cells = terrain.blocked.duplicate()
 	astar = AStarGrid2D.new()
 	astar.region = Rect2i(0, 0, GRID, GRID)
@@ -492,6 +501,7 @@ func footprint_center(center: Vector2i, size: int) -> Vector3:
 	return p
 
 func set_land_solid(c: Vector2i, solid: bool) -> void:
+	group_result.clear()
 	astar.set_point_solid(c,solid)
 	motion_cells[c.y*GRID+c.x] = int(solid)
 
@@ -814,7 +824,7 @@ func _physics_process(delta: float) -> void:
 	time += delta
 	if daynight != null and daynight.has_method("sight_at"):
 		sight_mult = daynight.sight_at(time)   # je Takt aus der Spielzeit, nicht je Bild (Lockstep)
-	refresh_unit_index()
+	refresh_unit_index(delta)
 	_fog_t -= delta
 	if _fog_t <= 0.0:
 		_fog_t = 0.2
@@ -831,7 +841,8 @@ func sample_battle_review(force := false) -> void:
 	var scores: Array = coastal_control.scores if coastal_control != null else []
 	battle_review.sample(time, players, units, buildings, scores, force)
 
-func refresh_unit_index() -> void:
+func refresh_unit_index(delta := 0.0) -> void:
+	group_result.clear()
 	buckets.clear()
 	_bucket_owners.clear()
 	# Nur das Feinraster darf über mehrere Schritte bestehen bleiben.
@@ -844,6 +855,14 @@ func refresh_unit_index() -> void:
 		invalidate_search()
 		_largest_radius = 0.0
 		_renew_close = false
+	var batch := close_valid and native_group.is_valid() and native_motion.is_valid() and delta > 0.0 and HALF == GRID and not motion_cells.is_empty()
+	var rows := PackedFloat64Array()
+	if batch:
+		rows.resize(10+GROUP_STRIDE*units.size())
+		rows[0] = delta
+		rows[1] = CLOSE_PAD
+		rows[6] = GRID
+		rows[8] = terrain.WATER_Y
 	var index := 0
 	for u in units:
 		var pos: Vector3 = u.position
@@ -863,7 +882,26 @@ func refresh_unit_index() -> void:
 				_largest_radius = maxf(_largest_radius,u.radius)
 			# Reihenfolge entspricht verschachtelten Schleifen über z, x, Einheit.
 			u.index_order = (k.y*GRID + k.x)*units.size()+index
+			if batch:
+				var offset := 10+index*GROUP_STRIDE
+				u.group_slot = offset
+				var anchor: Vector3 = u.index_position
+				rows[offset] = pos.x
+				rows[offset+1] = pos.z
+				rows[offset+2] = anchor.x
+				rows[offset+3] = anchor.z
+				rows[offset+4] = u.radius
+				if u.is_vehicle or u.flying or u.naval:
+					rows[offset+7] = -2.0
+				else:
+					var intent: Vector3 = u.group_goal if u.group_speed >= 0.0 else u.want
+					rows[offset+5] = intent.x
+					rows[offset+6] = intent.z
+					rows[offset+7] = u.group_speed
 			index += 1
+	if batch:
+		group_result = native_group.call(rows,terrain.heights,motion_cells)
+		group_calls += 1
 
 func contacts(unit) -> Array:
 	# Beide Einheiten können je Achse um CLOSE_PAD vom Rasterpunkt abweichen.

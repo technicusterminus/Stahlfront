@@ -35,32 +35,14 @@ struct MapView {
     }
 };
 
-void motion(void *, const void *const *args, GDExtensionInt count, void *out, GDExtensionCallError *err) {
-    err->error = GDEXTENSION_CALL_ERROR_INVALID_ARGUMENT;
-    if (count != 3) return;
-    constexpr GDExtensionVariantType types[] = {packed, GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY,
-                                               GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY};
-    int64_t sizes[3];
-    for (int i = 0; i < 3; ++i) {
-        if (VariantGetType(args[i]) != types[i] ||
-            !call(const_cast<void *>(args[i]), "size", nullptr, 0, &sizes[i])) return;
-    }
-    constexpr int header = 10, contact = 5;
-    if (sizes[0] < header || (sizes[0]-header)%contact != 0) return;
-    MotionArray state(args[0]), heights(args[1]), cells(args[2]);
-    double *q = PackedFloat64ArrayOperatorIndex(&state, 0);
-    for (int64_t i = 0; i < sizes[0]; ++i)
-        if (!std::isfinite(q[i]) || std::abs(q[i]) > 1e9) return;
-    if (q[6] < 8 || q[6] > 16384) return;
-    const int half = int(q[6]);
-    if (sizes[1] != (2*half+1)*(2*half+1) || sizes[2] != half*half) return;
-    MapView map{half, PackedFloat32ArrayOperatorIndexConst(&heights,0),
-                PackedByteArrayOperatorIndexConst(&cells,0), q[8]};
+constexpr int header = 10, contact = 5, stride = 13;
+void advance(double *q, int64_t length, const MapView &map) {
+    const int half = map.half;
     const float x = float(q[0]), z = float(q[1]), dt = float(q[5]);
     float vx = float(q[2]), vy = float(q[3]), vz = float(q[4]);
     const bool sea = q[7] == 2, air = q[7] == 3;
     float sx = 0, sz = 0;
-    for (int64_t i = header; i < sizes[0]; i += contact) {
+    for (int64_t i = header; i < length; i += contact) {
         float dx = x-float(q[i]), dz = z-float(q[i+1]);
         double d = std::sqrt(dx*dx+dz*dz);
         const double gap = q[i+2];
@@ -107,7 +89,88 @@ void motion(void *, const void *const *args, GDExtensionInt count, void *out, GD
         q[9] = map.sample(nx,nz-1.0)-map.sample(nx,nz+1.0);
     }
     q[7] = fallback;
+}
+
+// The batch only commits independent infantry moves. Other units are still
+// obstacles. Their anchor can drift by pad on each axis before the caller
+// invalidates the entire batch. Sort anchors once to limit the search window.
+void predict_group(double *data, int64_t length, const MapView &map) {
+    double *rows = data+header;
+    const int n = int((length-header)/stride);
+    std::vector<int> sorted(n);
+    double largest = 0;
+    for (int i = 0; i < n; ++i) {
+        sorted[i] = i*stride;
+        largest = std::max(largest, rows[i*stride+4]);
+    }
+    std::sort(sorted.begin(), sorted.end(), [rows](int a, int b){ return rows[a+2] < rows[b+2]; });
+    const double pad = data[1]+0.001;
+    for (int i = 0; i < n; ++i) {
+        double *r = rows+i*stride;
+        // Input: position, anchor, radius, waypoint and speed.
+        // Output: retain anchor/radius for later queries, store expected
+        // request in slots 5/6 and resulting velocity/position in 7..12.
+        const double speed = r[7];
+        r[11] = -1;
+        if (speed < -1) continue;
+        double reach = (r[4]+largest)*0.85+pad;
+        auto it = std::lower_bound(sorted.begin(),sorted.end(),r[0]-reach,
+            [rows](int a, double x){ return rows[a+2] < x; });
+        bool clear = true;
+        for (; it != sorted.end(); ++it) {
+            const double *other = rows+*it;
+            if (other[2] > r[0]+reach) break;
+            if (other == r) continue;
+            double dx = std::max(0.0,std::abs(other[2]-r[0])-pad);
+            double dz = std::max(0.0,std::abs(other[3]-r[1])-pad);
+            double gap = (other[4]+r[4])*0.85;
+            if (dx*dx+dz*dz <= gap*gap) { clear = false; break; }
+        }
+        if (!clear) continue;
+        if (speed >= 0) {
+            float dx = float(r[5]-r[0]), dz = float(r[6]-r[1]);
+            float len = std::sqrt(dx*dx+dz*dz);
+            r[5] = len ? dx/len*float(speed) : 0;
+            r[6] = len ? dz/len*float(speed) : 0;
+        }
+        double q[header] = {r[0],r[1],r[5],0,r[6],data[0],data[6],0,data[8],0};
+        advance(q,header,map);
+        if (q[7]) continue;
+        r[7] = q[2]; r[8] = q[4];
+        r[9] = q[0]; r[10] = q[1]; r[11] = q[6];
+        r[12] = q[5];
+    }
+}
+
+void dispatch_motion(bool group, const void *const *args, GDExtensionInt count, void *out, GDExtensionCallError *err) {
+    err->error = GDEXTENSION_CALL_ERROR_INVALID_ARGUMENT;
+    if (count != 3) return;
+    constexpr GDExtensionVariantType types[] = {packed, GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY,
+                                               GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY};
+    int64_t sizes[3];
+    for (int i = 0; i < 3; ++i) {
+        if (VariantGetType(args[i]) != types[i] ||
+            !call(const_cast<void *>(args[i]), "size", nullptr, 0, &sizes[i])) return;
+    }
+    if (sizes[0] < header || (sizes[0]-header)%(group ? stride : contact) != 0 || (group && sizes[0] > 12000010)) return;
+    MotionArray state(args[0]), heights(args[1]), cells(args[2]);
+    double *q = PackedFloat64ArrayOperatorIndex(&state, 0);
+    for (int64_t i = 0; i < sizes[0]; ++i)
+        if (!std::isfinite(q[i]) || std::abs(q[i]) > 1e9) return;
+    if (q[6] < 8 || q[6] > 16384) return;
+    const int half = int(q[6]);
+    if (sizes[1] != (2*half+1)*(2*half+1) || sizes[2] != half*half) return;
+    MapView map{half, PackedFloat32ArrayOperatorIndexConst(&heights,0),
+                PackedByteArrayOperatorIndexConst(&cells,0), q[8]};
+    if (group) predict_group(q,sizes[0],map);
+    else advance(q,sizes[0],map);
     VariantDestroy(out);
     GetVariantFromTypeConstructor(packed)(out, &state);
     err->error = GDEXTENSION_CALL_OK;
+}
+void motion(void *, const void *const *args, GDExtensionInt count, void *out, GDExtensionCallError *err) {
+    dispatch_motion(false,args,count,out,err);
+}
+void group_motion(void *, const void *const *args, GDExtensionInt count, void *out, GDExtensionCallError *err) {
+    dispatch_motion(true,args,count,out,err);
 }
