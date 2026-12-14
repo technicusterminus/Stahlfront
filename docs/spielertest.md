@@ -42,4 +42,4 @@ Die Berichte sind personenbezogen, sobald man weiß, von wem ein Paket stammt. P
 
 ## Geprüft
 
-`tools/playtest_smoke.gd` prüft Bericht, Antworten, Paketinhalt und Abbruch im Gefecht und in einer Mission. `tools/test_portable.ps1` prüft an der fertigen EXE, dass ein Bericht entsteht. Ein Absturz wurde nicht nachgestellt. Auf einem fremden Rechner lief das Paket noch nicht.
+`tools/playtest_smoke.gd` prüft Bericht, Antworten, Paketinhalt und Abbruch im Gefecht und in einer Mission. `tools/test_portable.ps1` prüft an der fertigen EXE, dass ein Bericht entsteht. Das erste Paket mit der Fassung `c03be8b` wurde frisch entpackt und mit Grafik gestartet. Auf der eingebauten AMD Radeon PRO Graphics lief der Anfang einer Partie mit 5 bis 10 Einheiten bei 1920 × 1080 nur mit 28 bis 33 Bildern/s, dazu kam ein Aussetzer von rund einer Sekunde. Nebenher liefen andere Programme, der Wert ist also nur ein Hinweis. Die Schwelle für flüssiges Spiel kann auf solchen Rechnern schon ohne große Armeen reißen. Ein Absturz wurde nicht nachgestellt. Auf einem fremden Rechner lief das Paket noch nicht.
