@@ -122,5 +122,12 @@ func _run() -> void:
 		for child in game.fx_root.get_children():
 			child.queue_free()
 		await process_frame
+		if current_scene.args.has("garage"):
+			var factory = game.spawn_building(faction + "_factory", pid, center, true)
+			view(factory.position + Vector3.UP*2.5, 21.0, 0.57, -31)
+			await process_frame
+			await shot(faction + "_factory")
+			factory._remove(false)
+			await process_frame
 		print("GRAFIK ", faction, " Fehler ", errors)
 	quit(1 if errors else 0)

@@ -32,6 +32,8 @@ func _run() -> void:
 	for d in defs.units.values():
 		var unit = game.spawn_unit(d.id, ids[d.faction], base)
 		check(is_instance_valid(unit.body) and unit.model.height > 0, d.id)
+		if d.model in ["tank","truck","scorpion","laser_tank","flame_tank","heavy_tank"]:
+			check_mesh(unit.body.find_child("Bodywork",true,false), d.id)
 		if unit.model.has("panels"):
 			panels += 1
 			check(unit.model.has("pennant") and unit.model.pennant.get_parent() == unit.model.panels[1], d.id + " Wimpel")
@@ -54,6 +56,9 @@ func _run() -> void:
 	for d in defs.buildings.values():
 		var b = game.spawn_building(d.id, ids[d.faction], center, true)
 		check(b.body.has_node("Entrance"), d.id + " Eingang")
+		check_mesh(b.body.get_node_or_null("Plinth"), d.id)
+		if d.role in ["hq","factory"]:
+			check_mesh(b.body.get_node_or_null("Crown"), d.id)
 		wreck.damage_look(b.body, 0.2)
 		wreck.update_stage(b, 3)
 		var fires: Array = b.get_meta("dmg_fires").duplicate()
@@ -101,6 +106,22 @@ func _run() -> void:
 	check(game.fx_root.get_child_count() == 0, "Reste nach Aufräumen")
 	print("KATALOG ", defs.units.size(), " Einheiten, ", panels, " mit Verkleidung, ", belts, " mit Laufrollen, ", defs.buildings.size(), " Gebäude, ", breaks, " segmentiert, Fehler ", errors)
 	quit(1 if errors else 0)
+
+func check_mesh(part: MeshInstance3D, id: String) -> void:
+	check(part != null and part.mesh != null, id + " Modellteil")
+	if part == null or part.mesh == null:
+		return
+	check(part.mesh.get_surface_count()==1, id + " Materialgruppen")
+	var a := part.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	check(indices.size()>0 and indices.size()<=6000, id + " Geometriebudget")
+	for i in range(0,indices.size(),3):
+		var p := v[indices[i]]
+		var n := (v[indices[i+2]]-p).cross(v[indices[i+1]]-p)
+		if not n.is_finite() or n.dot(a[Mesh.ARRAY_NORMAL][indices[i]])<=0:
+			check(false,id + " ungültige Fläche")
+			return
 
 func _clear_effects() -> void:
 	for child in game.fx_root.get_children():

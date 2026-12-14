@@ -235,6 +235,9 @@ static func _fracture(body: Node3D, faction: String, half: float, height: float,
 				piece.reparent(sections.get_child(index), true)
 	else:
 		_split_hull(body, hull, sections, faction, duration)
+	var crown := body.get_node_or_null("Crown")
+	if crown != null:
+		crown.reparent(sections.get_child(2), true)
 	var order: Array = {"west":[0.12,0.32,0.23], "red":[0.31,0.22,0.08], "shadow":[0.24,0.07,0.34]}[faction]
 	for i in 3:
 		var pivot := sections.get_child(i)
