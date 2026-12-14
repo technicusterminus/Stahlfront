@@ -1,5 +1,29 @@
 # Große Gefechte mit 200 und 400 Einheiten
 
+## Kontakte in der Gruppenbewegung (v3)
+
+C++ berechnet jetzt auch die Verdrängung bei normalen Bodenkontakten. Eine Bitmaske hält fest, welche Nachbarn zum Ergebnis beitragen. Godot prüft deren tatsächliche Position und die Regeln für Vorfahrt und Ausweichen. Weichen sie ab oder kommt ein unerwarteter Kontakt hinzu, wird die Bewegung einzeln berechnet. Nach dem Update unter Windows x64 einmal `native\build.cmd` ausführen. Ältere DLLs verwenden weiter die Einzelbewegung.
+
+### Messung mit 400 Einheiten zu Beginn
+
+Godot 4.7.2, ein logischer Prozessor, ohne Grafik und Ton, Seed 41. Zwei Läufe je Variante in der Reihenfolge aus, an, an, aus. Gemessen wurden 150 Simulationsschritte mit Zielwahl, Feuer und Verlusten. Alle Läufe endeten mit 320 Einheiten und Prüfsumme 1933317251.
+
+| Zeit für 150 Schritte | Kontakte einzeln | Kontakte in der Gruppe |
+| --- | ---: | ---: |
+| Raster, Gruppenvorbereitung und Bewegung im Mittel | 1,996 s | 1,717 s |
+| Gesamtdauer je Lauf | 6,438 / 6,781 s | 6,181 / 6,149 s |
+| Übernommene Gruppenschritte | 29.294 | 41.931 |
+
+Die Gesamtdauer enthält die Messinstrumentierung und schwankt mit der Rechnerlast. Die Messung erfasst 2,5 Sekunden Spielzeit und liefert keine Bildrate.
+
+```text
+godot --headless --disable-render-loop --audio-driver Dummy --fixed-fps 60 --script res://tools/large_battle_smoke.gd -- --seed=41 --live --profile-steps --require-group
+```
+
+- Für die Gegenprobe `--single-contacts` ergänzen. Die Einzelbewegung ist bereits in der Bewegungszeit enthalten.
+- Zur Kontrolle gegen GDScript `--profile-steps` durch `--verify-motion --require-contacts` ersetzen. Mit `--mixed` kommen Fahrzeuge hinzu.
+- Für den isolierten Vergleich bei Anmarsch und Kontakt `--live --profile-steps` durch `--compare-contacts` ersetzen. Der Test vergleicht den Verlauf über zwölf Schritte einschließlich Rasteraufbau.
+
 ## Bodenfahrzeuge und Infanterie in gemischten Verbänden
 
 Die zweite Fassung der nativen Gruppenbewegung bezieht ab 80 Einheiten auch Bodenfahrzeuge ein. C++ berechnet für sie Geschwindigkeit, Fahrtrichtung, Bodenhöhe und Neigung voraus. Godot übernimmt einen vorberechneten Schritt nur bei unverändertem Auftrag und exakt übereinstimmender Lenkbewegung. Schiffe und Fluggeräte bleiben bei der Einzelbewegung.

@@ -729,6 +729,8 @@ func status_text() -> String:
 # ---------------------------------------------------------------- Simulation
 
 func _physics_process(delta: float) -> void:
+	var profile := Game.profile_steps
+	var begin := Time.get_ticks_usec() if profile else 0
 	group_speed = -1.0
 	if not alive or not Game.running:
 		return
@@ -754,6 +756,7 @@ func _physics_process(delta: float) -> void:
 	if def["hero"]:
 		Heroes.tick(self, delta)
 	_do_burst(delta)
+	var ready_at := Time.get_ticks_usec() if profile else 0
 	if garrison >= 0:
 		_do_garrison(delta)
 		return
@@ -792,8 +795,15 @@ func _physics_process(delta: float) -> void:
 			_do_harvest(delta)
 		"build":
 			_do_build(delta)
+	var ordered := Time.get_ticks_usec() if profile else 0
 	_integrate(delta)
+	var moved := Time.get_ticks_usec() if profile else 0
 	_animate(delta)
+	if profile:
+		Game.step_us[2] += ready_at-begin
+		Game.step_us[3] += ordered-ready_at
+		Game.step_us[4] += moved-ordered
+		Game.step_us[5] += Time.get_ticks_usec()-moved
 
 func _regen(delta: float) -> void:
 	if def["id"] == "west_harv" and Game.time >= _shield_link_check:
@@ -1281,12 +1291,32 @@ func _integrate(delta: float) -> void:
 		var grouped: bool = (prepared and rows[i+11] >= 0.0
 			and original_want == Vector3(rows[i+5],0,rows[i+6]))
 		if grouped and rows[i+19] > 0:
+			var mask := int(rows[i+29])
 			for j in int(rows[i+19]):
-				var o = Game._indexed_units[int(rows[i+20+j])]
+				var index := int(rows[i+20+j])
+				var o = Game._indexed_units[index]
+				var included := (mask & (1 << j)) != 0
 				if not is_instance_valid(o) or not o.alive or o.flying or o.garrison >= 0:
+					if included:
+						grouped = false
+						break
 					continue
-				var gap: float = (radius+o.radius)*(1.0 if is_vehicle and o.is_vehicle else 0.85)
-				if Game.flat_dist(position,o.position) < gap+0.001:
+				var p: Vector3 = o.position
+				if not included:
+					var gap: float = (radius+o.radius)*(1.0 if is_vehicle and o.is_vehicle else 0.85)
+					if Game.flat_dist(position,p) < gap+0.001:
+						grouped = false
+						break
+					continue
+				# C++ rechnet mit der vorhergesagten Position früherer Zeilen und Gewicht 1.
+				var at := 10+index*Game.GROUP_STRIDE
+				var expected := at+9 if at<i and rows[at+11]>=0.0 else at
+				if p.x != rows[expected] or p.z != rows[expected+1]:
+					grouped = false
+					break
+				if o.owner_id == owner_id and (Game.time < _close_pass_until or (
+						original_want.length_squared() > 0.1 and order in ["move","attackmove","guard"]
+						and o.order in ["move","attackmove","guard"])):
 					grouped = false
 					break
 		if grouped and is_vehicle:
@@ -1300,8 +1330,13 @@ func _integrate(delta: float) -> void:
 		var result := PackedFloat64Array()
 		if grouped:
 			Game.group_steps += 1
+			if rows[i+29] != 0:
+				Game.contact_steps += 1
 		else:
+			var before_single := Time.get_ticks_usec() if Game.profile_steps else 0
 			result = _motion_step(delta,rows,i if prepared else -1)
+			if Game.profile_steps:
+				Game.step_us[6] += Time.get_ticks_usec()-before_single
 		if prepared and rows[i+19] > 0:
 			Game.dense_steps += 1
 		if grouped or result[7] == 0:

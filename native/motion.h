@@ -35,7 +35,7 @@ struct MapView {
     }
 };
 
-constexpr int header = 10, contact = 5, stride = 29;
+constexpr int header = 10, contact = 5, stride = 30;
 void advance(double *q, int64_t length, const MapView &map) {
     const int half = map.half;
     const float x = float(q[0]), z = float(q[1]), dt = float(q[5]);
@@ -162,9 +162,25 @@ void predict_group(double *data, int64_t length, const MapView &map) {
             r[5] = len ? dx/len*float(speed) : 0;
             r[6] = len ? dz/len*float(speed) : 0;
         }
-        double q[header] = {r[0],r[1],r[5],0,r[6],data[0],data[6],r[13],data[8],r[16]};
+        double q[header+8*contact] = {r[0],r[1],r[5],0,r[6],data[0],data[6],r[13],data[8],r[16]};
         if (vehicle) predict_vehicle(q,r[14],r[15],map);
-        advance(q,header,map);
+        // Reuse the position just predicted for earlier rows. Godot validates
+        // each contributor against its live position and separation weight.
+        int used = header, mask = 0;
+        for (int j = 0; data[2] != 0 && j < count; ++j) {
+            const double *o = rows+int(r[20+j])*stride;
+            bool moved = o < r && o[11] >= 0;
+            double x = o[moved ? 9 : 0], z = o[moved ? 10 : 1];
+            double gap = (o[4]+r[4])*(vehicle && o[13] ? 1.0 : 0.85);
+            float dx = float(r[0]-x), dz = float(r[1]-z);
+            double d = std::sqrt(dx*dx+dz*dz);
+            if (d >= gap || d < 0.01 || o[4] >= 3.5) continue;
+            q[used++] = x; q[used++] = z; q[used++] = gap;
+            q[used++] = 1.0; q[used++] = 0.0;
+            mask |= 1 << j;
+        }
+        r[29] = mask;
+        advance(q,used,map);
         if (q[7]) continue;
         r[7] = q[2]; r[8] = q[4];
         r[9] = q[0]; r[10] = q[1]; r[11] = q[6];

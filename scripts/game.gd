@@ -185,15 +185,19 @@ const PLAYER_COLORS := [Color(0.22, 0.5, 1.0), Color(0.95, 0.2, 0.15), Color(0.9
 var native_search := Callable()
 var native_motion := Callable()
 var native_group := Callable()
-# 0–12 Bewegung, 13–18 Fahrzeug, 19 Anzahl, 20–27 Nachbarn, 28 Rasterfolge.
-const GROUP_STRIDE := 29
+# 0–12 Bewegung, 13–18 Fahrzeug, 19 Anzahl, 20–27 Nachbarn, 28 Rasterfolge, 29 Kontaktmaske.
+const GROUP_STRIDE := 30
 var vehicle_steps := 0
 var dense_steps := 0
+var contact_steps := 0
+var group_contacts := true
 var group_result := PackedFloat64Array()
 var group_steps := 0
 var group_calls := 0
 var motion_cells := PackedByteArray()
 var motion_steps := 0
+var profile_steps := false
+var step_us := PackedInt64Array([0,0,0,0,0,0,0,0])
 var verify_motion := false
 var motion_errors := 0
 var _search_data := PackedFloat64Array()
@@ -205,12 +209,13 @@ func invalidate_search() -> void:
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	verify_motion = args.has("--verify-motion")
+	group_contacts = not args.has("--single-contacts")
 	if OS.has_feature("windows") and Engine.get_architecture_name() == "x86_64" and FileAccess.file_exists("res://native/search.dll"):
 		GDExtensionManager.load_extension("res://native/search.gdextension")
 		if Engine.has_meta("stahlfront_motion_v1") and not args.has("--script-motion"):
 			native_motion = Engine.get_meta("stahlfront_motion_v1")
-			if Engine.has_meta("stahlfront_group_v2") and not args.has("--single-motion"):
-				native_group = Engine.get_meta("stahlfront_group_v2")
+			if Engine.has_meta("stahlfront_group_v3") and not args.has("--single-motion"):
+				native_group = Engine.get_meta("stahlfront_group_v3")
 		if Engine.has_meta("stahlfront_search_v1") and not args.has("--script-search"):
 			native_search = Engine.get_meta("stahlfront_search_v1")
 	UnitScript = load("res://scripts/unit.gd")
@@ -827,7 +832,9 @@ func _physics_process(delta: float) -> void:
 	time += delta
 	if daynight != null and daynight.has_method("sight_at"):
 		sight_mult = daynight.sight_at(time)   # je Takt aus der Spielzeit, nicht je Bild (Lockstep)
+	var begin := Time.get_ticks_usec() if profile_steps else 0
 	refresh_unit_index(delta)
+	var indexed := Time.get_ticks_usec() if profile_steps else 0
 	_fog_t -= delta
 	if _fog_t <= 0.0:
 		_fog_t = 0.2
@@ -839,6 +846,9 @@ func _physics_process(delta: float) -> void:
 	_smelt(delta)
 	if mission == null and not game_over:
 		sample_battle_review()
+	if profile_steps:
+		step_us[0] += indexed-begin
+		step_us[1] += Time.get_ticks_usec()-indexed
 
 func sample_battle_review(force := false) -> void:
 	var scores: Array = coastal_control.scores if coastal_control != null else []
@@ -864,6 +874,7 @@ func refresh_unit_index(delta := 0.0) -> void:
 		rows.resize(10+GROUP_STRIDE*units.size())
 		rows[0] = delta
 		rows[1] = CLOSE_PAD
+		rows[2] = int(group_contacts)
 		rows[6] = GRID
 		rows[8] = terrain.WATER_Y
 	var index := 0

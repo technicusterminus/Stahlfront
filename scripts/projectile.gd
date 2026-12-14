@@ -110,6 +110,7 @@ func _build_visual() -> void:
 func _physics_process(delta: float) -> void:
 	if not Game.running:
 		return
+	var started := Time.get_ticks_usec() if Game.profile_steps else 0
 	t += delta
 	if homing and target != null and is_instance_valid(target) and target.alive:
 		tpos = target.aim_point() if not target.is_building else target.position + Vector3(0, 1.5, 0)
@@ -124,6 +125,8 @@ func _physics_process(delta: float) -> void:
 	visible = Game.is_visible_cell(p)
 	if k >= 1.0:
 		_impact()
+	if Game.profile_steps:
+		Game.step_us[7] += Time.get_ticks_usec()-started
 
 func _impact() -> void:
 	var wt: String = w["type"]

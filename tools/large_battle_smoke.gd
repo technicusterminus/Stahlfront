@@ -5,10 +5,15 @@ var origin: Vector3
 var fx
 var rng := RandomNumberGenerator.new()
 var _last := 0
+var _tick_started := 0
+var _physics_us := 0
 var _frames: Array[float] = []
 
 func _sample() -> void:
 	var now := Time.get_ticks_usec()
+	if _tick_started != 0:
+		_physics_us += now-_tick_started
+		_tick_started = 0
 	if _last > 0:
 		_frames.append((now-_last)/1000.0)
 	_last = now
@@ -56,7 +61,9 @@ func _run() -> void:
 	quit(1 if errors else 0)
 
 func _check_motion() -> void:
-	print("GRUPPE Aufrufe ",game.group_calls," Schritte ",game.group_steps," Fahrzeuge ",game.vehicle_steps," Nachbarlisten ",game.dense_steps)
+	print("GRUPPE Aufrufe ",game.group_calls," Schritte ",game.group_steps," Fahrzeuge ",game.vehicle_steps," Nachbarlisten ",game.dense_steps," Kontakte ",game.contact_steps)
+	if current_scene.args.has("require-contacts"):
+		check(game.contact_steps > 0 and game.motion_errors == 0,"Kontakte in der Gruppe berechnet")
 	if current_scene.args.has("mixed") and current_scene.args.has("require-group"):
 		check(game.vehicle_steps > 0 and game.dense_steps > 0,"Fahrzeuge und dichte Gruppen verwendet")
 	if current_scene.args.has("require-group"):
@@ -78,6 +85,7 @@ func _contact() -> void:
 	for i in troops.size():
 		var u = troops[i]
 		u.cmd_move(u.position+Vector3(0,0,-10.0 if i%2 else 10.0),true)
+	game.profile_steps = current_scene.args.has("profile-steps")
 	var started := Time.get_ticks_usec()
 	_sample()
 	process_frame.connect(_sample)
@@ -86,6 +94,8 @@ func _contact() -> void:
 	var damaged := false
 	for tick in 151:
 		await physics_frame
+		if tick < 150 and _tick_started == 0:
+			_tick_started = Time.get_ticks_usec()
 		if tick%10 == 0:
 			fired = fired or game.units.any(func(u): return u._last_fire_t >= 0.0)
 			damaged = damaged or game.units.any(func(u): return u.last_hit_t >= 0.0)
@@ -95,6 +105,17 @@ func _contact() -> void:
 	for ms in _frames:
 		elapsed += ms
 	var duration := Time.get_ticks_usec()-started
+	if game.profile_steps:
+		game.profile_steps = false
+		var labels := ["Raster + Gruppe","Welt","Status","Befehle","Bewegung","Animation","davon Einzelbewegung","Flugobjekte"]
+		if _tick_started != 0:
+			_physics_us += Time.get_ticks_usec()-_tick_started
+		var rest := _physics_us
+		for i in labels.size():
+			print("PROFIL ",labels[i]," ms ",game.step_us[i]/1000.0)
+			if i < 6 or i == 7:
+				rest -= game.step_us[i]
+		print("PROFIL Rest Physik ms ",rest/1000.0," außerhalb Physik ms ",(duration-_physics_us)/1000.0)
 	var state := hash([game.rng.state,game.units.size()])
 	for u in game.units:
 		state = hash([state,u.position,u.heading,u.hp,u.order,game.nid(u.target) if is_instance_valid(u.target) else -1])
@@ -195,7 +216,7 @@ func _simulate() -> void:
 		for u in troops:
 			u._physics_process(1.0/60)
 		total += Time.get_ticks_usec()-start
-		if tick == 4 and current_scene.args.has("compare-group"):
+		if tick == 4 and (current_scene.args.has("compare-group") or current_scene.args.has("compare-contacts")):
 			_bench_motion("Anmarsch")
 			game.refresh_unit_index()
 		start = Time.get_ticks_usec()
@@ -211,7 +232,7 @@ func _simulate() -> void:
 	game.running = false
 	check(hits > 0, "Zielsuche")
 	print("TAKT ",troops.size()," Marsch ms ",total/90000.0," Suche ms ",queries/90000.0," Treffer ",hits," Kontrolle ",checksum)
-	if current_scene.args.has("compare-motion") or current_scene.args.has("compare-group"):
+	if current_scene.args.has("compare-motion") or current_scene.args.has("compare-group") or current_scene.args.has("compare-contacts"):
 		_bench_motion()
 	_compare_grid()
 	_compare_targets()
@@ -232,7 +253,9 @@ func _bench_motion(phase := "Kontakt") -> void:
 	# Auf denselben Marschzustand zurücksetzen, ohne weitere Szenenprozesse.
 	var module: Callable = game.native_motion
 	var group: Callable = game.native_group
-	var compare_group: bool = current_scene.args.has("compare-group")
+	var compare_contacts: bool = current_scene.args.has("compare-contacts")
+	var previous_contacts: bool = game.group_contacts
+	var compare_group: bool = current_scene.args.has("compare-group") or compare_contacts
 	if compare_group:
 		check(group.is_valid(),"Gruppenmodul verfügbar")
 	check(module.is_valid() and not game.verify_motion,"Beide Bewegungsvarianten verfügbar")
@@ -246,7 +269,9 @@ func _bench_motion(phase := "Kontakt") -> void:
 	for trial in 8:
 		var mode := (trial+trial/2)%2
 		game.native_motion = module if mode or compare_group else Callable()
-		game.native_group = group if compare_group and mode else Callable()
+		game.native_group = group if compare_group and (mode or compare_contacts) else Callable()
+		if compare_contacts:
+			game.group_contacts = bool(mode)
 		_restore_march(states)
 		# Der isolierte Test wiederholt den Bewegungswunsch ohne neue Wegbefehle.
 		for u in troops:
@@ -271,7 +296,10 @@ func _bench_motion(phase := "Kontakt") -> void:
 	_restore_march(states)
 	game.native_motion = module
 	game.native_group = group
-	if compare_group:
+	game.group_contacts = previous_contacts
+	if compare_contacts:
+		print("KONTAKTE ",phase," ",troops.size()," einzeln ms ",timings[0]," Gruppe ms ",timings[1])
+	elif compare_group:
 		print("VERBAND ",phase," ",troops.size()," Einzeln ms ",timings[0]," Gruppe ms ",timings[1])
 	else:
 		print("MARSCH ",troops.size()," Skript ms ",timings[0]," C++ ms ",timings[1])
