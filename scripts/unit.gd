@@ -190,7 +190,7 @@ func setup(d: Dictionary, pid: int, story_tag := "") -> void:
 	add_child(body)
 	if not character_id.is_empty():
 		var motion := preload("res://scripts/face_motion.gd").new()
-		if motion.bind(body):
+		if motion.bind(body,d.faction):
 			face_motion = motion
 			add_child(motion)
 		else:

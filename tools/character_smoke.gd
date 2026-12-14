@@ -34,6 +34,15 @@ func _run() -> void:
 		check(motion != null,f+" Gesichtsnetz fehlt")
 		if motion != null:
 			motion.set_process(false)
+			var shaders := {}
+			for part in hero.body.find_children("*","MeshInstance3D",true,false):
+				for index in part.mesh.get_surface_count():
+					var mat := part.get_active_material(index) as ShaderMaterial
+					if mat != null and mat.shader != null:
+						shaders[mat.shader.resource_path.get_file()] = true
+			for surface in ["hero_eye","hero_hair","hero_skin"]:
+				check(shaders.has(surface+".gdshader"),f+" "+surface)
+			motion.look_at_offset(Vector2.ZERO)
 			motion.pose(Vector2.ZERO,Vector3.ZERO,0)
 		var head: Vector3 = hero.position+Vector3.UP*hero.body.scale.y*1.3*1.66
 		view(head,1.22,0.14,-4)
@@ -48,6 +57,7 @@ func _run() -> void:
 			await process_frame
 		if motion != null and current_scene.args.has("mimik"):
 			for i in 12:
+				motion.look_at_offset(Vector2(0.115 if i<5 else -0.11,0.018 if i<5 else -0.042))
 				var jaw: float = [0,0.35,0.86,0.55,0.1,0.0,0.43,0.61,0.13,0.38,0.7,0.22][i]
 				var roundness: float = [0,0.13,0,0.43,0.08,0,0.8,0.69,0.1,0,0,0][i]
 				var expression := Vector3(0.55,0,0.78) if i<6 else Vector3(0,0,-0.8)
@@ -55,6 +65,7 @@ func _run() -> void:
 				await process_frame
 				await shot(f+"_speech_step"+str(i))
 			motion.pose(Vector2.ZERO,Vector3.ZERO,0.0)
+			motion.look_at_offset(Vector2.ZERO)
 		if motion != null and current_scene.args.has("dialog"):
 			await check_voice(hero,f)
 		view(origin+Vector3.UP*1.34,5.9,0.0,-9)
@@ -93,6 +104,15 @@ func check_voice(hero, faction: String) -> void:
 	check(motion.voice.length()<0.01,faction+" Sprechpause")
 	print("STIMME ",faction," Kiefer/Rundung ",peak," Pause ",motion.voice)
 	motion.set_process(false)
+	motion.aim = Vector2(0.09,-0.03)
+	motion.fixation = motion.clock+1.0
+	motion.next_blink = motion.clock
+	motion._process(0.07)
+	check(motion.gaze.distance_to(motion.aim)<0.02,faction+" Blickwechsel")
+	check(motion.eyes.get_shader_parameter("closure")>0.98,faction+" Lidschluss")
+	motion._process(0.16)
+	check(motion.eyes.get_shader_parameter("closure")<0.01,faction+" Öffnen")
+	motion.look_at_offset(Vector2.ZERO)
 	motion.pose(Vector2.ZERO,Vector3.ZERO,0)
 
 func check_rig(id: String) -> void:

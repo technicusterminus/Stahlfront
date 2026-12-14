@@ -600,6 +600,28 @@ def auricle(side,skin):
     bpy.context.collection.objects.link(ear)
     return ear
 
+def globe_front(x,z):
+    # Vorderkante der Sklera. Der innere Augenwinkel liegt vor dem äußeren.
+    radius = 0.017
+    dx = abs(x)-(profile[2]-0.004)
+    return -0.0915-math.sqrt(max(0,radius**2-dx*dx-(z-1.698)**2))
+
+def eye_globe(sign,mat):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm,u_segments=48,v_segments=32,radius=0.017)
+    for vertex in bm.verts:
+        vertex.co += Vector((sign*(profile[2]-0.004),-0.0915,1.698))
+    mesh = bpy.data.meshes.new("Globe")
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(mat)
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    pigmented(mesh,[(1,1,1)]*len(mesh.vertices))
+    ob = bpy.data.objects.new("Globe",mesh)
+    bpy.context.collection.objects.link(ob)
+    return ob
+
 def expressive_head(rig, faction, M):
     """Gemeinsame lokale Formziele für Haut, Lidkanten, Lippen und Zähne."""
     face = make_head("Head", 1, portrait_skin(faction,M["skin"]), None, portrait=True)
@@ -624,7 +646,7 @@ def expressive_head(rig, faction, M):
         for i,vert in enumerate(ob.data.vertices):
             x,y,z = vert.co
             a = abs(x)
-            if y > -0.015:
+            if y > -0.015 or kind=="Globe":
                 continue
             t = min(1,a/width)
             arch = (1-t*t)**0.85
@@ -651,7 +673,7 @@ def expressive_head(rig, faction, M):
                 brow = 1
             keys[3].data[i].co += Vector((0,0,-0.005*corner-0.006*brow*(1-a/0.053)))
             keys[4].data[i].co.z += 0.007*brow*(1 if x>0 else 0.75)
-            if kind in ("Eye","Lid","Lash"):
+            if kind in ("Lid","Lash"):
                 u = (a-spacing)/0.016
                 mid = 1.697+tilt*u
                 target = mid-0.002*max(0,1-u*u)
@@ -659,8 +681,7 @@ def expressive_head(rig, faction, M):
                 if kind=="Lid":
                     weight = 1-(i//21)/5
                 keys[5].data[i].co.z += (target-z)*weight*(0.86 if kind=="Lash" else 0.985)
-                if kind=="Eye":
-                    keys[5].data[i].co.y += 0.003
+                keys[5].data[i].co.y -= weight*0.0016
     activate(face)
     for ob,_ in parts[1:]:
         ob.select_set(True)
@@ -714,28 +735,27 @@ def features(parts, M, faction, portrait=False):
                     c = (0.009,0.007,0.006)
                 if math.hypot(dx+0.002,dz-0.002)<0.0011:
                     c = white
-            if portrait:
-                if radius>=0.0059:
-                    c = (0.37,0.322,0.294)
-                elif 0.0029<radius<0.0049:
-                    fiber = 1+0.28*math.sin(33*math.atan2(dz,dx))
-                    c = tuple(q*fiber for q in c)
-                return x,z,0.0008+arch*(0.0018+0.0007*math.sin(v*math.pi)),tuple(q*(1-0.76*v**3) for q in c)
             return x,z,0.0013+arch*(0.003+0.001*math.sin(v*math.pi)),tuple(q*(1-0.53*v**3) for q in c)
-        add("Eye",M["eyew"],32,12,eye,sign<0)
+        if portrait:
+            parts.append((eye_globe(sign,M["eyew"]),"head"))
+        else:
+            add("Eye",M["eyew"],32,12,eye,sign<0)
         for upper in [False,True]:
             def lid(u,v):
                 x,lo,hi,arch = orbit(u)
                 z = hi+(0.006 if portrait else 0.009)*v*arch if upper else lo-(0.004 if portrait else 0.006)*v*arch
                 lift = (0.0016+0.003*arch)*(1-v)+0.0013*arch*math.sin(math.pi*v)
                 if portrait:
-                    lift *= 0.61*(1-0.45*v)
+                    boundary = hi if upper else lo
+                    rim = max(0.0006,facial_depth(x,boundary)-globe_front(x,boundary)+0.00045)
+                    lift = rim*(1-v)**1.35+0.0011*arch*math.sin(math.pi*v)
                 value = 0.63+0.34*v-0.18*math.exp(-((v-0.74)/0.15)**2)
                 return x,z,lift,(value,value*0.86,value*0.82)
             add("Lid",M["skin"],20,5,lid,(sign<0)==upper)
         def lash(u,v):
             x,lo,hi,arch = orbit(u)
-            return x,hi+(v-0.56)*0.0015*arch,(0.0014+arch*0.0019 if portrait else 0.0021+arch*0.003),white
+            lift = max(0.001,facial_depth(x,hi)-globe_front(x,hi)+0.001) if portrait else 0.0021+arch*0.003
+            return x,hi+(v-0.56)*0.0015*arch,lift,white
         add("Lash",M["pupil"],22,1,lash,sign<0)
         def brow(u,v):
             x = sign*(0.014+0.048*u)
@@ -775,6 +795,10 @@ def make_head(name, scale, mat_skin, mat_lip, keep=None, smooth=0, portrait=Fals
     bmesh.ops.create_uvsphere(bm, u_segments=segments[0], v_segments=segments[1], radius=1.0)
     for v in bm.verts:
         v.co = sculpt(v.co) if portrait else Vector(head_shape(*v.co))
+        if portrait and v.co.y<0:
+            # Augenhöhle hinter der Sklera, mit weichem Übergang an den Augenwinkeln.
+            x,z = abs(v.co.x)*HEAD_A.x, HEAD_C.z+v.co.z*HEAD_A.z
+            v.co.y += 0.009*_G(x,z,profile[2]-0.006,1.698,0.013,0.005)/HEAD_A.y
     if keep is not None:
         dele = []
         for f in bm.faces:
@@ -806,35 +830,65 @@ def make_head(name, scale, mat_skin, mat_lip, keep=None, smooth=0, portrait=Fals
             p.use_smooth = True
     return ob
 
-def swept_hair(parts, faction, hair):
-    """Gebündelte Strähnen vom Scheitel zu den Schläfen, mit verjüngten Spitzen."""
-    vertices, polygons, colors = [], [], []
+def swept_hair(parts, faction):
+    """Gewölbte Haarbänder mit durchgehender Faserkoordinate vom Ansatz zur Spitze."""
+    vertices, polygons, colors, texcoords = [], [], [], []
+    strands = material("SilkHair", (0.043,0.028,0.022), rough=0.64)
+    strands.use_backface_culling = False
     bob = faction=="west"
     def lock(a,b,c,d,r,tint):
         a,b,c,d = map(Vector,(a,b,c,d))
+        seed = len(vertices)//105
+        across = None
         for j in range(15):
             t = j/14
             u = 1-t
             p = u**3*a+3*u*u*t*b+3*u*t*t*c+t**3*d
             tangent = (u*u*(b-a)+2*u*t*(c-b)+t*t*(d-c)).normalized()
-            width = tangent.cross(Vector((0,1,0))).normalized()
-            normal = tangent.cross(width)
-            radius = r*(0.25+0.82*math.sin(math.pi*t)**0.5)*(1-t**7*0.96)
-            for k in range(8):
-                angle = math.tau*k/8
-                vertices.append(p+radius*(width*math.cos(angle)+normal*0.64*math.sin(angle)))
-                value = tint*(0.68+0.27*math.sin(k*2.2)+0.3*t)
+            outward = (p-Vector((0,0.012,1.682))).normalized()
+            width = tangent.cross(outward).normalized()
+            if across is not None:
+                if width.dot(across)<0:
+                    width.negate()
+                width = across.lerp(width,0.58).normalized()
+            across = width
+            radius = r*(0.75+0.74*math.sin(math.pi*t)**0.5)*(1-0.91*t**6)
+            for k in range(7):
+                s = k/3-1
+                vertices.append(p+radius*(width*s+outward*0.28*(1-s*s)))
+                value = tint*(0.57+0.39*t+0.10*math.sin(7*s+seed))
                 colors.append((value,value,value))
-                if j:
+                texcoords.append((k/6+seed*0.173,t))
+                if j and k:
                     i = len(vertices)-1
-                    nxt = i+1 if k<7 else i-7
-                    polygons.append((i-8,nxt-8,nxt,i))
+                    polygons.append((i-8,i-7,i,i-1))
     for s in (-1,1):
+        if faction=="red":
+            # Kurze Koteletten zwischen Band und Ohr.
+            for i in range(11):
+                t = i/10
+                lock((s*0.075,-0.058+0.057*t,1.737),
+                     (s*0.099,-0.057+0.052*t,1.71),
+                     (s*0.090,-0.043+0.035*t,1.69),
+                     (s*0.082,-0.035+0.025*t,1.666+0.014*t+0.003*math.sin(4*i)),
+                     0.004,0.49+0.24*math.cos(i))
+            continue
+        part = -0.025 if bob else 0.009
+        # Vom Scheitel über den Hinterkopf, überlappend bis zum Nacken.
+        for i in range(28):
+            t = i/27
+            a = 0.32+1.29*t
+            dx,dy = math.cos(a),math.sin(a)
+            lock((part,-0.046+0.104*t,1.804),
+                 (s*0.105*dx,0.13*dy,1.863-0.019*t),
+                 (s*0.149*dx,0.182*dy,1.701+0.022*math.sin(4*t)),
+                 (s*0.081*dx,0.115*dy,1.57+0.015*math.sin(i)) if bob else
+                 (s*0.036*dx,0.181,1.611+0.035*t),
+                 0.008+0.003*math.cos(2*i),0.78+0.23*math.cos(4*i))
         for i in range(12):
             t = i/11
-            part = -0.031 if bob else 0.013
-            lock((part, -0.065+0.082*t,1.801+0.025*t),
-                 (part+s*0.048,-0.161+0.102*t,1.752+0.098*t),
+            lock((part, -0.091+0.094*t,1.811+0.026*t),
+                 (part+s*0.048,-0.155+0.102*t,1.773+0.065*t),
                  (s*0.097,-0.104+0.053*t,1.797+0.022*t),
                  (s*(0.103+0.006*t),-0.025+0.045*t,1.654+0.043*t),
                  0.014+0.004*math.sin(i*0.8),0.58+0.37*math.cos(i*1.43)**2)
@@ -851,7 +905,6 @@ def swept_hair(parts, faction, hair):
         # Dünne, versetzte Kontursträhnen am Haaransatz.
         for i in range(24):
             t = i/23
-            part = -0.031 if bob else 0.013
             lock((part+s*0.009*t,-0.085,1.793+0.006*t),
                  (part+s*(0.028+t*0.044),-0.162,1.729+0.055*t),
                  (s*(0.071+0.034*t),-0.123+0.03*t,1.735+0.039*t),
@@ -873,7 +926,10 @@ def swept_hair(parts, faction, hair):
                  0.0014,0.54+0.6*t)
     mesh = bpy.data.meshes.new("Locks")
     mesh.from_pydata(vertices,[],polygons)
-    mesh.materials.append(hair)
+    mesh.materials.append(strands)
+    uv = mesh.uv_layers.new(name="UVMap")
+    for loop in mesh.loops:
+        uv.data[loop.index].uv = texcoords[loop.vertex_index]
     pigmented(mesh,colors)
     for poly in mesh.polygons:
         poly.use_smooth=True
@@ -914,6 +970,7 @@ def hero_gear(faction, M):
     def piece(bone, kind, name, pos, size, mat, **kwargs):
         parts.append((prim(kind, name, pos, size, mat, **kwargs), bone))
 
+    swept_hair(parts,faction)
     if faction == "red":
         band = material("KarpowBandana", (0.52, 0.053, 0.028))
         copper = material("KarpowCopper", (0.48, 0.23, 0.085), 0.62, 0.44)
@@ -932,9 +989,8 @@ def hero_gear(faction, M):
         return parts
 
     hair = material("DarkHair", (0.042,0.029,0.023) if faction=="west" else (0.056,0.028,0.017), rough=0.72)
-    swept_hair(parts,faction,hair)
-    cap = make_head("MiraBob" if faction == "west" else "AshaHair", 1.09, hair, None,
-                    keep=lambda x,y,z: z>0.55-0.38*x*x+0.036*math.sin(8*x) or (y>-0.13 and z>-0.56) or (abs(x)>0.79 and z>-0.22), smooth=1)
+    cap = make_head("MiraBob" if faction == "west" else "AshaHair", 1.055, hair, None,
+                    keep=lambda x,y,z: z>0.64-0.37*x*x+0.036*math.sin(8*x) or (y>0.14 and z>-0.56) or (abs(x)>0.79 and z>0.12), smooth=1)
     parts.append((cap, "head"))
     parts.append((hero_shawl(faction, M["cloth"], M["gear"] if faction == "west" else M["mark"]), "chest"))
     if faction == "west":
