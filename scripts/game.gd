@@ -195,6 +195,8 @@ var group_result := PackedFloat64Array()
 var group_steps := 0
 var group_calls := 0
 var motion_cells := PackedByteArray()
+var heavy_cells := PackedByteArray()   # wie motion_cells für das Netz der schweren Fahrzeuge (Bäume frei)
+var native_smooth := Callable()
 const GROUP_PATHS := 8     # Wege je Takt bei Marschbefehlen an große Gruppen
 var motion_steps := 0
 var profile_steps := false
@@ -221,6 +223,8 @@ func _ready() -> void:
 				native_group = Engine.get_meta("stahlfront_group_v3")
 		if Engine.has_meta("stahlfront_search_v1") and not args.has("--script-search"):
 			native_search = Engine.get_meta("stahlfront_search_v1")
+		if Engine.has_meta("stahlfront_smooth_v1") and not args.has("--script-smooth"):
+			native_smooth = Engine.get_meta("stahlfront_smooth_v1")
 		if args.has("--verbose"):
 			print("NATIVE Suche=",native_search.is_valid()," Bewegung=",native_motion.is_valid())
 	UnitScript = load("res://scripts/unit.gd")
@@ -300,6 +304,9 @@ func resource_material(tex_id: String, tint: Color, rough: float, tex_scale: flo
 func init_grid() -> void:
 	group_result.clear()
 	motion_cells = terrain.blocked.duplicate()
+	heavy_cells = terrain.blocked.duplicate()
+	for tc in terrain.tree_cells:
+		heavy_cells[tc.y * GRID + tc.x] = 0
 	astar = AStarGrid2D.new()
 	astar.region = Rect2i(0, 0, GRID, GRID)
 	astar.cell_size = Vector2(1, 1)
@@ -433,8 +440,17 @@ func find_path(from: Vector3, to: Vector3, sea := false, heavy := false) -> Arra
 	if not is_free(a, sea) or not is_free(b, sea):
 		return []
 	var grid: AStarGrid2D = astar_sea if sea else (astar_heavy if heavy else astar)
-	var ids: Array = grid.get_id_path(a, b, true)
 	var out: Array = []
+	if native_smooth.is_valid():
+		# Dieselbe Glättung wie unten, in C++ (native/smooth.h). Zellgröße 1: Punkte sind Zellkoordinaten.
+		var points: PackedVector2Array = grid.get_point_path(a, b, true)
+		if points.is_empty():
+			return []
+		var cells: PackedByteArray = terrain.sea if sea else (heavy_cells if heavy else motion_cells)
+		for k in native_smooth.call(points, cells, GRID, 1 if sea else 0) as PackedFloat64Array:
+			out.append(cell_center(Vector2i(points[int(k)])))
+		return _finish_path(out, to, b, Vector2i(points[points.size() - 1]))
+	var ids: Array = grid.get_id_path(a, b, true)
 	if ids.is_empty():
 		return []
 	# Sichtlinien-Glaettung
@@ -452,14 +468,18 @@ func find_path(from: Vector3, to: Vector3, sea := false, heavy := false) -> Arra
 		anchor = ids[j]
 		out.append(cell_center(anchor))
 		i = j + 1
+	return _finish_path(out, to, b, ids.back())
+
+## Letzten Wegpunkt auf das genaue Ziel legen, wenn es erreichbar ist.
+func _finish_path(out: Array, to: Vector3, b: Vector2i, last: Vector2i) -> Array:
 	var goal_c = world_to_cell(to)
-	if goal_c == b and ids.back() == b:
+	if goal_c == b and last == b:
 		if out.is_empty():
 			out.append(to)
 		else:
 			out[out.size() - 1] = to
 	elif out.is_empty():
-		out.append(cell_center(ids.back()))
+		out.append(cell_center(last))
 	return out
 
 ## Beim Festfahren Umwege um stehende Einheiten bevorzugen. Weiche Kosten lassen
@@ -532,6 +552,7 @@ func set_cells(cells: Array, solid: bool) -> void:
 			set_land_solid(c,solid)
 			if astar_heavy != null:
 				astar_heavy.set_point_solid(c, solid)
+				heavy_cells[c.y * GRID + c.x] = int(solid)
 
 func can_place(def_id: String, center: Vector2i, pid: int) -> String:
 	var d: Dictionary = Defs.buildings[def_id]

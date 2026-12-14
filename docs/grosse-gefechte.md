@@ -62,6 +62,16 @@ Im freien Gefecht bleiben bei einem Alarm nahe der Basis bis zu drei verfügbare
 
 Der kontrollierte Test nutzt KI-Seed 41. Zusätzliche freie Dreiergefechte mit Karten-Seed 41 und ohne festen KI-Seed prüfen das Zusammenspiel über 375 Sekunden. Sie liefern keine vergleichbaren Siegquoten. Für reproduzierbare KI-Entscheidungen im freien Gefecht zusätzlich `--aiseed=41` angeben.
 
+## Befehle an große Gruppen
+
+Marsch- und Angriffsbefehle rechnen höchstens acht Wege je Takt, damit das Spiel beim Befehl nicht stehen bleibt. Die C++-Erweiterung glättet die Wege (`native/smooth.h`) und liefert dieselben Punkte wie GDScript. Ein Marschbefehl an 200 Einheiten brauchte im Befehlstakt vorher rund 400 bis 700 ms, gestaffelt rund 25 ms und mit der C++-Glättung rund 10 ms. Gemessen ohne Grafik bei gleichzeitig laufenden Testpartien. Nach dem Aktualisieren `native/build.cmd` neu ausführen.
+
+```text
+godot --headless --audio-driver Dummy --fixed-fps 60 --script res://tools/command_latency_check.gd -- --autostart --map=41 --noevents --seed=41
+godot --headless --audio-driver Dummy --fixed-fps 60 --script res://tools/group_orders_check.gd -- --autostart --map=41 --noevents --seed=41 --aiseed=41
+godot --headless --audio-driver Dummy --script res://tools/path_smooth_check.gd -- --autostart --map=41 --noevents --seed=41
+```
+
 ## Befehle und Zielwahl
 
 Der unten beschriebene Test mit `--live --profile-steps --require-group` erfasst zusätzlich die automatische Zielsuche in `_scan` und die Prüfung vorhandener Ziele in `_valid_target`. Beide Zeiten sind im Befehlswert enthalten. Die Prüfung liest Team und Neutralität bei jedem Aufruf neu. Gebäude nutzen dieselbe Gegnerauswahl wie Einheiten innerhalb derselben Suchanfrage.
