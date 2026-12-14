@@ -35,7 +35,7 @@ struct MapView {
     }
 };
 
-constexpr int header = 10, contact = 5, stride = 13;
+constexpr int header = 10, contact = 5, stride = 29;
 void advance(double *q, int64_t length, const MapView &map) {
     const int half = map.half;
     const float x = float(q[0]), z = float(q[1]), dt = float(q[5]);
@@ -91,9 +91,32 @@ void advance(double *q, int64_t length, const MapView &map) {
     q[7] = fallback;
 }
 
-// The batch only commits independent infantry moves. Other units are still
-// obstacles. Their anchor can drift by pad on each axis before the caller
-// invalidates the entire batch. Sort anchors once to limit the search window.
+// Vehicle steering is a prediction only. Godot checks the final velocity
+// before accepting the move, so differences in trig libraries are harmless.
+void predict_vehicle(double *q, double heading, double turn, const MapView &map) {
+    float x = float(q[0]), z = float(q[1]), vx = float(q[2]), vz = float(q[4]);
+    float len = std::sqrt(vx*vx+vz*vz);
+    if (len*len > 0.01f) {
+        double rise = map.ground(x+vx/len*2,z+vz/len*2)-map.ground(x,z);
+        float scale = float(std::clamp(1.0-rise*0.5*1.8,0.4,1.15));
+        vx *= scale; vz *= scale;
+        len = std::sqrt(vx*vx+vz*vz);
+    }
+    q[2] = q[4] = 0;
+    if (len <= 0.1) return;
+    constexpr double pi = 3.141592653589793;
+    double diff = std::atan2(double(vx),double(vz))-heading;
+    diff -= 2*pi*std::floor((diff+pi)/(2*pi));
+    if (std::abs(diff) >= 1.3) return;
+    double step = std::abs(turn*q[5]);
+    heading += std::clamp(diff,-step,step);
+    float factor = float(std::cos(diff));
+    q[2] = float(std::sin(heading))*len*factor;
+    q[4] = float(std::cos(heading))*len*factor;
+}
+
+// Keep at most eight possible contacts, in the original raster order.
+// Positions are checked again when each unit moves, after earlier units.
 void predict_group(double *data, int64_t length, const MapView &map) {
     double *rows = data+header;
     const int n = int((length-header)/stride);
@@ -107,38 +130,46 @@ void predict_group(double *data, int64_t length, const MapView &map) {
     const double pad = data[1]+0.001;
     for (int i = 0; i < n; ++i) {
         double *r = rows+i*stride;
-        // Input: position, anchor, radius, waypoint and speed.
-        // Output: retain anchor/radius for later queries, store expected
-        // request in slots 5/6 and resulting velocity/position in 7..12.
         const double speed = r[7];
-        r[11] = -1;
+        r[11] = r[19] = -1;
         if (speed < -1) continue;
-        double reach = (r[4]+largest)*0.85+pad;
+        const bool vehicle = r[13] != 0;
+        const double reach = (r[4]+largest)*(vehicle ? 1.0 : 0.85)+pad;
         auto it = std::lower_bound(sorted.begin(),sorted.end(),r[0]-reach,
             [rows](int a, double x){ return rows[a+2] < x; });
-        bool clear = true;
+        int count = 0;
         for (; it != sorted.end(); ++it) {
             const double *other = rows+*it;
             if (other[2] > r[0]+reach) break;
             if (other == r) continue;
             double dx = std::max(0.0,std::abs(other[2]-r[0])-pad);
             double dz = std::max(0.0,std::abs(other[3]-r[1])-pad);
-            double gap = (other[4]+r[4])*0.85;
-            if (dx*dx+dz*dz <= gap*gap) { clear = false; break; }
+            double gap = (other[4]+r[4])*(vehicle && other[13] ? 1.0 : 0.85);
+            if (dx*dx+dz*dz > gap*gap) continue;
+            if (++count > 8) break;
+            int j = count-1;
+            while (j && rows[int(r[20+j-1])*stride+28] > other[28]) {
+                r[20+j] = r[20+j-1];
+                --j;
+            }
+            r[20+j] = *it/stride;
         }
-        if (!clear) continue;
+        if (count > 8) continue;
+        r[19] = count;
         if (speed >= 0) {
             float dx = float(r[5]-r[0]), dz = float(r[6]-r[1]);
             float len = std::sqrt(dx*dx+dz*dz);
             r[5] = len ? dx/len*float(speed) : 0;
             r[6] = len ? dz/len*float(speed) : 0;
         }
-        double q[header] = {r[0],r[1],r[5],0,r[6],data[0],data[6],0,data[8],0};
+        double q[header] = {r[0],r[1],r[5],0,r[6],data[0],data[6],r[13],data[8],r[16]};
+        if (vehicle) predict_vehicle(q,r[14],r[15],map);
         advance(q,header,map);
         if (q[7]) continue;
         r[7] = q[2]; r[8] = q[4];
         r[9] = q[0]; r[10] = q[1]; r[11] = q[6];
         r[12] = q[5];
+        r[17] = q[8]; r[18] = q[9];
     }
 }
 

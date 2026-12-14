@@ -1274,16 +1274,36 @@ func _integrate(delta: float) -> void:
 		var rows := Game.group_result
 		var i := group_slot
 		# Nur eine unveränderte Anfrage darf das vorberechnete Ergebnis nutzen.
-		var grouped: bool = (Game.close_valid and i >= 10 and i+12 < rows.size()
-			and rows[i+11] >= 0.0 and rows[0] == delta
+		var prepared: bool = (Game.close_valid and i >= 10 and i+Game.GROUP_STRIDE <= rows.size()
+			and rows[i+19] >= 0.0 and rows[0] == delta
 			and Game._indexed_units[(i-10)/Game.GROUP_STRIDE] == self
-			and position.x == rows[i] and position.z == rows[i+1]
+			and position.x == rows[i] and position.z == rows[i+1])
+		var grouped: bool = (prepared and rows[i+11] >= 0.0
 			and original_want == Vector3(rows[i+5],0,rows[i+6]))
+		if grouped and rows[i+19] > 0:
+			for j in int(rows[i+19]):
+				var o = Game._indexed_units[int(rows[i+20+j])]
+				if not is_instance_valid(o) or not o.alive or o.flying or o.garrison >= 0:
+					continue
+				var gap: float = (radius+o.radius)*(1.0 if is_vehicle and o.is_vehicle else 0.85)
+				if Game.flat_dist(position,o.position) < gap+0.001:
+					grouped = false
+					break
+		if grouped and is_vehicle:
+			_slope()
+			if _steer(delta) != Vector3(rows[i+7],0,rows[i+8]):
+				grouped = false
+				heading = original_heading
+				want = original_want
+			else:
+				Game.vehicle_steps += 1
 		var result := PackedFloat64Array()
 		if grouped:
 			Game.group_steps += 1
 		else:
-			result = _motion_step(delta)
+			result = _motion_step(delta,rows,i if prepared else -1)
+		if prepared and rows[i+19] > 0:
+			Game.dense_steps += 1
 		if grouped or result[7] == 0:
 			Game.motion_steps += 1
 			var next := Vector3(rows[i+9],rows[i+12],rows[i+10]) if grouped else Vector3(result[0],result[5],result[1])
@@ -1292,7 +1312,7 @@ func _integrate(delta: float) -> void:
 				want = Vector3(rows[i+7],0,rows[i+8]) if grouped else Vector3(result[2],result[3],result[4])
 				_turn_foot(delta)
 			if is_vehicle and not flying and not naval:
-				_surface_normal = Vector3(result[8],2.0,result[9]).normalized()
+				_surface_normal = (Vector3(rows[i+17],2.0,rows[i+18]) if grouped else Vector3(result[8],2.0,result[9])).normalized()
 				if Game.verify_motion and _surface_normal != Game.terrain.normal_at(next.x,next.z):
 					Game.motion_errors += 1
 			if not Game.verify_motion:
@@ -1314,7 +1334,7 @@ func _integrate(delta: float) -> void:
 		want = original_want
 	_integrate_script(delta)
 
-func _motion_step(delta: float) -> PackedFloat64Array:
+func _motion_step(delta: float, rows: PackedFloat64Array, slot: int) -> PackedFloat64Array:
 	var v: Vector3 = want
 	var advancing: bool = want.length_squared() > 0.1
 	if is_vehicle and not flying:
@@ -1324,7 +1344,18 @@ func _motion_step(delta: float) -> PackedFloat64Array:
 	var p := position
 	# Zehn Basiswerte, dann fünf Werte pro möglichem Kontakt in Rasterreihenfolge.
 	var input := PackedFloat64Array([p.x,p.z,v.x,v.y,v.z,delta,Game.GRID,mode,Game.terrain.WATER_Y,int(crusher())])
-	for o in Game.contacts(self):
+	var neighbors: Array = []
+	if slot >= 0:
+		for j in int(rows[slot+19]):
+			var other_unit = Game._indexed_units[int(rows[slot+20+j])]
+			# Die bisherige Umgebungssuche begrenzt sehr große Nachbarn zusätzlich.
+			if is_instance_valid(other_unit) and other_unit.radius >= 3.5:
+				neighbors = Game.contacts(self)
+				break
+			neighbors.append(other_unit)
+	else:
+		neighbors = Game.contacts(self)
+	for o in neighbors:
 		if o == self or not is_instance_valid(o) or not o.alive or o.flying != flying or o.garrison >= 0:
 			continue
 		var other: Vector3 = o.position
@@ -1353,14 +1384,17 @@ func _slope() -> void:
 		var k := 1.8 if is_vehicle else 1.1
 		want *= clampf(1.0 - slope * k, 0.4, 1.15)
 
+func turn_rate() -> float:
+	if float(def["steer"]) > 0.0:
+		return float(def["steer"])
+	return 1.2 if naval else (3.2 if def["scale"] < 1.3 else 2.0)
+
 func _steer(delta: float) -> Vector3:
 	var v: Vector3
 	if want.length() > 0.1:
 		var th = atan2(want.x, want.z)
 		var diff = wrapf(th - heading, -PI, PI)
-		var turn = 1.2 if naval else (3.2 if def["scale"] < 1.3 else 2.0)
-		if float(def["steer"]) > 0.0:
-			turn = float(def["steer"])
+		var turn := turn_rate()
 		heading += clamp(diff, -turn * delta, turn * delta)
 		var fwd = Vector3(sin(heading), 0, cos(heading))
 		var f: float = clamp(cos(diff), 0.0, 1.0) if abs(diff) < 1.3 else 0.0

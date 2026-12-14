@@ -185,7 +185,10 @@ const PLAYER_COLORS := [Color(0.22, 0.5, 1.0), Color(0.95, 0.2, 0.15), Color(0.9
 var native_search := Callable()
 var native_motion := Callable()
 var native_group := Callable()
-const GROUP_STRIDE := 13
+# 0–12 Bewegung, 13–18 Fahrzeug, 19 Anzahl, 20–27 Nachbarn, 28 Rasterfolge.
+const GROUP_STRIDE := 29
+var vehicle_steps := 0
+var dense_steps := 0
 var group_result := PackedFloat64Array()
 var group_steps := 0
 var group_calls := 0
@@ -206,8 +209,8 @@ func _ready() -> void:
 		GDExtensionManager.load_extension("res://native/search.gdextension")
 		if Engine.has_meta("stahlfront_motion_v1") and not args.has("--script-motion"):
 			native_motion = Engine.get_meta("stahlfront_motion_v1")
-			if Engine.has_meta("stahlfront_group_v1") and not args.has("--single-motion"):
-				native_group = Engine.get_meta("stahlfront_group_v1")
+			if Engine.has_meta("stahlfront_group_v2") and not args.has("--single-motion"):
+				native_group = Engine.get_meta("stahlfront_group_v2")
 		if Engine.has_meta("stahlfront_search_v1") and not args.has("--script-search"):
 			native_search = Engine.get_meta("stahlfront_search_v1")
 	UnitScript = load("res://scripts/unit.gd")
@@ -891,13 +894,19 @@ func refresh_unit_index(delta := 0.0) -> void:
 				rows[offset+2] = anchor.x
 				rows[offset+3] = anchor.z
 				rows[offset+4] = u.radius
-				if u.is_vehicle or u.flying or u.naval:
+				rows[offset+28] = u.index_order
+				rows[offset+13] = int(u.is_vehicle)
+				if u.flying or u.naval:
 					rows[offset+7] = -2.0
 				else:
 					var intent: Vector3 = u.group_goal if u.group_speed >= 0.0 else u.want
 					rows[offset+5] = intent.x
 					rows[offset+6] = intent.z
 					rows[offset+7] = u.group_speed
+					if u.is_vehicle:
+						rows[offset+14] = u.heading
+						rows[offset+15] = u.turn_rate()
+						rows[offset+16] = int(u.crusher())
 			index += 1
 	if batch:
 		group_result = native_group.call(rows,terrain.heights,motion_cells)

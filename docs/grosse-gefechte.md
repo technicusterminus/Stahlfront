@@ -1,6 +1,29 @@
-# Große Gefechte mit 200 und 400 Soldaten
+# Große Gefechte mit 200 und 400 Einheiten
 
-## Gemeinsame Bewegung von Infanterie
+## Bodenfahrzeuge und Infanterie in gemischten Verbänden
+
+Die zweite Fassung der nativen Gruppenbewegung bezieht ab 80 Einheiten auch Bodenfahrzeuge ein. C++ berechnet für sie Geschwindigkeit, Fahrtrichtung, Bodenhöhe und Neigung voraus. Godot übernimmt einen vorberechneten Schritt nur bei unverändertem Auftrag und exakt übereinstimmender Lenkbewegung. Schiffe und Fluggeräte bleiben bei der Einzelbewegung.
+
+Für jede Einheit merkt sich der Gruppenaufruf bis zu acht mögliche Nachbarn in der bisherigen Rasterreihenfolge. Beim Bewegen zählen deren aktuelle Positionen. Bei mehr Nachbarn, besonders großen Radien oder einem ungültigen Raster greift die bisherige Suche. So können bereits bewegte Einheiten den Weg freigeben oder versperren. Die neue Schnittstelle verlangt einen erneuten Build mit `native\build.cmd`. Bei einer älteren DLL bleibt die native Einzelbewegung verfügbar.
+
+### Messung mit einem Viertel Fahrzeugen
+
+| Zustand | Einheiten | C++ einzeln | C++ gemeinsam | Zeitersparnis |
+|---|---:|---:|---:|---:|
+| Anmarsch | 200 | 14,43 ms | 11,17 ms | 23 % |
+| Kontakt | 200 | 11,10 ms | 9,75 ms | 12 % |
+| Anmarsch | 400 | 36,84 ms | 33,57 ms | 9 % |
+| Kontakt | 400 | 32,31 ms | 25,70 ms | 20 % |
+
+Der Test vergleicht die beiden Rechenwege am selben Zustand, jeweils nach fünf und 90 Marschschritten. Gemessen wurde der Median aus drei Läufen mit jeweils zwölf Schritten, ohne Grafik und auf einem logischen Prozessor. Die Zahlen enthalten den Rasteraufbau und die Bewegung. Andere Hintergrundprozesse beeinflussen die Messungen. Die Werte ergeben keine Bildrate für das gesamte Spiel.
+
+- `tools/large_battle_smoke.gd -- --seed=41 --mixed --compare-group --require-group` prüft die Zwischenzustände und misst die Zeiten der Tabelle. Die Ausgangsabstände sind für die größeren Fahrzeuge um den Faktor 1,85 erweitert.
+- `--seed=41 --mixed --packed --verify-motion --require-group` stellt Fahrzeuge und Infanterie besonders eng zusammen. Bei 53.810 verglichenen Einzelschritten gab es keine Abweichungen. Die Simulation verwendete 44.484 vorbereitete Nachbarlisten.
+- `tools/troop_orders_smoke.gd` mit `--group-orders --verify-motion` ergänzt die Engstellen- und Brückentests um eine ruhende Reserve außerhalb der Strecke. So wird die Gruppenberechnung für die acht marschierenden Einheiten aktiviert und ihre Nutzung geprüft.
+
+Durch die Engstelle und über die Südbrücke kamen jeweils alle acht Einheiten an. Die Tests verglichen 13.048 und 13.483 Schritte ohne Abweichung. Beim ersten Kontakt mit 300 Infanteristen und 100 Fahrzeugen (`--mixed --live --verify-motion --require-group`) stimmten alle 55.131 verglichenen Schritte überein, darunter 3.363 gemeinsam vorberechnete Fahrzeugschritte. Beim Vergleich mit 400 Infanteristen blieben die Prüfsumme 1933317251 und 320 Überlebende erhalten. Die Gruppenberechnung übernahm 29.294 der 54.729 Schritte.
+
+## Frühere Messreihe mit reiner Infanterie (3acfce8)
 
 Ab 80 Einheiten bereitet die native Erweiterung für jeden Simulationsschritt eine gemeinsame Berechnung vor. Sie sortiert die Positionen nach der X-Koordinate und prüft, ob eine andere Einheit nahe genug für einen Kontakt sein könnte. Dabei berücksichtigt sie, wie weit die anderen Einheiten seit dem Aufbau des Feinrasters rücken dürfen. Fahrzeuge, Schiffe und Fluggeräte werden weiter einzeln bewegt.
 

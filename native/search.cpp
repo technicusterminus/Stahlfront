@@ -136,7 +136,7 @@ void install(void *token, GDExtensionInitializationLevel level) {
     if (level != GDEXTENSION_INITIALIZATION_SCENE) return;
     expose(token, "stahlfront_search_v1", shortlist);
     expose(token, "stahlfront_motion_v1", motion);
-    expose(token, "stahlfront_group_v1", group_motion);
+    expose(token, "stahlfront_group_v2", group_motion);
 }
 }
 

@@ -66,6 +66,14 @@ func _run() -> void:
 		var u = game.spawn_unit(unit_id, 0, game.cell_center(start))
 		u.set_meta("truce", true)
 		troops.append(u)
+	var group_test := OS.get_cmdline_user_args().has("--group-orders")
+	if group_test:
+		# Ruhende Reserve weit vom Durchgang, damit der echte Gruppenschwellwert greift.
+		for i in maxi(0,84-game.units.size()):
+			var c := Vector2i(5+i%10,5+i/10)
+			var reserve = game.spawn_unit(faction+"_inf",0,game.cell_center(c))
+			reserve.set_meta("truce",true)
+			reserve.set_physics_process(false)
 	ctrl.set_selection(troops)
 	var key := InputEventKey.new()
 	key.keycode = KEY_F
@@ -124,6 +132,9 @@ func _run() -> void:
 	if not bridge:
 		await _check_guard(anchor)
 	check(game.running, "Simulation aktiv")
+	if group_test:
+		print("VERBAND Fahrzeuge ",game.vehicle_steps," Nachbarlisten ",game.dense_steps)
+		check(game.vehicle_steps>0 and game.dense_steps>0,"Fahrzeugbewegung und Nachbarlisten aktiv")
 	if game.verify_motion:
 		print("MOTION Schritte ",game.motion_steps," Abweichungen ",game.motion_errors)
 		check(game.motion_steps > 0 and game.motion_errors == 0,"Bewegungsvergleich")

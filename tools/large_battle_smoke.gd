@@ -56,7 +56,9 @@ func _run() -> void:
 	quit(1 if errors else 0)
 
 func _check_motion() -> void:
-	print("GRUPPE Aufrufe ",game.group_calls," Schritte ",game.group_steps)
+	print("GRUPPE Aufrufe ",game.group_calls," Schritte ",game.group_steps," Fahrzeuge ",game.vehicle_steps," Nachbarlisten ",game.dense_steps)
+	if current_scene.args.has("mixed") and current_scene.args.has("require-group"):
+		check(game.vehicle_steps > 0 and game.dense_steps > 0,"Fahrzeuge und dichte Gruppen verwendet")
 	if current_scene.args.has("require-group"):
 		check(game.group_steps>0 and game.motion_errors==0,"Gruppenschritte verwendet")
 	print("MOTION Schritte ",game.motion_steps," Abweichungen ",game.motion_errors)
@@ -115,10 +117,16 @@ func _spawn(count: int) -> void:
 		var team := 1 if i%2 else (2 if i%4 == 0 else 0)
 		var offset := Vector3((i/2%20-9.5)*1.95,0,(3.0+(i/40)*1.85)*(1 if i%2 else -1))
 		var id: String = game.players[team].faction + ("_at" if i%5 == 0 else "_inf")
+		var vehicle: bool = current_scene.args.has("mixed") and i%4 == (i/40)%4
+		if current_scene.args.has("mixed") and not current_scene.args.has("packed"):
+			offset *= 1.85
+		if vehicle:
+			id = game.players[team].faction+"_tank"
 		var u = game.spawn_unit(id,team,origin+offset)
 		u.body.rotation.y = PI if i%2 else 0.0
-		u.model.anim.play("Walk" if i%3 == 0 else "Idle")
-		u.model.anim.seek(rng.randf()*0.5,true)
+		if not vehicle:
+			u.model.anim.play("Walk" if i%3 == 0 else "Idle")
+			u.model.anim.seek(rng.randf()*0.5,true)
 		troops.append(u)
 	print("START ",count," ms ",(Time.get_ticks_usec()-before)/1000.0)
 	check(game.units.size() == count,"Anzahl")
@@ -273,9 +281,20 @@ func _compare_grid() -> void:
 	game.refresh_unit_index()
 	for u in troops:
 		game.contacts(u)
-	var cached = troops[0].close_candidates
+	var cached := []
+	for u in troops:
+		cached.append(u.close_candidates)
+	var snapshot = game._indexed_units
 	game.refresh_unit_index()
-	check(cached != null and is_same(cached,troops[0].close_candidates),"Stand übernimmt Kandidaten")
+	check(is_same(snapshot,game._indexed_units),"Stand übernimmt Raster")
+	for i in troops.size():
+		var u = troops[i]
+		var factor := 1.0 if u.is_vehicle else 0.85
+		var bound: float = (u.radius+game._largest_radius)*factor+0.001+2.0*game.CLOSE_PAD
+		if bound < u.radius+3.5:
+			check(cached[i] != null and is_same(cached[i],u.close_candidates),"Stand übernimmt Kandidaten")
+		else:
+			check(game.contacts(u) == game.units_near(u.position,u.radius+3.5,u.radius),"Große Radien nutzen Umgebungssuche")
 	check(game.close_valid,"Feinraster aktiv")
 	for i in troops.size():
 		var u = troops[i]
@@ -285,7 +304,7 @@ func _compare_grid() -> void:
 		var expected = game.units_near(u.position,u.radius+3.5,u.radius)
 		check(game.separation_neighbours(u.position,u.radius) == expected,"Abstände und Reihenfolge")
 		var contacts := func(other):
-			return other != u and game.flat_dist(u.position,other.position) < (u.radius+other.radius)*0.85
+			return other != u and game.flat_dist(u.position,other.position) < (u.radius+other.radius)*(1.0 if u.is_vehicle and other.is_vehicle else 0.85)
 		check(game.contacts(u).filter(contacts) == expected.filter(contacts),"Zwischenspeicher erhält Berührungen und Reihenfolge")
 	troops[0].position += Vector3(1.1,0,0)
 	check(not game.close_valid,"Großer Positionswechsel verwirft Feinraster")
@@ -295,7 +314,7 @@ func _compare_grid() -> void:
 
 func _compare_targets() -> void:
 	# Vorherige, vollständige Suche als Referenz, auch für Gleichstände.
-	# Diese Szene enthält nur Infanterie und keine Gebäude.
+	# Die Szene enthält Bodeneinheiten und keine Gebäude.
 	var allies: int = game.players[0].team
 	var partner: int = game.players[2].team
 	game.players[0].team = 1
