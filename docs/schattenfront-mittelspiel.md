@@ -1,5 +1,35 @@
 # Schattenfront zwischen Minute fünf und fünfzehn
 
+## Versorgung unter Dauerbeschuss im Dreiergefecht
+
+Auf der Standardkarte griffen in einem Diagnoseversuch bei Seed 41 der Westbund mit 99 und die Rote Allianz mit 85 Einheiten in derselben Sekunde die Schattenfront an. Die Schattenfront hatte gerade 45 Einheiten losgeschickt. Die bisherige Reserve war auf ihr Mittelspiel beschränkt. Außerdem entfiel der Schutz der Wiederaufbaurücklage, sobald einer der beiden Gegner ausschied.
+
+Im freien Gefecht mit mehreren Gegnern behält jetzt jede KI möglichst die Hälfte der verfügbaren Truppe zurück. Die Mindeststärke der Welle bleibt erhalten. Die Schattenfront verwendet im Mittelspiel weiterhin ihre besonderen Lagerwachen. Bei der Bewertung eines Gegners zählt dessen Bargeld bis zu 35 Prozent des Bestandswerts mit, sofern eine fertige Kaserne oder Fabrik Verstärkungen ausbilden kann. Diese Schätzung verwendet den tatsächlichen Kontostand der KI-Gegner und menschlichen Gegenspieler. In Duellen gilt die bisherige Zielwahl.
+
+Für den frühen Ausbau bleibt die Größe des Vorkommens maßgeblich. Ein Versuch, schon das erste Außenlager möglichst weit weg von den Gegnern zu bauen, brachte in beiden Partien bei Minute vier nur ein fertiges Lager und vier Fahrer. Die Schattenfront verlor bei 6:22 und 7:18. Jetzt zählt der Abstand zu gegnerischen Startgebieten erst beim Wiederaufbau. An einer entfernten Außenstelle kann ein Arbeiter bleiben und bei Verlust der Zentrale ein neues Versteck für 2.000 Credits errichten. Der isolierte Test prüft die Platzsuche, den Preis und die Wiederaufnahme der Arbeiterausbildung.
+
+Die Rücklage für ein Lager und einen Arbeiter beträgt 1.750 Credits und bleibt nach dem Ausscheiden eines Gegners bestehen. Sie gilt ab dem Mittelspiel nach dem ersten Überschuss auch für Forschung, zusätzliche Bauaufträge und Verstärkung. Die ersten beiden Fahrer und ein fehlender Arbeiter dürfen auf sie zugreifen. Während das einzige Lager gebaut wird, sind nur 250 Credits für einen Arbeiter reserviert. Bei weniger als 6.000 Credits fahren die ersten zwei Pickups hauptsächlich Nachschub. Bei akuter Eisen- und Stahlknappheit wechselt der zweite auf Eisen. Angriffe auf die Versorgung und eine schwache Reserve können Folgewellen verschieben.
+
+### Ergebnis bis Minute 15
+
+| KI-Seed | Fahrer / Lager 6:00 | 7:00 | 8:00 | 9:00 | 10:00 | 11:00 | Niederlage |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 41 | 3 / 1 | 4 / 1 | 1 / 1 | 1 / 1 | 0 / 0 | ausgeschieden | 10:08 |
+| 73 | 2 / 1 | 4 / 1 | 4 / 1 | 2 / 1 | 2 / 1 | 1 / 1 | 14:20 |
+
+Bei `b9f6235` hatten beide um 7:00 keine Fahrer und Lager mehr. Seed 41 verlor damals bei 7:58, Seed 73 war beim damaligen Testende bei 8:05 noch im Spiel. Ein Zwischenstand mit der Rücklage, aber ohne die zusätzliche Absicherung beim Ausbau und den Aufschub der Folgewellen, verlor bei 10:22 und 11:04. Gegenüber diesem Versuch gab Seed 41 also 14 Sekunden ab.
+
+Der Westbund schickte bei Seed 41 diesmal 43 und die Rote Allianz 38 Einheiten gegen die Schattenfront. Bei Seed 73 griffen Westbund und Rot zuerst einander an. Die erste Krise ist in beiden Partien überstanden. Die späteren Ersatzaufträge bei 9:21 und 11:13 führten bis zur Niederlage in keinem Minutenbericht wieder zu einem fertigen Lager. Bei Seed 41 gewann der Westbund. Bei Seed 73 waren Westbund und Rote Allianz nach 15:02 noch im Spiel. Die beiden Seeds belegen keine allgemeine Siegquote. Der Dummy-Renderer meldete fehlende Materialien. Beide Tests endeten mit Code 0 ohne GDScript-Fehler.
+
+### Testablauf
+
+Godot 4.7.2, Standardkarte 41, feste Startplätze Westbund, Rote Allianz und Schattenfront. Für den zweiten Durchlauf `--aiseed=73` verwenden. Die Berichte entstehen im ersten Denkzyklus ab der jeweiligen Minutenmarke. Das Einkommen ist kumuliert und umfasst auch Prämien. Die Zahl fertiger Lager und aktiver Fahrer wird daher gesondert geprüft.
+
+```text
+godot --headless --audio-driver Dummy --disable-render-loop --fixed-fps 60 -- --seed=41 --demo --enemies=2 --faction=west --speed=6 --quit=902 --economy-log --verbose --aiseed=41
+godot --headless --audio-driver Dummy --disable-render-loop --fixed-fps 60 --script res://tools/base_defense_smoke.gd -- --seed=41
+```
+
 ## Wiederaufbau nach dem Großangriff
 
 Im freien Gefecht mit mehreren Gegnern erhält die Schattenfront nach dem ersten Überfall ab Minute fünf einen Vorrang für den Wiederaufbau. Fehlt ein Lager oder ist das letzte nach einem Logistikangriff auf höchstens 70 Prozent seiner Lebenspunkte gefallen, darf ein Arbeiter eine Reparatur unterbrechen. Er sucht einen erreichbaren Standort an einem Vorkommen mit mindestens einer Wagenladung. Die KI meidet belegte Lagerplätze, gegnerische Startpositionen, die unmittelbare Umgebung des jüngsten Logistiktreffers und die Reichweite sichtbarer Gegner. Ein bezahlter Ersatz kostet 1.500 Credits. Nach einem Bauauftrag wartet die KI mindestens 20 Spielsekunden bis zum nächsten Ersatzauftrag.

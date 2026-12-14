@@ -69,8 +69,30 @@ func _run() -> void:
 			brain.free()
 		if sides[pid] == "shadow":
 			_check_shadow(game,pid,home,squad)
+		else:
+			_check_reserve(game,pid,home,squad)
 	print("ABWEHR Fehler ",failures)
 	quit(1 if failures else 0)
+
+func _check_reserve(game,pid: int,home: Vector3,squad: Array) -> void:
+	for player in game.players:
+		player.alive = true
+	for u in squad:
+		u.cmd_stop()
+	var brain = load("res://scripts/ai.gd").new()
+	brain.setup(pid,41)
+	brain.next_attack = 0.0
+	for i in 10:
+		squad.append(game.spawn_unit(game.players[pid].faction+"_inf",pid,home+Vector3(i,0,25)))
+	brain._military()
+	check(brain.attackers.size() == 10 and not brain.attackers.has(squad[0]),"Nahe Hälfte bleibt bei zwei Gegnern zurück")
+	var credits: float = game.players[pid].credits
+	game.players[pid].credits = 0.0
+	var assets: float = brain._force_value(pid)
+	game.players[pid].credits = 1000000.0
+	check(is_equal_approx(brain._force_value(pid),assets*1.35),"Produktionswert begrenzt den Einfluss der Rücklagen")
+	game.players[pid].credits = credits
+	brain.free()
 
 func _check_shadow(game, pid: int, home: Vector3, squad: Array) -> void:
 	var brain = load("res://scripts/ai.gd").new()
@@ -115,6 +137,14 @@ func _check_shadow(game, pid: int, home: Vector3, squad: Array) -> void:
 	p.credits = 1750.0
 	brain._production()
 	check(academy.queue.is_empty() and p.credits == 1750.0,"Normale Produktion schont die Rücklage")
+	check(brain._economic_floor() == 1750.0,"Preis für neues Lager und Arbeiter bleibt verfügbar")
+	p.res.iron = 100.0
+	p.res.oil = 100.0
+	p.res.wood = 100.0
+	check(brain._harvest_kind(0) == "supply" and brain._harvest_kind(1) == "supply","Zwei Fahrer finanzieren die Erholung")
+	check(brain._harvest_kind(2) == "iron" and brain._harvest_kind(3) == "oil" and brain._harvest_kind(4) == "wood","Rohstoffe bei knappen Vorräten nachfüllen")
+	p.res.merge({"wood":825.0,"iron":519.0,"oil":479.5},true)
+	check(brain._harvest_kind(2) == "supply" and brain._harvest_kind(3) == "supply","Keine Rohstofffahrten bei gefülltem Lager und knapper Kasse")
 	p.attacked_at = -99.0
 	brain.wave = 0
 	brain.next_attack = game.time + 60.0
@@ -144,7 +174,15 @@ func _check_shadow(game, pid: int, home: Vector3, squad: Array) -> void:
 		u.alive = false
 	game.time += 9.0
 	brain._military()
-	check(brain.base_guards.is_empty() and brain.wave > wave_before,"Gegenangriff nach Entwarnung")
+	check(brain.base_guards.is_empty() and brain.wave == wave_before,"Bei knapper Kasse bleibt die kleine Reserve zu Hause")
+	p.credits = 3500.0
+	p.logistics_hit_at = game.time
+	p.logistics_hit_pos = home
+	brain._military()
+	check(brain.wave == wave_before,"Frischer Logistiktreffer verschiebt die zweite Welle")
+	game.time += 15.0
+	brain._military()
+	check(brain.wave > wave_before,"Gegenangriff nach Entwarnung und Erholung")
 	var smelt_start: float = p.res.steel
 	p.smelt_t = 0.0
 	game._smelt(1.0)
@@ -191,6 +229,7 @@ func _check_shadow(game, pid: int, home: Vector3, squad: Array) -> void:
 		var replacement = worker.build_target
 		check(replacement != academy and brain._count_role("supply") == 1 and p.credits == 0.0,"Letztes Lager geht vor Reparatur")
 		if replacement != academy:
+			check(brain._economic_floor() == 250.0,"Bezahlte Baustelle gibt das Lagerbudget frei")
 			check(game.flat_dist(replacement.position,p.logistics_hit_pos) >= 32.0,"Wiederaufbau abseits des Beschusses")
 			p.credits = 1500.0
 			brain._recover_supply([worker])
@@ -203,7 +242,34 @@ func _check_shadow(game, pid: int, home: Vector3, squad: Array) -> void:
 			p.logistics_hit_pos = replacement.position
 			brain._economy()
 			check(replacement.queue == ["shadow_harv"] and p.credits == 1000.0,"Ersatzfahrer nach Entwarnung sofort bestellt")
+			_check_remote_base(game,brain,worker,replacement)
 	brain.free()
+
+func _check_remote_base(game,brain,worker,store) -> void:
+	var p: Dictionary = game.players[brain.pid]
+	var hq = brain._first_building("hq")
+	check(game.flat_dist(store.position,hq.position) >= 70.0,"Rückzugsort außerhalb der Hauptbasis")
+	worker.cmd_stop()
+	worker.position = store._exit_point()
+	p.credits = 0.0
+	hq.hp = hq.max_hp*0.4
+	brain._construction()
+	check(worker.order == "idle","Ein Arbeiter bleibt bei der Außenstelle")
+	hq.alive = false
+	game.players[1].alive = false
+	p.credits = 1999.0
+	brain._construction()
+	check(p.credits == 1999.0 and brain._count_role("hq") == 0,"Kein Gratis-Versteck nach Basisverlust")
+	p.credits = 2000.0
+	brain._construction()
+	check(p.credits == 0.0 and brain._count_role("hq") == 1 and worker.order == "build","Ersatzversteck auch nach Ausscheiden eines Gegners")
+	if worker.order == "build":
+		check(game.flat_dist(worker.build_target.position,store.position) < 32.0,"Neue Zentrale am aktiven Lager")
+		worker.build_target.construct(60.0)
+		p.credits = 250.0
+		brain._construction()
+		var next = brain._first_building("hq")
+		check(next != null and next.queue == ["shadow_dozer"],"Neue Zentrale bildet Arbeiter aus")
 
 func _check_scouting(game,brain) -> void:
 	var previous_units: Array = game.units
