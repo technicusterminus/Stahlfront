@@ -63,6 +63,7 @@ func _contact() -> void:
 	for i in troops.size():
 		var u = troops[i]
 		u.cmd_move(u.position+Vector3(0,0,-10.0 if i%2 else 10.0),true)
+	var started := Time.get_ticks_usec()
 	_sample()
 	process_frame.connect(_sample)
 	game.running = true
@@ -78,6 +79,11 @@ func _contact() -> void:
 	var elapsed := (Time.get_ticks_usec()-_last)/1000.0
 	for ms in _frames:
 		elapsed += ms
+	var duration := Time.get_ticks_usec()-started
+	var state := hash([game.rng.state,game.units.size()])
+	for u in game.units:
+		state = hash([state,u.position,u.heading,u.hp,u.order,game.nid(u.target) if is_instance_valid(u.target) else -1])
+	print("SIM 150 Schritte ms ",duration/1000.0," Kontrolle ",state)
 	_frames.sort()
 	if not _frames.is_empty() and DisplayServer.get_name() != "headless":
 		print("LIVE Bilder ",_frames.size()," Dauer ms ",elapsed," Median ms ",_frames[_frames.size()/2]," p95 ",_frames[ceili(_frames.size()*0.95)-1]," FPS gesamt ",1000.0*_frames.size()/elapsed)
@@ -184,7 +190,13 @@ func _simulate() -> void:
 	_compare_targets()
 
 func _compare_grid() -> void:
+	game.close_valid = false
 	game.refresh_unit_index()
+	for u in troops:
+		game.contacts(u)
+	var cached = troops[0].close_candidates
+	game.refresh_unit_index()
+	check(cached != null and is_same(cached,troops[0].close_candidates),"Stand übernimmt Kandidaten")
 	check(game.close_valid,"Feinraster aktiv")
 	for i in troops.size():
 		var u = troops[i]
@@ -193,10 +205,14 @@ func _compare_grid() -> void:
 	for u in troops:
 		var expected = game.units_near(u.position,u.radius+3.5,u.radius)
 		check(game.separation_neighbours(u.position,u.radius) == expected,"Abstände und Reihenfolge")
+		var contacts := func(other):
+			return other != u and game.flat_dist(u.position,other.position) < (u.radius+other.radius)*0.85
+		check(game.contacts(u).filter(contacts) == expected.filter(contacts),"Zwischenspeicher erhält Berührungen und Reihenfolge")
 	troops[0].position += Vector3(1.1,0,0)
 	check(not game.close_valid,"Großer Positionswechsel verwirft Feinraster")
 	game.refresh_unit_index()
 	check(game.close_valid,"Raster nach Positionswechsel erneuert")
+	check(troops[0].close_candidates == null,"Alte Kandidaten verworfen")
 
 func _compare_targets() -> void:
 	# Vorherige, vollständige Suche als Referenz, auch für Gleichstände.

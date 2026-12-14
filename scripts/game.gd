@@ -119,6 +119,8 @@ const CLOSE_CELL := 2.0
 const CLOSE_PAD := 0.4
 var close_valid := false
 var _close_cells := {}
+var _indexed_units := []
+var _renew_close := false
 var _largest_radius := 0.0
 
 var fog_vis = PackedByteArray()
@@ -213,6 +215,7 @@ func setup_world(size: int) -> void:
 	buckets.clear()
 	_bucket_owners.clear()
 	_close_cells.clear()
+	_indexed_units.clear()
 	close_valid = false
 	depots.clear()
 
@@ -804,9 +807,15 @@ func sample_battle_review(force := false) -> void:
 func refresh_unit_index() -> void:
 	buckets.clear()
 	_bucket_owners.clear()
-	_close_cells.clear()
+	# Nur das Feinraster darf über mehrere Schritte bestehen bleiben.
+	# Das grobe Raster bestimmt weiterhin die exakte Reihenfolge jedes Takts.
+	var reuse := close_valid and not _renew_close and units == _indexed_units
 	close_valid = units.size() >= 80
-	_largest_radius = 0.0
+	if not reuse:
+		_close_cells.clear()
+		_indexed_units = units.duplicate() if close_valid else []
+		_largest_radius = 0.0
+		_renew_close = false
 	var index := 0
 	for u in units:
 		var pos: Vector3 = u.position
@@ -818,13 +827,45 @@ func refresh_unit_index() -> void:
 		if u.owner_id >= 0:
 			_bucket_owners[k] = int(_bucket_owners.get(k,0)) | (1 << u.owner_id)
 		if close_valid:
-			var cell := Vector2i(floori(pos.x/CLOSE_CELL),floori(pos.z/CLOSE_CELL))
-			_close_cells.get_or_add(cell,[]).append(u)
-			u.index_position = pos
+			if not reuse:
+				var cell := Vector2i(floori(pos.x/CLOSE_CELL),floori(pos.z/CLOSE_CELL))
+				_close_cells.get_or_add(cell,[]).append(u)
+				u.index_position = pos
+				u.close_candidates = null
+				_largest_radius = maxf(_largest_radius,u.radius)
 			# Reihenfolge entspricht verschachtelten Schleifen über z, x, Einheit.
 			u.index_order = (k.y*GRID + k.x)*units.size()+index
-			_largest_radius = maxf(_largest_radius,u.radius)
 			index += 1
+
+func contacts(unit) -> Array:
+	# Beide Einheiten können je Achse um CLOSE_PAD vom Rasterpunkt abweichen.
+	# Die erweiterte Box enthält alle möglichen Kontakte bis zum Neuaufbau.
+	var pos: Vector3 = unit.position
+	var radius: float = unit.radius
+	var factor := 1.2 if unit.flying else (1.0 if unit.is_vehicle else 0.85)
+	var bound := (radius+_largest_radius)*factor+0.001+2.0*CLOSE_PAD
+	if not close_valid or bound >= radius+3.5:
+		return separation_neighbours(pos,radius)
+	if unit.close_candidates == null:
+		var candidates := []
+		var anchor: Vector3 = unit.index_position
+		for z in range(floori((anchor.z-bound)/CLOSE_CELL),floori((anchor.z+bound)/CLOSE_CELL)+1):
+			for x in range(floori((anchor.x-bound)/CLOSE_CELL),floori((anchor.x+bound)/CLOSE_CELL)+1):
+				var group = _close_cells.get(Vector2i(x,z))
+				if group == null:
+					continue
+				for other in group:
+					if other == unit or not is_instance_valid(other):
+						continue
+					var p: Vector3 = other.index_position
+					var limit: float = (radius+other.radius)*factor+0.001+2.0*CLOSE_PAD
+					if absf(p.x-anchor.x) <= limit and absf(p.z-anchor.z) <= limit:
+						candidates.append(other)
+		unit.close_candidates = candidates
+	var result: Array = unit.close_candidates
+	if result.size() > 1:
+		result.sort_custom(_earlier_neighbour)
+	return result
 
 func separation_neighbours(pos: Vector3, radius: float) -> Array:
 	var reach := radius+3.5

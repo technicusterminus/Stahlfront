@@ -1,6 +1,24 @@
 # Große Gefechte mit 200 und 400 Soldaten
 
-## Aktueller Stand mit 400 Soldaten
+## Simulation mit wiederverwendeter Nachbarschaft
+
+**Die 400er-Szene läuft weiterhin langsamer als Echtzeit.** Der direkte Vergleich zum Stand e64ad3e zeigt einen kürzeren ersten Kontakt. Die Bildrate bleibt innerhalb der Schwankungsbreite der früheren Messreihe. Für eine belastbare Aussage zur Bildrate sind längere Messungen nötig.
+
+| 150 Schritte mit 400 Startfiguren | e64ad3e | Mit Nachbarschaftsspeicher |
+|---|---:|---:|
+| Ohne Grafik, feste 60 Schritte je Spielsekunde | 4,83 s | 3,45 s |
+| Mit Grafik, 1920 × 1009, 80 % interne Skalierung | 6,69 s | 5,19 s |
+| Bilder pro realer Sekunde im Gefecht | 2,84 | 3,66 |
+| Überlebende | 320 | 320 |
+| Prüfsumme des Gefechts | 1933317251 | 1933317251 |
+
+Je ein Lauf pro Variante mit Godot 4.7.2 und Seed 41. Die Zeit beginnt nach den Marschbefehlen und endet nach 2,5 Spielsekunden. Der Test ohne Grafik erfasst auch die Szenenlogik. Die nachträgliche Prüfsumme umfasst den Zufallszustand, die Zahl der Einheiten und je Einheit Position, Blickrichtung, Lebenspunkte, Befehl und Ziel-ID. Sie stimmte in allen vier Läufen überein.
+
+Ab 80 Einheiten merkt sich das Spiel mögliche Nachbarn. Die Liste berücksichtigt, dass sich beide Seiten bewegen können. Die genaue Entfernung und die Reihenfolge der Kontakte werden weiterhin in jedem Schritt geprüft. Bei größeren Sprüngen fällt die Suche sofort auf das bisherige Raster zurück. Stehende Infanterie spart sich eine erneute Höhenabfrage, prüft aber weiterhin, ob etwa ein neues Gebäude die Zelle blockiert.
+
+Der getrennte Marschtest mit 200 und 400 Figuren liefert weiterhin die Prüfsummen 2709666930 und 441962923. Er prüft die Wiederverwendung, verschiebt beide Seiten gegeneinander, vergleicht die Kontakte mit der vollständigen Suche und prüft das Verwerfen der Liste nach einem Positionssprung.
+
+## Grafik und Gefechtsmessung bis e64ad3e
 
 **30 FPS im laufenden Gefecht bleiben offen.** Zwei kurze Tests mit Bewegung, automatischer Zielwahl, Treffern und Verlusten erreichten 3,68 und 4,90 FPS. Die Übersicht mit animierten Figuren an festen Positionen erreichte im Median 35,8 FPS. Einzelne Bilder brauchen auch dort mehr als die für 30 FPS verfügbaren 33,3 ms.
 

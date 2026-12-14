@@ -24,6 +24,8 @@ const Heroes = preload("res://scripts/heroes.gd")
 var radius = 0.8
 var index_position := Vector3.ZERO
 var index_order := 0
+var close_candidates = null
+var _ground_sample := Vector3.INF
 var ring_r := 0.8         # Halbmesser des Auswahlrings quer (umschließt bei Fahrzeugen den Rumpf)
 var ring_rz := -1.0       # längs, nur bei Fahrzeugen (ovaler Ring)
 var flying = false
@@ -148,7 +150,10 @@ func _notification(what: int) -> void:
 	# bis zum nächsten Simulationsschritt wieder auf dem groben Raster suchen.
 	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED and Game.close_valid:
 		var p := position
-		if absf(p.x-index_position.x) > Game.CLOSE_PAD or absf(p.z-index_position.z) > Game.CLOSE_PAD:
+		var drift := maxf(absf(p.x-index_position.x),absf(p.z-index_position.z))
+		if drift > Game.CLOSE_PAD*0.7:
+			Game._renew_close = true
+		if drift > Game.CLOSE_PAD:
 			Game.close_valid = false
 
 func setup(d: Dictionary, pid: int, story_tag := "") -> void:
@@ -1209,8 +1214,8 @@ func _integrate(delta: float) -> void:
 		_fly_fixed(delta)
 		return
 	var sep = Vector3.ZERO
-	for o in Game.separation_neighbours(position,radius):
-		if o == self or o.flying != flying or o.garrison >= 0:
+	for o in Game.contacts(self):
+		if o == self or not is_instance_valid(o) or not o.alive or o.flying != flying or o.garrison >= 0:
 			continue
 		var dv = Vector3(position.x - o.position.x, 0, position.z - o.position.z)
 		var dist = dv.length()
@@ -1255,6 +1260,15 @@ func _integrate(delta: float) -> void:
 		if want.length() > 0.1:
 			heading = lerp_angle(heading, atan2(want.x, want.z), min(1.0, (5.0 if flying else 12.0) * delta))
 		v = want + sep * 3.0
+	# Auch im Stand belegte Zellen prüfen, etwa nach einem Neubau.
+	# Die Höhenkarte ist während der Partie konstant.
+	if not is_vehicle and not flying and not naval and v == Vector3.ZERO and position == _ground_sample:
+		if Game.is_free(Game.world_to_cell(position)):
+			speed_now = 0.0
+			var facing := Basis(Vector3.UP,heading)
+			if transform.basis != facing:
+				transform = Transform3D(facing,position)
+			return
 	var np = position + v * delta
 	if not flying:
 		var cur_c = Game.world_to_cell(position)
@@ -1279,6 +1293,7 @@ func _integrate(delta: float) -> void:
 	speed_now = Game.flat_dist(np, position) / max(delta, 0.0001)
 	if not is_vehicle and not flying and not naval:
 		# Einmal statt zweimal alle untergeordneten Körperteile aktualisieren.
+		_ground_sample = np
 		var pose := Transform3D(Basis(Vector3.UP, heading), np)
 		if transform != pose:
 			transform = pose
