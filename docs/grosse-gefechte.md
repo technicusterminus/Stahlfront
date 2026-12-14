@@ -1,5 +1,28 @@
 # Große Gefechte mit 200 und 400 Soldaten
 
+## Erste C++-Komponente für die Simulation
+
+Unter Windows x64 kann die Zielsuche ab 80 Einheiten eine native Vorauswahl verwenden. Der [lokale Build](../README.md#grafik-und-technik) ist optional. Godot behält die Entscheidung über gültige Ziele und die Reihenfolge bei Gleichstand. C++ bewertet einen Positionsstand aus dem Feinraster und gibt bis zu acht Kandidaten sowie eine Schranke für die übrigen zurück. Bei einem zu knappen Abstand, ungültigem Raster oder fehlender Erweiterung entscheidet die komplette Skriptsuche. Eine neue Markierung von Mira verwirft die zwischengespeicherten Daten.
+
+### Vergleich am selben Spielzustand
+
+Im Test mit Seed 41 auf Basis von aa1538d wird die Suche dreimal je Verfahren mit wechselnder Reihenfolge ausgeführt. Die Tabelle zeigt den Median für alle Abfragen zusammen. Die vorbereiteten Daten werden wiederverwendet. Der Aufbau des Rasters und die Bewegung sind in dieser Tabelle ausgeklammert.
+
+| Abfragen | Skriptsuche | C++ mit Prüfung durch das Spiel |
+|---:|---:|---:|
+| 200 | 50,86 ms | 4,45 ms |
+| 400 | 155,44 ms | 8,44 ms |
+
+Alle Ergebnisse stimmten mit der vollständigen Referenzsuche überein. Der Test platziert zusätzlich neun Gegner innerhalb des Mindestabstands und prüft, dass das weiter entfernte gültige Ziel trotz der begrenzten Vorauswahl gefunden wird. Im getrennten Marschtest blieben die Prüfsummen 2709666930 und 441962923 erhalten.
+
+Auf dem zusammengeführten Stand mit den neuen Fähigkeiten brauchten 150 Schritte ohne Grafik mit dem Skript 6,70 s und mit der Erweiterung 5,28 s. Beide Kontrollläufe endeten bei 320 Überlebenden mit derselben Prüfsumme 1933317251. Währenddessen liefen auch Funktionstests. Die Zeiten dienen zur Orientierung.
+
+### Kurzes Gefecht mit Grafik
+
+Vor der Integration der neuen Generalsfähigkeiten lief dieselbe Begegnung von 400 Figuren mit der Skriptsuche in 8,42 s und mit aktiver Erweiterung in 6,47 s. Beide Läufe zeichneten 19 Bilder für 2,5 Spielsekunden, entsprechend 2,26 und 2,94 FPS. In beiden Fällen blieben 320 Einheiten und die Prüfsumme 1933317251. Die Vorauswahl lieferte 1.767 Entscheidungen ohne vollständige Nachsuche. Das sind zwei Einzelmessungen bei schwankender Rechnerlast. Die 30 FPS im laufenden Gefecht bleiben offen.
+
+Für den direkten Vergleich beim unten beschriebenen Test `--require-native` ergänzen. Diese Option lässt den Test bei fehlender DLL scheitern. Für das Gefecht mit Grafik jeweils `--live --script-search` oder `--live --require-native` verwenden.
+
 ## Simulation mit wiederverwendeter Nachbarschaft
 
 **Die 400er-Szene läuft weiterhin langsamer als Echtzeit.** Der direkte Vergleich zum Stand e64ad3e zeigt einen kürzeren ersten Kontakt. Die Bildrate bleibt innerhalb der Schwankungsbreite der früheren Messreihe. Für eine belastbare Aussage zur Bildrate sind längere Messungen nötig.
