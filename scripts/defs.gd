@@ -155,7 +155,7 @@ func _factions() -> void:
 func _west() -> void:
 	U("west_dozer", {"name": "Baudrohne", "cost": 800, "time": 8.0, "hp": 260.0, "speed": 9.0, "role": "dozer", "model": "builddrone", "built_at": "hq", "sight": 16.0, "armor": "air", "flying": true, "desc": "Fliegende Baudrohne: baut und repariert über jedes Gelände hinweg."})
 	U("west_drone", {"name": "Spähdrohne", "cost": 300, "time": 5.0, "hp": 120.0, "speed": 15.0, "armor": "air", "flying": true, "model": "drone", "built_at": "factory", "sight": 34.0, "desc": "Unbewaffneter Aufklärer mit riesiger Sichtweite."})
-	U("west_harv", {"name": "Logistik-Lkw", "cost": 600, "time": 8.0, "hp": 380.0, "speed": 7.5, "role": "harvester", "model": "truck", "built_at": "supply", "cargo": 345, "desc": "Holt Nachschub aus Depots. Ein mit Strom versorgtes Schildrelais lädt im Feld einen Schild für den Lkw auf."})
+	U("west_harv", {"name": "Logistik-Lkw", "cost": 600, "time": 8.0, "hp": 380.0, "speed": 7.5, "role": "harvester", "model": "truck", "built_at": "supply", "cargo": 345, "desc": "Ein aktives Schildrelais schützt den Lkw. Im freien Fraktionsgefecht verkürzt es die Ladezeit für Nachschub von 2,4 auf 1,8 Sekunden."})
 	U("west_inf", {"name": "Marinesoldat", "cost": 145, "time": 3.8, "hp": 128.0, "speed": 4.6, "armor": "inf", "model": "inf", "built_at": "barracks",
 		"weapon": W("bullet", 10.0, 14.0, 0.5), "desc": "Gut gegen Infanterie."})
 	U("west_at", {"name": "Panzerjäger", "cost": 300, "time": 6.0, "hp": 110.0, "speed": 4.3, "armor": "inf", "model": "inf_at", "built_at": "barracks",
@@ -257,7 +257,7 @@ func _red() -> void:
 
 func _shadow() -> void:
 	U("shadow_dozer", {"name": "Arbeiter", "cost": 250, "time": 4.0, "hp": 90.0, "speed": 5.0, "armor": "inf", "role": "dozer", "model": "worker", "built_at": "hq", "sight": 12.0, "desc": "Errichtet und repariert Gebäude."})
-	U("shadow_harv", {"name": "Sammler-Pickup", "cost": 500, "time": 7.0, "hp": 360.0, "speed": 8.5, "role": "harvester", "model": "truck", "built_at": "supply", "cargo": 300, "desc": "Holt Nachschub aus Depots."})
+	U("shadow_harv", {"name": "Sammler-Pickup", "cost": 500, "time": 7.0, "hp": 360.0, "speed": 8.5, "role": "harvester", "model": "truck", "built_at": "supply", "cargo": 300, "desc": "Im freien Fraktionsgefecht laden Pickups nach einem Angriff auf die Logistik 20 Sekunden lang Nachschub in 1,5 statt 2,4 Sekunden."})
 	U("shadow_inf", {"name": "Rebell", "cost": 150, "time": 4.0, "hp": 110.0, "speed": 5.0, "armor": "inf", "model": "inf", "built_at": "barracks",
 		"weapon": W("bullet", 10.0, 14.0, 0.5), "desc": "Schnelle Infanterie."})
 	U("shadow_at", {"name": "RPG-Kämpfer", "cost": 300, "time": 6.0, "hp": 100.0, "speed": 4.8, "armor": "inf", "model": "inf_at", "built_at": "barracks",

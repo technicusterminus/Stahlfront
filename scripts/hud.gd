@@ -54,6 +54,7 @@ var menu_layer: Control
 var _menu_panel: Control   # Haupttafel des Startmenüs, bekommt Glanz und Tönung der gewählten Fraktion
 var end_layer: Control
 var thm: Theme
+var _themes := {}
 var ui = {}
 var cur_faction = "west"
 var emblem
@@ -121,8 +122,11 @@ func _make_theme() -> void:
 func apply_faction(fid: String) -> void:
 	cur_faction = fid
 	ui = UITheme.vocab(fid)
-	thm = UITheme.build(fid)
-	if root != null:
+	# Beim Wechsel greifen Textlayouts noch auf die vorherige Schrift zu.
+	if not _themes.has(fid):
+		_themes[fid] = UITheme.build(fid)
+	thm = _themes[fid]
+	if root != null and root.theme != thm:
 		root.theme = thm
 	if emblem != null:
 		emblem.set_faction(fid, Defs.factions[fid]["color"])

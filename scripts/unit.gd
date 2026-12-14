@@ -355,6 +355,11 @@ func trait_text() -> String:
 	if owner_id == Game.human and def["id"] == "red_harv" and order == "harvest" and is_instance_valid(h_depot):
 		var guards := _loading_guards()
 		parts.append("Verladeposten %d/2%s" % [guards, " · halbe Ladezeit verfügbar" if guards == 2 else ""])
+	if owner_id == Game.human and order == "harvest" and Game.faction_openings and is_instance_valid(h_depot) and h_depot.kind == "supply":
+		if def.id == "west_harv" and shield_link:
+			parts.append("Relaisverladung · 1,8 s")
+		elif def.id == "shadow_harv" and _emergency_loading():
+			parts.append("Eilverladung · 1,5 s")
 	return " · ".join(parts)
 
 func role() -> String:
@@ -378,6 +383,8 @@ func _start_leg(p: Vector3, attack: bool, pace: float, wait := 0) -> void:
 	march_speed = pace
 	_resume = false
 	order = "attackmove" if attack and weapon != null else "move"
+	if order == "attackmove":
+		scan_t = 0.0
 	dest = p
 	guard_pos = p
 	target = null
@@ -405,6 +412,7 @@ func cmd_guard(p: Vector3) -> void:
 	cmd_move(p)
 	if weapon != null:
 		order = "guard"
+		scan_t = 0.0
 		guard_pos = path.back() if not path.is_empty() else position
 
 ## In ein Haus gehen; die Einheit läuft hin und tritt ein, sobald sie davorsteht.
@@ -1019,6 +1027,8 @@ func _do_attackmove(delta: float) -> void:
 	target = null
 	_scan()
 	if target != null:
+		_resume = true
+		_engage(target, delta)
 		return
 	if _resume:
 		_resume = false
@@ -1196,6 +1206,19 @@ func _loading_guards() -> int:
 				break
 	return guards
 
+func _emergency_loading() -> bool:
+	return Game.time - float(Game.players[owner_id].get("logistics_hit_at", -99.0)) < 20.0
+
+func _loading_seconds() -> float:
+	if def.id == "red_harv" and _loading_guards() == 2:
+		return 1.2
+	if Game.faction_openings and h_depot.kind == "supply":
+		if def.id == "west_harv" and shield_link:
+			return 1.8
+		if def.id == "shadow_harv" and _emergency_loading():
+			return 1.5
+	return 2.4
+
 func _do_harvest(delta: float) -> void:
 	match h_state:
 		"to_depot":
@@ -1208,7 +1231,7 @@ func _do_harvest(delta: float) -> void:
 					return
 			if Game.flat_dist(position, h_depot.position) < 4.6:
 				h_state = "loading"
-				h_timer = 1.2 if def["id"] == "red_harv" and _loading_guards() == 2 else 2.4
+				h_timer = _loading_seconds()
 				path.clear()
 			else:
 				if path.is_empty():
@@ -1846,7 +1869,8 @@ func take_damage(amount: float, attacker_pid: int, attacker) -> void:
 			FX.sparkle(aim_point(), Color(0.4, 0.85, 1.0))
 	hp -= amount
 	last_hit_t = Game.time
-	_hit_flash()
+	if amount > 0.0:
+		_hit_flash(amount / max_hp)
 	if is_vehicle and not flying:
 		_update_damage_fx()
 	Game.on_damaged(self, attacker_pid)
@@ -1858,7 +1882,8 @@ func take_damage(amount: float, attacker_pid: int, attacker) -> void:
 ## Kurzes helles Aufblitzen bei Treffern, damit man sieht, wer gerade getroffen wird.
 static var _flash_mat: StandardMaterial3D
 var _hit_flash_t := 0.0
-func _hit_flash() -> void:
+static var _heavy_flash: StandardMaterial3D
+func _hit_flash(fraction: float) -> void:
 	if not visible or Game.time < _hit_flash_t:
 		return
 	_hit_flash_t = Game.time + 0.25
@@ -1867,16 +1892,19 @@ func _hit_flash() -> void:
 		_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		_flash_mat.albedo_color = Color(1.0, 0.9, 0.75, 0.45)
+		_flash_mat.albedo_color = Color(1.0, 0.9, 0.75, 0.26)
+		_heavy_flash = _flash_mat.duplicate()
+		_heavy_flash.albedo_color = Color(1.0, 0.56, 0.24, 0.55)
+	var heavy := fraction >= 0.12
+	var fm := _heavy_flash if heavy else _flash_mat
 	var meshes: Array = body.find_children("*", "MeshInstance3D", true, false)
 	for mi in meshes:
-		mi.material_overlay = _flash_mat
-	var fm := _flash_mat
+		mi.material_overlay = fm
 	var off := func():   # nur lokale Werte: die Einheit kann bis dahin gefallen sein
 		for mi in meshes:
 			if is_instance_valid(mi) and mi.material_overlay == fm:
 				mi.material_overlay = null
-	get_tree().create_timer(0.07, false).timeout.connect(off)
+	get_tree().create_timer(0.11 if heavy else 0.06, false).timeout.connect(off)
 
 ## Beschädigte Fahrzeuge qualmen unter 50 % und brennen unter 25 %, repariert verschwindet beides.
 func _update_damage_fx() -> void:

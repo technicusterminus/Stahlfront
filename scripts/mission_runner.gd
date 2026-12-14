@@ -41,6 +41,8 @@ var _radio_who: Label
 var _radio_text: Label
 var _radio_frame: PanelContainer
 var _radio_pic: TextureRect
+const CinePortrait = preload("res://scripts/cine_portrait.gd")
+var _live_face: CinePortrait
 var _expression := preload("res://scripts/radio_expression.gd").new()
 var _still: TextureRect
 var _still_tw: Tween
@@ -1178,6 +1180,7 @@ func _build_ui() -> void:
 	_radio_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_radio_panel.visible = false
 	_layer.add_child(_radio_panel)
+	_radio_panel.resized.connect(_center_radio)
 	var rh = HBoxContainer.new()
 	rh.add_theme_constant_override("separation", 12)
 	_radio_panel.add_child(rh)
@@ -1392,13 +1395,22 @@ func _radio_tick(delta: float) -> void:
 		_radio_left -= delta
 		if _radio_left <= 0.0:
 			_radio_panel.visible = false
+			_clear_face()
 	if _radio_left <= 0.0 and not _radio_queue.is_empty() and (started or _cine):
-		var r: Dictionary = _radio_queue.pop_front()
-		_show_radio_line(r)
+		# Die Aufnahme erst starten, sobald das erste 3D-Bild gerendert ist.
+		# Bis dahin bleibt die Zeile mitsamt Kamera und Aktionen in der Warteschlange.
+		var r: Dictionary = _radio_queue.front()
+		if _live_face == null:
+			_show_radio_line(r)
+		if _live_face != null and not _live_face.first_frame:
+			return
+		_radio_queue.pop_front()
 		var secs: float = float(r["secs"])
 		_radio_left = secs if secs > 0.0 else clamp(3.0 + String(r["text"]).length() / 16.0, 4.0, 11.0)
 		var spoken: float = Audio.line(String(r["text"]))
 		if spoken > 0.0:
+			if _live_face != null:
+				Audio.radio_actor(_live_face, _expression.mood)
 			var portrait: String = PORTRAITS.get(r.who,"")
 			for actor in Game.units:
 				if actor.alive and actor.face_motion != null and preload("res://scripts/heroes.gd").PORTRAITS.get(actor.character_id) == portrait:
@@ -1424,7 +1436,19 @@ func _radio_tick(delta: float) -> void:
 		get_tree().create_timer(0.08).timeout.connect(_radio_panel.reset_size)
 		Audio.sfx("ui_click", 0.0, 1.3)
 
+func _center_radio() -> void:
+	_radio_panel.position.x = (get_viewport().get_visible_rect().size.x - _radio_panel.size.x) * 0.5
+
+func _clear_face() -> void:
+	if _live_face == null:
+		return
+	_radio_pic.texture = null
+	_live_face.queue_free()
+	_live_face = null
+	_radio_pic.custom_minimum_size = Vector2(88, 88)
+
 func _show_radio_line(r: Dictionary) -> void:
+	_clear_face()
 	_current_line = r
 	_radio_who.text = String(r.who).to_upper() + "  ·  Funk"
 	_radio_who.add_theme_color_override("font_color", r.col)
@@ -1432,7 +1456,20 @@ func _show_radio_line(r: Dictionary) -> void:
 	var tex = _portrait(String(PORTRAITS.get(String(r.who), "")))
 	_radio_pic.texture = tex
 	_expression.begin(_radio_pic, PORTRAITS.get(String(r.who), ""), r.text)
-	_radio_frame.visible = tex != null
+	var id: String = PORTRAITS.get(r.who, "")
+	if _cine and CinePortrait.CAST.has(id) and DisplayServer.get_name() != "headless":
+		_live_face = CinePortrait.new()
+		add_child(_live_face)
+		if _live_face.setup(id, r.col):
+			_expression.active = false
+			_radio_pic.material = null
+			_radio_pic.texture = _live_face.get_texture()
+			_radio_pic.custom_minimum_size = Vector2(208, 160)
+		else:
+			_clear_face()
+			_radio_pic.texture = tex
+	_radio_frame.visible = _radio_pic.texture != null
+	_center_radio()
 	_radio_frame.add_theme_stylebox_override("panel", _style(Color(0.0, 0.0, 0.0, 0.7), r.col))
 
 func resume_play() -> void:
@@ -1637,6 +1674,7 @@ func _cine_tick(delta: float) -> void:
 func _end_cine() -> void:
 	if not _cine:
 		return
+	_clear_face()
 	_cine = false
 	for tw in _cine_tweens:
 		if tw != null and tw.is_valid():

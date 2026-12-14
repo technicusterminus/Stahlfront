@@ -9,6 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $labels = @{
+    mira='Westbund · Mira Tanaka'; funke='Rote Allianz · Dmitri Karpow'; asha='Schattenfront · Asha Karim'
     west_face='Mira Tanaka · Gesicht'; red_face='Dmitri Karpow · Gesicht'; shadow_face='Asha Karim · Gesicht'
     west_profil='Mira Tanaka · Profil'; red_profil='Dmitri Karpow · Profil'; shadow_profil='Asha Karim · Profil'
     west_speech_step0='Mira Tanaka · Mimik'; red_speech_step0='Dmitri Karpow · Mimik'; shadow_speech_step0='Asha Karim · Mimik'

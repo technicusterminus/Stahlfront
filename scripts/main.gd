@@ -60,6 +60,10 @@ func reset_input(force: bool) -> void:
 
 func _ready() -> void:
 	_parse_args()
+	# MSAA vor der ersten Szene festlegen, damit beim Umschalten im Spiel
+	# keine zweite Variante der Render-Pipelines kompiliert werden muss.
+	if not args.has("fullfx") and DisplayServer.get_name() != "headless" and RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	if Game.lockstep != null:
 		Game.lockstep.leave()   # neue Szene (z. B. „Neues Gefecht“): eine alte Mehrspieler-Verbindung schließen
 	if args.has("fxoff"):
@@ -404,28 +408,70 @@ func _restore_overview() -> void:
 
 func _exit_tree() -> void:
 	_restore_overview()
+	if _fx_step>0 and is_instance_valid(sun):
+		_set_render_budget(0)
 
-## Automatische Absenkung: liegt die Bildrate 6 s lang unter 40, fallen zuerst die Bildschirmspiegelungen, dann das
-## indirekte Licht weg (je etwa 3 ms auf großen Karten). --fullfx schaltet das ab.
+# Die Strategieansicht darf intern kleiner rendern. HUD und Text bleiben nativ.
+var _normal_quality := {}
+var _fast_t := 0.0
+var _last_render_us := 0
+var _late_frames := 0.0
+
+func _set_render_budget(step: int) -> void:
+	var vp := get_viewport()
+	if _normal_quality.is_empty():
+		_normal_quality = {"mode":vp.scaling_3d_mode,"scale":vp.scaling_3d_scale,
+			"ssr":_env.ssr_enabled,"ssil":_env.ssil_enabled,"ao":_env.ssao_enabled,
+			"fog":_env.volumetric_fog_enabled,"splits":sun.directional_shadow_mode,
+			"distance":sun.directional_shadow_max_distance}
+	var q := _normal_quality
+	_fx_step = step
+	_env.ssr_enabled = q.ssr and step==0
+	_env.ssil_enabled = q.ssil and step==0
+	_env.volumetric_fog_enabled = q.fog and step<2
+	_env.ssao_enabled = q.ao and step<3
+	sun.directional_shadow_mode = q.splits if step<2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = q.distance if step<2 else minf(q.distance,105.0)
+	vp.scaling_3d_mode = q.mode if step<2 else Viewport.SCALING_3D_MODE_FSR
+	vp.scaling_3d_scale = q.scale if step < 2 else minf(q.scale,[0.83,0.72,0.63][step-2])
+	_lowfps_t = 0.0
+	_fast_t = 0.0
+	_late_frames = 0.0
+	_last_render_us = 0
+	print("GRAFIK Stufe ",step," Skalierung ",vp.scaling_3d_scale)
+
 func _auto_quality(delta: float) -> void:
-	_overview_quality(delta)
-	if not _overview_settings.is_empty():
+	if args.has("fullfx") or _env==null or DisplayServer.get_name()=="headless":
 		return
-	if _env == null or args.has("fullfx") or _fx_step >= 2 or not Game.running:
-		return
-	if Engine.get_frames_per_second() < 40:
-		_lowfps_t += delta
-	else:
-		_lowfps_t = max(0.0, _lowfps_t - delta * 0.5)
-	if _lowfps_t > 6.0:
+	if not Game.running:
+		_restore_overview()
+		if _fx_step>0:
+			_set_render_budget(0)
 		_lowfps_t = 0.0
-		if _fx_step == 0 and _env.ssr_enabled:
-			_env.ssr_enabled = false
-			print("GRAFIK: Spiegelungen aus (Bildrate)")
-		elif _env.ssil_enabled:
-			_env.ssil_enabled = false
-			print("GRAFIK: indirektes Licht aus (Bildrate)")
-		_fx_step += 1
+		_fast_t = 0.0
+		_last_render_us = 0
+		_late_frames = 0.0
+		return
+	_overview_quality(delta)
+	if not _overview_settings.is_empty() or RenderingServer.get_current_rendering_method()!="forward_plus":
+		return
+	var fps := Engine.get_frames_per_second()
+	# Reale Bildzeiten bleiben unabhängig von Spieltempo und Zeitlupe.
+	var now := Time.get_ticks_usec()
+	var us := now - _last_render_us
+	_last_render_us = now
+	if us > 250000:
+		return
+	var elapsed := us * 0.000001
+	# Rund 60 Bilder glätten. Kleine Schwankungen bei 60 Hz tolerieren.
+	_late_frames = lerpf(_late_frames, 1.0 if us > 17500 else 0.0, 0.016)
+	var slow := fps < 58 or _late_frames > 0.08
+	_lowfps_t = _lowfps_t+elapsed if slow else maxf(0,_lowfps_t-elapsed)
+	_fast_t = _fast_t+elapsed if fps>=76 and _late_frames < 0.04 else 0.0
+	if _lowfps_t>=1.8 and _fx_step<4:
+		_set_render_budget(_fx_step+1)
+	elif _fast_t>=12.0 and _fx_step>0:
+		_set_render_budget(_fx_step-1)
 var _st_unit = null
 var _st_t := 0.0
 var _st_from := Vector3.ZERO

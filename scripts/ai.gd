@@ -251,8 +251,9 @@ func _economy() -> void:
 				var p: Dictionary = Game.players[pid]
 				if shadow_midgame and Game.time - float(p.get("logistics_hit_at", -99.0)) < RECENT_HIT_WINDOW:
 					if Game.flat_dist(building.position, p["logistics_hit_pos"]) < 30.0:
-						# Nach dem letzten Fahrer nur bei noch sichtbarer Gefahr warten.
-						if harv > 0 or not free_match or not (_rebuild_fund or _multiple_fronts()) or _spotted_units(true).any(func(e):
+						# Bei nur einem verbliebenen Fahrer die sichere Produktion wieder aufnehmen,
+						# auch wenn der Überfall noch keine 14 Sekunden zurückliegt.
+						if harv > 1 or not free_match or (harv == 0 and not (_rebuild_fund or _multiple_fronts())) or _spotted_units(true).any(func(e):
 								return Game.flat_dist(e.position,building.position) < e.weapon.range + building.radius + 5.0):
 							continue
 				if harv >= 2 and _credits() < _economic_floor() + Defs.units[Defs.harv_of(faction)].cost:
@@ -483,11 +484,13 @@ func _next_role() -> String:
 	if Defs.factions[faction]["uses_power"] and p["power_use"] > p["power_prod"] - 1 and _count_role("power") <= _count_role("power", false):
 		if _count_role("barracks") > 0 or p["power_use"] > p["power_prod"]:
 			return "power"
-	if free_match and Game.faction_openings and faction == "red" and _count_role("supply") == 1 and _first_building("supply") != null and _first_building("factory") != null:
-		# Mit einem Lager bleibt Rot bei vier Lkw und wenig Stahl, während Credits liegen bleiben.
-		var depot: Dictionary = Defs.buildings["red_supply"]
+	# Auf Küstenkarten bindet die Werft den nächsten Bauplatz. Das zweite
+	# Lager vorziehen, wenn danach noch Geld für den laufenden Betrieb bleibt.
+	var expand_supply := faction == "red" or (shore_duel and faction == "west")
+	if free_match and Game.faction_openings and expand_supply and _count_role("supply") == 1 and _first_building("supply") != null and _first_building("factory") != null:
+		var depot: Dictionary = Defs.buildings[faction + "_supply"]
 		if (Game.time - float(p.get("logistics_hit_at", -99.0)) > RECENT_HIT_WINDOW and Game.afford_why(pid, depot).is_empty()
-				and _credits() >= depot["cost"] + Defs.units["red_harv"]["cost"] + Defs.units["red_tank"]["cost"]):
+				and _credits() >= depot["cost"] + Defs.units[faction + "_harv"]["cost"] + Defs.units[faction + "_tank"]["cost"]):
 			return "supply"
 	if west_land_skirmish:
 		var barracks = _first_building("barracks")
