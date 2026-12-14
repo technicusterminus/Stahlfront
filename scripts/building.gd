@@ -30,6 +30,9 @@ var queue: Array = []
 var prod_t = 0.0
 var research := ""        # laufendes Upgrade (scripts/upgrades.gd), unabhängig von der Warteschlange
 var research_t := 0.0
+var upgrades: Array = []  # wirksame Gebäude-Upgrades
+var stun_until := -1.0    # Impulsschlag oder Sabotage: bis dahin steht alles still
+var _spark_t := 0.0
 var rally = Vector3.ZERO
 var has_rally = false
 
@@ -65,8 +68,9 @@ func setup(d: Dictionary, pid: int, center: Vector2i, c: Array) -> void:
 	center_cell = center
 	cells = c
 	max_hp = d["hp"]
-	hp = max_hp * 0.1
 	weapon = d["weapon"]
+	Upgrades.apply_all_building(self)
+	hp = max_hp * 0.1
 	half = float(d["size"])
 	radius = half * 0.92
 	model = Models.build_building(d, Game.players[pid]["color"])
@@ -95,7 +99,7 @@ func aim_point() -> Vector3:
 	return position + Vector3(0, height * 0.5, 0)
 
 func powered() -> bool:
-	return Game.has_power(owner_id)
+	return Game.time >= stun_until and Game.has_power(owner_id)
 
 # ---------------------------------------------------------------- Bau
 
@@ -296,6 +300,7 @@ func _spawn_one(uid: String, offset: Vector3) -> void:
 	if ud["naval"]:
 		pos = Game.cell_center(Game.nearest_free(Game.world_to_cell(position), 12, true)) + offset
 	var u = Game.spawn_unit(uid, owner_id, pos)
+	Game.powers.recruit(u)
 	if owner_id == 0 and def.role == "factory" and Game.mission != null and Game.mission.m.get("order") == "mobile":
 		var flags: Dictionary = Game.mission.flags
 		flags["factory_output"] = int(flags.get("factory_output", 0)) + 1
@@ -332,15 +337,20 @@ func _physics_process(delta: float) -> void:
 	var pw = powered()
 	if visible:
 		_update_service_signal(delta, pw)
+	if Game.time < stun_until:
+		if visible and Game.time > _spark_t:
+			_spark_t = Game.time + randf_range(0.4, 1.0)
+			FX.sparkle(position + Vector3(randf_range(-half, half) * 0.6, height * 0.7, randf_range(-half, half) * 0.6), Color(0.5, 0.8, 1.0))
+		return
 	if research != "":
-		research_t += delta * (1.0 if pw else 0.5) * work_factor()
+		research_t += delta * (1.0 if pw else 0.5) * work_factor() * float(Game.powers.passive(owner_id, "build_speed", 1.0))
 		if research_t >= float(Upgrades.LIST[research]["time"]):
 			var done := research
 			research = ""
 			research_t = 0.0
 			Upgrades.grant(owner_id, done)
 	if not queue.is_empty():
-		var speed: float = (1.0 if pw else 0.5) * Game.income_mult(owner_id) * work_factor()
+		var speed: float = (1.0 if pw else 0.5) * Game.income_mult(owner_id) * work_factor() * float(Game.powers.passive(owner_id, "build_speed", 1.0))
 		prod_t += delta * speed
 		if prod_t >= float(Defs.units[queue[0]]["time"]):
 			var uid: String = queue.pop_front()

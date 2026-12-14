@@ -64,6 +64,10 @@ func B(id: String, d: Dictionary) -> void:
 		"desc": "", "size": 3, "aura": 0.0}, false)
 	buildings[id] = d
 
+## Generalsfähigkeiten je Fraktion. Es gibt mehr davon als Punkte: höchstens fünf Beförderungspunkte für acht Einträge.
+##   rank     ab welchem Generalsrang wählbar (Standard 1)     needs   vorher nötige Fähigkeit
+##   passive  wirkt dauerhaft, ohne Knopfdruck                  boost   verbessert die Werte von "needs"
+##   train / train_cost   Neubauten dieser Panzerungsarten (bis zu diesem Preis) kommen als Veteranen
 func _factions() -> void:
 	factions["west"] = {
 		"name": "Westbund", "color": Color(0.22, 0.45, 0.95), "uses_power": true,
@@ -78,6 +82,11 @@ func _factions() -> void:
 			{"id": "reveal", "name": "Aufklärungsdrohne", "desc": "Deckt ein großes Gebiet 40 Sekunden lang auf.", "cooldown": 90.0, "radius": 34.0},
 			{"id": "airstrike", "name": "Präzisionsluftschlag", "desc": "Drei Bomber treffen das Zielgebiet.", "cooldown": 180.0, "radius": 10.0, "value": 420.0},
 			{"id": "paradrop", "name": "Fallschirmjäger", "desc": "Sechs Soldaten landen am Zielort.", "cooldown": 150.0, "unit": "west_inf", "count": 6},
+			{"id": "academy", "name": "Offiziersschule", "rank": 2, "passive": true, "train": ["inf", "light", "heavy"], "train_cost": 700, "desc": "Neue Infanterie und leichte Fahrzeuge bis 700 Credits kommen als Veteranen, auch die Fallschirmjäger."},
+			{"id": "repair_field", "name": "Reparaturschwarm", "rank": 2, "desc": "Nanodrohnen heilen eigene und verbündete Einheiten im Gebiet um 50 % und laden ihre Schilde. Gebäude gewinnen 20 %.", "cooldown": 120.0, "radius": 14.0, "value": 0.5},
+			{"id": "airstrike2", "name": "Zweite Staffel", "rank": 3, "needs": "airstrike", "passive": true, "boost": {"planes": 5, "cooldown": 150.0}, "desc": "Der Präzisionsluftschlag fliegt mit fünf statt drei Bombern und lädt 30 s schneller."},
+			{"id": "emp", "name": "Impulsschlag", "rank": 3, "desc": "Legt feindliche Fahrzeuge, Schiffe und Gebäude im Gebiet 12 s lang lahm und löscht ihre Schilde. Kein Schaden, Infanterie kämpft weiter.", "cooldown": 180.0, "radius": 13.0, "value": 12.0},
+			{"id": "heavy_bomb", "name": "Schwere Bombe", "rank": 4, "desc": "Ein Transporter wirft eine einzige Bombe ab, die alles im großen Umkreis trifft.", "cooldown": 240.0, "radius": 14.0, "value": 1100.0},
 		],
 		"super": {"name": "Orbitalkanone", "type": "laser", "radius": 15.0, "dmg": 3200.0, "charge": 300.0},
 	}
@@ -94,6 +103,11 @@ func _factions() -> void:
 			{"id": "barrage", "name": "Artilleriesperrfeuer", "desc": "20 Granaten schlagen im Zielgebiet ein.", "cooldown": 150.0, "radius": 13.0, "value": 160.0},
 			{"id": "cash", "name": "Staatsreserve", "desc": "Sofort 1500 Credits aus der Staatskasse.", "cooldown": 240.0, "value": 1500.0},
 			{"id": "paradrop", "name": "Volksmiliz", "desc": "Acht Grenadiere erscheinen am Zielort.", "cooldown": 150.0, "unit": "red_inf", "count": 8},
+			{"id": "drill", "name": "Kaderschmiede", "rank": 2, "passive": true, "train": ["inf"], "desc": "Neue Infanterie kommt als Veteran aus der Kaserne, auch die Volksmiliz."},
+			{"id": "frenzy", "name": "Sturmbefehl", "rank": 2, "desc": "Eigene und verbündete Einheiten im Gebiet machen 20 s lang 30 % mehr Schaden.", "cooldown": 120.0, "radius": 16.0, "value": 20.0},
+			{"id": "barrage2", "name": "Trommelfeuer", "rank": 3, "needs": "barrage", "passive": true, "boost": {"shells": 34, "radius": 15.0}, "desc": "Das Artilleriesperrfeuer schießt 34 statt 20 Granaten auf ein etwas größeres Gebiet."},
+			{"id": "war_economy", "name": "Kriegswirtschaft", "rank": 3, "passive": true, "build_speed": 1.2, "desc": "Alle Gebäude bilden 20 % schneller aus und forschen 20 % schneller."},
+			{"id": "firestorm", "name": "Feuersturm", "rank": 4, "desc": "Drei Bomber legen einen Brandteppich, der 9 s lang brennt. Verheerend für Infanterie, Häuser und Gebäude.", "cooldown": 210.0, "radius": 13.0, "value": 55.0},
 		],
 		"super": {"name": "Atomsilo", "type": "nuke", "radius": 20.0, "dmg": 3600.0, "charge": 320.0},
 	}
@@ -110,6 +124,11 @@ func _factions() -> void:
 			{"id": "toxin_cloud", "name": "Giftnebel", "desc": "Eine Giftwolke vergiftet das Gebiet 15 Sekunden lang.", "cooldown": 150.0, "radius": 11.0, "value": 40.0},
 			{"id": "heal_all", "name": "Feldreparatur", "desc": "Alle eigenen Einheiten werden voll repariert.", "cooldown": 200.0},
 			{"id": "paradrop", "name": "Hinterhalt", "desc": "Acht Rebellen tauchen am Zielort auf.", "cooldown": 150.0, "unit": "shadow_inf", "count": 8},
+			{"id": "bounty", "name": "Kopfgeldliste", "rank": 2, "passive": true, "bounty": 0.35, "desc": "Das Kopfgeld steigt von 20 % auf 35 % des Werts jedes Abschusses."},
+			{"id": "sabotage", "name": "Sabotage", "rank": 2, "desc": "Feindliche Gebäude im Gebiet stehen 20 s still: keine Ausbildung, keine Abwehr. Dazu fließen bis zu 800 Credits des Gegners in deine Kasse.", "cooldown": 180.0, "radius": 9.0, "value": 800.0},
+			{"id": "toxin2", "name": "Giftregen", "rank": 3, "needs": "toxin_cloud", "passive": true, "boost": {"radius": 14.0, "value": 55.0, "secs": 20}, "desc": "Der Giftnebel ist größer, wirkt stärker und hält 20 statt 15 Sekunden."},
+			{"id": "wreckers", "name": "Schrauberbande", "rank": 3, "passive": true, "train": ["light", "heavy"], "desc": "Neue Landfahrzeuge und Schiffe kommen als Veteranen aus Werkstatt und Hafen."},
+			{"id": "rocket_rain", "name": "Raketenregen", "rank": 4, "desc": "24 Raketen gehen nacheinander auf das Zielgebiet nieder.", "cooldown": 210.0, "radius": 16.0, "value": 190.0},
 		],
 		"super": {"name": "Giftraketen-Silo", "type": "toxin_salvo", "radius": 18.0, "dmg": 2600.0, "charge": 280.0},
 	}

@@ -14,7 +14,7 @@ var wave = 0
 ## Grundlage: Nachschubzentrum 15 s Bauzeit + erster Lkw 8 s + Lesen der Hinweise und Platzieren ca. 45 s + erste Fahrt zum Depot ca. 40 s
 ## + Puffer = 180 s. Auf Schwer (Stufe 2) gilt keine Sperre. Aufklärung und wirtschaftliche Fähigkeiten sind nie gesperrt.
 const OFFENSIVE_POWER_GRACE_S := 180.0
-const NON_OFFENSIVE_POWERS := ["cash", "heal_all", "reveal"]
+const NON_OFFENSIVE_POWERS := ["cash", "heal_all", "reveal", "repair_field", "frenzy"]
 const COASTAL_PATROL_SIZE := 3
 const OPENING_TRAINING := {
 	"west_hq": ["west_drone"],
@@ -871,11 +871,26 @@ func _research() -> void:
 	for b in _mine_buildings():
 		if b.research != "":
 			return
+	# Zuerst, was den meisten eigenen Einheiten oder Gebäuden nützt; etwas Zufall gegen den immer gleichen Ablauf
+	var best_site = null
+	var best_id := ""
+	var best := 0.0
 	for b in _mine_buildings():
 		for id in Upgrades.options(b.def):
-			if _credits() >= float(Upgrades.LIST[id]["cost"]) + 1200.0 and b.can_research(id) == "":
-				b.start_research(id)
-				return
+			var up: Dictionary = Upgrades.LIST[id]
+			if _credits() < float(up["cost"]) + 1200.0 or b.can_research(id) != "":
+				continue
+			var hits := _mine_units().filter(func(u): return u.def["role"] == "combat" and Upgrades.affects(up, u)).size()
+			hits += _mine_buildings().filter(func(o): return Upgrades.affects_building(up, o)).size() / (4 if up.get("buildings", []).has("all") else 1)
+			if hits == 0:
+				continue
+			var score := (hits + 2.0) / float(up["cost"]) * rng.randf_range(0.7, 1.3)
+			if score > best:
+				best = score
+				best_site = b
+				best_id = id
+	if best_site != null:
+		best_site.start_research(best_id)
 
 # ---------------------------------------------------------------- Militär
 
@@ -1357,9 +1372,8 @@ func _naval() -> void:
 func _powers() -> void:
 	var p: Dictionary = Game.players[pid]
 	var f: Dictionary = Defs.factions[faction]
-	for pw in f["powers"]:
-		if p["points"] > 0 and not p["unlocked"].has(pw["id"]):
-			Game.powers.unlock(pid, pw)
+	if p["points"] > 0:
+		_choose_power(f["powers"])
 	if Game.difficulty == 0 and rng.randf() < 0.5:
 		return
 	for pw in f["powers"]:
@@ -1381,12 +1395,47 @@ func _powers() -> void:
 				var t = _enemy_target()
 				if t != null:
 					Game.powers.use(pid, pw, t.position)
+			"repair_field":
+				var sick := _best_group(float(pw["radius"]), func(u): return u.hp < u.max_hp * 0.6)
+				if sick[1] >= 4:
+					Game.powers.use(pid, pw, sick[0])
+			"frenzy":
+				var fighting := _best_group(float(pw["radius"]), func(u): return u.target != null and Game.time - u.last_hit_t < 4.0)
+				if fighting[1] >= 5:
+					Game.powers.use(pid, pw, fighting[0])
 			_:
 				var tgt = _cluster_target()
 				if tgt != null:
 					if OS.get_cmdline_user_args().has("--verbose"):
 						print("KI-FAEHIGKEIT P%d %s bei t=%d s auf (%d, %d)" % [pid, pw["id"], int(Game.time), int(tgt.x), int(tgt.z)])
 					Game.powers.use(pid, pw, tgt)
+
+## Einen Generalspunkt ausgeben. Die Wahl ist gewürfelt, damit nicht jeder Gegner gleich spielt: höhere Ränge und
+## Ausbaustufen wiegen mehr. In der Kampagne bleibt es bei den drei Grundfähigkeiten, darauf sind die Aufträge abgestimmt.
+func _choose_power(list: Array) -> void:
+	var open := list.filter(func(pw): return Game.powers.lock_reason(pid, pw) == "" and (Game.mission == null or int(pw.get("rank", 1)) == 1))
+	if open.is_empty():
+		return
+	var pick: Dictionary = open[0]
+	if Game.mission == null:
+		var best := -1.0
+		for pw in open:
+			var score := float(pw.get("rank", 1)) + rng.randf() * 3.0 + (0.5 if pw.has("boost") else 0.0)
+			if score > best:
+				best = score
+				pick = pw
+	if Game.powers.unlock(pid, pick) and OS.get_cmdline_user_args().has("--verbose"):
+		print("KI-PUNKT P%d %s (Rang %d) bei t=%d s" % [pid, pick["id"], Game.players[pid]["rank"], int(Game.time)])
+
+## Stelle im eigenen Heer, an der die meisten passenden Einheiten beisammen sind: [Ort, Anzahl].
+func _best_group(r: float, fits: Callable) -> Array:
+	var group := _army().filter(fits)
+	var best := [Vector3.ZERO, 0]
+	for u in group:
+		var n := group.filter(func(o): return Game.flat_dist(o.position, u.position) <= r).size()
+		if n > best[1]:
+			best = [u.position, n]
+	return best
 
 ## Offensive Fähigkeiten sind auf Leicht und Mittel in der Aufbauphase gesperrt.
 func _power_locked_by_grace(pw: Dictionary) -> bool:

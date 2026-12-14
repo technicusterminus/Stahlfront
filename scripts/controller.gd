@@ -307,7 +307,7 @@ func cancel_mode() -> void:
 func begin_power(pw: Dictionary) -> void:
 	cancel_mode()
 	mode = "power"
-	power_data = pw
+	power_data = Game.powers.by_id(Game.human, String(pw["id"]))   # mit Ausbaustufe: der Kreis zeigt das echte Gebiet
 
 func begin_super(b) -> void:
 	cancel_mode()

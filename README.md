@@ -95,22 +95,63 @@ Du startest mit einem Hauptquartier, 5.000 Credits und einem Bautrupp. Die Schat
 
 **Truppentransporter:** Jede Fraktion baut einen Radpanzer (Fabrik), einen Transporthubschrauber (Flugfeld) und ein Landungsboot (Werft). Infanterie auswählen und mit Rechtsklick den Transporter anklicken, oder umgekehrt: Die Truppe läuft hin, Heli und Boot kommen ihr entgegen. `U` setzt alle an Ort und Stelle ab, `L` und ein Klick ins Gelände fährt erst dorthin. Die gelben Felder unter dem Lebensbalken zeigen die belegten Plätze. Wer an Bord ist, kann nicht getroffen werden und schießt nicht. Wird ein Radpanzer zerstört, springt die Truppe mit höchstens halben Lebenspunkten ab; mit Heli oder Boot geht sie verloren. Im freien Gefecht nutzt auch die KI Transporter und setzt Trupps neben schwach verteidigten Gebäuden ab. Test: `tools/transport_smoke.gd`. Modelle: `tools/blender/make_transports.py`.
 
-**Upgrades:** Kaserne, Fabrik und Forschungsgebäude erforschen dauerhafte Verbesserungen für alle eigenen Einheiten, auch die vorhandenen. Je Gebäude läuft eine Forschung, die Produktion geht weiter. Rechtsklick bricht ab und erstattet alles. Man sieht sie den Einheiten an: Panzerplatten, Westen, farbige Ringe an der Mündung, Munitionspacks, Schildkugeln und Auspuffrohre. *(T)* = braucht das Forschungsgebäude.
+**Generalsfähigkeiten:** Taste `G` öffnet das Fenster. Zu Beginn gibt es einen Punkt und je Beförderung einen weiteren, höchstens fünf (dazu selten einer aus einem Ereignis auf der Karte). Zur Wahl stehen acht Fähigkeiten je Fraktion, gestaffelt nach Generalsrang. Manche wirken dauerhaft, manche verbessern eine andere, die man zuerst braucht. Beim Zielen zeigt ein Kreis das Wirkungsgebiet. Die KI wählt im freien Gefecht unterschiedlich, in der Kampagne bleibt sie bei den drei Grundfähigkeiten. Test: `tools/general_smoke.gd`, einmal je Fraktion.
+
+| Fraktion | Rang | Fähigkeit | Wirkung |
+|---|---|---|---|
+| Westbund | 1 | Aufklärungsdrohne | Deckt ein großes Gebiet 40 Sekunden lang auf. |
+| Westbund | 1 | Präzisionsluftschlag | Drei Bomber treffen das Zielgebiet. |
+| Westbund | 1 | Fallschirmjäger | Sechs Soldaten landen am Zielort. |
+| Westbund | 2 | Offiziersschule | Neue Infanterie und leichte Fahrzeuge bis 700 Credits kommen als Veteranen, auch die Fallschirmjäger. |
+| Westbund | 2 | Reparaturschwarm | Nanodrohnen heilen eigene und verbündete Einheiten im Gebiet um 50 % und laden ihre Schilde. Gebäude gewinnen 20 %. |
+| Westbund | 3 | Zweite Staffel | Der Präzisionsluftschlag fliegt mit fünf statt drei Bombern und lädt 30 s schneller. |
+| Westbund | 3 | Impulsschlag | Legt feindliche Fahrzeuge, Schiffe und Gebäude im Gebiet 12 s lang lahm und löscht ihre Schilde. Kein Schaden, Infanterie kämpft weiter. |
+| Westbund | 4 | Schwere Bombe | Ein Transporter wirft eine einzige Bombe ab, die alles im großen Umkreis trifft. |
+| Rote Allianz | 1 | Artilleriesperrfeuer | 20 Granaten schlagen im Zielgebiet ein. |
+| Rote Allianz | 1 | Staatsreserve | Sofort 1500 Credits aus der Staatskasse. |
+| Rote Allianz | 1 | Volksmiliz | Acht Grenadiere erscheinen am Zielort. |
+| Rote Allianz | 2 | Kaderschmiede | Neue Infanterie kommt als Veteran aus der Kaserne, auch die Volksmiliz. |
+| Rote Allianz | 2 | Sturmbefehl | Eigene und verbündete Einheiten im Gebiet machen 20 s lang 30 % mehr Schaden. |
+| Rote Allianz | 3 | Trommelfeuer | Das Artilleriesperrfeuer schießt 34 statt 20 Granaten auf ein etwas größeres Gebiet. |
+| Rote Allianz | 3 | Kriegswirtschaft | Alle Gebäude bilden 20 % schneller aus und forschen 20 % schneller. |
+| Rote Allianz | 4 | Feuersturm | Drei Bomber legen einen Brandteppich, der 9 s lang brennt. Verheerend für Infanterie, Häuser und Gebäude. |
+| Schattenfront | 1 | Giftnebel | Eine Giftwolke vergiftet das Gebiet 15 Sekunden lang. |
+| Schattenfront | 1 | Feldreparatur | Alle eigenen Einheiten werden voll repariert. |
+| Schattenfront | 1 | Hinterhalt | Acht Rebellen tauchen am Zielort auf. |
+| Schattenfront | 2 | Kopfgeldliste | Das Kopfgeld steigt von 20 % auf 35 % des Werts jedes Abschusses. |
+| Schattenfront | 2 | Sabotage | Feindliche Gebäude im Gebiet stehen 20 s still: keine Ausbildung, keine Abwehr. Dazu fließen bis zu 800 Credits des Gegners in deine Kasse. |
+| Schattenfront | 3 | Giftregen | Der Giftnebel ist größer, wirkt stärker und hält 20 statt 15 Sekunden. |
+| Schattenfront | 3 | Schrauberbande | Neue Landfahrzeuge und Schiffe kommen als Veteranen aus Werkstatt und Hafen. |
+| Schattenfront | 4 | Raketenregen | 24 Raketen gehen nacheinander auf das Zielgebiet nieder. |
+
+**Upgrades:** Acht je Fraktion. Kaserne, Fabrik, Flugfeld und Forschungsgebäude erforschen dauerhafte Verbesserungen für alle eigenen Einheiten, auch die vorhandenen. Je Gebäude läuft eine Forschung, die Produktion geht weiter. Rechtsklick bricht ab und erstattet alles. Man sieht sie den Einheiten an: Panzerplatten, Westen, farbige Ringe an der Mündung, Munitionspacks, Schildkugeln und Auspuffrohre. *(T)* = braucht das Forschungsgebäude.
 
 | Fraktion | Upgrade | Gebäude | Credits | Wirkung |
 |---|---|---|---|---|
 | Westbund | Schutzwesten | Kaserne | 1000 | Infanterie hält 25 % mehr aus. |
-| Westbund | Verbundpanzer *(T)* | Fabrik | 1800 | Schwere Fahrzeuge halten 20 % mehr aus. |
-| Westbund | Laserkristalle | Forschungsgebäude | 1500 | Laserwaffen machen 25 % mehr Schaden. |
-| Westbund | Kondensatoren | Forschungsgebäude | 2000 | Energieschilde sind 40 % stärker. |
+| Westbund | Verbundpanzer | Fabrik *(T)* | 1800 | Schwere Fahrzeuge halten 20 % mehr aus. |
+| Westbund | Laserkristalle | Forschung | 1500 | Laserwaffen machen 25 % mehr Schaden. |
+| Westbund | Kondensatoren | Forschung | 2000 | Energieschilde sind 40 % stärker. |
+| Westbund | Feldsanitäter | Kaserne | 900 | Infanterie heilt sich in Feuerpausen selbst. |
+| Westbund | Zieloptik | Fabrik *(T)* | 1500 | Panzerkanonen und Laser schießen 12 % weiter. |
+| Westbund | Titanzellen | Flugfeld | 1500 | Alles, was fliegt, hält 25 % mehr aus, auch Baudrohnen. |
+| Westbund | Feuerleitnetz | Forschung | 1500 | Patriot-Batterien machen 25 % mehr Schaden und schießen 10 % weiter. |
 | Rote Allianz | Volksmunition | Kaserne | 1200 | Infanterie macht 20 % mehr Schaden. |
-| Rote Allianz | Wolframkern *(T)* | Fabrik | 1800 | Kanonen machen 20 % mehr Schaden. |
-| Rote Allianz | Napalm | Forschungsgebäude | 1200 | Flammenwerfer machen 30 % mehr Schaden. |
-| Rote Allianz | Reaktivpanzer | Forschungsgebäude | 2000 | Schwere Fahrzeuge halten 20 % mehr aus. |
+| Rote Allianz | Wolframkern | Fabrik *(T)* | 1800 | Kanonen machen 20 % mehr Schaden. |
+| Rote Allianz | Napalm | Forschung | 1200 | Flammenwerfer machen 30 % mehr Schaden. |
+| Rote Allianz | Reaktivpanzer | Forschung | 2000 | Schwere Fahrzeuge halten 20 % mehr aus. |
+| Rote Allianz | Eilmarsch | Kaserne | 900 | Infanterie läuft 15 % schneller. |
+| Rote Allianz | Ladeautomat | Fabrik *(T)* | 1800 | Kanonen schießen 15 % schneller. |
+| Rote Allianz | Panzerwanne | Flugfeld | 1400 | Alles, was fliegt, hält 25 % mehr aus. |
+| Rote Allianz | Stahlbeton | Forschung | 1600 | Alle Gebäude halten 25 % mehr aus, auch künftige. |
 | Schattenfront | Hartkern | Kaserne | 1000 | Gewehre und MGs machen 20 % mehr Schaden, auch auf Fahrzeugen. |
 | Schattenfront | Frisierte Motoren | Fabrik | 1200 | Landfahrzeuge fahren 15 % schneller, auch Sammler. |
-| Schattenfront | Hohlladung | Forschungsgebäude | 1800 | Raketen machen 20 % mehr Schaden. |
-| Schattenfront | Beta-Gift | Forschungsgebäude | 1200 | Giftwaffen machen 35 % mehr Schaden. |
+| Schattenfront | Hohlladung | Forschung | 1800 | Raketen machen 20 % mehr Schaden. |
+| Schattenfront | Beta-Gift | Forschung | 1200 | Giftwaffen machen 35 % mehr Schaden. |
+| Schattenfront | Beutewesten | Kaserne | 1000 | Infanterie hält 20 % mehr aus, auch Arbeiter. |
+| Schattenfront | Bordschweißer | Fabrik | 1000 | Landfahrzeuge und Schiffe reparieren sich mehr als doppelt so schnell. |
+| Schattenfront | Doppel-Waffenträger | Flugfeld | 1000 | Flugzeuge machen 30 % mehr Schaden. |
+| Schattenfront | Lenkdraht | Forschung | 1500 | Raketen fliegen 12 % weiter. |
 
 ### Ressourcenbaum
 
@@ -161,7 +202,7 @@ Im Startmenü öffnet **Karte und Tageszeit …** einen Dialog mit Vorschau:
 | **Farbe / Muster** | Blau, digitales Pixeltarn | Rot, Waldtarn, Sichtbeton | Sand und Rost, Wüstenplatten |
 | **Strom** | benötigt | benötigt | nicht nötig |
 | **Besonderheiten** | Energieschilde auf Fahrzeugen und Hubschraubern (laden nach 4 s ohne Treffer auf) · Fliegende Baudrohnen · Spähdrohne | Reguläre Infanterie wird **paarweise** ausgebildet · Hordenbonus (+33 % Feuerrate ab vier Kameraden) · 50 % schnellere Beförderung · Propaganda-Aura des Propagandazentrums | Infanterie **tarnt sich** nach 2 s Stillstand · **Schrottbergung** (Fahrzeuge werden bis Stufe 3 stärker) · **Kopfgeld** (20 % des Werts jedes Abschusses) · Fahrzeuge reparieren sich selbst |
-| **Generalsfähigkeiten** | Aufklärungsdrohne · Präzisionsluftschlag · Fallschirmjäger | Artilleriesperrfeuer · Staatsreserve (+2.000) · Volksmiliz | Giftnebel · Feldreparatur · Hinterhalt |
+| **Generalsfähigkeiten** | Aufklärungsdrohne · Präzisionsluftschlag · Fallschirmjäger · Offiziersschule · Reparaturschwarm · Zweite Staffel · Impulsschlag · Schwere Bombe | Artilleriesperrfeuer · Staatsreserve · Volksmiliz · Kaderschmiede · Sturmbefehl · Trommelfeuer · Kriegswirtschaft · Feuersturm | Giftnebel · Feldreparatur · Hinterhalt · Kopfgeldliste · Sabotage · Giftregen · Schrauberbande · Raketenregen |
 | **Superwaffe** | Orbitalkanone (Laserstrahl) | Atomsilo | Giftraketen-Silo |
 | **Luftwaffe** | Lanze-Jäger, Aegis-Tarnkappenbomber, Sperber-Heli | Sturm-Abfangjäger, Bär-Bomber, Taifun-Heli | Schrott-Gleiter, Giftsprüher |
 

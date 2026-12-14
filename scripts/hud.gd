@@ -408,8 +408,8 @@ func _build_messages() -> void:
 
 func _build_powers() -> void:
 	powers_panel = PanelContainer.new()
-	powers_panel.position = Vector2(300, 60)
-	powers_panel.custom_minimum_size = Vector2(520, 0)
+	powers_panel.position = Vector2(320, 60)
+	powers_panel.custom_minimum_size = Vector2(1000, 0)
 	powers_panel.visible = false
 	root.add_child(powers_panel)
 	powers_list = VBoxContainer.new()
@@ -1272,6 +1272,8 @@ func _update_info() -> void:
 		else:
 			st = String(o.def["desc"])
 			if o.owner_id == Game.human:
+				if Game.time < o.stun_until:
+					st += "\nLahmgelegt: Produktion, Forschung und Abwehr stehen noch %d s still." % ceili(o.stun_until - Game.time)
 				if not Game.has_power(Game.human) and o.def["power"] < 0:
 					st += "\nStrommangel: Produktion halbiert, Abwehr und Superwaffe außer Betrieb. Kraftwerk bauen!"
 				if o.def["role"] == "super":
@@ -1885,45 +1887,115 @@ func _update_queue() -> void:
 
 # ---------------------------------------------------------------- Generalsfähigkeiten
 
+const POWER_CARD_W := 300.0
+var _power_cards: Array = []   # [Fähigkeit, Knopf, Text]
+var _powers_sig := ""
+var _powers_xp: Label
+
+## Karten nur neu bauen, wenn sich Rang, Punkte oder Freischaltungen ändern. Zwischendurch laufen nur Texte und
+## Sperren mit, sonst ginge ein Klick verloren, der gerade auf einem ersetzten Knopf liegt.
 func _refresh_powers() -> void:
-	for c in powers_list.get_children():
-		c.queue_free()
 	if Game.players.is_empty():
 		return
 	var p: Dictionary = Game.players[Game.human]
-	var f: Dictionary = Defs.factions[p["faction"]]
-	powers_list.add_child(_label("%s · Rang %d · %d freie %s" % [ui["powers"], p["rank"], p["points"], ui["point"][1]], 19, Color(1, 0.9, 0.5)))
-	var nxt = ""
+	var sig := "%s %d %d %s" % [p["faction"], p["rank"], p["points"], p["unlocked"].keys()]
+	if sig != _powers_sig or _power_cards.is_empty():
+		_powers_sig = sig
+		_build_power_cards(p)
+	var nxt := "Höchster Rang erreicht."
 	if p["rank"] < Game.RANK_XP.size():
 		nxt = "Nächster Rang bei %s Erfahrung (aktuell %s)." % [_fmt(int(Game.RANK_XP[p["rank"]])), _fmt(int(p["xp"]))]
-	powers_list.add_child(_label(nxt, 13, Color(0.7, 0.78, 0.85)))
+	_powers_xp.text = nxt + " Je Rang ein Punkt: Für alles reicht es nie, also wähle deinen Stil."
+	for card in _power_cards:
+		_update_power_card(p, card)
+
+func _build_power_cards(p: Dictionary) -> void:
+	for c in powers_list.get_children():
+		powers_list.remove_child(c)
+		c.queue_free()
+	_power_cards.clear()
+	var f: Dictionary = Defs.factions[p["faction"]]
+	powers_list.add_child(_label("%s · Rang %d · %s frei: %d" % [ui["powers"], p["rank"], ui["point"][1], p["points"]], 19, Color(1, 0.9, 0.5)))
+	_powers_xp = _label("", 13, Color(0.7, 0.78, 0.85))
+	powers_list.add_child(_powers_xp)
+	var tiers := {}
 	for pw in f["powers"]:
-		var h = HBoxContainer.new()
-		h.add_theme_constant_override("separation", 10)
-		powers_list.add_child(h)
-		var unlocked: bool = p["unlocked"].has(pw["id"])
-		var why: String = Game.powers.why_not(Game.human, pw)
-		var b = Button.new()
-		b.custom_minimum_size = Vector2(190, 44)
-		b.focus_mode = Control.FOCUS_NONE
-		if not unlocked:
-			b.text = "Freischalten: " + String(pw["name"])
-			b.disabled = p["points"] <= 0
-			b.pressed.connect(func():
-				Game.issue(["unlock", String(pw["id"])])
-				_refresh_powers())
-		else:
-			b.text = pw["name"]
-			b.disabled = why != ""
-			b.pressed.connect(_use_power.bind(pw))
-		h.add_child(b)
-		var l = _label("%s\n%s" % [pw["desc"], why if why != "" else "Bereit."], 13, Color(0.82, 0.88, 0.95))
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(300, 0)
-		h.add_child(l)
-	var sw: Dictionary = f["super"]
-	powers_list.add_child(_label("Superwaffe: %s – erfordert Forschung und Bau des Superwaffen-Gebäudes." % sw["name"], 13, Color(0.6, 0.75, 0.9)))
+		var r := int(pw.get("rank", 1))
+		if not tiers.has(r):
+			tiers[r] = []
+		tiers[r].append(pw)
+	for r in tiers:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		powers_list.add_child(row)
+		var head := _label("Rang\n%d" % r, 14, Color(1, 0.9, 0.5) if p["rank"] >= r else Color(0.5, 0.56, 0.62))
+		head.custom_minimum_size = Vector2(44, 0)
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		row.add_child(head)
+		for pw in tiers[r]:
+			row.add_child(_power_card(pw))
+	powers_list.add_child(_label("Superwaffe: %s – erfordert Forschung und Bau des Superwaffen-Gebäudes." % f["super"]["name"], 13, Color(0.6, 0.75, 0.9)))
 	powers_list.add_child(_button("Schließen (G)", toggle_powers))
+	powers_panel.reset_size()
+	# rechts neben den Einsatzzielen, auf schmalen Bildschirmen so weit links wie nötig
+	powers_panel.position.x = clampf(root.get_viewport_rect().size.x - 1020.0, 10.0, 320.0)
+
+func _power_card(pw: Dictionary) -> Control:
+	var v := VBoxContainer.new()
+	v.custom_minimum_size = Vector2(POWER_CARD_W, 0)
+	v.add_theme_constant_override("separation", 3)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(POWER_CARD_W, 34)
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(_on_power_card.bind(pw))
+	v.add_child(b)
+	var l := _label("", 12, Color(0.82, 0.88, 0.95))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(POWER_CARD_W, 0)
+	v.add_child(l)
+	_power_cards.append([pw, b, l])
+	return v
+
+func _update_power_card(p: Dictionary, card: Array) -> void:
+	var pw: Dictionary = card[0]
+	var b: Button = card[1]
+	var l: Label = card[2]
+	var state: String
+	if p["unlocked"].has(pw["id"]):
+		var why: String = Game.powers.why_not(Game.human, pw)
+		b.text = ("✓ " if pw.get("passive", false) else "Einsetzen: ") + String(pw["name"])
+		b.disabled = why != ""
+		state = why if why != "" else "Bereit."
+		l.modulate = Color.WHITE
+	else:
+		var lock: String = Game.powers.lock_reason(Game.human, pw)
+		b.text = "Freischalten: " + String(pw["name"])
+		b.disabled = lock != ""
+		state = lock if lock != "" else "Kostet 1 Punkt."
+		l.modulate = Color(1, 1, 1, 0.6 if lock != "" else 1.0)
+	var text := "%s\n%s" % [pw["desc"], state]
+	if l.text != text:
+		l.text = text
+
+func _on_power_card(pw: Dictionary) -> void:
+	if Game.players[Game.human]["unlocked"].has(pw["id"]):
+		_use_power(pw)
+	else:
+		Game.issue(["unlock", String(pw["id"])])
+		_refresh_powers()
+
+## Wirkungskreis am Boden, solange das Ziel einer Fähigkeit oder Superwaffe gesucht wird.
+func _draw_power_area(cam: Camera3D, center: Vector3, r: float) -> void:
+	var line := PackedVector2Array()
+	for i in 49:
+		var a := TAU * i / 48.0
+		var w := center + Vector3(cos(a) * r, 0, sin(a) * r)
+		w.y = Game.terrain.ground_y(w.x, w.z) + 0.3
+		if cam.is_position_behind(w):
+			return
+		line.append(cam.unproject_position(w))
+	overlay.draw_polyline(line, Color(0, 0, 0, 0.5), 4.0, true)
+	overlay.draw_polyline(line, Color(1, 0.85, 0.3, 0.95), 2.0, true)
 
 func _use_power(pw: Dictionary) -> void:
 	if Game.powers.why_not(Game.human, pw) != "":
@@ -1946,6 +2018,10 @@ func _draw_overlay() -> void:
 		var r: Rect2 = c.box_rect()
 		overlay.draw_rect(r, Color(0.4, 1.0, 0.5, 0.1))
 		overlay.draw_rect(r, Color(0.4, 1.0, 0.5, 0.8), false, 1.5)
+	if c.hover_ground != null and c.mode == "power" and c.power_data != null and c.power_data.has("radius"):
+		_draw_power_area(cam, c.hover_ground, c.power_data["radius"])
+	elif c.hover_ground != null and c.mode == "super" and is_instance_valid(c.super_bld):
+		_draw_power_area(cam, c.hover_ground, Defs.factions[c.super_bld.def["faction"]]["super"]["radius"])
 	var vs = overlay.get_viewport_rect().size
 	for o in Game.units + Game.buildings:
 		if not o.alive or not o.visible:

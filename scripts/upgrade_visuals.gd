@@ -8,7 +8,7 @@ extends RefCounted
 const COLORS := {
 	"red_up_ammo": Color(0.95, 0.75, 0.2), "red_up_shell": Color(0.95, 0.8, 0.35), "red_up_napalm": Color(1.0, 0.45, 0.1),
 	"shadow_up_ap": Color(0.9, 0.7, 0.3), "shadow_up_rocket": Color(0.95, 0.25, 0.15), "shadow_up_toxin": Color(0.4, 1.0, 0.25),
-	"west_up_laser": Color(0.3, 0.95, 1.0),
+	"west_up_laser": Color(0.3, 0.95, 1.0), "shadow_up_wing": Color(0.85, 0.5, 0.2),
 }
 const GLOW := ["red_up_napalm", "shadow_up_toxin", "west_up_laser", "shadow_up_rocket"]
 
@@ -25,7 +25,7 @@ static func show_on(u) -> void:
 		u.body.add_child(n)
 		var up: Dictionary = u.Upgrades.LIST[id]
 		if u.is_vehicle:
-			if up.has("hp"):
+			if up.has("hp") and not u.flying:
 				_plates(u, n, String(up["faction"]) == "red")
 			if up.has("shield"):
 				_emitter(u, n)

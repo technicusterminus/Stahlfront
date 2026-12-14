@@ -864,6 +864,25 @@ static func wing_vapor(parent: Node3D, local_pos: Vector3) -> Node3D:
 	Game.fx_root.add_child(r)
 	return r
 
+## Brandherd am Boden: mehrere Flammen, die nach dur Sekunden ausgehen. Nur Optik.
+static func fire_patch(pos: Vector3, radius: float, dur: float) -> void:
+	scorch(pos, radius * 1.6)
+	if not _seen(pos):
+		return
+	var n := Node3D.new()
+	Game.fx_root.add_child(n)
+	n.global_position = pos
+	for i in 5:
+		var off := Vector2.from_angle(TAU * i / 5.0 + randf()) * radius * randf_range(0.25, 0.85)
+		flame(n, Vector3(off.x, 0.2, off.y), randf_range(1.2, 2.0), i == 0)
+	var tw := n.create_tween()
+	tw.tween_interval(dur)
+	tw.tween_callback(func():
+		for p in n.find_children("*", "GPUParticles3D", true, false):
+			p.emitting = false)
+	tw.tween_interval(1.6)
+	tw.tween_callback(n.queue_free)
+
 static func dust(pos: Vector3, size := 1.0) -> void:
 	if not _seen(pos):
 		return

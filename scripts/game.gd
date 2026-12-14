@@ -1085,7 +1085,7 @@ func on_killed(victim, killer_pid: int, killer) -> void:
 				killer.add_salvage()
 		# Schattenfront: Kopfgeld
 		if faction_of(killer_pid) == "shadow":
-			var bounty = cost * 0.2
+			var bounty = cost * float(powers.passive(killer_pid, "bounty", 0.2))
 			players[killer_pid]["credits"] += bounty
 			players[killer_pid]["income"] += bounty
 			var salvageable: bool = victim.is_unit and victim.is_vehicle and not victim.flying and not victim.naval and cost >= 350.0

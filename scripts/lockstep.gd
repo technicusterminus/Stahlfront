@@ -321,7 +321,8 @@ func checksum() -> int:
 	for s in Game.strongholds:
 		h = _mix(h, int(round(float(s["hp"]) * 16.0)))
 	for p in Game.players:
-		h = _mix(h, p["upgrades"].size())
+		h = _mix(h, p["upgrades"].size() * 16 + p["unlocked"].size())
+		h = _mix(h, int(p["points"]))
 		h = _mix(h, p.team)
 		h = _mix(h, int(round(float(p["credits"]) * 4.0)))
 		for k in ["iron", "oil", "gold", "steel", "wood"]:

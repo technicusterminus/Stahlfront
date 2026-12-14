@@ -110,6 +110,10 @@ var shield = 0.0          # Westbund: Energieschild
 var max_shield = 0.0
 var upgrades: Array = []   # angewandte Upgrades (scripts/upgrades.gd)
 var speed_mult := 1.0
+var regen := 0.0          # Selbstheilung aus Upgrades, Anteil je Sekunde
+var stun_until := -1.0   # Impulsschlag: bis dahin steht das Fahrzeug still und schießt nicht
+var frenzy_until := -1.0 # Sturmbefehl: bis dahin mehr Schaden
+var _spark_t := 0.0
 var _shown_upgrades := 0   # wie viele davon schon am Modell zu sehen sind
 var garrison := -1          # Haus, in dem die Einheit steckt (Game.strongholds), -1 = keines
 var garrison_slot := 0
@@ -290,7 +294,7 @@ func _shield_flash() -> void:
 	tw.tween_callback(s.queue_free)
 
 func dmg_mult() -> float:
-	return 1.0 + 0.2 * rank + 0.15 * salvage
+	return (1.0 + 0.2 * rank + 0.15 * salvage) * (1.3 if Game.time < frenzy_until else 1.0)
 
 ## Ist die Einheit fuer einen Gegner an dieser Position sichtbar/angreifbar?
 func detectable_from(p: Vector3) -> bool:
@@ -323,6 +327,8 @@ func trait_text() -> String:
 		parts.append("Schrottpanzerung %d/3" % salvage)
 	if def["horde"] and horde:
 		parts.append("Hordenbonus aktiv")
+	if Game.time < frenzy_until:
+		parts.append("Sturmbefehl: +30 %% Schaden, noch %d s" % ceili(frenzy_until - Game.time))
 	if aura:
 		parts.append("Propaganda: Heilung + Feuerrate")
 	if field_aid:
@@ -635,6 +641,8 @@ func tactics_status() -> String:
 	return ""
 
 func status_text() -> String:
+	if Game.time < stun_until:
+		return "Elektronik ausgefallen – noch %d s" % ceili(stun_until - Game.time)
 	if pinned:
 		return "Niedergehalten – duckt sich unter Beschuss"
 	if ability_state == "channel":
@@ -691,6 +699,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if carrier != null:
 		Transport.ride(self)
+		return
+	if Game.time < stun_until:
+		speed_now = 0.0
+		want = Vector3.ZERO
+		if visible and Game.time > _spark_t:
+			_spark_t = Game.time + randf_range(0.5, 1.1)
+			FX.sparkle(aim_point(), Color(0.5, 0.8, 1.0))
 		return
 	if flying and int(def["transport"]) > 0:
 		land_t = clampf(land_t + (delta if Game.time < land_until and speed_now < 1.5 else -delta), 0.0, Transport.LAND_TIME)
@@ -791,9 +806,9 @@ func _regen(delta: float) -> void:
 				break
 	if hp >= max_hp:
 		return
-	var rate = 0.0
+	var rate = regen
 	if rank >= 2:
-		rate = 0.01
+		rate = maxf(rate, 0.01)
 	if def["faction"] == "shadow" and is_vehicle:
 		rate = max(rate, 0.008)
 	if aura:
@@ -1638,6 +1653,15 @@ func add_salvage() -> void:
 	FX.weld(aim_point())
 	if owner_id == Game.human:
 		Game.notify_player(owner_id, "%s hat Wrackteile verbaut (Stufe %d/3)." % [def["name"], salvage], Color(0.95, 0.75, 0.4))
+
+## Kommt schon als Veteran aus dem Gebäude (Generalsfähigkeit). Ohne Meldung und Effekt, sonst piept jeder Rekrut.
+func start_as_veteran() -> void:
+	if rank > 0:
+		return
+	rank = 1
+	xp = maxf(xp, maxf(float(def["cost"]), 100.0))
+	max_hp *= 1.1
+	hp = max_hp
 
 func gain_xp(amount: float) -> void:
 	if def["faction"] == "red":
