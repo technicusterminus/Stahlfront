@@ -1,5 +1,42 @@
 # Schattenfront zwischen Minute fünf und fünfzehn
 
+## Wirtschaft und Reserve im Dreiergefecht
+
+Die Tests starten auf der Standardkarte mit Westbund, Roter Allianz und Schattenfront. Beide KI-Seeds werden mit denselben Startplätzen bis 6:15 gespielt. Der Schalter `--economy-log` protokolliert im ersten Denkzyklus nach jeder vollen Minute den Kassenstand, das kumulierte Einkommen, die Fahrer mit ihren Aufträgen, fertige Lager, Armee, Flotte, Verluste und Vorräte.
+
+```text
+godot --headless --disable-render-loop --audio-driver Dummy --fixed-fps 60 -- --seed=41 --demo --enemies=2 --faction=west --speed=6 --quit=375 --economy-log --aiseed=41 --verbose
+```
+
+Den zweiten Lauf mit `--aiseed=73` wiederholen. Das Skript `tools/base_defense_smoke.gd` prüft die Entscheidungen auch isoliert.
+
+Bei 9.000 Credits übersprang die bisherige Zuteilung Nachschub für jeden Fahrer. Im vierten Minutenbericht gingen so bei Seed 41 drei Aufträge an Öl und einer an Gold, bei Seed 73 alle vier an Gold. In beiden Ausgangsläufen fehlten bei Minute sechs sämtliche Fahrer und Lager. Ein erster Versuch mit früher Goldsuche brachte in beiden Fällen 265 Gold, verhinderte den Verlust der Versorgung aber nicht.
+
+Die neue Verteilung greift erst nach dem ersten Überfall und ab 9.000 Credits. Mindestens ein Fahrer bleibt beim Nachschub. Weitere Fahrer übernehmen bei Bedarf Eisen, Öl und Holz. Der Holzfahrer kann bei ausreichendem Holz Gold holen. Bereits geladene Fracht wird zuerst abgeliefert.
+
+Bei mehreren aktiven Gegnern schont die reguläre Einheitenproduktion nach dem ersten Überschuss von 9.000 Credits eine Rücklage von 1.750 Credits. Das entspricht einem Arbeiter und einem Umschlagplatz. Die KI darf das Geld weiterhin für Bauaufträge, Ersatzfahrer und die Notfallproduktion ausgeben. Im Versuch mit zwei Lagern am selben Vorkommen fiel ein Lager bereits vor Minute fünf aus. Die KI sucht deshalb nach dem ersten Überfall bei mehreren Gegnern und mindestens 3.500 Credits ein eigenständiges Vorkommen. Sie prüft den Restbestand, den Abstand zu den Startpositionen und Lagerhäusern sowie den Weg des Arbeiters. Der Auftrag kostet regulär 1.500 Credits.
+
+Ab Minute fünf kann die KI bei mehreren Gegnern die Hälfte der freien Truppe aufgerundet für die Versorgung zurückhalten. Wachen erhalten verteilte Posten, sofern sie direkt erreichbar sind. In einem Duell beträgt die geplante Reserve ein Fünftel, mindestens drei und höchstens zwölf Einheiten. In beiden Fällen haben die Mindestgröße der Welle und die tatsächliche Verfügbarkeit geeigneter Wachen Vorrang.
+
+Den vorgezogenen Bauauftrag gibt es pro Partie höchstens einmal. Nach Verlust des Außenlagers übernimmt die reguläre Ausbauplanung. In der Vorfassung bestellte die KI schon zwölf Sekunden nach dem ersten Wiederaufbauversuch erneut ein Lager am umkämpften Standort.
+
+### Messwerte für die Schattenfront
+
+Vergleich mit `8f5448f` einschließlich der Messprotokollierung. Die Angaben für Minute fünf und sechs stammen jeweils aus dem ersten KI-Zyklus nach der Minutenmarke. Die Abschlusswerte stammen aus dem Spielstatus bei 6:15. Pro Zelle steht zuerst der Ausgangswert und dann der neue Wert.
+
+| KI-Seed | Einkommen 5:00 | Lager / Fahrer 6:00 | Einheiten / Gebäude 6:15 | Einkommen 6:15 |
+| --- | ---: | ---: | ---: | ---: |
+| 41 | 58.268 → 75.870 | 0 / 0 → 1 / 1 | 20 / 0 → 1 / 2 | 73.929 → 82.893 |
+| 73 | 55.300 → 61.644 | 0 / 0 → 0 / 0 | 0 / 0 → 2 / 3 | 69.752 → 65.206 |
+
+Beide Läufe hatten bei 4:00 zwei fertige Lager. Bei Seed 41 blieb die Versorgung länger bestehen, dafür gingen in der Schlussphase mehr Einheiten verloren. Bei Seed 73 wurde die Schattenfront zuvor bei 6:12 besiegt. Sie erreichte jetzt die Zeitgrenze, verlor aber erneut alle Fahrer und Lager. Die beiden Kurztests belegen weder einen Sieg noch eine verlässliche Erholung nach dem ersten Großangriff.
+
+### Gegnerwahl im freien Gefecht
+
+Bei mindestens zwei lebenden gegnerischen Spielern vergleicht jede KI den Bau- und Ausbildungswert der noch vorhandenen Gebäude und Einheiten. Ein zufälliger Faktor von 0,9 bis 1,1 kann bei ähnlich starken Gegnern den Ausschlag geben. Die KI verwendet die regulären Kosten aus den Definitionen. Die Bewertung schätzt den Gesamtbestand, berücksichtigt aber weder Restlebenspunkte noch verfügbare Credits. Bündnisse und die bisherige Prüfung auf Niederlage bleiben erhalten.
+
+## Frühere Duellmessungen
+
 Die zwölf freien KI-Duelle vergleichen `0ac593f` mit der neuen Mittelspiel-KI. Auf jeder Karte spielt die Schattenfront gegen beide anderen Parteien von beiden Startseiten. Schwierigkeit Mittel, Godot 4.7.2, KI-Seed 41, 30 feste Bilder pro Sekunde und achtfache Simulationsgeschwindigkeit sind in beiden Reihen gleich. Jede Partie beginnt mit dem regulären Aufbau. Gemessen wird von 5:00 bis zum tatsächlichen Spielende oder bis 15:00. Eine offene Partie zählt gesondert.
 
 Die KI kann nach dem ersten Kradüberfall ab Minute fünf ein weiteres erreichbares, unbeanspruchtes Nachschubdepot auf der eigenen Kartenhälfte erschließen. Bei laufender Fahrzeugproduktion und genügend Mitteln kann sie eine zweite Werkstatt bauen. Sie lässt bei größeren Angriffswellen eine kleine Bodenreserve für die Versorgung zurück. Zwei gesunde Kräder bleiben für weitere Überfälle verfügbar, wenn es ein Wirtschaftsziel außerhalb der Reichweite gegnerischer Bodenabwehr gibt.

@@ -1,5 +1,18 @@
 # Große Gefechte mit 200 und 400 Einheiten
 
+## Nachbarsuche für den Gruppenbonus
+
+Für den Gruppenbonus der Roten Allianz reicht die vierte passende Nachbareinheit. Die Suche überspringt Rasterzellen ohne eigene Einheiten und endet beim vierten Treffer. Die Bewegungsberechnung liest die Objektkennungen nur, wenn sie für die Marschpriorität oder für die Trennung beinahe deckungsgleicher Einheiten benötigt werden.
+
+Der Marschtest prüft die neue Abfrage gegen die bisherige vollständige Umgebungssuche. Die Varianten wechseln sich achtmal ab. Nach zwei Aufwärmdurchläufen ergeben sich folgende Mediane für einen Durchgang mit Seed 41.
+
+| Einheiten | Abfragen | Vollständige Suche | Früher Abbruch |
+| --- | ---: | ---: | ---: |
+| 200 | 100 | 12,077 ms | 2,012 ms |
+| 400 | 200 | 25,656 ms | 6,731 ms |
+
+Das ist ein isolierter Vergleich. Im separaten 400er-Gefecht mit Profilierung dauerte die Simulation von 150 Schritten vorher 5,704 s und danach 6,297 s. Beide Läufe endeten mit Prüfsumme 1933317251. Bei gleichzeitig laufenden KI-Partien und schwankender Last lässt sich daraus kein Geschwindigkeitsgewinn für das gesamte Spiel belegen.
+
 ## Simulation, Aufstellung und Basisalarm
 
 Der Infanteriepfad verwendet den beim Modellaufbau ermittelten AnimationPlayer. Der Bewegungstest prüft nach der Zeitmessung bei allen drei Parteien die Laufgeschwindigkeit, das Ducken sowie den Wechsel von Walk zu Shoot und Idle. Die Simulation prüft mögliche Kontakte über quadrierte Entfernungen mit Rundungsreserve, bevor sie Daten zur Einzelbewegung an C++ übergibt.

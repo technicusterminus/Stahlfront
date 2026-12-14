@@ -67,5 +67,89 @@ func _run() -> void:
 			check(brain.base_guards.is_empty(),"Freigabe nach dem Alarm")
 			print("ABWEHR ",sides[pid]," gegen ",sides[opponent]," Welle ",brain.attackers.size())
 			brain.free()
+		if sides[pid] == "shadow":
+			_check_shadow(game,pid,home,squad)
 	print("ABWEHR Fehler ",failures)
 	quit(1 if failures else 0)
+
+func _check_shadow(game, pid: int, home: Vector3, squad: Array) -> void:
+	var brain = load("res://scripts/ai.gd").new()
+	brain.setup(pid,41)
+	brain.opening_training["shadow_factory"] = brain.OPENING_TRAINING["shadow_factory"].size()
+	brain.first_bike_raid = false
+	brain.shadow_midgame = true
+	var p: Dictionary = game.players[pid]
+	p.credits = 9300.0
+	p.res.merge({"wood":825.0,"iron":519.0,"oil":479.5,"gold":0.0},true)
+	var jobs := []
+	for i in 4:
+		jobs.append(brain._harvest_kind(i))
+	check(jobs == ["supply","supply","supply","gold"],"Goldsuche erhält laufende Einnahmen")
+	p.res.oil = 420.0
+	check(brain._harvest_kind(2) == "oil" and brain._harvest_kind(1) == "supply","Nur ein Fahrer wechselt auf Öl")
+	p.credits = 300.0
+	check(brain._harvest_kind(3) == "supply","Kein Goldauftrag bei Geldmangel")
+	check(brain._shadow_reserve(7,7) == 0 and brain._shadow_reserve(80,7) == 12,"Mindestwelle und Reservegrenze")
+	var cell: Vector2i = game.nearest_free(game.world_to_cell(home) + Vector2i(0,8))
+	game.spawn_building("shadow_supply",pid,cell,true)
+	for i in 15:
+		squad.append(game.spawn_unit("shadow_inf",pid,home+Vector3(i,0,6)))
+	for u in squad:
+		u.cmd_stop()
+	brain.next_attack = 0.0
+	brain._military()
+	check(brain.attackers.size() == 20,"20 von 25 Einheiten rücken aus")
+	check(squad.filter(func(u): return u.order == "guard" and not brain.attackers.has(u)).size() == 5,"Fünf Wachposten bleiben beim Lager")
+	for player in game.players:
+		player.alive = true
+	for u in squad:
+		u.cmd_stop()
+	brain.attackers.clear()
+	var academy = brain._first_building("barracks")
+	academy.queue.clear()
+	p.credits = 9300.0
+	brain._production()
+	check(brain._rebuild_fund and not academy.queue.is_empty(),"Überschuss erlaubt Ausbildung und Rücklage")
+	academy.queue.clear()
+	p.credits = 1750.0
+	brain._production()
+	check(academy.queue.is_empty() and p.credits == 1750.0,"Normale Produktion schont die Rücklage")
+	p.attacked_at = -99.0
+	brain.next_attack = game.time
+	brain._military()
+	check(brain.attackers.size() == 12,"Bei zwei Gegnern bleiben 13 von 25 Einheiten zurück")
+	var posts := {}
+	for u in squad:
+		if u.order == "guard":
+			posts[u.dest] = true
+	check(posts.size() > 1,"Mehrere Wachposten beim Ausrücken")
+	# Rot hat mehr Objekte, Westbund den höheren Wiederbeschaffungswert.
+	for i in 4:
+		game.spawn_unit("west_tank",0,game.players[0].start + Vector3(0,0,10+i*3))
+	for i in 5:
+		game.spawn_unit("red_inf",1,game.players[1].start + Vector3(0,0,10+i*3))
+	check(game.player_strength(0) < game.player_strength(1),"Testaufstellung hat unterschiedliche Kopfzahlen")
+	brain._repick_target()
+	check(brain.target_pid == 0,"Höherer Bestandswert trotz geringerer Kopfzahl")
+	game.players[0].team = 2
+	p.team = 2
+	brain._repick_target()
+	check(brain.target_pid == 1,"Verbündeter bleibt von der Gegnerwahl ausgeschlossen")
+	brain.shadow_midgame = false
+	var worker = game.spawn_unit("shadow_dozer",pid,home+Vector3(0,0,10))
+	p.credits = 5000.0
+	check(not brain._try_shadow_outpost(worker),"Im Duell gilt der bisherige Ausbauplan")
+	p.team = 0
+	p.credits = 2000.0
+	check(not brain._try_shadow_outpost(worker),"Keine Außenstelle ohne finanziellen Spielraum")
+	p.credits = 5000.0
+	var first = brain._first_building("supply")
+	var built: bool = brain._try_shadow_outpost(worker)
+	check(built and brain._count_role("supply") == 2,"Bauauftrag für eine zweite Einnahmequelle")
+	if built:
+		check(p.credits == 3500.0 and worker.order == "build","Baupreis abgebucht und Arbeiter unterwegs")
+		check(game.flat_dist(first.position,worker.build_target.position) > 30.0,"Räumlich getrennte Lager")
+		game.time += 15.0
+		worker.build_target.alive = false
+		check(not brain._try_shadow_outpost(worker) and p.credits == 3500.0,"Kein sofortiger Neubau nach Verlust")
+	brain.free()

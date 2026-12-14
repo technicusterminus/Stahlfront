@@ -29,6 +29,8 @@ const RECENT_HIT_WINDOW := 14.0
 var convoy_minimum_threats := 2
 const LOGISTICS_RESPONSE_RADIUS := 75.0
 var _t_start := 0.0
+var _log_economy := OS.get_cmdline_user_args().has("--economy-log")
+var _next_report := 60.0
 var next_attack = 0.0
 var attackers: Array = []
 var base_guards: Array = []
@@ -37,6 +39,7 @@ var raiders: Array = []      # Plänkler auf Beutezug (Kradräuber, Sandviper)
 var returning_bikes: Array = []
 var first_bike_raid := false
 var shadow_midgame := false
+var _rebuild_fund := false
 var expansion_site = null
 var maintain_extra_pickup := false
 var next_expansion_check := 0.0
@@ -134,6 +137,13 @@ func _physics_process(delta: float) -> void:
 	_transports()
 	_powers()
 	_superweapon()
+	if _log_economy and Game.time >= _next_report:
+		var trucks := _mine_units().filter(func(u): return u.def.role == "harvester")
+		print("WIRTSCHAFT ",faction," t=",int(Game.time)," Geld=",int(p.credits)," Einkommen=",int(p.income),
+			" Fahrer=",trucks.size()," Frachtarten=",trucks.map(func(u): return u.h_kind),
+			" Lager=",_count_role("supply",false)," Land=",_army().size()," Flotte=",_fleet().size(),
+			" Verluste=",p.losses," Ressourcen=",p.res)
+		_next_report += 60.0
 
 # ---------------------------------------------------------------- Hilfen
 
@@ -374,6 +384,23 @@ func _can_add_shadow_pickup() -> bool:
 
 ## Welcher Rohstoff als Nächstes geholt wird: reihum, aber nie einer, von dem schon reichlich da ist.
 func _harvest_kind(i: int) -> String:
+	# Ein gemeinsamer Vorratsgrenzwert darf nicht alle Fahrer gleichzeitig
+	# zum selben Rohstoff schicken. Die Eröffnung bleibt bis zur ersten Rotte gleich.
+	if free_match and Game.faction_openings and faction == "shadow" and not first_bike_raid and _credits() >= 9000.0:
+		var stock: Dictionary = Game.players[pid].res
+		match i:
+			1:
+				if stock.iron < 450.0:
+					return "iron"
+			2:
+				if stock.oil < 450.0:
+					return "oil"
+			3:
+				if stock.wood < 450.0:
+					return "wood"
+				if stock.gold < 200.0:
+					return "gold"
+		return "supply"
 	var cycle := ["supply", "iron", "supply", "wood", "supply", "oil", "supply", "supply", "gold"]
 	if free_match:
 		# Die ersten vier Sammler decken Nachschub, Stahlproduktion und Bauten ab.
@@ -521,6 +548,8 @@ func _construction() -> void:
 	if idle.is_empty():
 		return
 	var role = _next_role()
+	if _try_shadow_outpost(idle[0]):
+		return
 	if _try_field_build(idle[0], role):
 		return
 	if role == "":
@@ -546,6 +575,40 @@ func _construction() -> void:
 	Game.pay(pid, d)
 	var b = Game.spawn_building(id, pid, site, false)
 	idle[0].cmd_build(b)
+
+# Eine zweite Einnahmequelle außerhalb des Hauptlagers. Nur ein freies
+# Vorkommen mit genügend Restbestand und tatsächlich erreichbarem Bauplatz.
+var _next_outpost_check := 0.0
+func _try_shadow_outpost(builder) -> bool:
+	if not free_match or faction != "shadow" or not Game.faction_openings or first_bike_raid or shadow_midgame or Game.time < _next_outpost_check:
+		return false
+	if not _multiple_fronts() or _credits() < 3500.0 or _count_role("supply") != 1:
+		return false
+	_next_outpost_check = Game.time + 12.0
+	var store = _first_building("supply")
+	var cost: Dictionary = Defs.buildings.shadow_supply
+	if store == null or not Game.afford_why(pid,cost).is_empty() or Game.missing_prereq(cost,pid) != "":
+		return false
+	var candidates := Game.depots.filter(func(d):
+		return (d.kind == "supply" and d.supply >= 12*Defs.units.shadow_harv.cargo and Game.flat_dist(store.position,d.position) >= 55.0
+			and not Game.players.any(func(p): return p.alive and Game.flat_dist(p.start,d.position) < 70.0)
+			and not Game.buildings.any(func(b): return b.alive and b.def.role == "supply" and Game.flat_dist(b.position,d.position) < 25.0)))
+	candidates.sort_custom(func(a,b): return a.supply > b.supply)
+	for depot in candidates:
+		var site = Game.suggest_supply_site("shadow_supply",pid,depot)
+		if site == null:
+			continue
+		var route := Game.find_path(builder.position,Game.cell_center(site))
+		if route.is_empty() or Game.world_to_cell(route.back()) != site:
+			continue
+		# Nur eine frühe Investition. Über Ersatz entscheidet die reguläre Ausbauplanung.
+		_next_outpost_check = INF
+		Game.pay(pid,cost)
+		builder.cmd_build(Game.spawn_building("shadow_supply",pid,site,false))
+		if _log_economy:
+			print("AUSSENLAGER t=",int(Game.time)," Ort=",site," Vorrat=",depot.supply)
+		return true
+	return false
 
 func _try_field_build(builder, next_role: String) -> bool:
 	if not Game.faction_openings or next_role == "power" or Game.time < 175.0 or Game.time < _next_field_attempt:
@@ -772,6 +835,14 @@ func _production() -> void:
 	var reserve = 0.0
 	if next != "":
 		reserve = float(Defs.buildings[faction + "_" + next]["cost"]) * 0.6
+	# Erst aus einem echten Überschuss Geld für den Wiederaufbau zurücklegen.
+	# Bauaufträge, Ersatzfahrer und die akute Basisabwehr dürfen es nutzen.
+	if free_match and Game.faction_openings and faction == "shadow" and not first_bike_raid and _multiple_fronts():
+		var rebuild: float = Defs.buildings.shadow_supply.cost + Defs.units.shadow_dozer.cost
+		if _credits() >= 9000.0:
+			_rebuild_fund = true
+		if _rebuild_fund:
+			reserve = maxf(reserve,rebuild)
 	var naval_steel := 0.0
 	var patrol_dock = null if reinforce else _coastal_patrol_dock()
 	if not reinforce and shore_duel and next == "dock":
@@ -957,14 +1028,27 @@ func _army() -> Array:
 func _fleet() -> Array:
 	return _mine_units().filter(func(u): return u.naval and u.def["role"] == "combat" and int(u.def["transport"]) == 0)
 
-## Gegner für die nächste Welle: der stärkste (mit etwas Zufall), damit nicht der
-## geografisch nächste Spieler von allen zugleich überrannt wird.
+# Im Mehrfrontengefecht die Kosten des lebenden Bestands vergleichen.
+# Ein Arbeiter soll nicht so schwer wie eine ganze Produktionsstätte wiegen.
+func _force_value(other: int) -> float:
+	var value := 0.0
+	for b in Game.buildings:
+		if b.alive and b.owner_id == other:
+			value += float(b.def.cost)
+	for u in Game.units:
+		if u.alive and u.owner_id == other:
+			value += float(u.def.cost)
+	return value
+
 func _repick_target() -> void:
+	var compare_value := free_match and _multiple_fronts()
 	var best = -1
 	var bs = -1.0
 	for q in Game.players:
 		if q["alive"] and Game.enemies(pid, q["id"]):
-			var s = float(Game.player_strength(q["id"])) * rng.randf_range(0.7, 1.3)
+			var strength := _force_value(q.id) if compare_value else float(Game.player_strength(q.id))
+			var spread := 0.1 if compare_value else 0.3
+			var s := strength * float(rng.randf_range(1.0-spread, 1.0+spread))
 			if s > bs:
 				bs = s
 				best = q["id"]
@@ -1121,6 +1205,29 @@ func _defend_base(army: Array, player: Dictionary) -> void:
 		if not is_instance_valid(u.target) and (u.order == "idle" or Game.flat_dist(u.dest,alarm) > 8.0):
 			u.cmd_move(alarm, true)
 
+func _multiple_fronts() -> bool:
+	var rivals := 0
+	for player in Game.players:
+		if player.alive and Game.enemies(pid,player.id):
+			rivals += 1
+	return rivals > 1
+
+func _shadow_post(u, center: Vector3) -> Vector3:
+	# Stabile, versetzte Sammelpunkte statt eines Pulks an der Werkstatt.
+	var id := Game.nid(u)
+	var angle := id*2.39996323
+	var radius := 16.0 + (id%4)*4.0
+	var point := center + Vector3(cos(angle),0,sin(angle))*radius
+	var cell := Game.nearest_free(Game.world_to_cell(point))
+	if Game.is_free(cell) and Game.line_clear(Game.world_to_cell(u.position),cell):
+		return Game.cell_center(cell)
+	return u.position
+
+func _shadow_reserve(size: int, minimum: int) -> int:
+	# Große Wellen brauchen auch nach dem Ausrücken eine Heimatreserve.
+	var keep := ceili(size*0.5) if _multiple_fronts() else clampi(ceili(size*0.2),3,12)
+	return mini(maxi(0,size-minimum),keep)
+
 func _military() -> void:
 	var p: Dictionary = Game.players[pid]
 	var army = _army()
@@ -1194,10 +1301,15 @@ func _military() -> void:
 				if supply != null:
 					var guards := home.filter(func(u): return not u.flying and not u.def["bike"] and u.weapon != null and u.weapon["ground"])
 					guards.sort_custom(func(a, b): return a.position.distance_squared_to(supply.position) < b.position.distance_squared_to(supply.position))
-					for guard in guards.slice(0, mini(3, home.size() - need)):
+					var reserve := _shadow_reserve(home.size(), need)
+					for i in mini(reserve, guards.size()):
+						var guard = guards[i]
 						home.erase(guard)
 						if guard.order == "idle":
-							guard.cmd_guard(supply.position.lerp(hq_pos, 0.3))
+							var post: Vector3 = supply.position.lerp(hq_pos, 0.3)
+							if reserve > 3:
+								post = _shadow_post(guard, supply.position.lerp(hq_pos,0.5))
+							guard.cmd_guard(post)
 			wave += 1
 			next_attack = Game.time + [150.0, 110.0, 80.0][Game.difficulty]
 			for u in home:

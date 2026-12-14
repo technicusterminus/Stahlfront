@@ -261,6 +261,7 @@ func _simulate() -> void:
 	if current_scene.args.has("compare-motion") or current_scene.args.has("compare-group") or current_scene.args.has("compare-contacts"):
 		_bench_motion()
 	_compare_grid()
+	_compare_support()
 	_compare_targets()
 
 func _restore_march(states: Array) -> void:
@@ -329,6 +330,31 @@ func _bench_motion(phase := "Kontakt") -> void:
 		print("VERBAND ",phase," ",troops.size()," Einzeln ms ",timings[0]," Gruppe ms ",timings[1])
 	else:
 		print("MARSCH ",troops.size()," Skript ms ",timings[0]," C++ ms ",timings[1])
+
+func _compare_support() -> void:
+	var queries := troops.filter(func(u): return u.def.horde)
+	var expected := []
+	var timings := [[],[]]
+	for trial in 8:
+		var fast := (trial+trial/2)%2
+		var results := []
+		var start := Time.get_ticks_usec()
+		for u in queries:
+			if fast:
+				results.append(game.has_horde_support(u))
+			else:
+				var count := 0
+				for other in game.units_near(u.position,7.0):
+					if other != u and other.owner_id == u.owner_id and other.def.horde:
+						count += 1
+				results.append(count >= 4)
+		var elapsed := Time.get_ticks_usec()-start
+		if trial == 0:
+			expected = results
+		check(results == expected,"Gruppenbonus wie bei vollständiger Umgebungssuche")
+		if trial >= 2:
+			timings[fast].append(elapsed/1000.0)
+	print("BONUS ",queries.size()," Referenz ms ",timings[0]," Raster ms ",timings[1])
 
 func _compare_grid() -> void:
 	game.close_valid = false

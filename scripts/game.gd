@@ -1007,6 +1007,28 @@ func _smelt(delta: float) -> void:
 				r["oil"] -= 1.0
 				r["steel"] += 1.0
 
+# Dieselben Rastergrenzen wie units_near, aber ohne die gesamte Trefferliste.
+func has_horde_support(unit) -> bool:
+	var pos: Vector3 = unit.position
+	var pid: int = unit.owner_id
+	var count := 0
+	for z in range(floori((pos.z-7.0)/BUCKET),floori((pos.z+7.0)/BUCKET)+1):
+		for x in range(floori((pos.x-7.0)/BUCKET),floori((pos.x+7.0)/BUCKET)+1):
+			var cell := Vector2i(x,z)
+			if (int(_bucket_owners.get(cell,0)) & (1 << pid)) == 0:
+				continue
+			for other in buckets[cell]:
+				if other == unit or not is_instance_valid(other) or not other.alive or other.owner_id != pid or not other.def.horde:
+					continue
+				var p: Vector3 = other.position
+				var dx := p.x-pos.x
+				var dz := p.z-pos.z
+				if dx*dx+dz*dz <= 49.0:
+					count += 1
+					if count == 4:
+						return true
+	return false
+
 func units_near(pos: Vector3, r: float, separation_radius := -1.0) -> Array:
 	var out: Array = []
 	var k0 := Vector2i(floori((pos.x - r) / BUCKET), floori((pos.z - r) / BUCKET))

@@ -1097,11 +1097,7 @@ func _horde_bonus() -> bool:
 		return false
 	if Game.time > _horde_t:
 		_horde_t = Game.time + 1.0
-		var n = 0
-		for o in Game.units_near(position, 7.0):
-			if o != self and o.owner_id == owner_id and o.def["horde"]:
-				n += 1
-		horde = n >= 4
+		horde = Game.has_horde_support(self)
 	return horde
 
 func _fire(t) -> void:
@@ -1418,17 +1414,24 @@ func _motion_step(delta: float, rows: PackedFloat64Array, slot: int) -> PackedFl
 		# Erst bei möglichem Kontakt die Priorität und die Ausweichregel abfragen.
 		if absf(p.x-other.x) > gap+0.001 or absf(p.z-other.z) > gap+0.001:
 			continue
-		if Vector2(p.x-other.x,p.z-other.z).length_squared() > (gap+0.001)*(gap+0.001):
+		var distance_sq := Vector2(p.x-other.x,p.z-other.z).length_squared()
+		if distance_sq > (gap+0.001)*(gap+0.001):
 			continue
-		var first := Game.nid(self) < Game.nid(o)
 		var same: bool = o.owner_id == owner_id
 		var weight := 1.0
-		if same and not flying and not naval and advancing and order in ["move","attackmove","guard"] and o.order in ["move","attackmove","guard"]:
-			weight = 0.2 if first else 1.2
+		# Das Vorzeichen entscheidet nur bei deckungsgleichen Positionen.
+		# Die Marschpriorität braucht die Kennungen auch bei normalem Abstand.
+		var priority: bool = same and not flying and not naval and advancing and order in ["move","attackmove","guard"] and o.order in ["move","attackmove","guard"]
+		if priority or distance_sq < 0.000101:
+			var first := Game.nid(self) < Game.nid(o)
+			if priority:
+				weight = 0.2 if first else 1.2
+			if not first:
+				weight = -weight
 		input.append(other.x)
 		input.append(other.z)
 		input.append(gap)
-		input.append(weight if first else -weight)
+		input.append(weight)
 		input.append(int(same and Game.time < _close_pass_until))
 	return Game.native_motion.call(input,Game.terrain.heights,Game.terrain.sea if naval else Game.motion_cells)
 
