@@ -28,6 +28,7 @@ var index_position := Vector3.ZERO
 var index_order := 0
 var close_candidates = null
 var _ground_sample := Vector3.INF
+var _surface_normal := Vector3.ZERO
 var ring_r := 0.8         # Halbmesser des Auswahlrings quer (umschließt bei Fahrzeugen den Rumpf)
 var ring_rz := -1.0       # längs, nur bei Fahrzeugen (ovaler Ring)
 var flying = false
@@ -1260,6 +1261,100 @@ func _integrate(delta: float) -> void:
 	if fixed_wing:
 		_fly_fixed(delta)
 		return
+	_surface_normal = Vector3.ZERO
+	if Game.native_motion.is_valid() and Game.HALF == Game.GRID and not Game.motion_cells.is_empty():
+		var original_want: Vector3 = want
+		var original_heading: float = heading
+		var result := _motion_step(delta)
+		if result[7] == 0:
+			Game.motion_steps += 1
+			var next := Vector3(result[0],result[5],result[1])
+			if not is_vehicle or flying:
+				want = Vector3(result[2],result[3],result[4])
+				_turn_foot(delta)
+			if is_vehicle and not flying and not naval:
+				_surface_normal = Vector3(result[8],2.0,result[9]).normalized()
+				if Game.verify_motion and _surface_normal != Game.terrain.normal_at(next.x,next.z):
+					Game.motion_errors += 1
+			if not Game.verify_motion:
+				speed_now = result[6]
+				_apply_position(next)
+				return
+			# Vergleich am identischen Zustand. Nur der Skriptschritt verändert die Szene.
+			var predicted_heading: float = heading
+			var predicted_want: Vector3 = want
+			heading = original_heading
+			want = original_want
+			_integrate_script(delta)
+			if next != position or speed_now != result[6] or predicted_heading != heading or predicted_want != want:
+				Game.motion_errors += 1
+				if Game.motion_errors <= 3:
+					print("MOTION Abweichung ",def.id," ",next-position," Tempo ",result[6]-speed_now," Richtung ",predicted_heading-heading," Wunsch ",predicted_want-want)
+			return
+		heading = original_heading
+		want = original_want
+	_integrate_script(delta)
+
+func _motion_step(delta: float) -> PackedFloat64Array:
+	var v: Vector3 = want
+	var advancing: bool = want.length_squared() > 0.1
+	if is_vehicle and not flying:
+		_slope()
+		v = _steer(delta)
+	var mode := 3 if flying else (2 if naval else (1 if is_vehicle else 0))
+	var p := position
+	# Zehn Basiswerte, dann fünf Werte pro möglichem Kontakt in Rasterreihenfolge.
+	var input := PackedFloat64Array([p.x,p.z,v.x,v.y,v.z,delta,Game.GRID,mode,Game.terrain.WATER_Y,int(crusher())])
+	for o in Game.contacts(self):
+		if o == self or not is_instance_valid(o) or not o.alive or o.flying != flying or o.garrison >= 0:
+			continue
+		var other: Vector3 = o.position
+		var gap: float = (radius+o.radius)*(1.2 if flying else (1.0 if is_vehicle and o.is_vehicle else 0.85))
+		# Erst bei möglichem Kontakt die Priorität und die Ausweichregel abfragen.
+		if absf(p.x-other.x) > gap+0.001 or absf(p.z-other.z) > gap+0.001:
+			continue
+		var first := Game.nid(self) < Game.nid(o)
+		var same: bool = o.owner_id == owner_id
+		var weight := 1.0
+		if same and not flying and not naval and advancing and order in ["move","attackmove","guard"] and o.order in ["move","attackmove","guard"]:
+			weight = 0.2 if first else 1.2
+		input.append(other.x)
+		input.append(other.z)
+		input.append(gap)
+		input.append(weight if first else -weight)
+		input.append(int(same and Game.time < _close_pass_until))
+	return Game.native_motion.call(input,Game.terrain.heights,Game.terrain.sea if naval else Game.motion_cells)
+
+func _slope() -> void:
+	if not flying and not naval and want.length_squared() > 0.01:
+		# Gelände: bergauf langsamer (Fahrzeuge stärker als Infanterie), bergab etwas schneller
+		var dir := Vector3(want.x, 0, want.z).normalized()
+		var ahead := position + dir * 2.0
+		var slope: float = (Game.terrain.ground_y(ahead.x, ahead.z) - Game.terrain.ground_y(position.x, position.z)) / 2.0
+		var k := 1.8 if is_vehicle else 1.1
+		want *= clampf(1.0 - slope * k, 0.4, 1.15)
+
+func _steer(delta: float) -> Vector3:
+	var v: Vector3
+	if want.length() > 0.1:
+		var th = atan2(want.x, want.z)
+		var diff = wrapf(th - heading, -PI, PI)
+		var turn = 1.2 if naval else (3.2 if def["scale"] < 1.3 else 2.0)
+		if float(def["steer"]) > 0.0:
+			turn = float(def["steer"])
+		heading += clamp(diff, -turn * delta, turn * delta)
+		var fwd = Vector3(sin(heading), 0, cos(heading))
+		var f: float = clamp(cos(diff), 0.0, 1.0) if abs(diff) < 1.3 else 0.0
+		v = fwd * want.length() * f
+	else:
+		v = Vector3.ZERO
+	return v
+
+func _turn_foot(delta: float) -> void:
+	if want.length() > 0.1:
+		heading = lerp_angle(heading, atan2(want.x, want.z), min(1.0, (5.0 if flying else 12.0) * delta))
+
+func _integrate_script(delta: float) -> void:
 	var sep = Vector3.ZERO
 	for o in Game.contacts(self):
 		if o == self or not is_instance_valid(o) or not o.alive or o.flying != flying or o.garrison >= 0:
@@ -1281,31 +1376,13 @@ func _integrate(delta: float) -> void:
 				# Beim Umfahren darf der äußere Sicherheitsabstand kurz kleiner werden.
 				weight = minf(weight, 0.2)
 			sep += dv / dist * (minsep - dist) * weight
-	if not flying and not naval and want.length_squared() > 0.01:
-		# Gelände: bergauf langsamer (Fahrzeuge stärker als Infanterie), bergab etwas schneller
-		var dir := Vector3(want.x, 0, want.z).normalized()
-		var ahead := position + dir * 2.0
-		var slope: float = (Game.terrain.ground_y(ahead.x, ahead.z) - Game.terrain.ground_y(position.x, position.z)) / 2.0
-		var k := 1.8 if is_vehicle else 1.1
-		want *= clampf(1.0 - slope * k, 0.4, 1.15)
+	_slope()
 	var v: Vector3
 	if is_vehicle and not flying:
-		if want.length() > 0.1:
-			var th = atan2(want.x, want.z)
-			var diff = wrapf(th - heading, -PI, PI)
-			var turn = 1.2 if naval else (3.2 if def["scale"] < 1.3 else 2.0)
-			if float(def["steer"]) > 0.0:
-				turn = float(def["steer"])
-			heading += clamp(diff, -turn * delta, turn * delta)
-			var fwd = Vector3(sin(heading), 0, cos(heading))
-			var f: float = clamp(cos(diff), 0.0, 1.0) if abs(diff) < 1.3 else 0.0
-			v = fwd * want.length() * f
-		else:
-			v = Vector3.ZERO
+		v = _steer(delta)
 		v += sep * 3.0
 	else:
-		if want.length() > 0.1:
-			heading = lerp_angle(heading, atan2(want.x, want.z), min(1.0, (5.0 if flying else 12.0) * delta))
+		_turn_foot(delta)
 		v = want + sep * 3.0
 	# Auch im Stand belegte Zellen prüfen, etwa nach einem Neubau.
 	# Die Höhenkarte ist während der Partie konstant.
@@ -1338,6 +1415,9 @@ func _integrate(delta: float) -> void:
 	np.z = clamp(np.z, -Game.HALF + 8.0, Game.HALF - 8.0)
 	np.y = Game.terrain.ground_y(np.x, np.z)
 	speed_now = Game.flat_dist(np, position) / max(delta, 0.0001)
+	_apply_position(np)
+
+func _apply_position(np: Vector3) -> void:
 	if not is_vehicle and not flying and not naval:
 		# Einmal statt zweimal alle untergeordneten Körperteile aktualisieren.
 		_ground_sample = np
@@ -1394,7 +1474,10 @@ func _animate(delta: float) -> void:
 		if visible and model.get("spin") != null:
 			model["spin"].rotation.y += delta * 2.2
 	elif is_vehicle and not flying:
-		var n: Vector3 = Game.terrain.normal_at(position.x, position.z)
+		var n := _surface_normal
+		if n == Vector3.ZERO:
+			n = Game.terrain.normal_at(position.x, position.z)
+		_surface_normal = Vector3.ZERO
 		if def["bike"]:
 			# Einspurer kippt nicht mit dem Seitenhang, er hält sich selbst aufrecht
 			var side := Vector3(fwd.z, 0, -fwd.x)

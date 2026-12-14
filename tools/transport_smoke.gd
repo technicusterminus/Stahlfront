@@ -142,6 +142,9 @@ func _run() -> void:
 		check(t.passengers.all(func(u): return u.carrier == t and not u.visible and not game.units.has(u)), "geladene Mitfahrer bleiben verborgen")
 		issue(["unload", [id], null])
 		check(await wait_until(func(): return t.passengers.is_empty(), 15.0), "geladene Besatzung steigt aus")
+	if game.verify_motion:
+		print("MOTION Schritte ",game.motion_steps," Abweichungen ",game.motion_errors)
+		check(game.motion_steps > 0 and game.motion_errors == 0,"Bewegungsvergleich")
 	print("TRANSPORT ERGEBNIS ", "bestanden" if failures == 0 else "%d Fehler" % failures)
 	quit(1 if failures > 0 else 0)
 

@@ -53,11 +53,10 @@ func _run() -> void:
 		# Zwei Höfe mit einem nur zwei Zellen breiten, versetzten Durchgang.
 		# Schwere Fahrzeuge planen auf einem eigenen Raster. Die künstlichen
 		# Mauern und der Durchgang müssen für die gesamte Gruppe gelten.
-		for grid in [game.astar, game.astar_heavy]:
-			grid.fill_solid_region(Rect2i(anchor - Vector2i(24, 14), Vector2i(49, 29)), true)
-			for strip in [Rect2i(-22, -10, 17, 21), Rect2i(-5, -3, 6, 2),
-					Rect2i(0, -3, 2, 7), Rect2i(1, 2, 7, 2), Rect2i(7, -10, 16, 21)]:
-				grid.fill_solid_region(Rect2i(anchor + strip.position, strip.size), false)
+		_fill_region(Rect2i(anchor - Vector2i(24, 14), Vector2i(49, 29)), true)
+		for strip in [Rect2i(-22, -10, 17, 21), Rect2i(-5, -3, 6, 2),
+				Rect2i(0, -3, 2, 7), Rect2i(1, 2, 7, 2), Rect2i(7, -10, 16, 21)]:
+			_fill_region(Rect2i(anchor + strip.position, strip.size), false)
 		_check_partial(anchor)
 	var center: Vector2i = anchor + Vector2i(-15, 0)
 	var faction: String = game.players[0].faction
@@ -125,11 +124,20 @@ func _run() -> void:
 	if not bridge:
 		await _check_guard(anchor)
 	check(game.running, "Simulation aktiv")
+	if game.verify_motion:
+		print("MOTION Schritte ",game.motion_steps," Abweichungen ",game.motion_errors)
+		check(game.motion_steps > 0 and game.motion_errors == 0,"Bewegungsvergleich")
 	quit(1 if failures else 0)
+
+func _fill_region(rect: Rect2i, solid: bool) -> void:
+	game.astar_heavy.fill_solid_region(rect,solid)
+	for z in range(rect.position.y,rect.end.y):
+		for x in range(rect.position.x,rect.end.x):
+			game.set_land_solid(Vector2i(x,z),solid)
 
 func _check_partial(anchor: Vector2i) -> void:
 	var isolated := anchor + Vector2i(0, -11)
-	game.astar.set_point_solid(isolated, false)
+	game.set_land_solid(isolated, false)
 	var p: Array = game.find_path(game.cell_center(anchor + Vector2i(-10, 0)), game.cell_center(isolated))
 	check(not p.is_empty() and game.world_to_cell(p.back()) != isolated, "Teilpfad endet vor der isolierten Zielzelle")
 

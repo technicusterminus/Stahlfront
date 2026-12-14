@@ -35,6 +35,7 @@ func _run() -> void:
 	game.rng.seed = 41
 	if current_scene.args.has("live"):
 		await _contact()
+		_check_motion()
 		print("KONTAKT Fehler ",errors)
 		quit(1 if errors else 0)
 		return
@@ -50,8 +51,14 @@ func _run() -> void:
 			u.queue_free()
 		troops.clear()
 		await process_frame
+	_check_motion()
 	print("GROSS Fehler ",errors)
 	quit(1 if errors else 0)
+
+func _check_motion() -> void:
+	print("MOTION Schritte ",game.motion_steps," Abweichungen ",game.motion_errors)
+	if game.verify_motion or current_scene.args.has("require-motion"):
+		check(game.motion_steps > 0 and game.motion_errors == 0,"Native Bewegung und Skript stimmen überein")
 
 func _contact() -> void:
 	# Ein zweiter Durchlauf mit normaler Physik, automatischer Zielwahl,
@@ -190,8 +197,51 @@ func _simulate() -> void:
 	game.running = false
 	check(hits > 0, "Zielsuche")
 	print("TAKT ",troops.size()," Marsch ms ",total/90000.0," Suche ms ",queries/90000.0," Treffer ",hits," Kontrolle ",checksum)
+	if current_scene.args.has("compare-motion"):
+		_bench_motion()
 	_compare_grid()
 	_compare_targets()
+
+func _bench_motion() -> void:
+	# Auf denselben Marschzustand zurücksetzen, ohne weitere Szenenprozesse.
+	var module: Callable = game.native_motion
+	check(module.is_valid() and not game.verify_motion,"Beide Bewegungsvarianten verfügbar")
+	if not module.is_valid() or game.verify_motion:
+		return
+	var states := []
+	for u in troops:
+		states.append([u.transform,u.heading,u.want,u.speed_now,u._ground_sample])
+	var timings := [[],[]]
+	var reference := 0
+	for trial in 8:
+		var mode := (trial+trial/2)%2
+		game.native_motion = module if mode else Callable()
+		for i in troops.size():
+			var u = troops[i]
+			var s = states[i]
+			u.transform = s[0]
+			u.heading = s[1]
+			u.want = s[2]
+			u.speed_now = s[3]
+			u._ground_sample = s[4]
+		game.close_valid = false
+		var elapsed := 0
+		var trace := 0
+		for tick in 12:
+			game.refresh_unit_index()
+			var start := Time.get_ticks_usec()
+			for u in troops:
+				u._integrate(1.0/60)
+			elapsed += Time.get_ticks_usec()-start
+			for u in troops:
+				trace = hash([trace,u.position,u.heading,u.want,u.speed_now])
+		if trial == 0:
+			reference = trace
+		check(trace == reference,"Bewegung in allen zwölf Schritten gleich")
+		if trial >= 2:
+			timings[mode].append(elapsed/12000.0)
+	game.native_motion = module
+	print("MARSCH ",troops.size()," Skript ms ",timings[0]," C++ ms ",timings[1])
 
 func _compare_grid() -> void:
 	game.close_valid = false

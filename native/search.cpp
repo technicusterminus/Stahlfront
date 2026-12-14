@@ -18,6 +18,8 @@ API(GlobalGetSingleton);
 API(StringNameNewWithLatin1Chars);
 API(PackedFloat64ArrayOperatorIndex);
 API(PackedFloat64ArrayOperatorIndexConst);
+API(PackedFloat32ArrayOperatorIndexConst);
+API(PackedByteArrayOperatorIndexConst);
 #undef API
 
 constexpr auto packed = GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY;
@@ -112,20 +114,27 @@ void shortlist(void *, const void *const *args, GDExtensionInt count, void *out,
     err->error = GDEXTENSION_CALL_OK;
 }
 
-void install(void *token, GDExtensionInitializationLevel level) {
-    if (level != GDEXTENSION_INITIALIZATION_SCENE) return;
-    Name engine("Engine"), key("stahlfront_search_v1");
+#include "motion.h"
+
+void expose(void *token, const char *name, GDExtensionCallableCustomCall callback) {
+    Name engine("Engine"), key(name);
     auto obj = GlobalGetSingleton(&engine);
     Value self(GDEXTENSION_VARIANT_TYPE_OBJECT, &obj), label(name_type, &key);
     GDExtensionCallableCustomInfo2 info{};
     info.token = token;
-    info.call_func = shortlist;
+    info.call_func = callback;
     Storage cb;
     CallableCustomCreate2(&cb, &info);
     Value method(GDEXTENSION_VARIANT_TYPE_CALLABLE, &cb);
     const void *args[] = {&label, &method};
     call(&self, "set_meta", args, 2);
     VariantGetPtrDestructor(GDEXTENSION_VARIANT_TYPE_CALLABLE)(&cb);
+}
+
+void install(void *token, GDExtensionInitializationLevel level) {
+    if (level != GDEXTENSION_INITIALIZATION_SCENE) return;
+    expose(token, "stahlfront_search_v1", shortlist);
+    expose(token, "stahlfront_motion_v1", motion);
 }
 }
 
@@ -144,6 +153,8 @@ extern "C" __declspec(dllexport) GDExtensionBool stahlfront_search_init(
     LOAD(StringNameNewWithLatin1Chars, "string_name_new_with_latin1_chars");
     LOAD(PackedFloat64ArrayOperatorIndex, "packed_float64_array_operator_index");
     LOAD(PackedFloat64ArrayOperatorIndexConst, "packed_float64_array_operator_index_const");
+    LOAD(PackedFloat32ArrayOperatorIndexConst, "packed_float32_array_operator_index_const");
+    LOAD(PackedByteArrayOperatorIndexConst, "packed_byte_array_operator_index_const");
 #undef LOAD
     init->minimum_initialization_level = GDEXTENSION_INITIALIZATION_SCENE;
     init->userdata = library;

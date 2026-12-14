@@ -183,6 +183,11 @@ const PLAYER_COLORS := [Color(0.22, 0.5, 1.0), Color(0.95, 0.2, 0.15), Color(0.9
 	Color(0.68, 0.34, 0.92), Color(0.15, 0.85, 0.92), Color(0.95, 0.94, 0.9), Color(0.98, 0.45, 0.72), Color(0.55, 0.36, 0.18)]
 
 var native_search := Callable()
+var native_motion := Callable()
+var motion_cells := PackedByteArray()
+var motion_steps := 0
+var verify_motion := false
+var motion_errors := 0
 var _search_data := PackedFloat64Array()
 var shortlist_hits := 0
 
@@ -190,9 +195,13 @@ func invalidate_search() -> void:
 	_search_data.clear()
 
 func _ready() -> void:
-	if OS.has_feature("windows") and Engine.get_architecture_name() == "x86_64" and not OS.get_cmdline_user_args().has("--script-search") and FileAccess.file_exists("res://native/search.dll"):
+	var args := OS.get_cmdline_user_args()
+	verify_motion = args.has("--verify-motion")
+	if OS.has_feature("windows") and Engine.get_architecture_name() == "x86_64" and FileAccess.file_exists("res://native/search.dll"):
 		GDExtensionManager.load_extension("res://native/search.gdextension")
-		if Engine.has_meta("stahlfront_search_v1"):
+		if Engine.has_meta("stahlfront_motion_v1") and not args.has("--script-motion"):
+			native_motion = Engine.get_meta("stahlfront_motion_v1")
+		if Engine.has_meta("stahlfront_search_v1") and not args.has("--script-search"):
 			native_search = Engine.get_meta("stahlfront_search_v1")
 	UnitScript = load("res://scripts/unit.gd")
 	BuildingScript = load("res://scripts/building.gd")
@@ -208,6 +217,7 @@ func _ready() -> void:
 
 ## Weltgröße (Meter) festlegen: Raster, Nebel- und Belegungstexturen neu anlegen.
 func setup_world(size: int) -> void:
+	motion_cells.clear()
 	GRID = int(size / CELL)
 	HALF = size * 0.5
 	RenderingServer.global_shader_parameter_set("world_size", float(size))
@@ -267,6 +277,7 @@ func resource_material(tex_id: String, tint: Color, rough: float, tex_scale: flo
 # ---------------------------------------------------------------- Raster
 
 func init_grid() -> void:
+	motion_cells = terrain.blocked.duplicate()
 	astar = AStarGrid2D.new()
 	astar.region = Rect2i(0, 0, GRID, GRID)
 	astar.cell_size = Vector2(1, 1)
@@ -480,12 +491,16 @@ func footprint_center(center: Vector2i, size: int) -> Vector3:
 	p.y = 0.0
 	return p
 
+func set_land_solid(c: Vector2i, solid: bool) -> void:
+	astar.set_point_solid(c,solid)
+	motion_cells[c.y*GRID+c.x] = int(solid)
+
 func set_cells(cells: Array, solid: bool) -> void:
 	for c in cells:
 		if in_grid(c):
 			if not solid and terrain.blocked[c.y * GRID + c.x] == 1:
 				continue
-			astar.set_point_solid(c, solid)
+			set_land_solid(c,solid)
 			if astar_heavy != null:
 				astar_heavy.set_point_solid(c, solid)
 
