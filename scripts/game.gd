@@ -112,6 +112,14 @@ var astar_sea: AStarGrid2D
 var astar_heavy: AStarGrid2D
 const TREE_CRUSH_COST := 3.0
 var buckets = {}
+var _bucket_owners := {}
+## Feinraster nur für den kurzen Abstandstest. Der normale Index bleibt
+## maßgeblich für Zielwahl, Abfragereihenfolge und den maximalen Suchbereich.
+const CLOSE_CELL := 2.0
+const CLOSE_PAD := 0.4
+var close_valid := false
+var _close_cells := {}
+var _largest_radius := 0.0
 
 var fog_vis = PackedByteArray()
 var fog_exp = PackedByteArray()
@@ -203,6 +211,9 @@ func setup_world(size: int) -> void:
 	occ_tex = ImageTexture.create_from_image(occ_img)
 	_fog_mats.clear()
 	buckets.clear()
+	_bucket_owners.clear()
+	_close_cells.clear()
+	close_valid = false
 	depots.clear()
 
 func fog_material(tint: Color, rough: float, glow := 0.0) -> ShaderMaterial:
@@ -792,12 +803,55 @@ func sample_battle_review(force := false) -> void:
 
 func refresh_unit_index() -> void:
 	buckets.clear()
+	_bucket_owners.clear()
+	_close_cells.clear()
+	close_valid = units.size() >= 80
+	_largest_radius = 0.0
+	var index := 0
 	for u in units:
-		var k = Vector2i(int(floor(u.position.x / BUCKET)), int(floor(u.position.z / BUCKET)))
+		var pos: Vector3 = u.position
+		var k := Vector2i(floori(pos.x/BUCKET),floori(pos.z/BUCKET))
 		if buckets.has(k):
 			buckets[k].append(u)
 		else:
 			buckets[k] = [u]
+		if u.owner_id >= 0:
+			_bucket_owners[k] = int(_bucket_owners.get(k,0)) | (1 << u.owner_id)
+		if close_valid:
+			var cell := Vector2i(floori(pos.x/CLOSE_CELL),floori(pos.z/CLOSE_CELL))
+			_close_cells.get_or_add(cell,[]).append(u)
+			u.index_position = pos
+			# Reihenfolge entspricht verschachtelten Schleifen über z, x, Einheit.
+			u.index_order = (k.y*GRID + k.x)*units.size()+index
+			_largest_radius = maxf(_largest_radius,u.radius)
+			index += 1
+
+func separation_neighbours(pos: Vector3, radius: float) -> Array:
+	var reach := radius+3.5
+	var bound := (radius+_largest_radius)*1.2+0.001+CLOSE_PAD
+	if not close_valid or bound >= reach:
+		return units_near(pos,reach,radius)
+	var out := []
+	for z in range(floori((pos.z-bound)/CLOSE_CELL),floori((pos.z+bound)/CLOSE_CELL)+1):
+		for x in range(floori((pos.x-bound)/CLOSE_CELL),floori((pos.x+bound)/CLOSE_CELL)+1):
+			var group = _close_cells.get(Vector2i(x,z))
+			if group == null:
+				continue
+			for other in group:
+				if not is_instance_valid(other) or not other.alive:
+					continue
+				var p: Vector3 = other.position
+				var dx := p.x-pos.x
+				var dz := p.z-pos.z
+				var limit: float = (radius+other.radius)*1.2+0.001
+				if dx*dx+dz*dz <= limit*limit:
+					out.append(other)
+	if out.size() > 1:
+		out.sort_custom(_earlier_neighbour)
+	return out
+
+func _earlier_neighbour(a,b) -> bool:
+	return a.index_order < b.index_order
 
 ## Stahlwerk: jedes fertige Nachschubgebäude schmilzt jede Sekunde aus 2 Eisen und 1 Öl einen Stahl.
 func _smelt(delta: float) -> void:
@@ -819,12 +873,11 @@ func _smelt(delta: float) -> void:
 				r["oil"] -= 1.0
 				r["steel"] += 1.0
 
-func units_near(pos: Vector3, r: float, separation_radius := -1.0, hostile := PackedByteArray()) -> Array:
+func units_near(pos: Vector3, r: float, separation_radius := -1.0) -> Array:
 	var out: Array = []
 	var k0 := Vector2i(floori((pos.x - r) / BUCKET), floori((pos.z - r) / BUCKET))
 	var k1 := Vector2i(floori((pos.x + r) / BUCKET), floori((pos.z + r) / BUCKET))
 	var r2 := r * r
-	var enemies_only := not hostile.is_empty()
 	for kz in range(k0.y, k1.y + 1):
 		for kx in range(k0.x, k1.x + 1):
 			var arr = buckets.get(Vector2i(kx, kz))
@@ -833,10 +886,6 @@ func units_near(pos: Vector3, r: float, separation_radius := -1.0, hostile := Pa
 			for u in arr:
 				if not is_instance_valid(u) or not u.alive:
 					continue
-				if enemies_only:
-					var owner: int = u.owner_id
-					if owner < 0 or hostile[owner] == 0:
-						continue
 				var p: Vector3 = u.position
 				var dx := p.x - pos.x
 				var dz := p.z - pos.z
@@ -858,32 +907,49 @@ func flat_dist(a: Vector3, b: Vector3) -> float:
 ## Nächstes feindliches Ziel in Reichweite.
 func find_target(pid: int, pos: Vector3, r: float, air: bool, ground: bool, min_r := 0.0):
 	var best = null
-	var bd = 1e9
+	var bd := 1e9
 	# Bündnisse pro Anfrage nur einmal je Spieler auswerten. Die Reihenfolge
 	# gleichwertiger Ziele bleibt durch dieselbe Suche im Raster erhalten.
-	var hostile := PackedByteArray()
-	hostile.resize(players.size())
+	var hostile := 0
 	for i in players.size():
-		hostile[i] = int(enemies(pid,i))
-	for u in units_near(pos, r + 2.0, -1.0, hostile):
-		if u.flying and not air:
-			continue
-		if not u.flying and not ground:
-			continue
-		if u.stealthed and not u.detectable_from(pos):
-			continue
-		if u.has_meta("truce"):
-			continue   # Waffenstillstand (Missionen): wird nur per ausdrücklichem Befehl angegriffen
-		var d = flat_dist(pos, u.position) - u.radius
-		if d > r or d < min_r:
-			continue
-		# Bewaffnete Ziele bevorzugen
-		var score = d - (4.0 if u.def["weapon"] != null else 0.0)
-		if not u.target_marks.is_empty() and u.marked_for(pid):
-			score -= 7.0
-		if score < bd:
-			bd = score
-			best = u
+		if enemies(pid,i):
+			hostile |= 1 << i
+	# Leere und rein verbündete Zellen überspringen. Der Besitzer einer
+	# Einheit steht ab setup fest, die Bündnisse werden laufend ausgewertet.
+	var reach := r+2.0
+	var r2 := reach*reach
+	for z in range(floori((pos.z-reach)/BUCKET),floori((pos.z+reach)/BUCKET)+1):
+		for x in range(floori((pos.x-reach)/BUCKET),floori((pos.x+reach)/BUCKET)+1):
+			var cell := Vector2i(x,z)
+			if (int(_bucket_owners.get(cell,0)) & hostile) == 0:
+				continue
+			for u in buckets[cell]:
+				if not is_instance_valid(u) or not u.alive or u.owner_id < 0 or (hostile & (1 << u.owner_id)) == 0:
+					continue
+				var p: Vector3 = u.position
+				var dx := p.x-pos.x
+				var dz := p.z-pos.z
+				var d2 := dx*dx+dz*dz
+				if d2 > r2:
+					continue
+				var marked: bool = not u.target_marks.is_empty()
+				# Selbst mit dem größtmöglichen Bonus kein besserer Kandidat.
+				var limit: float = bd+u.radius+(11.0 if marked else 4.0)+0.001
+				if limit <= 0.0 or d2 > limit*limit:
+					continue
+				if (u.flying and not air) or (not u.flying and not ground):
+					continue
+				if (u.stealthed and not u.detectable_from(pos)) or u.has_meta("truce"):
+					continue
+				var d: float = Vector2(dx,dz).length()-u.radius
+				if d > r or d < min_r:
+					continue
+				var score := d-(4.0 if u.def["weapon"] != null else 0.0)
+				if marked and u.marked_for(pid):
+					score -= 7.0
+				if score < bd:
+					bd = score
+					best = u
 	if ground:
 		for b in buildings:
 			if not b.alive or not enemies(pid, b.owner_id):

@@ -162,4 +162,4 @@ func _check_detail(u, far: bool) -> void:
 	check(lod != null and lod.visible == far, "Detailstufe "+str(far))
 	if lod != null:
 		for part in lod.parts:
-			check(part.visible != far, "Doppelte Darstellung")
+			check(part.is_visible_in_tree() != far, "Doppelte Darstellung")

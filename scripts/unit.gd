@@ -22,6 +22,8 @@ var alive = true
 var selected = false
 const Heroes = preload("res://scripts/heroes.gd")
 var radius = 0.8
+var index_position := Vector3.ZERO
+var index_order := 0
 var ring_r := 0.8         # Halbmesser des Auswahlrings quer (umschließt bei Fahrzeugen den Rumpf)
 var ring_rz := -1.0       # längs, nur bei Fahrzeugen (ovaler Ring)
 var flying = false
@@ -141,7 +143,16 @@ var _hangar_t = 0.0
 var _wings: Array = []   # vom Träger gestartete Drohnen
 var _stealth_shown = false
 
+func _notification(what: int) -> void:
+	# Bei Versatz über die Reserve hinaus (z. B. beim Aussteigen) ab sofort
+	# bis zum nächsten Simulationsschritt wieder auf dem groben Raster suchen.
+	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED and Game.close_valid:
+		var p := position
+		if absf(p.x-index_position.x) > Game.CLOSE_PAD or absf(p.z-index_position.z) > Game.CLOSE_PAD:
+			Game.close_valid = false
+
 func setup(d: Dictionary, pid: int, story_tag := "") -> void:
+	set_notify_local_transform(true)
 	def = d
 	character_id = Heroes.character_for(d, story_tag)
 	owner_id = pid
@@ -1198,7 +1209,7 @@ func _integrate(delta: float) -> void:
 		_fly_fixed(delta)
 		return
 	var sep = Vector3.ZERO
-	for o in Game.units_near(position, radius + 3.5, radius):
+	for o in Game.separation_neighbours(position,radius):
 		if o == self or o.flying != flying or o.garrison >= 0:
 			continue
 		var dv = Vector3(position.x - o.position.x, 0, position.z - o.position.z)
@@ -1390,7 +1401,10 @@ func _animate(delta: float) -> void:
 				ap.speed_scale = 1.0
 			if want_anim == "Shoot" and _last_animated_shot != _last_fire_t:
 				_last_animated_shot = _last_fire_t
-				ap.seek(0.0, true)
+				if ap.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL and ap.has_meta("formation"):
+					ap.get_meta("formation").restart_shot()
+				else:
+					ap.seek(0.0, true)
 		elif speed_now > 0.4:
 			body.position.y = abs(sin(_anim_t * 9.0)) * 0.1
 		else:

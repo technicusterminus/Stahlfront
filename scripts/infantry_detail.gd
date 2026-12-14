@@ -6,8 +6,12 @@ static var _kits := {}
 var parts: Array[MeshInstance3D] = []
 var _delay := 0.0
 var _player: AnimationPlayer
-var _idle_time := 0.0
-var _idle_interval := 0.0
+const Palette = preload("res://scripts/march_palette.gd")
+var _original: Node3D
+var _rest: Transform3D
+var _clip := -1
+var _elapsed := 0.0
+var _length := 1.0
 
 func setup(root: Node3D, faction: String, model: String, team: Color) -> void:
 	var head = root.find_child("Equipment_head", true, false)
@@ -16,7 +20,7 @@ func setup(root: Node3D, faction: String, model: String, team: Color) -> void:
 		queue_free()
 		return
 	var rig := head.get_parent().get_parent() as Skeleton3D
-	if rig == null:
+	if rig == null or not rig.has_node("Body") or rig.get_node("Body").skin == null:
 		queue_free()
 		return
 	var key := faction + "_" + model + team.to_html()
@@ -36,56 +40,74 @@ func setup(root: Node3D, faction: String, model: String, team: Color) -> void:
 			queue_free()
 			return
 		parts.append(part)
+	_player = root.find_children("*","AnimationPlayer",true,false).front()
+	_player.set_meta("formation",self)
+	_original = root.get_child(0)
+	_rest = _original.transform
 	if make:
 		kit.mesh = _merge(rig)
-		kit.skin = rig.create_skin_from_rest_transforms()
 		_kits[key] = kit
 	name = "Formation"
-	_player = root.find_children("*","AnimationPlayer",true,false).front()
-	_idle_interval = 0.16 + float(get_instance_id() % 11) * 0.005
 	mesh = kit.mesh
-	skin = kit.skin
-	skeleton = NodePath("..")
+	transform = M._rel(rig,root)
+	custom_aabb = AABB(Vector3(-1.2,-0.4,-1.3),Vector3(2.4,2.7,2.6))
 	hide()
-	rig.add_child(self)
+	root.add_child(self)
 	for i in head.mesh.get_surface_count():
 		if head.mesh.surface_get_material(i).resource_name == "Skin":
 			set_instance_shader_parameter("skin_color", head.get_active_material(i).albedo_color)
 			break
 
+func restart_shot() -> void:
+	_clip = -1
+	_player.seek(0.0,false)
+
 func _process(delta: float) -> void:
-	# Aus der Distanz nur das leichte Atmen seltener abtasten. Die Zeit läuft
-	# weiter, bei einem Wechsel zu Bewegung oder Aktion sofort normal abspielen.
-	if _player.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
-		_idle_time += delta
-		if _player.current_animation != "Idle" or not visible:
-			_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
-			_player.advance(delta)
-			_idle_time = 0.0
-		elif _idle_time >= _idle_interval:
-			_player.advance(_idle_time)
-			_idle_time = 0.0
 	_delay -= delta
-	if _delay > 0.0:
+	if _delay <= 0.0:
+		_delay = 0.1
+		var cam := get_viewport().get_camera_3d()
+		if cam != null:
+			var far := cam.global_position.distance_squared_to(global_position) > (26.0 * 26.0 if visible else 30.0 * 30.0)
+			far = far and _player.current_animation in Palette.CLIPS
+			if far != visible:
+				_switch(far)
+	if not visible:
 		return
-	_delay = 0.1
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
+	var clip := Palette.CLIPS.find(_player.current_animation)
+	if clip == -1:
+		_switch(false)
 		return
-	var far := cam.global_position.distance_squared_to(global_position) > (26.0 * 26.0 if visible else 30.0 * 30.0)
-	if far != visible:
-		for part in parts:
-			part.visible = not far
-		visible = far
-	if far and _player.current_animation == "Idle" and _player.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE:
+	if _clip != clip:
+		_clip = clip
+		_length = maxf(0.001,_player.current_animation_length)
+		_elapsed = _player.current_animation_position
+	_elapsed += delta*_player.speed_scale
+	_elapsed = fposmod(_elapsed,_length) if clip < 2 else minf(_elapsed,_length)
+	set_instance_shader_parameter("row",clip*(Palette.STEPS+1)+Palette.STEPS*_elapsed/_length)
+
+func _switch(far: bool) -> void:
+	if far:
 		_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		_original.hide()
+		# Die ausgeblendeten Knochenteile brauchen keine Positionsupdates.
+		_original.top_level = true
+		_clip = -1
+	else:
+		_original.top_level = false
+		_original.transform = _rest
+		_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+		if _clip >= 0 and _player.current_animation == Palette.CLIPS[_clip]:
+			_player.seek(_elapsed,true)
+		_original.show()
+	visible = far
 
 func _merge(rig: Skeleton3D) -> ArrayMesh:
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
-	var bones := PackedInt32Array()
-	var weights := PackedFloat32Array()
+	var bones := PackedVector2Array()
+	var weights := PackedVector2Array()
 	var indices := PackedInt32Array()
 	for part in parts:
 		var sources := [part]
@@ -128,11 +150,9 @@ func _merge(rig: Skeleton3D) -> ArrayMesh:
 					else:
 						normals[slot] += normal
 					remap[j] = slot
-				bones.resize(points.size()*4)
-				weights.resize(points.size()*4)
 				for j in range(offset,points.size()):
-					bones[j*4] = joint
-					weights[j*4] = 1.0
+					bones.append(Vector2(joint,joint))
+					weights.append(Vector2.ZERO)
 					normals[j] = normals[j].normalized() if normals[j].length_squared() > 0.0001 else Vector3.UP
 				if triangles.is_empty():
 					triangles.resize(vertices.size())
@@ -151,13 +171,15 @@ func _merge(rig: Skeleton3D) -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_BONES] = bones
-	arrays[Mesh.ARRAY_WEIGHTS] = weights
+	arrays[Mesh.ARRAY_TEX_UV] = bones
+	arrays[Mesh.ARRAY_TEX_UV2] = weights
 	arrays[Mesh.ARRAY_INDEX] = indices
+	Palette.append_body(rig,rig.get_node("Body"),arrays)
 	var result := ArrayMesh.new()
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/formation.gdshader")
+	mat.set_shader_parameter("poses",Palette.bake(rig,_player))
 	result.surface_set_material(0, mat)
 	return result
 

@@ -347,10 +347,70 @@ var _hq_t := 0.0
 var _env: Environment
 var _lowfps_t := 0.0
 var _fx_step := 0
+var _overview_settings := {}
+var _overview_check := 0.0
+var _overview_slow := 0
+
+## Bei großen sichtbaren Gruppen nur das 3D-Bild vorübergehend entlasten.
+## Unterschiedliche Schwellwerte verhindern Umschalten direkt am Zoomrand.
+func _overview_quality(delta: float) -> void:
+	if args.has("fullfx") or _env == null or Game.cam == null or DisplayServer.get_name() == "headless":
+		return
+	var active := not _overview_settings.is_empty()
+	if Game.cam.dist < (46.0 if active else 56.0) or Game.units.size() < (120 if active else 180):
+		_restore_overview()
+		return
+	_overview_check -= delta
+	if _overview_check > 0.0:
+		return
+	_overview_check = 0.32
+	var count := 0
+	for u in Game.units:
+		if u.visible and Game.cam.cam.is_position_in_frustum(u.global_position):
+			count += 1
+			if count >= 180:
+				break
+	if active:
+		if count < 120:
+			_restore_overview()
+		return
+	_overview_slow = _overview_slow+1 if count >= 180 and Engine.get_frames_per_second() < 35 else 0
+	if _overview_slow < 2:
+		return
+	var vp := get_viewport()
+	_overview_settings = {"msaa":vp.msaa_3d,"mode":vp.scaling_3d_mode,"scale":vp.scaling_3d_scale,
+		"ssil":_env.ssil_enabled,"ssr":_env.ssr_enabled,"shadows":sun.directional_shadow_mode}
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_env.ssil_enabled = false
+	_env.ssr_enabled = false
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	if RenderingServer.get_current_rendering_method() == "forward_plus" and vp.scaling_3d_scale > 0.8:
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+		vp.scaling_3d_scale = 0.8
+
+func _restore_overview() -> void:
+	_overview_slow = 0
+	if _overview_settings.is_empty():
+		return
+	var vp := get_viewport()
+	vp.scaling_3d_scale = _overview_settings.scale
+	vp.scaling_3d_mode = _overview_settings.mode
+	vp.msaa_3d = _overview_settings.msaa
+	_env.ssil_enabled = _overview_settings.ssil
+	_env.ssr_enabled = _overview_settings.ssr
+	if is_instance_valid(sun):
+		sun.directional_shadow_mode = _overview_settings.shadows
+	_overview_settings.clear()
+
+func _exit_tree() -> void:
+	_restore_overview()
 
 ## Automatische Absenkung: liegt die Bildrate 6 s lang unter 40, fallen zuerst die Bildschirmspiegelungen, dann das
 ## indirekte Licht weg (je etwa 3 ms auf großen Karten). --fullfx schaltet das ab.
 func _auto_quality(delta: float) -> void:
+	_overview_quality(delta)
+	if not _overview_settings.is_empty():
+		return
 	if _env == null or args.has("fullfx") or _fx_step >= 2 or not Game.running:
 		return
 	if Engine.get_frames_per_second() < 40:

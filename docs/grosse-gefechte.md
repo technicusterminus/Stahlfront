@@ -1,10 +1,55 @@
 # Große Gefechte mit 200 und 400 Soldaten
 
+## Aktueller Stand mit 400 Soldaten
+
+**30 FPS im laufenden Gefecht bleiben offen.** Zwei kurze Tests mit Bewegung, automatischer Zielwahl, Treffern und Verlusten erreichten 3,68 und 4,90 FPS. Die Übersicht mit animierten Figuren an festen Positionen erreichte im Median 35,8 FPS. Einzelne Bilder brauchen auch dort mehr als die für 30 FPS verfügbaren 33,3 ms.
+
+![Erster Kontakt mit 400 Einheiten](review/kontaktFinal_kontakt.webp)
+
+| Probe | Ausgangsstand 6d33bbb | Mit den Änderungen auf Basis von e296c78 |
+|---|---:|---:|
+| 150 Physikschritte im Gefecht, reale Dauer | 12,90 s | 5,16 s und 4,08 s |
+| Bilder pro realer Sekunde im Gefecht | 1,47 | 3,68 und 4,90 |
+| Überlebende nach 2,5 Spielsekunden | 320 | 320 |
+| Übersicht, Median pro Bild | 71,10 ms | 27,96 ms |
+| Übersicht, 95. Perzentil | 128,15 ms | 38,86 ms |
+| Übersicht, FPS aus Median | 14,1 | 35,8 |
+| Zeichenaufrufe im letzten Messbild | 4.424 | 1.095 |
+
+Der Test startet auf der Standardkarte mit Seed 41. Westbund und Schattenfront bilden eine Seite gegen die Rote Allianz. Die Live-Messung beginnt nach dem Erteilen der Befehle. Beim Ausgangsstand wurden 19 Bildwechsel bis zum Ende der 150 Physikschritte gezählt, bei den neuen Läufen 19 und 20. Godot holt dabei mehrere Schritte je Bild nach. Die Probe umfasst weder Basiswirtschaft noch strategische KI. Sie misst nur die erste Begegnung. Der Ausgangsstand stammt aus der Zeit vor der Änderung an zerstörbaren Häusern. Im zweiten neuen Lauf wurden auch die gebündelten Effekte und die aktive Skalierung von 80 Prozent überprüft.
+
+Für die Übersicht laufen dieselben Effekte nach festem Ablauf. Ein weiterer Lauf mit der automatischen Grafikentlastung erreichte 38,0 FPS aus dem Median und 34,72 ms am 95. Perzentil. Die Werte variieren mit der Rechnerlast. Die Bilder unten sind auf 1100 Pixel Breite verkleinerte Aufnahmen aus Godot.
+
+| Übersicht | Nach dem Heranzoomen |
+|---|---|
+| ![400 Soldaten mit Fernmodellen](review/zoomFinal_400.webp) | ![Nahansicht mit Originalmodellen](review/zoomFinal_nah.webp) |
+
+### Was sich beim Herauszoomen ändert
+
+- Die Grafikkarte interpoliert die Körperbewegungen und die Ausrüstung aus je 25 Posen der vier Originalanimationen. In der Nähe übernimmt wieder das vollständige Skelett. Kleine, entfernte Effekte teilen sich einen Zeichenaufruf.
+- Bei mindestens 180 sichtbaren Einheiten, großer Kameradistanz und wiederholt weniger als 35 FPS reduziert das Spiel die Schattenaufteilung und deaktiviert vorübergehend MSAA, Bildschirmspiegelungen und indirekte Bildschirmbeleuchtung. Unter Forward+ skaliert FSR die 3D-Ansicht von 80 Prozent je Achse auf die Ausgabegröße hoch. Die Oberfläche behält ihre Auflösung.
+- Bei kürzerer Kameradistanz oder unter 120 sichtbaren Einheiten kehren die vorherigen Einstellungen zurück. `--fullfx` lässt die automatische Anpassung aus. Die Messungen oben verwenden dieselbe Ausgabegröße von 1920 × 1009, mit unterschiedlicher interner 3D-Auflösung.
+
+Die Kontrollprobe mit `--only400 --fullfx` behielt die volle Auflösung und MSAA bei. Sie erreichte 24,6 FPS aus dem Median, 40,60 ms pro Bild und 47,70 ms am 95. Perzentil. Während dieser Kontrollprobe liefen auch Funktionstests ohne Grafik. Die Differenz lässt sich deshalb nur näherungsweise den Grafikeinstellungen zuordnen.
+
+### Simulation ohne Grafik
+
+| Figuren | Marsch je Schritt | Zielsuche je Schritt | Treffer | Prüfsumme |
+|---:|---:|---:|---:|---:|
+| 200 | 11,00 ms | 2,21 ms | 1.200 | 2709666930 |
+| 400 | 17,10 ms | 4,75 ms | 2.376 | 441962923 |
+
+Der Marsch mit 400 Figuren braucht hier allein schon mehr als die 16,67 ms für einen Schritt bei 60 Hz. Die Simulation behält ihren bisherigen Takt. Bei großen Gruppen grenzt ein zweites Raster die Nachbarschaft für die Bewegung ein. Der Test vergleicht Treffer und Reihenfolge mit der bisherigen Suche, verschiebt Einheiten innerhalb der Reserve und prüft den Rückfall auf das grobe Raster bei einem Sprung.
+
+Bei der Zielwahl können Zellen ohne Gegner entfallen. Alle 600 Einzelvergleiche mit einer vollständigen Referenzsuche ergaben dasselbe Ziel, auch mit Bündnis, Waffenstillstand, Mindestabstand und Markierung. Die 400 Abfragen brauchten im selben Lauf 57,62 ms gegenüber 201,22 ms für diese Referenz. Die Referenz ist eine Kontrollrechnung im Test. Der frühere Spielcode enthielt bereits einzelne Optimierungen.
+
+## Frühere Messreihe bis 6d33bbb
+
 ![Erster Kontakt von 400 Einheiten auf der Standardkarte](review/grossKontakt_kontakt.webp)
 
 Der Westbund und die Schattenfront laufen auf die Rote Allianz zu. Der Test beginnt mit 400 Einheiten. Nach 150 Physikschritten oder 2,5 Spielsekunden sind in beiden Durchläufen 320 Einheiten übrig. Die Einheiten wählen ihre Ziele selbst. Im Test gibt es keine Basiswirtschaft und keine strategische KI. Die Szene dient der Funktionsprüfung bei hoher Last.
 
-## Grafik
+### Grafik
 
 | Vorher, Stand 5e3ec6d | Nachher |
 |---|---|
@@ -23,7 +68,7 @@ Beim Herauszoomen werden Punkte innerhalb desselben Ausrüstungsteils zusammenge
 
 Gemessen unter Windows mit Godot 4.7.2, Vulkan Forward+, AMD Radeon PRO, 1920 × 1009. Bei gleicher Kamera und festem Effektablauf werden nach 26 Aufwärmbildern 80 Bilder ausgewertet. Der Zähler für Primitive umfasst auch Umgebung und Schatten. Die zeitgesteuerten Partikeleffekte können sich von Bild zu Bild unterscheiden. Die Messwerte schwanken mit der Auslastung des Rechners. Auch mit den Änderungen bleiben 400 Figuren eine hohe Last.
 
-## Simulation
+### Simulation
 
 Die separate Messung ohne Grafik ruft für 90 Schritte mit je 1/60 Sekunde die Bewegungslogik und die Zielsuche auf. Pro Schritt sucht ein Fünfzehntel der Einheiten ein Ziel. Die Zeiten sind Mittelwerte und umfassen auch den Neuaufbau des räumlichen Index beziehungsweise das Sammeln der Kontrolldaten. Die Grafikmessung oben verwendet animierte Figuren an festen Positionen. Die FPS gelten deshalb nur für die inszenierte Szene.
 
@@ -34,13 +79,13 @@ Die separate Messung ohne Grafik ruft für 90 Schritte mit je 1/60 Sekunde die B
 
 Ein früher Abstandstest sortiert Nachbarn aus, die sich nicht berühren können. Die Zielsuche prüft Bündnisse einmal je Spieler und Anfrage. Die Reihenfolge der Kandidaten bleibt erhalten. Die Prüfsumme erfasst Position und Besitzer der gefundenen Ziele sowie Endpositionen und Befehlszustände. Sie stimmt für beide Gruppengrößen mit dem Ausgangsstand überein.
 
-## Kontrolle mit den neuen Transportern
+### Kontrolle mit den neuen Transportern
 
 Nach dem Zusammenführen mit dem Transporter-Commit fc9afb9 erreichte dieselbe Grafikprobe 19,2 FPS mit 200 und 14,1 FPS mit 400 Soldaten. Die Simulation brauchte für Marsch und Zielsuche zusammen 19,43 bzw. 45,02 ms pro Schritt. Beide Prüfsummen blieben gleich. Die Transporter wurden separat getestet. Ein- und Aussteigen, der Wechsel ans andere Ufer und das Wiederherstellen eines Spielstands mit Passagieren funktionierten.
 
 ## Tests wiederholen
 
-Unter Windows führt das Hilfsskript die Vulkan-Proben stumm auf einem unsichtbaren Desktop aus. Die Bilder liegen anschließend unter `.godot/gross_*.png`.
+Unter Windows führt das Hilfsskript die Vulkan-Proben stumm auf einem unsichtbaren Desktop aus. Die Bilder liegen anschließend unter `.godot/gross_*.png`. Für die aktuelle Grafikprobe nur mit 400 Figuren im ersten Aufruf `--only400` zu den Spielargumenten hinzufügen.
 
 ```powershell
 ./tools/godot_still.ps1 -Skript res://tools/large_battle_smoke.gd -Argumente "--bild --prefix=gross_ --seed=41" -Sekunden 320

@@ -4,6 +4,14 @@ var troops := []
 var origin: Vector3
 var fx
 var rng := RandomNumberGenerator.new()
+var _last := 0
+var _frames: Array[float] = []
+
+func _sample() -> void:
+	var now := Time.get_ticks_usec()
+	if _last > 0:
+		_frames.append((now-_last)/1000.0)
+	_last = now
 
 func _run() -> void:
 	seed(41)
@@ -28,7 +36,7 @@ func _run() -> void:
 		quit(1 if errors else 0)
 		return
 	var cpu := DisplayServer.get_name() == "headless"
-	for n in [200,400]:
+	for n in ([400] if current_scene.args.has("only400") else [200,400]):
 		_spawn(n)
 		if cpu:
 			_simulate()
@@ -50,9 +58,13 @@ func _contact() -> void:
 	game.spectator = true
 	view(origin+Vector3.UP,82.0,0.15,-49)
 	_spawn(400)
+	for warmup in 20:
+		await process_frame
 	for i in troops.size():
 		var u = troops[i]
 		u.cmd_move(u.position+Vector3(0,0,-10.0 if i%2 else 10.0),true)
+	_sample()
+	process_frame.connect(_sample)
 	game.running = true
 	var fired := false
 	var damaged := false
@@ -62,8 +74,19 @@ func _contact() -> void:
 			fired = fired or game.units.any(func(u): return u._last_fire_t >= 0.0)
 			damaged = damaged or game.units.any(func(u): return u.last_hit_t >= 0.0)
 	game.running = false
+	process_frame.disconnect(_sample)
+	var elapsed := (Time.get_ticks_usec()-_last)/1000.0
+	for ms in _frames:
+		elapsed += ms
+	_frames.sort()
+	if not _frames.is_empty() and DisplayServer.get_name() != "headless":
+		print("LIVE Bilder ",_frames.size()," Dauer ms ",elapsed," Median ms ",_frames[_frames.size()/2]," p95 ",_frames[ceili(_frames.size()*0.95)-1]," FPS gesamt ",1000.0*_frames.size()/elapsed)
 	print("KONTAKT Zeit ",game.time," Einheiten ",game.units.size()," Feuer ",fired," Treffer ",damaged)
 	check(fired and damaged and game.time > 2.0,"Gefecht läuft")
+	if DisplayServer.get_name() != "headless":
+		var batch = fx._volley
+		check(is_instance_valid(batch) and batch.multimesh.visible_instance_count > 0,"Entfernte Effekte gebündelt")
+		print("LIVE Skalierung ",root.scaling_3d_scale," MSAA ",root.msaa_3d)
 	await shot("kontakt")
 
 func _spawn(count: int) -> void:
@@ -82,6 +105,8 @@ func _spawn(count: int) -> void:
 
 func _render() -> void:
 	view(origin + Vector3.UP, 82.0, 0.15, -49)
+	var original := root.scaling_3d_scale
+	var msaa := root.msaa_3d
 	var times := []
 	for tick in 106:
 		var before := Time.get_ticks_usec()
@@ -100,6 +125,7 @@ func _render() -> void:
 		if tick >= 26:
 			times.append((Time.get_ticks_usec()-before)/1000.0)
 	times.sort()
+	print("ANSICHT Skalierung ",root.scaling_3d_scale," MSAA ",root.msaa_3d," Auflösung ",root.size)
 	print("BILD ",troops.size()," Median ms ",times[40]," p95 ",times[75]," FPS ",1000.0/times[40]," Aufrufe ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)," Primitive ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	await shot(str(troops.size()))
 	for u in troops:
@@ -113,11 +139,13 @@ func _render() -> void:
 		ap.play("Walk")
 		for tick in 4:
 			await process_frame
-		check(ap.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE and ap.current_animation_position > 0.0,"Gang läuft normal")
+		var detail = troops[1].body.find_child("Formation",true,false)
+		check(detail._clip == 1 and detail._elapsed > 0.0 and not detail._original.visible,"Gang läuft auf der Grafikkarte")
 		view(troops[2].position+Vector3.UP, 8.0, 0.3,-15)
 		for tick in 12:
 			await process_frame
 		check(not troops[2].body.find_child("Formation",true,false).visible,"Nahmodell zurück")
+		check(root.scaling_3d_scale == original and root.msaa_3d == msaa, "Qualität nach Zoom")
 		check(troops[2].model.anim.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE,"Nahe Ruhepose")
 		await shot("nah")
 
@@ -152,3 +180,60 @@ func _simulate() -> void:
 	game.running = false
 	check(hits > 0, "Zielsuche")
 	print("TAKT ",troops.size()," Marsch ms ",total/90000.0," Suche ms ",queries/90000.0," Treffer ",hits," Kontrolle ",checksum)
+	_compare_grid()
+	_compare_targets()
+
+func _compare_grid() -> void:
+	game.refresh_unit_index()
+	check(game.close_valid,"Feinraster aktiv")
+	for i in troops.size():
+		var u = troops[i]
+		u.position += Vector3(0.35 if i%2 else -0.35,0,0.27)
+	check(game.close_valid,"Reserve für normale Bewegung")
+	for u in troops:
+		var expected = game.units_near(u.position,u.radius+3.5,u.radius)
+		check(game.separation_neighbours(u.position,u.radius) == expected,"Abstände und Reihenfolge")
+	troops[0].position += Vector3(1.1,0,0)
+	check(not game.close_valid,"Großer Positionswechsel verwirft Feinraster")
+	game.refresh_unit_index()
+	check(game.close_valid,"Raster nach Positionswechsel erneuert")
+
+func _compare_targets() -> void:
+	# Vorherige, vollständige Suche als Referenz, auch für Gleichstände.
+	# Diese Szene enthält nur Infanterie und keine Gebäude.
+	var allies: int = game.players[0].team
+	var partner: int = game.players[2].team
+	game.players[0].team = 1
+	game.players[2].team = 1
+	troops[1].set_meta("truce",true)
+	troops[3].target_marks[2] = game.time+1.0
+	var expected := []
+	var start := Time.get_ticks_usec()
+	for u in troops:
+		var best = null
+		var lowest := INF
+		for other in game.units_near(u.position,22.0):
+			if not game.enemies(u.owner_id,other.owner_id) or other.has_meta("truce"):
+				continue
+			if other.stealthed and not other.detectable_from(u.position):
+				continue
+			var d: float = game.flat_dist(u.position,other.position)-other.radius
+			if d < 1.0 or d > 20.0:
+				continue
+			var score := d-(4.0 if other.def.weapon != null else 0.0)
+			if other.marked_for(u.owner_id):
+				score -= 7.0
+			if score < lowest:
+				best = other
+				lowest = score
+		expected.append(best)
+	var reference := Time.get_ticks_usec()-start
+	start = Time.get_ticks_usec()
+	for i in troops.size():
+		var u = troops[i]
+		check(game.find_target(u.owner_id,u.position,20.0,true,true,1.0) == expected[i],"Zielwahl mit Bündnis und Markierung")
+	print("ZIELE ",troops.size()," Referenz ms ",reference/1000.0," Index ms ",(Time.get_ticks_usec()-start)/1000.0)
+	troops[1].remove_meta("truce")
+	troops[3].target_marks.erase(2)
+	game.players[0].team = allies
+	game.players[2].team = partner

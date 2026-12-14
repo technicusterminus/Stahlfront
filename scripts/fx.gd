@@ -2,6 +2,16 @@ extends RefCounted
 ## Partikel- und Lichteffekte. Alles wird in Game.fx_root eingehaengt.
 
 static var _c = {}
+const Volley = preload("res://scripts/volley_batch.gd")
+static var _volley: Volley
+
+static func _batched(pos: Vector3) -> bool:
+	if Game.cam == null or Game.cam.cam.global_position.distance_squared_to(pos) < 42.0*42.0:
+		return false
+	if not is_instance_valid(_volley) or _volley.get_parent() != Game.fx_root:
+		_volley = Volley.new()
+		Game.fx_root.add_child(_volley)
+	return true
 
 static func _soft_tex() -> Texture2D:
 	if _c.has("tex"):
@@ -425,6 +435,9 @@ static func explosion(pos: Vector3, size := 1.0, toxic := false, faction := "") 
 static func impact(pos: Vector3, col := Color(1, 0.8, 0.4)) -> void:
 	if not _seen(pos):
 		return
+	if _batched(pos):
+		_volley.put(Volley.IMPACT,pos,col,0.95)
+		return
 	var sp = _pm("impact_sp2%s" % col.to_html(), {"dir": Vector3.UP, "spread": 85.0, "vmin": 3.0, "vmax": 7.5, "smin": 0.03, "smax": 0.06,
 		"grav": Vector3(0, -12, 0), "damp": 0.8, "ramp": [Color(0.9, 0.85, 0.75, 0.6), Color(col.r * 0.8, col.g * 0.8, col.b * 0.8, 0.5), Color(col.r * 0.5, col.g * 0.35, col.b * 0.2, 0)]})
 	_emit(pos, sp, _quad(true), 6, 0.35, true, 1.0, 5.0)
@@ -440,6 +453,9 @@ static func impact(pos: Vector3, col := Color(1, 0.8, 0.4)) -> void:
 
 static func muzzle(pos: Vector3, col := Color(1, 0.75, 0.35), size := 1.0) -> void:
 	if not _seen(pos):
+		return
+	if size < 1.0 and _batched(pos):
+		_volley.put(Volley.FLASH,pos,col,size*1.4)
 		return
 	var pm = _pm("muzzle%d" % _bucket(size), {"vmin": 0.0, "vmax": 0.6, "smin": 0.5 * size, "smax": 1.0 * size, "erad": 0.05,
 		"ramp": [Color(1, 0.95, 0.8, 1), Color(1, 0.6, 0.2, 0)]})
@@ -576,6 +592,9 @@ static func _bolt_line(root: Node3D, pts: Array, mat: Material, width: float) ->
 static func tracer(from: Vector3, to: Vector3, col := Color(1.0, 0.8, 0.4)) -> void:
 	var axis := to-from
 	if axis.length_squared() < 0.01 or (not _seen(from) and not _seen(to)):
+		return
+	if _batched(from) and Game.cam.cam.global_position.distance_squared_to(to) >= 42.0*42.0:
+		_volley.put(Volley.LINE,from.lerp(to,0.5),col,1.0,axis)
 		return
 	var key := "streak_" + col.to_html()
 	if not _c.has(key):
@@ -793,6 +812,9 @@ static func ground_spurt(pos: Vector3) -> void:
 		_emit(wp, ws, _quad(false, true), 7, 0.7, true, 1.0, 4.0)
 		return
 	var gp := Vector3(pos.x, gy + 0.05, pos.z)
+	if _batched(gp):
+		_volley.put(Volley.DUST,gp,Color.WHITE,1.35)
+		return
 	var col := _pm("spurt_d2", {"dir": Vector3.UP, "spread": 9.0, "vmin": 4.5, "vmax": 7.5, "smin": 0.4, "smax": 0.75, "grav": Vector3(0, -10, 0),
 		"erad": 0.08, "damp": 1.2, "curve": [Vector2(0, 0.6), Vector2(1, 1.7)],
 		"ramp": [Color(0.62, 0.54, 0.42, 0.0), Color(0.6, 0.52, 0.4, 0.9), Color(0.66, 0.6, 0.5, 0.45), Color(0.7, 0.65, 0.56, 0)]})
