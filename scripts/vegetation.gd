@@ -83,7 +83,7 @@ static func build(t, seed_val: int) -> void:
 			var gc = Color(0.55, 0.8, 0.4).lerp(Color(0.95, 0.85, 0.5), dr * 0.7)
 			gc = gc.lerp(Color(0.4, 0.6, 0.3), rng.randf() * 0.3)
 			# Farbe nach Zone: Steppe strohgelb, Heide rötlich-braun, Waldboden dunkel, Fels grau-grün
-			gc = gc.lerp(Color(0.9, 0.8, 0.42), zr.r * 0.8).lerp(Color(0.62, 0.46, 0.44), zr.g * 0.8)
+			gc = gc.lerp(Color(0.83, 0.73, 0.38), zr.r * 0.8).lerp(Color(0.48, 0.55, 0.30), zr.g * 0.8)
 			gc = gc.lerp(Color(0.28, 0.48, 0.26), zr.b * 0.7).lerp(Color(0.56, 0.6, 0.46), zr.a * 0.7)
 			if bio.has("blade"):
 				gc = gc.lerp(bio["blade"], float(bio["blade_amt"]) * (0.75 + rng.randf() * 0.4))
@@ -184,10 +184,10 @@ static func _clump(rng, blades: int, h: float, w: float, spread: float) -> Array
 		var face = rng.randf() * TAU
 		var right = Vector3(cos(face), 0, sin(face)) * w * (0.40 + 0.085 * (i % 4))
 		var hh = h * rng.randf_range(0.6, 1.1)
-		var lean = Vector3(cos(a), 0, sin(a)) * hh * rng.randf_range(0.16, 0.59)
+		var lean = Vector3(cos(a), 0, sin(a)) * hh * rng.randf_range(0.26, 0.84)
 		var bend := 0.73 + 0.09 * (i%5)
-		var mid: Vector3 = base + lean * 0.37 + Vector3.UP * hh * 0.51
-		var tip: Vector3 = base + lean*bend + Vector3.UP * hh * (bend-0.09)
+		var mid: Vector3 = base + lean * 0.23 + Vector3.UP * hh * 0.48
+		var tip: Vector3 = base + lean*bend + Vector3.UP * hh * (0.94 - (bend-0.73)*0.66)
 		var tint := Color("#d5b376") if i == 3 else Color.WHITE * (0.77 + 0.057 * (i%5))
 		var crossbar: Vector3 = right.rotated(Vector3.UP,0.37*sin(face))*0.65
 		var points := [base-right,base+right,mid-crossbar,mid+crossbar,tip]

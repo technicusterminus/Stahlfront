@@ -11,8 +11,8 @@ uniform sampler2D n_swell : hint_normal, repeat_enable, filter_linear_mipmap_ani
 uniform sampler2D foam_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D caus_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D fog_tex : filter_linear, repeat_disable;
-uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D depth_tex : hint_depth_texture, filter_linear;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform vec3 shallow : source_color = vec3(0.14, 0.50, 0.46);
 uniform vec3 deep : source_color = vec3(0.012, 0.05, 0.09);
 
@@ -122,7 +122,7 @@ void fragment() {
 	// Sanfte Tiefenabsorption (Bier-Lambert) statt milchigem Opak-Tuerkis
 	vec3 transmittance = exp(-vec3(0.42, 0.11, 0.14) * ray_depth * 1.15); // Rot verschwindet zuerst -> Tuerkis!
 	float water_opacity = 1.0 - exp(-ray_depth * 0.45);
-	vec3 water_tint = mix(shallow, deep, clamp(v_depth / 4.5, 0.0, 1.0));
+	vec3 water_tint = mix(shallow, deep, smoothstep(0.15, 2.85, v_depth));
 
 	// Kaustik auf den sichtbaren Sandgrund projizieren (nutzt floor_wpos statt Wasser-UV!)
 	vec3 c1 = texture(caus_tex, floor_wpos.xz * 0.11 + TIME * vec2(0.02, 0.013)).rgb;
@@ -161,7 +161,7 @@ void fragment() {
 	float fres = clamp(0.06 + 0.80 * pow(1.0 - cosv, 3.5), 0.0, 1.0);
 	float edge_fade = smoothstep(0.0, 0.08, v_depth); // Verhindert harte Schnittkante am Strand
 
-	vec3 surface_col = mix(refracted_ground, water_tint, water_opacity * 0.65 + fres * 0.35);
+	vec3 surface_col = mix(refracted_ground, water_tint, water_opacity * 0.74 + fres * 0.26);
 	vec3 final_col = mix(surface_col, vec3(0.90, 0.93, 0.94), foam);
 	final_col = mix(behind, final_col, edge_fade); // Butterweiche Wasserkante
 
@@ -169,7 +169,7 @@ void fragment() {
 	ALBEDO = final_col * vis;
 	EMISSION = vec3(0.0); // Kein unbeleuchtetes Ueberstrahlen im Schatten mehr!
 	// Etwas hoehere Basis-Roughness (0.09) eliminiert das harte Pixel-Flimmern aus Bild 2
-	ROUGHNESS = mix(0.09, 0.65, foam);
+	ROUGHNESS = mix(0.125 + 0.105*smoothstep(24.0,98.0,length(VERTEX)), 0.65, foam);
 	METALLIC = 0.0;
 	SPECULAR = mix(0.65, 0.15, foam) * edge_fade * vis;
 }

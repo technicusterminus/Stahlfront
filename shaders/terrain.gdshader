@@ -19,12 +19,10 @@ uniform vec2 crater_center;
 
 varying vec3 wpos;
 float fog_at(vec2 uv) {
-	vec2 px = vec2(2.0 / world_size);
-	vec2 a = texture(fog_tex, uv).rg * 0.36
-		+ (texture(fog_tex, uv + vec2(px.x, 0.0)).rg + texture(fog_tex, uv - vec2(px.x, 0.0)).rg
-		+ texture(fog_tex, uv + vec2(0.0, px.y)).rg + texture(fog_tex, uv - vec2(0.0, px.y)).rg) * 0.11
-		+ (texture(fog_tex, uv + px).rg + texture(fog_tex, uv - px).rg
-		+ texture(fog_tex, uv + vec2(px.x, -px.y)).rg + texture(fog_tex, uv + vec2(-px.x, px.y)).rg) * 0.05;
+	// Vier bilineare Proben mit 0,4 Texel Abstand glätten die Sichtgrenze.
+	vec2 px = vec2(0.8 / world_size);
+	vec2 a = (texture(fog_tex, uv + px).rg + texture(fog_tex, uv - px).rg
+		+ texture(fog_tex, uv + vec2(px.x, -px.y)).rg + texture(fog_tex, uv + vec2(-px.x, px.y)).rg) * 0.25;
 	return mix(mix(0.0, 0.38, a.g), 1.0, smoothstep(0.15, 0.85, a.r));
 }
 varying vec3 wnrm;
@@ -41,16 +39,18 @@ void fragment() {
 	vec4 zn = texture(zone_tex, wpos.xz / world_size + 0.5);
 	vec3 ga = bio_a.r < 0.0 ? vec3(0.10, 0.17, 0.05) : bio_a;
 	vec3 gb = bio_b.r < 0.0 ? vec3(0.24, 0.30, 0.10) : bio_b;
-	vec3 grass = mix(ga, gb, n2);
-	vec3 dirt = mix(vec3(0.22, 0.17, 0.11), vec3(0.40, 0.33, 0.22), n2);
+	// Große zusammenhängende Wiesen, feine Variation nur innerhalb der Flächen.
+	float meadow = texture(noise_tex, mat2(vec2(0.8,0.6),vec2(-0.6,0.8))*wpos.xz*0.005).r;
+	vec3 grass = mix(ga, gb, smoothstep(0.18,0.83,meadow*0.55+n2*0.45));
+	vec3 dirt = mix(vec3(0.135,0.097,0.066),vec3(0.31,0.228,0.138),n2);
 	// Vegetationszonen: trockene Steppe, Heide/Moor, Waldboden, Fels
-	grass = mix(grass, mix(vec3(0.38, 0.34, 0.15), vec3(0.54, 0.47, 0.23), n2), zn.r * 0.9);
-	grass = mix(grass, mix(vec3(0.20, 0.13, 0.15), vec3(0.32, 0.21, 0.24), n2), zn.g * 0.85);
+	grass = mix(grass, mix(vec3(0.21,0.205,0.077), vec3(0.39,0.34,0.14), n2), zn.r * 0.76);
+	grass = mix(grass, mix(vec3(0.071,0.109,0.065), vec3(0.16,0.195,0.095), n2), zn.g * 0.78);
 	grass = mix(grass, mix(vec3(0.045, 0.10, 0.04), vec3(0.10, 0.17, 0.06), n2), zn.b * 0.9);
-	dirt = mix(dirt, mix(vec3(0.46, 0.38, 0.24), vec3(0.58, 0.48, 0.30), n2), zn.r * 0.6);
+	dirt = mix(dirt, mix(vec3(0.26,0.195,0.11), vec3(0.41,0.34,0.20), n2), zn.r * 0.65);
 	dirt = mix(dirt, vec3(0.15, 0.11, 0.09), zn.g * 0.6);
 	vec3 rock = mix(vec3(0.15, 0.14, 0.13), vec3(0.27, 0.26, 0.24), n2 * 0.7 + n3 * 0.3);
-	vec3 sand = vec3(0.50, 0.44, 0.30);
+	vec3 sand = mix(vec3(0.22,0.20,0.155),vec3(0.44,0.39,0.255),n2);
 	vec3 normal = normalize(wnrm);
 	float slope = 1.0 - normal.y;
 	// Gestein von drei Seiten projizieren, damit Klippen nicht verschmieren.
@@ -63,12 +63,14 @@ void fragment() {
 	float seam = smoothstep(0.67, 1.0, cos(shelf*4.2)) * smoothstep(0.16,0.65,fault);
 	rock *= (0.23 + granite*1.48) * (1.0 - 0.29 * seam) * mix(vec3(0.75,0.81,0.9), vec3(1.09,0.99,0.86), n1);
 	float grit = texture(soil_tex,wpos.xz*0.32 + n2*0.075).g;
-	float exposed = smoothstep(0.42, 0.62, n1 * 0.7 + n2 * 0.3 + (grit-0.35)*0.18);
+	float exposed = smoothstep(0.43,0.77,n1*0.48+meadow*0.36+n2*0.16+(grit-0.4)*0.10+zn.r*0.08-zn.b*0.09);
 	float cliff = smoothstep(0.055, 0.22, slope + zn.a * 0.12 + (granite-0.5)*0.18);
-	vec3 col = mix(grass * (0.72 + 0.55*granite), dirt * (0.6 + 1.13*grit), exposed);
+	vec3 col = mix(grass * (0.77 + 0.29*n3), dirt * (0.73 + 0.68*grit), exposed);
 	col = mix(col, rock, cliff);
 	col = mix(col, rock * 1.12, zn.a * 0.5);
-	col = mix(sand, col, smoothstep(-1.0, 0.35 + (n2 - 0.5) * 0.9, wpos.y));
+	float beach = smoothstep(-0.28,1.62 + (n2-0.5)*1.25,wpos.y);
+	col = mix(mix(sand,rock,smoothstep(0.33,0.62,grit)*0.62),col,beach);
+	col *= mix(0.70,1.0,COLOR.r) * (0.88 + meadow*0.23);
 	// Schneegrenze: ab snow_y Schnee, an Steilhaengen blankes Gestein
 	float snow = smoothstep(snow_y, snow_y + 1.6, wpos.y + (n2 - 0.5) * 1.8) * (1.0 - smoothstep(0.16, 0.34, slope));
 	col = mix(col, vec3(0.86, 0.89, 0.93) * (0.92 + 0.08 * n3), snow);
@@ -92,26 +94,34 @@ void fragment() {
 	// Basisboden je Fraktion (aus der Belegungs-Textur, Rand mit Rauschen aufgebrochen)
 	vec4 base = texture(occ_tex, wpos.xz / world_size + 0.5);
 	float edge = (n2 - 0.5) * 0.35 + (n3 - 0.5) * 0.15;
-	float mw = smoothstep(0.38, 0.62, base.r + edge);
-	float mr = smoothstep(0.38, 0.62, base.g + edge);
-	float ms = smoothstep(0.38, 0.62, base.b + edge);
+	float mw = smoothstep(0.18, 0.72, base.r + edge);
+	float mr = smoothstep(0.16, 0.78, base.g + edge);
+	float ms = smoothstep(0.06, 0.91, base.b + edge);
 	// Westbund: helle Betonplatten 2 m mit Fugen
 	vec2 tw = abs(fract(wpos.xz / 2.0) - 0.5);
 	float jw = smoothstep(0.475, 0.49, max(tw.x, tw.y));
-	vec3 cw = vec3(0.56, 0.57, 0.57) * (0.9 + 0.2 * n2) * (1.0 - jw * 0.45);
-	cw = mix(cw, vec3(0.3, 0.3, 0.28), smoothstep(0.62, 0.75, n1) * 0.4);
+	vec2 slab = floor(wpos.xz/2.0);
+	float patch = fract(dot(slab,vec2(0.321,0.947))+slab.x*slab.y*0.073);
+	float aggregate = 0.68 + 0.36*grit + 0.19*n2 + 0.13*(patch-0.5);
+	vec3 cw = vec3(0.212,0.239,0.254)*aggregate*(1.0-jw*0.44);
+	float paint = smoothstep(0.27,0.52,grit*0.48+n3*0.52);
+	float perimeter = 1.0-smoothstep(0.024,0.064,abs(base.r-0.80));
+	cw = mix(cw,vec3(0.78,0.54,0.16),perimeter*paint*0.67);
 	// Rote Allianz: grobe Platten 4 m, Risse, Ölflecken
 	vec2 tr = abs(fract(wpos.xz / 4.0 + 0.5) - 0.5);
 	float jr = smoothstep(0.47, 0.49, max(tr.x, tr.y));
 	float crack = 1.0-smoothstep(0.0,0.006,abs(n3-0.5));
-	vec3 cr = vec3(0.4, 0.38, 0.35) * (0.85 + 0.25 * n2) * (1.0 - jr * 0.5) * (1.0 - crack * 0.6);
-	cr = mix(cr, vec3(0.08, 0.07, 0.06), smoothstep(0.66, 0.72, n1 * 0.6 + n3 * 0.4) * 0.7);
+	vec3 cr = vec3(0.26,0.224,0.184)*aggregate*(1.0-jr*0.44)*(1.0-crack*0.35);
+	cr = mix(cr, vec3(0.084,0.071,0.06), smoothstep(0.51,0.78,n1*0.64+n3*0.36)*0.8);
 	// Schattenfront: festgefahrene Erde mit Reifenspuren
 	float tracks = smoothstep(0.75, 0.95, sin(wpos.x * 1.7 + n1 * 8.0)) * 0.5 + smoothstep(0.75, 0.95, sin(wpos.z * 1.7 + n2 * 8.0)) * 0.5;
-	vec3 cs = mix(vec3(0.4, 0.32, 0.22), vec3(0.5, 0.42, 0.3), n2) * (1.0 - tracks * 0.25) * (0.9 + 0.2 * n3);
+	vec3 cs = mix(vec3(0.18,0.113,0.062),vec3(0.36,0.257,0.145),n2)*aggregate*(1.0-tracks*0.29);
 	col = mix(col, cw, mw);
 	col = mix(col, cr, mr * (1.0 - mw));
 	col = mix(col, cs, ms * (1.0 - mw) * (1.0 - mr));
+	// Abrieb am Übergang zum gewachsenen Boden und Schatten an den Fundamenten.
+	float apron = max(mw,max(mr,ms));
+	col *= 1.0-0.27*apron*(1.0-apron)*4.0-0.28*smoothstep(0.08,0.76,base.a);
 	rough = mix(rough, 0.78, max(mw, mr));
 
 	// Nasser Uferstreifen: dunklerer, glatter Sand unmittelbar an der Wasserlinie

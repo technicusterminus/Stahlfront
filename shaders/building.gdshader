@@ -133,7 +133,7 @@ void fragment() {
 			}
 		}
 		// Gesims oben
-		col *= 1.0 - 0.25 * smoothstep(half_h * 2.0 - 0.45, half_h * 2.0 - 0.1, v) * 0.0;
+		col *= 1.0 - 0.25 * smoothstep(half_h * 2.0 - 0.45, half_h * 2.0 - 0.1, v);
 	} else if (ln.y > 0.5) {
 		if (has_top) {
 			col = texture(top_tex, lp.xz * 0.08).rgb * tint;
@@ -144,6 +144,9 @@ void fragment() {
 	if (side) {
 		float uu = abs(ln.x) > 0.5 ? lp.z : lp.x;
 		float hgt = clamp(v / (half_h * 2.0), 0.0, 1.0);
+		float streaks = noise(vec2(uu*3.7,v*0.32)+seed);
+		float damp = 1.0-smoothstep(0.0,1.45,v+0.35*(streaks-0.5));
+		col *= 1.0-0.33*damp-0.14*streaks*smoothstep(0.55,1.0,hgt);
 		float ivy = smoothstep(0.42, 0.7, noise(vec2(uu * 0.7, v * 0.35) + seed * 3.0) + (0.5 - hgt) * 0.55) * ruin;
 		vec3 leaf = vec3(0.1, 0.19, 0.06) * (0.7 + 0.8 * noise(vec2(uu * 5.0, v * 5.0)));
 		col = mix(col, leaf, clamp(ivy, 0.0, 1.0) * 0.85);

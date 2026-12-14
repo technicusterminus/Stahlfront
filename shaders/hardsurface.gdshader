@@ -129,6 +129,9 @@ void fragment() {
 		col *= 1.0 + lip*0.22;
 		relief = lip-line;
 	}
+	// Gedämpftes Streulicht unter den Überhängen, Staub an der Unterkante.
+	float foot = 1.0-smoothstep(0.02,0.83,opos.y+0.12*(g-0.5));
+	col *= (1.0-0.22*foot)*(0.94+0.06*n.y);
 	ALBEDO = col;
 	METALLIC = mix(metallic_v, 0.68, exposed) * (1.0 - rmask) * (1.0 - dmask * 0.7);
 	ROUGHNESS = clamp(rough_v + (g2 - 0.5) * 0.25 + rmask * 0.35 + dmask * 0.3 + line * 0.15 - rv * 0.2 + finish_variation * 0.35 - exposed * 0.18 + art_signal.g * 0.64, 0.05, 1.0);

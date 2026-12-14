@@ -18,6 +18,12 @@ func _tri(a: Vector3, b: Vector3, c: Vector3, inside: Vector3, color: Color) -> 
 		return
 	var reverse := normal.dot(a-inside) < 0
 	st.set_normal(-normal if reverse else normal)
+	if color == GLASS:
+		# Heller Himmel oben, dunkle Armatur unten, ohne zusätzliche Oberfläche.
+		for point: Vector3 in [a,c if reverse else b,b if reverse else c]:
+			st.set_color(Color("#14252d").lerp(Color("#63889a"),clampf(0.48+point.y-inside.y,0,1)))
+			st.add_vertex(point)
+		return
 	st.set_color(color)
 	st.add_vertex(a)
 	st.add_vertex(c if reverse else b)

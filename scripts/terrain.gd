@@ -607,6 +607,9 @@ func raycast(origin: Vector3, dir: Vector3) -> Variant:
 	return null
 
 func _build_mesh() -> void:
+	# Statische Mulden und Baumkronen einmal im Gitter auswerten.
+	var shade := PackedColorArray()
+	shade.resize(N * N)
 	var verts = PackedVector3Array()
 	var norms = PackedVector3Array()
 	var uvs = PackedVector2Array()
@@ -624,7 +627,18 @@ func _build_mesh() -> void:
 			var hd = heights[max(iz - 1, 0) * N + ix]
 			var hu = heights[min(iz + 1, N - 1) * N + ix]
 			norms[i] = Vector3(hl - hr, 2.0, hd - hu).normalized()
+			var mean: float = (heights[iz*N+maxi(0,ix-5)] + heights[iz*N+mini(SIZE,ix+5)]
+				+ heights[maxi(0,iz-5)*N+ix] + heights[mini(SIZE,iz+5)*N+ix])*0.25
+			shade[i] = Color(1.0-smoothstep(0.2,3.5,mean-heights[i]),1,1)
 			uvs[i] = Vector2(ix, iz) / float(N - 1)
+	for cell in tree_cells:
+		var cx: int = cell.x*2+1
+		var cz: int = cell.y*2+1
+		for z in range(maxi(0,cz-4),mini(N,cz+5)):
+			for x in range(maxi(0,cx-4),mini(N,cx+5)):
+				var d2 := (x-cx)*(x-cx)+(z-cz)*(z-cz)
+				var i: int = z*N+x
+				shade[i].r = minf(shade[i].r,smoothstep(0.0,18.0,d2))
 	var idx = PackedInt32Array()
 	idx.resize((N - 1) * (N - 1) * 6)
 	var k = 0
@@ -641,6 +655,7 @@ func _build_mesh() -> void:
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_COLOR] = shade
 	arr[Mesh.ARRAY_TEX_UV] = uvs
 	arr[Mesh.ARRAY_INDEX] = idx
 	var am = ArrayMesh.new()

@@ -536,9 +536,9 @@ func _environment() -> void:
 	env.ssil_enabled = forward_plus and not args.has("nossil")
 	env.ssil_intensity = 0.8
 	env.glow_enabled = true
-	env.glow_intensity = 0.55
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 1.1
+	env.glow_intensity = 0.38
+	env.glow_bloom = 0.012
+	env.glow_hdr_threshold = 1.32
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.62, 0.68, 0.76)
@@ -551,7 +551,7 @@ func _environment() -> void:
 	env.volumetric_fog_anisotropy = 0.5
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.08
-	env.adjustment_saturation = 1.12
+	env.adjustment_saturation = 1.04
 	# Spiegelungen auf Wasser und glatten Flächen
 	env.ssr_enabled = forward_plus and not args.has("nossr")
 	env.ssr_max_steps = 40

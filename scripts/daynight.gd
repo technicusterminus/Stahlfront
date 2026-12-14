@@ -154,10 +154,15 @@ func apply(h: float) -> void:
 	env.fog_light_color = a["fog"].lerp(b["fog"], t)
 	env.tonemap_exposure = lerp(float(a["exp"]), float(b["exp"]), t)
 	env.volumetric_fog_albedo = a["fog"].lerp(b["fog"], t).lightened(0.2)
+	var day := 1.0 - moon_fill
+	env.ambient_light_energy *= 1.0 - day*0.14
+	env.tonemap_exposure *= 1.0 - day*0.075
+	sun.light_energy *= 1.0 + day*0.08
+	env.fog_light_color = env.fog_light_color.lerp(Color(0.50,0.625,0.74),day*0.29)
 	# Sonne tagsüber auf Bogen, nachts Mond auf der Gegenseite
 	if h >= 5.5 and h <= 19.0:
 		var k = clamp((h - 5.5) / 13.5, 0.0, 1.0)
-		var elev = max(sin(k * PI), 0.05) * 58.0
+		var elev = max(sin(k * PI), 0.05) * 49.0
 		sun.rotation = Vector3(deg_to_rad(-elev), deg_to_rad(38.0 + (k - 0.5) * 80.0), 0.0)
 	else:
 		sun.rotation = Vector3(deg_to_rad(-38.0), deg_to_rad(38.0 + 180.0), 0.0)
@@ -174,11 +179,11 @@ func apply(h: float) -> void:
 		env.ambient_light_energy = env.ambient_light_energy * (1.0 - 0.1 * rn) + 0.2 * night_rain
 		env.tonemap_exposure += 0.18 * night_rain
 		env.fog_light_color = env.fog_light_color.lerp(grey, rn * 0.7)
-		env.fog_density = 0.0016 + lerpf(0.0042, 0.0014, night) * rn
-		env.volumetric_fog_density = 0.006 + lerpf(0.01, 0.004, night) * rn
+		env.fog_density = 0.0016 - day*0.00065 + lerpf(0.0042, 0.0014, night) * rn
+		env.volumetric_fog_density = 0.006 - day*0.003 + lerpf(0.01, 0.004, night) * rn
 	else:
-		env.fog_density = 0.0016
-		env.volumetric_fog_density = 0.006
+		env.fog_density = 0.0016 - day*0.00065
+		env.volumetric_fog_density = 0.006 - day*0.003
 	Game.sight_mult = (1.0 - 0.28 * night) * (1.0 - 0.18 * rn)
 	Game.hour = h
 	if is_instance_valid(Game.terrain):

@@ -2,10 +2,10 @@ shader_type canvas_item;
 // Nachbearbeitung über dem 3D-Bild (unter der Oberfläche): Schärfen, Farbgebung für Schatten und Lichter,
 // weiche Vignette und feines Filmkorn für einen modernen, filmischen Eindruck.
 
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
-uniform float sharpen : hint_range(0.0, 1.0) = 0.38;
-uniform float vignette : hint_range(0.0, 1.0) = 0.32;
-uniform float grain : hint_range(0.0, 0.1) = 0.011;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
+uniform float sharpen : hint_range(0.0, 1.0) = 0.27;
+uniform float vignette : hint_range(0.0, 1.0) = 0.22;
+uniform float grain : hint_range(0.0, 0.1) = 0.003;
 uniform vec3 shadow_tint = vec3(0.90, 0.97, 1.07);
 uniform vec3 highlight_tint = vec3(1.07, 1.0, 0.91);
 uniform float saturation : hint_range(0.5, 1.5) = 1.06;
@@ -22,7 +22,7 @@ void fragment() {
 		+ textureLod(screen_tex, uv - vec2(px.x, 0.0), 0.0).rgb
 		+ textureLod(screen_tex, uv + vec2(0.0, px.y), 0.0).rgb
 		+ textureLod(screen_tex, uv - vec2(0.0, px.y), 0.0).rgb;
-	c += (c - n * 0.25) * sharpen;
+	c += clamp(c - n * 0.25,vec3(-0.075),vec3(0.075)) * sharpen;
 	float l = dot(c, vec3(0.299, 0.587, 0.114));
 	c *= mix(shadow_tint, highlight_tint, smoothstep(0.12, 0.8, l));
 	c = mix(vec3(l), c, saturation);

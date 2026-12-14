@@ -9,6 +9,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $labels = @{
+    west_camp='Westbund · Vorplatz'; red_camp='Rote Allianz · Vorplatz'; shadow_camp='Schattenfront · Vorplatz'
+    detail='Westbund · Nahansicht'; fjord='Wolfsfjord · Mittag'; dusk='Wolfsfjord · Abend'
     mira='Westbund · Mira Tanaka'; funke='Rote Allianz · Dmitri Karpow'; asha='Schattenfront · Asha Karim'
     eagle='Adler'; crow='Krähe'; gull='Möwe'; duck='Ente'
     west_lkw='Westbund · Kofferlaster'; red_lkw='Rote Allianz · Planenlaster'; shadow_lkw='Schattenfront · Pickup'
