@@ -2,6 +2,7 @@ extends Node
 const Strongholds = preload("res://scripts/strongholds.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 const Transport = preload("res://scripts/transport.gd")
+const Capture = preload("res://scripts/capture.gd")
 ## Spielereingaben: Auswahl, Befehle, Bauplatzierung, Zielmodi, Kontrollgruppen.
 
 const FX = preload("res://scripts/fx.gd")
@@ -111,6 +112,43 @@ func _say(us: Array, kind: String) -> void:
 	if not us.is_empty():
 		Audio.voice(us[randi() % us.size()], kind)
 
+## Gebäude hat den Besitzer gewechselt: aus Auswahl und Gruppen nehmen.
+func forget(o) -> void:
+	selection.erase(o)
+	for k in groups:
+		groups[k].erase(o)
+	if super_bld == o:
+		cancel_mode()
+
+func selected_troopers() -> Array:
+	return selected_units().filter(func(u): return Capture.is_trooper(u))
+
+func begin_capture() -> void:
+	if selected_troopers().is_empty():
+		return
+	if not Capture.knows(Game.human) or Game.mission != null:
+		Game.notify(Capture.why_not(_any_enemy_building(), Game.human), Color(1, 0.6, 0.4))
+		return
+	cancel_mode()
+	mode = "capture"
+
+func _any_enemy_building():
+	for b in Game.buildings:
+		if b.alive and Game.enemies(Game.human, b.owner_id) and not Game.players[b.owner_id].get("neutral", false):
+			return b
+	return null
+
+func capture_at(b) -> bool:
+	var why: String = Capture.why_not(b, Game.human)
+	if why != "":
+		Game.notify(why, Color(1, 0.6, 0.4))
+		return false
+	var men := selected_troopers()
+	Game.issue(["capture", Game.nids(men), Game.nid(b)])
+	FX.marker(b.position, Color(1.0, 0.85, 0.4))
+	_say(men, "move")
+	return true
+
 func clean_selection() -> void:
 	var changed = false
 	for o in selection.duplicate():
@@ -197,6 +235,10 @@ func _update_cursor() -> void:
 		"guard":
 			shape = Input.CURSOR_CROSS
 			hint = "Wachposten wählen · Rechtsklick bricht ab"
+		"capture":
+			shape = Input.CURSOR_CROSS
+			var no: String = Capture.why_not(hover, Game.human)
+			hint = "Einnehmen: %s" % ("Linksklick schickt die Infanterie hin" if no == "" else no)
 		"unload":
 			shape = Input.CURSOR_CROSS
 			hint = "Absetzen: Ort anklicken · Rechtsklick bricht ab"
@@ -226,6 +268,8 @@ func _update_cursor() -> void:
 				hint = "Rechtsklick: Einsteigen (%d/%d)" % [t.passengers.size(), int(t.def["transport"])]
 			elif hover != null and not hover.is_depot and Game.enemies(Game.human, hover.owner_id) and not selected_units().is_empty():
 				shape = Input.CURSOR_CROSS
+				if hover.is_building and not selected_troopers().is_empty() and Capture.why_not(hover, Game.human) == "":
+					hint = "Rechtsklick: angreifen · Strg+Rechtsklick: einnehmen"
 			elif hover != null:
 				shape = Input.CURSOR_POINTING_HAND
 	Input.set_default_cursor_shape(shape)
@@ -461,6 +505,10 @@ func _mouse_button(mb: InputEventMouseButton) -> void:
 						guard_at(hover_ground)
 					cancel_mode()
 					return
+				"capture":
+					if capture_at(hover):
+						cancel_mode()
+					return
 				"unload":
 					if hover_ground != null:
 						Game.issue(["unload", Game.nids(selected_carriers(true)), hover_ground])
@@ -522,6 +570,9 @@ func _mouse_button(mb: InputEventMouseButton) -> void:
 				_formation_move(other, hover_ground, false)
 			FX.marker(Game.strongholds[hover_house]["pos"], Color(1.0, 0.85, 0.4))
 			_say(inf, "move")
+			return
+		if mb.ctrl_pressed and hover != null and hover.is_building and Game.enemies(Game.human, hover.owner_id) and not selected_troopers().is_empty():
+			capture_at(hover)
 			return
 		var lift: Array = loading_at(hover) if not mb.shift_pressed else []
 		if not lift.is_empty():
@@ -870,6 +921,8 @@ func _key(k: InputEventKey) -> void:
 				Game.issue(["stop", Game.nids(selected_units())])
 		KEY_D:
 			begin_ability()
+		KEY_C:
+			begin_capture()
 		KEY_U:
 			unload_here()
 		KEY_L:

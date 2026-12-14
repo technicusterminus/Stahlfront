@@ -3,6 +3,7 @@ const Strongholds = preload("res://scripts/strongholds.gd")
 const Upgrades = preload("res://scripts/upgrades.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 const Transport = preload("res://scripts/transport.gd")
+const Capture = preload("res://scripts/capture.gd")
 ## Computergegner: Basisbau, Wirtschaft, Produktion, Angriffswellen, Fähigkeiten, Superwaffe.
 
 var pid = 0
@@ -121,6 +122,7 @@ func _physics_process(delta: float) -> void:
 	_research()
 	_garrison()
 	_military()
+	_capture()
 	if Game.faction_openings and faction == "west":
 		_support_west_armor()
 	for u in _army():
@@ -142,14 +144,15 @@ func _mine_buildings() -> Array:
 
 func _first_building(role: String):
 	for b in Game.buildings:
-		if b.owner_id == pid and b.alive and b.complete and b.def["role"] == role:
+		if b.owner_id == pid and b.alive and b.complete and b.def["role"] == role and b.def["faction"] == faction:
 			return b
 	return null
 
+## Nur Gebäude der eigenen Fraktion: ein erbeutetes Werk ersetzt das eigene im Bauplan nicht.
 func _count_role(role: String, include_incomplete := true) -> int:
 	var n = 0
 	for b in Game.buildings:
-		if b.owner_id == pid and b.alive and b.def["role"] == role and (include_incomplete or b.complete):
+		if b.owner_id == pid and b.alive and b.def["role"] == role and b.def["faction"] == faction and (include_incomplete or b.complete):
 			n += 1
 	return n
 
@@ -864,6 +867,34 @@ func _garrison() -> void:
 	if sent > 0 and OS.get_cmdline_user_args().has("--verbose"):
 		print("HAUS P%d schickt %d zu %d t=%d, drin %d" % [pid, sent, best, int(Game.time), Strongholds.inside(best).size()])
 
+## Bis zu drei Schützen der Angriffswelle nehmen ein Gebäude ein, das gerade niemand verteidigt.
+func _capture() -> void:
+	if Game.mission != null or not Capture.knows(pid):
+		return
+	var men: Array = attackers.filter(func(u): return is_instance_valid(u) and u.alive and u.carrier == null and u.garrison < 0 and Capture.is_trooper(u) and not u.def["hero"])
+	if men.size() < 2 or men.any(func(u): return u.order == "capture"):
+		return
+	var lead: Vector3 = men[0].position
+	var best = null
+	var bd := 45.0
+	for b in Game.buildings:
+		var d := Game.flat_dist(b.position, lead)
+		if d >= bd or Capture.why_not(b, pid) != "" or b.hp < b.max_hp * 0.3 or not _undefended(b):
+			continue
+		bd = d
+		best = b
+	if best == null:
+		return
+	men.sort_custom(func(a, b): return a.position.distance_squared_to(best.position) < b.position.distance_squared_to(best.position))
+	for u in men.slice(0, 3):
+		u.cmd_capture(best)
+
+func _undefended(b) -> bool:
+	if Game.units_near(b.position, 18.0).any(func(u): return u.alive and u.weapon != null and Game.enemies(pid, u.owner_id)):
+		return false
+	return not Game.buildings.any(func(o): return o.alive and o.complete and o.weapon != null and Game.enemies(pid, o.owner_id) and o.powered() \
+		and Game.flat_dist(o.position, b.position) < float(o.weapon["range"]))
+
 ## Upgrades mit überschüssigem Geld, immer nur eines zugleich. Nicht in der Kampagne: dort ist die Stärke abgestimmt.
 func _research() -> void:
 	if Game.mission != null or Game.time < 300.0 or OS.get_cmdline_user_args().has("--noupgrades"):
@@ -882,6 +913,8 @@ func _research() -> void:
 				continue
 			var hits := _mine_units().filter(func(u): return u.def["role"] == "combat" and Upgrades.affects(up, u)).size()
 			hits += _mine_buildings().filter(func(o): return Upgrades.affects_building(up, o)).size() / (4 if up.get("buildings", []).has("all") else 1)
+			if up.has("capture"):
+				hits = int(_army().filter(func(u): return Capture.is_trooper(u)).size() / 3)
 			if hits == 0:
 				continue
 			var score := (hits + 2.0) / float(up["cost"]) * rng.randf_range(0.7, 1.3)

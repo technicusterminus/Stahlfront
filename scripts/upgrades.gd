@@ -1,10 +1,11 @@
 extends RefCounted
-## Kaufbare Upgrades: acht je Fraktion. Ein Gebäude erforscht eines nach dem anderen, die Produktion läuft weiter.
+## Kaufbare Upgrades: neun je Fraktion. Ein Gebäude erforscht eines nach dem anderen, die Produktion läuft weiter.
 ## Das Ergebnis gilt für alle vorhandenen und künftigen Einheiten des Spielers und bleibt, auch wenn das Gebäude fällt.
 ## Fällt das Gebäude während der Forschung, ist das Geld verloren. Abbruch (Rechtsklick) und Verkauf erstatten es.
 ##   at       Rolle des Gebäudes              prereq   zusätzlich nötige Gebäude
 ##   armor    betroffene Panzerungsarten      weapon   betroffene Waffenarten (leer = alle)
 ##   hp, dmg, shield, speed, range, rof       Faktoren auf Leben, Schaden, Schild, Tempo, Reichweite und Ladezeit (kleiner = schneller)
+##   capture  Infanterie darf gegnerische Gebäude einnehmen (scripts/capture.gd)
 ##   regen    Anteil Leben je Sekunde, nach 6 s ohne Treffer
 ##   buildings  wirkt statt auf Einheiten auf Gebäude dieser Rollen ("all" = alle): hp, dmg, range
 
@@ -25,6 +26,8 @@ const LIST := {
 		"armor": ["air"], "weapon": [], "hp": 1.25, "desc": "Alles, was fliegt, hält 25 % mehr aus, auch Baudrohnen."},
 	"west_up_network": {"name": "Feuerleitnetz", "faction": "west", "at": "tech", "cost": 1500, "time": 40.0, "prereq": ["defense"],
 		"armor": [], "weapon": [], "buildings": ["defense"], "dmg": 1.25, "range": 1.1, "desc": "Patriot-Batterien machen 25 % mehr Schaden und schießen 10 % weiter."},
+	"west_up_capture": {"name": "Enterkommando", "faction": "west", "at": "barracks", "cost": 1000, "time": 30.0, "prereq": ["factory"],
+		"armor": ["inf"], "weapon": [], "capture": true, "desc": "Infanterie kann gegnerische Gebäude einnehmen (C oder Strg+Rechtsklick)."},
 	"red_up_ammo": {"name": "Volksmunition", "faction": "red", "at": "barracks", "cost": 1200, "time": 35.0, "prereq": [],
 		"armor": ["inf"], "weapon": [], "dmg": 1.2, "desc": "Infanterie macht 20 % mehr Schaden."},
 	"red_up_shell": {"name": "Wolframkern", "faction": "red", "at": "factory", "cost": 1800, "time": 45.0, "prereq": ["tech"],
@@ -41,6 +44,8 @@ const LIST := {
 		"armor": ["air"], "weapon": [], "hp": 1.25, "desc": "Alles, was fliegt, hält 25 % mehr aus."},
 	"red_up_concrete": {"name": "Stahlbeton", "faction": "red", "at": "tech", "cost": 1600, "time": 45.0, "prereq": [],
 		"armor": [], "weapon": [], "buildings": ["all"], "hp": 1.25, "desc": "Alle Gebäude halten 25 % mehr aus, auch künftige."},
+	"red_up_capture": {"name": "Politoffiziere", "faction": "red", "at": "barracks", "cost": 1000, "time": 30.0, "prereq": ["factory"],
+		"armor": ["inf"], "weapon": [], "capture": true, "desc": "Infanterie kann gegnerische Gebäude einnehmen (C oder Strg+Rechtsklick)."},
 	"shadow_up_ap": {"name": "Hartkern", "faction": "shadow", "at": "barracks", "cost": 1000, "time": 30.0, "prereq": [],
 		"armor": [], "weapon": ["bullet"], "dmg": 1.2, "desc": "Gewehre und MGs machen 20 % mehr Schaden, auch auf Fahrzeugen."},
 	"shadow_up_motor": {"name": "Frisierte Motoren", "faction": "shadow", "at": "factory", "cost": 1200, "time": 35.0, "prereq": [],
@@ -57,6 +62,8 @@ const LIST := {
 		"armor": ["air"], "weapon": [], "dmg": 1.3, "desc": "Flugzeuge machen 30 % mehr Schaden."},
 	"shadow_up_guide": {"name": "Lenkdraht", "faction": "shadow", "at": "tech", "cost": 1500, "time": 40.0, "prereq": [],
 		"armor": [], "weapon": ["rocket"], "range": 1.12, "desc": "Raketen fliegen 12 % weiter."},
+	"shadow_up_capture": {"name": "Unterwanderung", "faction": "shadow", "at": "barracks", "cost": 800, "time": 30.0, "prereq": ["factory"],
+		"armor": ["inf"], "weapon": [], "capture": true, "desc": "Infanterie kann gegnerische Gebäude einnehmen (C oder Strg+Rechtsklick)."},
 }
 
 ## Kennungen, die dieses Gebäude erforschen kann.

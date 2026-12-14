@@ -91,6 +91,8 @@ Du startest mit einem Hauptquartier, 5.000 Credits und einem Bautrupp. Die Schat
 
 **Häuser besetzen:** Infanterie auswählen und mit Rechtsklick ein Haus anklicken. Bis zu sechs Schützen gehen hinein. Sie nehmen nur ein Viertel des Schadens normaler Waffen und schießen 5 m weiter. Feuer und Gift wirken im Haus stärker (×1,4), Artillerie und Bomben zu 60 %. Ein Marschbefehl holt die Truppe heraus. Auf den meisten Gefechtskarten stehen zwölf Häuser, fair um die Mitte verteilt; kleine oder enge Karten können leer bleiben. In den Missionen sind die Stadthäuser besetzbar.
 
+**Gebäude einnehmen:** Nach der Forschung in der Kaserne (Enterkommando, Politoffiziere oder Unterwanderung) übernimmt Infanterie gegnerische Gebäude: Trupp auswählen, `C` und das Gebäude anklicken, oder direkt Strg+Rechtsklick. Ein Mann braucht 20 s, zwei 13 s, drei 10 s. Der Balken mit der Fahne zeigt den Fortschritt, der Besitzer bekommt eine Warnung. Wer weggeht oder fällt, verliert den Fortschritt wieder. Schäden bleiben, laufende Ausbildung und Forschung des Vorbesitzers sind verloren, Superwaffen laden neu. Das Gebäude bleibt, was es war: Ein rotes Panzerwerk baut dem Westbund rote Panzer, sofern die nötigen Gebäudearten stehen, und trägt die Fahne des neuen Besitzers. Die KI nimmt im freien Gefecht unverteidigte Gebäude ein. Im Feldzug ist das Einnehmen aus. Test: `tools/capture_smoke.gd`, einmal je Fraktion.
+
 **Häuser zerstören:** Jedes besetzbare Haus hält etwa 2.000 Punkte aus. Granaten, Raketen, Bomben, Feuer und Sprengladungen beschädigen es, Gewehre kaum. Gezielt beschießt du es mit Strg+Rechtsklick; sitzt sichtbar der Gegner darin, genügt ein Rechtsklick. Zwei Kampfpanzer brauchen rund 40 Sekunden. Ruß, zerschossene Fenster und Brände zeigen den Zustand, die Fahne über einem besetzten Haus nennt ihn in Prozent. Bei null stürzt es ein: Die Besatzung rettet sich mit höchstens 40 % ihrer Lebenspunkte ins Freie, der Schutt bleibt liegen, der Weg darüber ist frei. Wer eigene oder verbündete Truppen im Haus hat, beschädigt es nicht. Hochhäuser, Hallen und Ruinen der Missionskarten bleiben stehen. Code: `scripts/strongholds.gd`, Bild: `scripts/house_ruin.gd`, Test: `tools/house_smoke.gd`.
 
 **Truppentransporter:** Jede Fraktion baut einen Radpanzer (Fabrik), einen Transporthubschrauber (Flugfeld) und ein Landungsboot (Werft). Infanterie auswählen und mit Rechtsklick den Transporter anklicken, oder umgekehrt: Die Truppe läuft hin, Heli und Boot kommen ihr entgegen. `U` setzt alle an Ort und Stelle ab, `L` und ein Klick ins Gelände fährt erst dorthin. Die gelben Felder unter dem Lebensbalken zeigen die belegten Plätze. Wer an Bord ist, kann nicht getroffen werden und schießt nicht. Wird ein Radpanzer zerstört, springt die Truppe mit höchstens halben Lebenspunkten ab; mit Heli oder Boot geht sie verloren. Im freien Gefecht nutzt auch die KI Transporter und setzt Trupps neben schwach verteidigten Gebäuden ab. Test: `tools/transport_smoke.gd`. Modelle: `tools/blender/make_transports.py`.
@@ -124,7 +126,7 @@ Du startest mit einem Hauptquartier, 5.000 Credits und einem Bautrupp. Die Schat
 | Schattenfront | 3 | Schrauberbande | Neue Landfahrzeuge und Schiffe kommen als Veteranen aus Werkstatt und Hafen. |
 | Schattenfront | 4 | Raketenregen | 24 Raketen gehen nacheinander auf das Zielgebiet nieder. |
 
-**Upgrades:** Acht je Fraktion. Kaserne, Fabrik, Flugfeld und Forschungsgebäude erforschen dauerhafte Verbesserungen für alle eigenen Einheiten, auch die vorhandenen. Je Gebäude läuft eine Forschung, die Produktion geht weiter. Rechtsklick bricht ab und erstattet alles. Man sieht sie den Einheiten an: Panzerplatten, Westen, farbige Ringe an der Mündung, Munitionspacks, Schildkugeln und Auspuffrohre. *(T)* = braucht das Forschungsgebäude.
+**Upgrades:** Neun je Fraktion. Kaserne, Fabrik, Flugfeld und Forschungsgebäude erforschen dauerhafte Verbesserungen für alle eigenen Einheiten, auch die vorhandenen. Je Gebäude läuft eine Forschung, die Produktion geht weiter. Rechtsklick bricht ab und erstattet alles. Man sieht sie den Einheiten an: Panzerplatten, Westen, farbige Ringe an der Mündung, Munitionspacks, Schildkugeln und Auspuffrohre. *(T)* = braucht das Forschungsgebäude.
 
 | Fraktion | Upgrade | Gebäude | Credits | Wirkung |
 |---|---|---|---|---|
@@ -136,6 +138,7 @@ Du startest mit einem Hauptquartier, 5.000 Credits und einem Bautrupp. Die Schat
 | Westbund | Zieloptik | Fabrik *(T)* | 1500 | Panzerkanonen und Laser schießen 12 % weiter. |
 | Westbund | Titanzellen | Flugfeld | 1500 | Alles, was fliegt, hält 25 % mehr aus, auch Baudrohnen. |
 | Westbund | Feuerleitnetz | Forschung | 1500 | Patriot-Batterien machen 25 % mehr Schaden und schießen 10 % weiter. |
+| Westbund | Enterkommando | Kaserne | 1000 | Infanterie kann gegnerische Gebäude einnehmen. |
 | Rote Allianz | Volksmunition | Kaserne | 1200 | Infanterie macht 20 % mehr Schaden. |
 | Rote Allianz | Wolframkern | Fabrik *(T)* | 1800 | Kanonen machen 20 % mehr Schaden. |
 | Rote Allianz | Napalm | Forschung | 1200 | Flammenwerfer machen 30 % mehr Schaden. |
@@ -144,6 +147,7 @@ Du startest mit einem Hauptquartier, 5.000 Credits und einem Bautrupp. Die Schat
 | Rote Allianz | Ladeautomat | Fabrik *(T)* | 1800 | Kanonen schießen 15 % schneller. |
 | Rote Allianz | Panzerwanne | Flugfeld | 1400 | Alles, was fliegt, hält 25 % mehr aus. |
 | Rote Allianz | Stahlbeton | Forschung | 1600 | Alle Gebäude halten 25 % mehr aus, auch künftige. |
+| Rote Allianz | Politoffiziere | Kaserne | 1000 | Infanterie kann gegnerische Gebäude einnehmen. |
 | Schattenfront | Hartkern | Kaserne | 1000 | Gewehre und MGs machen 20 % mehr Schaden, auch auf Fahrzeugen. |
 | Schattenfront | Frisierte Motoren | Fabrik | 1200 | Landfahrzeuge fahren 15 % schneller, auch Sammler. |
 | Schattenfront | Hohlladung | Forschung | 1800 | Raketen machen 20 % mehr Schaden. |
@@ -152,6 +156,7 @@ Du startest mit einem Hauptquartier, 5.000 Credits und einem Bautrupp. Die Schat
 | Schattenfront | Bordschweißer | Fabrik | 1000 | Landfahrzeuge und Schiffe reparieren sich mehr als doppelt so schnell. |
 | Schattenfront | Doppel-Waffenträger | Flugfeld | 1000 | Flugzeuge machen 30 % mehr Schaden. |
 | Schattenfront | Lenkdraht | Forschung | 1500 | Raketen fliegen 12 % weiter. |
+| Schattenfront | Unterwanderung | Kaserne | 800 | Infanterie kann gegnerische Gebäude einnehmen. |
 
 ### Ressourcenbaum
 
@@ -296,6 +301,7 @@ Jede Waffe hat gegen jede Panzerungsklasse (Infanterie, leicht, schwer, Luft, Ge
 | Bewegen / Angreifen | Rechtsklick |
 | Angriffsbewegung | **A**, dann Ziel anklicken |
 | Wegpunkt anhängen | **Shift+Rechtsklick** ins Gelände oder auf die Minikarte. **A**, dann **Shift+Linksklick** hängt einen Angriffsmarsch an. Ein normaler Marschbefehl oder Stopp ersetzt die Route. |
+| Gebäude einnehmen | Infanterie auswählen, **C** und das gegnerische Gebäude anklicken, oder Strg+Rechtsklick darauf |
 | Stellung bewachen | **V**, dann Ziel anklicken. Bewaffnete Einheiten verteidigen ihren Posten und kehren nach dem Gefecht zurück. |
 | Feste Formation | Mindestens zwei Einheiten auswählen und **Strg+F** drücken. Sie beziehen am Ziel wieder ihre gespeicherte Aufstellung. Bodentruppen passen ihr Marschtempo an die langsamste Einheit an und dürfen in Engstellen einzeln passieren. Erneut **Strg+F** löst die Formation für weitere Marschbefehle. |
 | Fahrzeugwanne ausrichten | **Ausrichten** in der Befehlsleiste wählen und ins Gelände klicken. **F** richtet ausgewählte Bodenkampffahrzeuge direkt zum Mauszeiger aus. In einer festen Formation drehen sie parallel in die Richtung vom Gruppenmittelpunkt zum Ziel. |
@@ -611,6 +617,7 @@ powershell -File tools/balance_test.ps1 -Godot <pfad\zu\godot_console.exe> -Seed
 - Mira, Funke und Asha tragen im Gefecht und in ihren Kampagneneinsätzen eigene Ausrüstung. Ausgebildet in der Kaserne kann Mira einen Gegner direkt treffen oder ein Fahrzeug für ihren Verband markieren. Funke legt eine Sprengladung oder repariert einen eigenen oder verbündeten Panzer. Asha bewegt eine Besatzung zum Seitenwechsel oder leitet Credits aus einem gegnerischen Nachschubgebäude um. [Die drei Helden im Bild](docs/review/heldenmodelle.jpg)
 - **Upgrades:** Im Vergleich über je 24 KI-Partien stieg das Überleben des Westbunds mit Upgrades von 10 auf 15, Rot von 9 auf 11, Schattenfront sank von 11 auf 10. Die Streuung ist groß, abgestimmt wurde daraus noch nichts.
 - **Truppentransporter:** Wirkung auf die Balance zwischen den Fraktionen noch nicht gemessen.
+- **Einnehmen:** Wirkung auf die Balance noch nicht gemessen.
 - **Häuser:** Wirkung des Besetzens und Zerstörens auf Balance und Kampagne noch nicht gemessen.
 - **Kampagne.** 21 Kapitel in drei Feldzügen. Der [Spielbericht](docs/kampagnen-spieltest.md) dokumentiert die automatisierten Durchläufe aller 21 Kapitel mit regulären Spielbefehlen, die Missionszeiten und die Änderungen an den Aufträgen. Den Stand nach dem Ausbau der elf Kapitel und die offenen Vergleichspunkte beschreibt der [Vergleich mit Generäle](docs/vergleich-generals.md).
 - **Musik.** Die drei Fraktionen haben eigene Stücke für Aufbau und Gefecht. Angriffsankündigungen in der Kampagne und abgefeuerte Superwaffen lösen die Gefechtsmusik aus. Während gesprochenen Missionsfunks sinkt der Musikpegel um 7 dB. Chor und Blechbläser sind synthetisch. Ein direkter Hörvergleich steht aus.

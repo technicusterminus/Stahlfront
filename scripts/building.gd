@@ -1,5 +1,6 @@
 extends Node3D
 const Upgrades = preload("res://scripts/upgrades.gd")
+const Capture = preload("res://scripts/capture.gd")
 ## Gebäude: Bau, Produktion, Abwehrwaffe, Superwaffe.
 
 const Models = preload("res://scripts/models.gd")
@@ -33,6 +34,10 @@ var research_t := 0.0
 var upgrades: Array = []  # wirksame Gebäude-Upgrades
 var stun_until := -1.0    # Impulsschlag oder Sabotage: bis dahin steht alles still
 var _spark_t := 0.0
+var cap_by := -1          # wer das Gebäude gerade einnimmt
+var cap_t := 0.0          # Fortschritt in Sekunden (Capture.TIME = fertig)
+var _cap_men := 0         # Soldaten an der Wand in diesem Takt
+var _cap_rivals := 0
 var rally = Vector3.ZERO
 var has_rally = false
 
@@ -84,6 +89,7 @@ func setup(d: Dictionary, pid: int, center: Vector2i, c: Array) -> void:
 	scaffold = Models.build_construction(d, Game.players[pid]["color"], float(d["size"]) * 2.0 - 0.4, max(height, 3.0))
 	add_child(scaffold)
 	_make_ring()
+	_raise_flag()
 
 func _make_ring() -> void:
 	var col := Game.selection_color(owner_id)
@@ -320,6 +326,115 @@ func _spawn_one(uid: String, offset: Vector3) -> void:
 	else:
 		u.cmd_move(pos + Vector3(Game.rng.randf_range(-3, 3), 0, 4.0 + Game.rng.randf_range(0, 3)))
 
+# ---------------------------------------------------------------- Einnahme
+
+## Ein Soldat von pid steht in diesem Takt an der Wand.
+func capture_by(pid: int) -> void:
+	if cap_t <= 0.0:
+		if cap_by != pid:
+			_cap_men = 0
+		cap_by = pid
+	if cap_by == pid:
+		_cap_men += 1
+	else:
+		_cap_rivals += 1
+
+func _capture_step(delta: float) -> void:
+	var men := _cap_men
+	var rivals := _cap_rivals
+	_cap_men = 0
+	_cap_rivals = 0
+	if men > 0 and rivals == 0:
+		if cap_t <= 0.0:
+			Game.notify_player(owner_id, "%s wird eingenommen! Schick Truppen hin. (Leertaste springt hin)" % def["name"], Color(1, 0.4, 0.3))
+			if owner_id == Game.human:
+				Game.last_alert_pos = position
+		Game.players[owner_id]["attacked_at"] = Game.time
+		Game.players[owner_id]["attacked_pos"] = position
+		cap_t += delta * minf(2.0, 1.0 + 0.5 * (men - 1))
+		if cap_t >= Capture.TIME:
+			change_owner(cap_by)
+	elif men == 0 and cap_t > 0.0:
+		cap_t = maxf(0.0, cap_t - delta * 2.0)
+		if cap_t <= 0.0:
+			cap_by = -1
+
+## Besitzerwechsel: Schaden bleibt, laufende Ausbildung und Forschung sind verloren, Upgrades gelten die des neuen Besitzers.
+func change_owner(pid: int) -> void:
+	var old: int = owner_id
+	var frac: float = hp / max_hp
+	queue.clear()
+	prod_t = 0.0
+	research = ""
+	research_t = 0.0
+	has_rally = false
+	target = null
+	burst_target = null
+	burst_left = 0
+	stun_until = -1.0
+	cap_by = -1
+	cap_t = 0.0
+	if def["role"] == "super":
+		super_ready = false
+		super_t = Defs.factions[def["faction"]]["super"]["charge"]
+	owner_id = pid
+	max_hp = def["hp"]
+	weapon = def["weapon"]
+	upgrades = []
+	Upgrades.apply_all_building(self)
+	hp = max_hp * frac
+	_recolor()
+	Game.recalc_power(old)
+	Game.recalc_power(pid)
+	Game.add_xp(pid, float(def["cost"]))
+	if Game.ctrl != null:
+		Game.ctrl.forget(self)
+	Game.notify_player(old, "%s verloren: Der Gegner hat das Gebäude eingenommen." % def["name"], Color(1, 0.4, 0.3))
+	Game.notify_player(pid, "%s eingenommen." % def["name"], Color(0.6, 1.0, 0.7))
+	if OS.get_cmdline_user_args().has("--verbose"):
+		print("EINNAHME P%d nimmt %s von P%d bei t=%d" % [pid, def["id"], old, int(Game.time)])
+
+## Erbeutete Gebäude tragen die Fahne des Besitzers: Dach und Mauern behalten die Farben der alten Fraktion.
+func _raise_flag() -> void:
+	if Game.mission != null or def["faction"] == Game.faction_of(owner_id):
+		return
+	var pole := Node3D.new()
+	pole.name = "Beutefahne"
+	body.add_child(pole)
+	pole.position = Vector3(-half * 0.72, 0, half * 0.72)
+	var top: float = maxf(height, 4.0) + 3.5
+	Models.box(pole, Vector3(0.18, top, 0.18), Vector3(0, top * 0.5, 0), Models.mat(Color(0.75, 0.73, 0.68), 0.4, 0.6))
+	var cloth: Color = Game.players[owner_id]["color"]
+	Models.box(pole, Vector3(2.9, 1.7, 0.08), Vector3(1.5, top - 1.0, 0), Models.mat(cloth, 0.9, 0.0))
+	Models.box(pole, Vector3(2.9, 0.3, 0.1), Vector3(1.5, top - 1.0, 0), Models.mat(Color(0.95, 0.93, 0.86), 0.9, 0.0))
+
+## Modell in der Farbe des neuen Besitzers aufbauen.
+func _recolor() -> void:
+	var turn := turret.rotation.y if turret else 0.0
+	remove_meta("dmg_fires")
+	body.free()
+	model = Models.build_building(def, Game.players[owner_id]["color"])
+	body = model["root"]
+	add_child(body)
+	turret = model["turret"]
+	if turret:
+		turret.rotation.y = turn
+	spin = model["spin"]
+	muzzle_local = model["muzzle"]
+	height = model["height"]
+	_service_state = -1
+	_dmg_fx = 0
+	for sp in model["smoke"]:
+		FX.smoke_column(body, sp, def["faction"] == "red")
+	_show_damage(false)
+	_raise_flag()
+	var lit: bool = selected and owner_id == Game.human
+	ring.free()
+	_make_ring()
+	set_selected(lit)
+	if visible:
+		FX.ring(position, Game.players[owner_id]["color"], radius * 1.6, 0.8)
+
 func prod_progress() -> float:
 	if queue.is_empty():
 		return 0.0
@@ -330,6 +445,8 @@ func prod_progress() -> float:
 func _physics_process(delta: float) -> void:
 	if not alive or not complete or not Game.running:
 		return
+	if _cap_men > 0 or cap_t > 0.0:
+		_capture_step(delta)
 	if spin:
 		spin.rotation.y += delta * 0.8
 	if visible and model.has("anims"):

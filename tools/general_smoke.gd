@@ -67,7 +67,7 @@ func _run() -> void:
 		var ids := list.map(func(pw): return pw["id"])
 		check(list.size() == 8, "%s hat acht Fähigkeiten" % f)
 		check(list.all(func(pw): return not pw.has("needs") or ids.has(pw["needs"])), "%s: jede Ausbaustufe hat eine Grundlage" % f)
-		check(Up.LIST.values().filter(func(u): return u["faction"] == f).size() == 8, "%s hat acht Upgrades" % f)
+		check(Up.LIST.values().filter(func(u): return u["faction"] == f).size() == 9, "%s hat neun Upgrades" % f)
 
 	# Auswahlregeln
 	game.issue(["unlock", powers.filter(func(pw): return pw.get("rank", 1) == 4)[0]["id"]])
@@ -188,7 +188,7 @@ func _run() -> void:
 	var spot := site + Vector3(-25, 0, 0)
 	for id in Up.LIST:
 		var u: Dictionary = Up.LIST[id]
-		if u["faction"] != fac:
+		if u["faction"] != fac or u.has("capture"):   # Einnehmen prüft tools/capture_smoke.gd
 			continue
 		var obj = null
 		if u.has("buildings"):

@@ -21,6 +21,8 @@ var max_hp = 100.0
 var alive = true
 var selected = false
 const Heroes = preload("res://scripts/heroes.gd")
+const Capture = preload("res://scripts/capture.gd")
+var capture_target = null
 var radius = 0.8
 var index_position := Vector3.ZERO
 var index_order := 0
@@ -403,6 +405,32 @@ func cmd_raze(idx: int) -> void:
 	order = "raze"
 	enter_idx = idx
 
+## Zu einem gegnerischen Gebäude laufen und es einnehmen.
+func cmd_capture(b) -> void:
+	if not Capture.is_trooper(self) or Capture.why_not(b, owner_id) != "":
+		return
+	cmd_move(b.position)
+	ability_state = ""
+	board_target = null
+	order = "capture"
+	capture_target = b
+
+func _do_capture(delta: float) -> void:
+	var b = capture_target
+	if Capture.why_not(b, owner_id) != "":
+		capture_target = null
+		cmd_stop()
+		return
+	if Game.flat_dist(position, b.position) - b.radius > Capture.REACH:
+		if path.is_empty() or repath_t <= 0.0:
+			repath_t = 2.5
+			_set_path(b.position)
+		_follow(delta)
+		return
+	path.clear()
+	_aim(b.position, delta)
+	b.capture_by(owner_id)
+
 func _do_raze(delta: float) -> void:
 	if not Strongholds.standing(enter_idx):
 		cmd_stop()
@@ -655,6 +683,8 @@ func status_text() -> String:
 			return "Geht ins Haus"
 		"raze":
 			return "Beschießt das Haus"
+		"capture":
+			return "Nimmt das Gebäude ein"
 		"board":
 			return "Läuft zum Transporter"
 		"aboard":
@@ -729,6 +759,8 @@ func _physics_process(delta: float) -> void:
 				return
 		"raze":
 			_do_raze(delta)
+		"capture":
+			_do_capture(delta)
 		"board":
 			_do_board(delta)
 			if carrier != null:
@@ -1166,7 +1198,7 @@ func _do_harvest(delta: float) -> void:
 
 func _do_build(delta: float) -> void:
 	var b = build_target
-	if b == null or not is_instance_valid(b) or not b.alive or (b.complete and b.hp >= b.max_hp):
+	if b == null or not is_instance_valid(b) or not b.alive or (b.complete and b.hp >= b.max_hp) or Game.enemies(owner_id, b.owner_id):
 		build_target = null
 		order = "idle"
 		guard_pos = position

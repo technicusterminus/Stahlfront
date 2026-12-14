@@ -318,6 +318,7 @@ func checksum() -> int:
 		h = _mix(h, int(round(b.hp * 16.0)))
 		h = _mix(h, b.queue.size())
 		h = _mix(h, int(round(b.research_t * 16.0)))
+		h = _mix(h, b.owner_id * 1024 + int(round(b.cap_t * 16.0)))
 	for s in Game.strongholds:
 		h = _mix(h, int(round(float(s["hp"]) * 16.0)))
 	for p in Game.players:

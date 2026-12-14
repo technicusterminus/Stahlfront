@@ -121,6 +121,13 @@ func _draw() -> void:
 			draw_colored_polygon(shield, _metal.darkened(0.35))
 			_outline(shield, _highlight)
 			draw_line(Vector2(24, 8), Vector2(24, 27), signal_color.lightened(0.35), 3, true)
+		"capture":
+			draw_rect(Rect2(8, 22, 26, 13), _metal.darkened(0.3))
+			draw_rect(Rect2(17, 27, 7, 8), Color("#241c16"))
+			draw_line(Vector2(21, 22), Vector2(21, 1), _highlight, 2.5, true)
+			var flag := PackedVector2Array([Vector2(22, 1), Vector2(42, 5), Vector2(37, 9), Vector2(42, 14), Vector2(22, 13)])
+			draw_colored_polygon(flag, signal_color.lightened(0.25))
+			_outline(flag, _highlight)
 		"unload", "unload_at":
 			_armor(Vector2(15, 15), _metal)
 			for k in 3:

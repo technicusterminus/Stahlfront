@@ -432,6 +432,7 @@ A – Angriffsbewegung · S – Stopp · Strg+A – alle Kampfeinheiten
 Shift+Rechtsklick – Wegpunkt anhängen · A, dann Shift+Klick – Angriffsmarsch anhängen
 V – Wachposten wählen · F – Fahrzeuge zum Mauszeiger drehen · Strg+F – Aufstellung speichern / lösen
 Infanterie + Rechtsklick auf ein Haus – besetzen · Strg+Rechtsklick auf ein Haus – beschießen, bis es einstürzt
+Infanterie + C oder Strg+Rechtsklick auf ein gegnerisches Gebäude – einnehmen (nach Forschung in der Kaserne)
 Infanterie + Rechtsklick auf Transporter – einsteigen · U – hier ausladen · L – Ort zum Absetzen wählen
 F2 – zur eigenen Heldenfigur springen · D / R – Heldenbefehl wählen, dann Ziel anklicken
 Strg+1…9 – Gruppe speichern · 1…9 – Gruppe wählen (2× = Kamera hin)
@@ -1572,7 +1573,7 @@ func _style_action(button: Button, text: String, kind: String, id: String, facti
 	caption.offset_right = -7
 	caption.offset_top = -27
 	caption.offset_bottom = -5
-	var key: String = {"stop": "S", "attackmove": "A", "guard": "V", "face": "F", "ability": "D", "unload": "U", "unload_at": "L"}.get(kind, "")
+	var key: String = {"stop": "S", "attackmove": "A", "guard": "V", "face": "F", "ability": "D", "unload": "U", "unload_at": "L", "capture": "C"}.get(kind, "")
 	if kind == "ability" and not id.is_empty():
 		key = Heroes.ABILITY[id].key
 	if not key.is_empty():
@@ -1631,6 +1632,8 @@ func _rebuild_grid() -> void:
 		var troops: Array = c.selected_units()
 		if troops.any(func(u): return u.weapon != null):
 			_add_cmd("Bewachen", "guard", "").tooltip_text = "V und Ziel wählen. Die Einheit verteidigt den Posten und kehrt dorthin zurück."
+		if Game.mission == null and not c.selected_troopers().is_empty():
+			_add_cmd("Einnehmen", "capture", "")
 		if troops.any(func(u): return u.can_face()):
 			_add_cmd("Ausrichten", "face", "").tooltip_text = "Richtung im Gelände anklicken. F dreht direkt zum Mauszeiger."
 		if troops.any(func(u): return int(u.def["transport"]) > 0):
@@ -1761,6 +1764,11 @@ func _refresh_grid() -> void:
 				(e["cost"] as Label).text = "%d/%d" % [men, seats] if e["kind"] == "unload" else ""
 				btn.tooltip_text = "Niemand an Bord. Infanterie auswählen und den Transporter mit Rechtsklick anklicken." if men == 0 else (
 					"Alle hier aussteigen lassen (U)." if e["kind"] == "unload" else "Ort anklicken: Der Transporter fährt hin und setzt alle ab (L).")
+			"capture":
+				var up_id: String = Game.ctrl.Capture.upgrade_of(Game.players[Game.human]["faction"])
+				btn.disabled = not Game.ctrl.Capture.knows(Game.human)
+				btn.tooltip_text = "Erst in der Kaserne erforschen: %s." % Upgrades.LIST[up_id]["name"] if btn.disabled else (
+					"Gegnerisches Gebäude anklicken (C). Ein Mann braucht 20 s, drei brauchen 10 s. Es baut danach für dich.")
 			"cancel_build":
 				btn.tooltip_text = "Baustelle aufgeben. Du bekommst die vollen Kosten zurück."
 			"ability":
@@ -1809,6 +1817,8 @@ func _on_cmd(kind: String, id: String) -> void:
 			c.begin_attackmove()
 		"guard":
 			c.begin_guard()
+		"capture":
+			c.begin_capture()
 		"unload":
 			c.unload_here()
 		"unload_at":
@@ -2028,7 +2038,7 @@ func _draw_overlay() -> void:
 			continue
 		var marked: bool = o.is_unit and not o.target_marks.is_empty() and o.target_marks.values().any(func(end): return end > Game.time)
 		var pinned: bool = o.is_unit and o.pinned and (o.owner_id == Game.human or o.selected or o == c.hover)
-		var show: bool = marked or pinned or o.selected or o == c.hover or (o.hp < o.max_hp and o.owner_id == Game.human) or (o.is_building and not o.complete)
+		var show: bool = marked or pinned or o.selected or o == c.hover or (o.hp < o.max_hp and o.owner_id == Game.human) or (o.is_building and (not o.complete or o.cap_t > 0.0))
 		if not show:
 			continue
 		var h: float = (o.height + 1.0) if o.is_building else (o.body.position.y + float(o.model["height"]) * float(o.def["scale"]) + 0.6)
@@ -2053,6 +2063,14 @@ func _draw_overlay() -> void:
 		if o.is_unit and o.max_shield > 0.0:
 			overlay.draw_rect(Rect2(sp.x - w / 2 - 1, sp.y - 5, w + 2, 4), Color(0, 0, 0, 0.75))
 			overlay.draw_rect(Rect2(sp.x - w / 2, sp.y - 4, w * o.shield / o.max_shield, 2), Color(0.4, 0.85, 1.0))
+		if o.is_building and o.cap_t > 0.0 and o.cap_by >= 0:
+			# Einnahme: Balken in der Farbe dessen, der das Gebäude übernimmt
+			var done: float = o.cap_t / c.Capture.TIME
+			var by: Color = (Game.players[o.cap_by]["color"] as Color).lightened(0.25)
+			overlay.draw_rect(Rect2(sp.x - w / 2 - 1, sp.y - 13, w + 2, 8), Color(0, 0, 0, 0.8))
+			overlay.draw_rect(Rect2(sp.x - w / 2, sp.y - 12, w * done, 6), by)
+			overlay.draw_colored_polygon(PackedVector2Array([sp + Vector2(-5, -30), sp + Vector2(9, -25), sp + Vector2(-5, -20)]), by)
+			overlay.draw_line(sp + Vector2(-5, -30), sp + Vector2(-5, -14), Color(0.95, 0.92, 0.85), 2.0)
 		if o.is_building and not o.complete:
 			overlay.draw_rect(Rect2(sp.x - w / 2, sp.y + 6, w * o.progress, 3), Color(0.4, 0.75, 1.0))
 		if o.is_building and o.complete and not o.queue.is_empty() and o.owner_id == Game.human:

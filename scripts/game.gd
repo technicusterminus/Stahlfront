@@ -1496,6 +1496,9 @@ func exec_cmd(pid: int, cmd: Array) -> void:
 		"garrison":   # [garrison, ids, haus]
 			for u in _own_units(pid, cmd[1]):
 				u.cmd_garrison(int(cmd[2]))
+		"capture":    # [capture, ids, gebäude]
+			for u in _own_units(pid, cmd[1]):
+				u.cmd_capture(obj(int(cmd[2])))
 		"raze":       # [raze, ids, haus]
 			for u in _own_units(pid, cmd[1]):
 				u.cmd_raze(int(cmd[2]))
