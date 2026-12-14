@@ -102,6 +102,12 @@ func _draw() -> void:
 	var p := size * 0.5
 	draw_set_transform(p - Vector2(24, 19))
 	match command:
+		"rally":
+			draw_arc(Vector2(15,32), 5, 0, TAU, 16, _metal, 2.0, true)
+			draw_line(Vector2(15,32),Vector2(15,2),_highlight,3,true)
+			var pennant := PackedVector2Array([Vector2(16,3),Vector2(42,7),Vector2(35,14),Vector2(42,21),Vector2(16,18)])
+			draw_colored_polygon(pennant, signal_color)
+			_outline(pennant,_highlight)
 		"stop":
 			var plate := PackedVector2Array([Vector2(16, 2), Vector2(32, 2), Vector2(42, 12), Vector2(42, 25), Vector2(32, 36), Vector2(16, 36), Vector2(6, 25), Vector2(6, 12)])
 			draw_colored_polygon(plate, Color("#582f2b"))

@@ -273,19 +273,7 @@ func _make_deer(stag: bool, kind := "deer") -> Dictionary:
 	return {"node": n, "legs": legs, "neck": neck, "pos": Vector3.ZERO, "heading": rng.randf() * TAU, "walk": rng.randf() * 10.0, "graze": rng.randf() * 10.0}
 
 func _make_bird(kind := "crow") -> Dictionary:
-	var n = Node3D.new()
-	var col := {"crow": Color(0.12, 0.11, 0.1), "gull": Color(0.92, 0.93, 0.94), "eagle": Color(0.3, 0.2, 0.12), "duck": Color(0.35, 0.28, 0.2)}
-	var m = Models.mat(col.get(kind, Color(0.12, 0.11, 0.1)), 0.0, 0.8)
-	Models.box(n, Vector3(0.14, 0.12, 0.45), Vector3.ZERO, m)
-	Models.box(n, Vector3(0.1, 0.1, 0.12), Vector3(0, 0.03, 0.25), m)
-	var wl = Node3D.new()
-	var wr = Node3D.new()
-	n.add_child(wl)
-	n.add_child(wr)
-	Models.box(wl, Vector3(0.55, 0.02, 0.22), Vector3(-0.3, 0, 0), m)
-	Models.box(wr, Vector3(0.55, 0.02, 0.22), Vector3(0.3, 0, 0), m)
-	n.scale = Vector3.ONE * (3.4 if kind == "eagle" else (1.3 if kind == "duck" else 1.6))
-	return {"node": n, "wl": wl, "wr": wr}
+	return preload("res://scripts/bird_mesh.gd").new().create(kind)
 
 # ---------------------------------------------------------------- Verhalten
 
@@ -405,7 +393,14 @@ func _update_flock(fl: Dictionary, delta: float) -> void:
 		var tgt = center + b["off"] * (1.0 + climb) + Vector3(0, gy + fl["h"] + climb * 10 + sin(Game.time + b["phase"]) * 0.8, 0)
 		n.position = n.position.lerp(tgt, min(1.0, 1.5 * delta)) if n.position != Vector3.ZERO else tgt
 		n.rotation.y = atan2(tangent.x, tangent.z)
-		var flap = sin(Game.time * 9.0 + b["phase"]) * 0.7
+		var eagle: bool = fl.kind == "eagle"
+		var phase: float = b.phase
+		var rate := 5.6 if eagle else (15.5 if fl.kind == "duck" else 9.4)
+		var glide := 0.0 if fl.kind == "duck" else smoothstep(-0.4,0.35,sin(Game.time*1.22+phase) + (0.43 if eagle else 0.0))
+		var power := maxf(climb,1.0-glide)
+		var flap := -0.12 + sin(Game.time*rate + phase)*0.68*power
+		n.rotation.z = -0.17 + 0.09*sin(Game.time*0.8 + phase)
+		n.rotation.x = -0.12*climb + 0.04*power*cos(Game.time*rate + phase)
 		b["wl"].rotation.z = flap
 		b["wr"].rotation.z = -flap
 		n.visible = Game.is_visible_cell(n.position)

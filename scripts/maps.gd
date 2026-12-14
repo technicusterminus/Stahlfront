@@ -6,7 +6,7 @@ extends RefCounted
 ##   resources  Rohstoffreichtum 0 … 1 (Menge je Vorkommen und Zahl zusätzlicher Vorkommen)
 ##   hills      Geländeunruhe 0 … 1 (Höhenunterschiede, Grate)
 ##   forest     Waldanteil 0 … 1
-##   layout     Gewässerform: 0 Kreuz, 1 Windungen, 2 getrennte Seen, 3 Uferkanal
+##   layout     Kartenform nach LAYOUT_NAMES
 ##   seed       Zufallszahl der Karte
 ##   dry_core   Radius (m) um die Kartenmitte, der trocken bleibt (Pässe, Hochebenen im Zentrum); 0 = aus
 ##   causeway   halbe Breite (m) eines Damms/einer Brücke quer über den Mittelsee; 0 = aus
@@ -22,7 +22,35 @@ const SIZE_EIGHT := 448    # Mindestgröße für fünf bis acht Parteien
 static func default_spec() -> Dictionary:
 	return {"name": "Standardkarte", "size": 240, "water": 0.5, "islands": 0.3, "resources": 0.5, "hills": 0.5, "forest": 0.5, "layout": 0, "seed": 7, "dry_core": 0.0, "causeway": 0.0, "causeway_deg": 0.0, "biome": "", "sites": []}
 
-const LAYOUT_NAMES := ["Kreuzsee", "Windungen", "Getrennte Seen", "Uferkanal"]
+const LAYOUT_NAMES := ["Kreuzsee", "Windungen", "Getrennte Seen", "Uferkanal",
+	"Ringinsel", "Zwillingsfluss", "Fjordland", "Windrad", "Flussdelta", "Tafelberge"]
+const ROUTES := [
+	"Vier Buchten münden in einen gemeinsamen See.",
+	"Gewundene Kanäle verlängern die Wege am Ufer.",
+	"Zwischen den Seen bleibt viel Platz für Landwege.",
+	"Drei verbundene Ufer und eine offene Seite.",
+	"Vier Landbrücken führen auf die zentrale Insel.",
+	"Zwei Flussläufe trennen die Mitte von den Flanken.",
+	"Vier tiefe Einschnitte führen vom Rand ins Landesinnere.",
+	"Versetzte Buchten lassen gewundene Wege zur Mitte frei.",
+	"Ein Strom teilt sich um eine lang gestreckte Insel.",
+	"Zwischen vier Hochflächen kreuzen sich breite Täler."
+]
+# Name, Form, Landschaft, Größe, Wasser, Hügel, Wald, Rohstoffe, Seed
+const REGIONS := [
+	["Atoll der Gezeiten", 4, "tropical", 320, 0.64, 0.20, 0.56, 0.55, 4701],
+	["Eisring", 4, "alpine", 400, 0.43, 0.62, 0.27, 0.43, 4702],
+	["Zweistromland", 5, "marsh", 320, 0.52, 0.18, 0.38, 0.80, 4801],
+	["Grenzkanäle", 5, "steppe", 384, 0.34, 0.33, 0.10, 0.38, 4802],
+	["Wolfsfjord", 6, "boreal", 352, 0.47, 0.39, 0.45, 0.50, 4903],
+	["Kap der Stürme", 6, "coast", 416, 0.69, 0.34, 0.25, 0.65, 4902],
+	["Vier Winde", 7, "highland", 320, 0.39, 0.54, 0.31, 0.40, 5001],
+	["Rosendorn", 7, "boreal", 384, 0.51, 0.25, 0.70, 0.62, 5103],
+	["Smaragddelta", 8, "tropical", 352, 0.48, 0.22, 0.47, 0.75, 5505],
+	["Schilfstrom", 8, "marsh", 416, 0.41, 0.15, 0.35, 0.44, 5102],
+	["Rote Mesas", 9, "ashland", 320, 0.12, 0.43, 0.08, 0.53, 5302],
+	["Himmelstreppe", 9, "alpine", 400, 0.18, 0.76, 0.46, 0.59, 5202],
+]
 const ARCH := [
 	{"n": ["Kreuzsee", "Silberkreuz", "Morgenbucht", "Nordstern"], "l": 0, "w": 0.5, "i": 0.3, "r": 0.5, "h": 0.5, "f": 0.5},
 	{"n": ["Windungen", "Schlangenbach", "Silberschleife", "Mäandertal"], "l": 1, "w": 0.55, "i": 0.35, "r": 0.5, "h": 0.4, "f": 0.6},
@@ -64,6 +92,9 @@ static func presets() -> Array:
 		"mist": [[0, 0, 66, 58, 0.022], [-38, 38, 30, 33, 0.017], [38, -38, 31, 33, 0.017]]}))
 	_presets.append(clean({"name": "Basaltinsel", "size": 288, "water": 0.36, "islands": 0.40,
 		"resources": 0.55, "hills": 0.22, "forest": 0.28, "layout": 0, "seed": 9237, "biome": "volcanic"}))
+	for r in REGIONS:
+		_presets.append(clean({"name":r[0], "layout":r[1], "biome":r[2], "size":r[3],
+			"water":r[4], "hills":r[5], "forest":r[6], "resources":r[7], "seed":r[8], "islands":0.0}))
 	return _presets
 
 static func preset(i: int) -> Dictionary:
@@ -75,7 +106,7 @@ static func clean(sp: Dictionary) -> Dictionary:
 	d["size"] = clampi(int(round(float(d["size"]) / 16.0)) * 16, SIZE_MIN, SIZE_MAX)
 	for k in ["water", "islands", "resources", "hills", "forest"]:
 		d[k] = clamp(float(d[k]), 0.0, 1.0)
-	d["layout"] = clampi(int(d["layout"]), 0, 3)
+	d["layout"] = clampi(int(d["layout"]), 0, LAYOUT_NAMES.size() - 1)
 	d["dry_core"] = clamp(float(d["dry_core"]), 0.0, 80.0)
 	d["causeway"] = clamp(float(d["causeway"]), 0.0, 20.0)
 	d["causeway_deg"] = float(d["causeway_deg"])
@@ -133,6 +164,7 @@ static func sea_ctx(sp: Dictionary, starts: Array) -> Dictionary:
 		"dry": float(sp.get("dry_core", 0.0)) * k, "cw": float(sp.get("causeway", 0.0)) * (0.6 + 0.4 * k),   # Dammbreite wächst mit der Karte wie die Ufer
 		"axis": Vector2(cos(deg_to_rad(float(sp.get("causeway_deg", 0.0)))), sin(deg_to_rad(float(sp.get("causeway_deg", 0.0)))))}
 	var order = [0, 2, 1, 3]
+	ctx["scale"] = k
 	# Buchten und Kanäle nur vor den vier Ecken; die Seitenplätze 5 bis 8 liegen dazwischen auf dem Land
 	for i in mini(starts.size(), 4):
 		var b = bay_center(starts[i])
@@ -150,9 +182,38 @@ static func sea_ctx(sp: Dictionary, starts: Array) -> Dictionary:
 					ctx["segs"].append([bay_center(starts[order[i]]), bay_center(starts[order[i + 1]])])
 	return ctx
 
+# Normierte Koordinaten. Die vier Hafenbuchten liegen bei (±41, ±41).
+static func _region_dist(p: Vector2, ctx: Dictionary) -> float:
+	var k: float = ctx.scale
+	var q := p / k
+	var x := absf(q.x)
+	var y := absf(q.y)
+	var w: float = ctx.chw
+	match ctx.layout:
+		4:
+			return maxf(absf(q.length() - 56.0) * k - w * 1.7, (14.0 - minf(x,y)) * k + 5.0)
+		5:
+			return Vector2(x - 41.0, y - clampf(y, 16.0, 56.0)).length() * k - w
+		6:
+			var reach := x if q.x * q.y > 0.0 else y
+			var across := y if q.x * q.y > 0.0 else x
+			var offset := across - clampf(41.0 - (reach - 41.0) * 0.18, 25.0, 41.0)
+			return Vector2(offset, minf(0.0, reach - 26.0)).length() * k - w * clampf(reach / 46.0, 0.7, 1.65)
+		7:
+			if q.x < 0.0:
+				q = -q
+			if q.y < 0.0:
+				q = Vector2(-q.y, q.x)
+			return minf(_seg_d(q, Vector2(41,41),Vector2(15,41)),
+				_seg_d(q, Vector2(15,41),Vector2(15,16))) * k - w
+		8:
+			var arm := 41.0 * sin(PI * minf(y / 81.0, 1.0))
+			return maxf(absf(x - arm) * k * 0.82 - w, (12.0 - minf(y, absf(y - 81.0))) * k + 5.0)
+	return INF
+
 ## Abstand zum Wasser: negativ im Wasser.
 static func sea_dist(p: Vector2, ctx: Dictionary) -> float:
-	var best: float = p.length() - ctx["R"]
+	var best: float = _region_dist(p, ctx) if ctx.layout >= 4 else p.length() - ctx["R"]
 	for b in ctx["bays"]:
 		best = min(best, p.distance_to(b) - ctx["bayr"])
 	for s in ctx["segs"]:
@@ -242,6 +303,26 @@ static func layout(sp: Dictionary) -> Dictionary:
 		var q: Vector2 = d[0]
 		var guard = 0
 		var shore_clearance := 11.0 if shore_duel and d[1] == "gold" else 15.0
+		# An langen Küsten führt der Weg vom Zentrum nach außen oft weiter
+		# ins Wasser. Den nächstgelegenen freien Uferplatz rundum suchen.
+		if ctx.layout >= 4 and sea_dist(q,ctx) < shore_clearance:
+			var found := false
+			for radius in range(3, 64, 3):
+				for turn in 16:
+					var point := q + Vector2.from_angle(q.angle() + turn * TAU / 16.0) * radius
+					if absf(point.x) > H - 15.0:
+						continue
+					if absf(point.y) > H - 15.0 or sea_dist(point,ctx) < shore_clearance:
+						continue
+					if depots.any(func(other): return other != d and point.distance_to(other[0]) < 13.0):
+						continue
+					d[0] = point
+					found = true
+					break
+				if found:
+					break
+			if found:
+				continue
 		while sea_dist(q, ctx) < shore_clearance and guard < 14:
 			q += (q.normalized() if q.length() > 1.0 else Vector2(1, 0)) * 3.0
 			guard += 1

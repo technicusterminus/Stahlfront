@@ -91,11 +91,24 @@ func vehicle(out: Dictionary, faction: String, model: String) -> void:
 			_deck(faction,model)
 	var parent: Node3D = out.get("chassis",out.root)
 	_mount(parent,key,"Bodywork",preload("res://scripts/models.gd")._rel(parent,out.root).affine_inverse())
+	if model == "truck":
+		# Die importierten Scheinwerfer überstrahlen bei Tageslicht den ganzen Kühler.
+		for part in out.root.find_children("*","MeshInstance3D",true,false):
+			for i in part.mesh.get_surface_count():
+				var src := part.get_active_material(i) as BaseMaterial3D
+				if src == null or not src.emission_enabled:
+					continue
+				if not finishes.has(src):
+					var lamp := src.duplicate() as BaseMaterial3D
+					lamp.emission_energy_multiplier = minf(0.85, src.emission_energy_multiplier)
+					finishes[src] = lamp
+				part.set_surface_override_material(i, finishes[src])
 
 func _cab(f: String) -> void:
 	var west := f == "west"
 	var red := f == "red"
-	var paint: Color = Color("#b7c0c3") if west else PAINT[f]
+	var paint: Color = Color("#758792") if west else (Color("#52533c") if red else Color("#79422c"))
+	var stripe: Color = {"west":Color("#215481"),"red":Color("#982d23"),"shadow":Color("#d79130")}[f]
 	var front := 2.49 if west else (1.99 if red else 1.79)
 	var top := 2.41 if west else (2.52 if red else 2.28)
 	var sill := 1.59 if west else 1.88
@@ -113,6 +126,44 @@ func _cab(f: String) -> void:
 	_solid(Vector3(0,top+0.065,center.z-rake*0.45),Vector3(w+0.14,0.15,depth-rake+0.36),paint,0.19,0.91)
 	for sign_x in [-1.0,1.0]:
 		var x: float = sign_x*w*0.5
+		# Wischer mit geneigtem Blatt und Sonnenblende
+		var foot := Vector3(sign_x*0.58,sill+0.045,front+0.056)
+		var joint := Vector3(sign_x*0.38,sill+0.146,front+0.067-tan(slope)*0.146)
+		_beam(foot,joint,0.028,TRIM)
+		var blade := Vector3(0.27,0.052,-tan(slope)*0.052)
+		_beam(joint-blade,joint+blade,0.026,Color("#101a21"))
+		_solid(Vector3(x*1.052,sill-0.29,center.z-0.12),Vector3(0.032,0.16,1.07),stripe)
+		for j in 3:
+			_solid(Vector3(x*1.073,sill-0.29,center.z+0.04-0.12*j),Vector3(0.021,0.14,0.052),Color("#ded4af"),0,1,Vector3(0,0,0.07))
+		# Radläufe mit abgesetzter Gummilippe und Schmutzfängern
+		var axles := [1.5,-1.0,-2.1] if west else ([2.0,-0.55,-1.95] if red else [1.45,-1.55])
+		for axle in axles:
+			var radius := 0.585 if west else 0.72
+			var hub := Vector3(sign_x*(1.19 if west else 1.305),0.48 if west else 0.59,axle)
+			for i in 6:
+				var angle := (i-2.5)*PI/8
+				var pos := hub + Vector3(0,cos(angle),sin(angle))*radius
+				_solid(pos,Vector3(0.105,0.086,radius*0.43),TRIM,0.02,1,Vector3.ZERO,Vector3(angle,0,0))
+				_solid(pos+Vector3(-sign_x*0.17,0.063,0),Vector3(0.36,0.076,radius*0.44),paint,0.025,1,Vector3.ZERO,Vector3(angle,0,0))
+			_solid(hub+Vector3(-sign_x*0.18,0,-radius),Vector3(0.45,0.58,0.052),TRIM)
+		if west:
+			for z in [-0.08,-3.16]:
+				_solid(Vector3(sign_x*1.072,1.98,z),Vector3(0.12,1.75,0.095),TRIM,0.025)
+			_solid(Vector3(sign_x*1.1,1.52,-1.59),Vector3(0.052,0.18,3.11),stripe)
+			for j in 3:
+				_solid(Vector3(sign_x*1.113,1.93,-0.58-j*0.24),Vector3(0.048,0.88,0.146),stripe,0,1,Vector3(0,0,-0.39))
+		elif red:
+			for j in 5:
+				var z := -0.14-j*0.67
+				_beam(Vector3(sign_x*1.045,1.42,z),Vector3(sign_x*1.045,2.57,z),0.047,TRIM)
+				_beam(Vector3(sign_x*1.045,2.57,z),Vector3(sign_x*0.83,2.79,z),0.047,TRIM)
+				_beam(Vector3(sign_x*0.83,2.79,z),Vector3(0,2.79,z),0.047,TRIM)
+				_solid(Vector3(sign_x*1.056,1.69,z),Vector3(0.046,0.11,0.094),ALLOY)
+		else:
+			_beam(Vector3(x,2.58,0.16),Vector3(x,1.48,-1.78),0.087,TRIM)
+			for j in 5:
+				_solid(Vector3(x*0.63,top+0.21,0.46+j*0.28),Vector3(0.085,0.09,0.11),TRIM)
+			_beam(Vector3(x*0.65,top+0.3,0.34),Vector3(x*0.65,top+0.3,1.7),0.074,ALLOY)
 		_beam(Vector3(x,sill,front-0.16),Vector3(x*0.98,top,front-rake-0.16),0.076,paint)
 		_beam(Vector3(x,sill,back+0.29),Vector3(x,top,back+0.29),0.085,paint)
 		_beam(Vector3(x,sill,back+0.11),Vector3(x,sill,front-0.16),0.062,paint)
@@ -125,6 +176,19 @@ func _cab(f: String) -> void:
 		for z in [-0.43,0.10]:
 			_beam(Vector3(x,0.95,center.z+z),Vector3(x*0.9,sill-0.44,center.z+z),0.07,TRIM)
 	var nose := 2.53 if west else (3.57 if red else 2.86)
+	_solid(Vector3(0,top+0.045,front-rake+0.046),Vector3(w+0.08,0.102,0.31),paint,0.08,0.93)
+	for j in 5:
+		_solid(Vector3((j-2)*0.34,top+0.123,front-rake+0.11),Vector3(0.135,0.056,0.083),Color("#e79935"),0.02)
+	if not red:
+		for j in 3:
+			_beam(Vector3(-0.78,top+0.26,0.52+j*0.44),Vector3(0.78,top+0.26,0.52+j*0.44),0.065,TRIM)
+	if west:
+		_solid(Vector3(0,top+0.15,0.91),Vector3(1.92,0.35,1.02),paint,0.14,0.88,Vector3(0,0,-0.27))
+		for j in 4:
+			_solid(Vector3(0,2.9,-0.72-j*0.68),Vector3(1.88,0.06,0.57),Color("#344b63"),0.07)
+	elif red:
+		for j in 7:
+			_solid(Vector3(0,1.945,2.26+0.107*j),Vector3(0.78,0.05,0.06),TRIM,0.02)
 	var y := 1.32 if west else 1.44
 	_solid(Vector3(0,y,nose),Vector3(1.11,0.5,0.12),TRIM,0.05)
 	for i in 6:

@@ -1679,9 +1679,9 @@ func exec_cmd(pid: int, cmd: Array) -> void:
 					u.cmd_build(nb)
 		"rally":
 			var rb = _own_building(pid, int(cmd[1]))
-			if rb != null:
-				rb.rally = cmd[2]
-				rb.has_rally = true
+			if rb != null and not rb.def.produces.is_empty():
+				rb.has_rally = cmd[2] != null
+				rb.rally = cmd[2] if rb.has_rally else Vector3.ZERO
 		"train":
 			var tb = _own_building(pid, int(cmd[1]))
 			if tb != null:

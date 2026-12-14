@@ -232,6 +232,9 @@ func _update_cursor() -> void:
 		"attackmove":
 			shape = Input.CURSOR_CROSS
 			hint = "Angriffsbewegung: Ziel anklicken (Rechtsklick bricht ab)"
+		"rally":
+			shape = Input.CURSOR_CROSS
+			hint = "Sammelpunkt im Gelände oder auf der Minikarte wählen · Rechtsklick bricht ab"
 		"guard":
 			shape = Input.CURSOR_CROSS
 			hint = "Wachposten wählen · Rechtsklick bricht ab"
@@ -407,6 +410,17 @@ func begin_attackmove() -> void:
 	cancel_mode()
 	mode = "attackmove"
 
+func begin_rally(clear := false) -> void:
+	var b = single_building()
+	if b == null or b.def.produces.is_empty() or b.def.role == "supply":
+		return
+	cancel_mode()
+	if clear:
+		Game.issue(["rally", Game.nid(b), null])
+		Game.notify("Sammelpunkt entfernt.", Color.SKY_BLUE)
+	else:
+		mode = "rally"
+
 func begin_guard() -> void:
 	if selected_units().any(func(u): return u.weapon != null):
 		cancel_mode()
@@ -498,6 +512,11 @@ func _mouse_button(mb: InputEventMouseButton) -> void:
 				"attackmove":
 					if hover_ground != null:
 						command_at(hover_ground, hover, true, mb.shift_pressed)
+					cancel_mode()
+					return
+				"rally":
+					if hover_ground != null and single_building() != null:
+						command_at(hover_ground, null, false)
 					cancel_mode()
 					return
 				"guard":
@@ -690,7 +709,14 @@ func command_at(g: Vector3, obj, attack: bool, append := false) -> void:
 	# ein neuer Befehl bricht den Anlauf zur Heldenfähigkeit ab (geschieht in Game.exec_cmd, auf allen Rechnern)
 	if us.is_empty():
 		var b = single_building()
-		if b != null and not b.def["produces"].is_empty():
+		if b != null and not b.def["produces"].is_empty() and b.def.role != "supply":
+			if b.def.role != "airfield":
+				var naval: bool = b.def.role == "dock"
+				var cell := Game.nearest_free(Game.world_to_cell(g), 7, naval)
+				if not Game.is_free(cell, naval):
+					Game.notify("Hier ist kein passender Sammelpunkt erreichbar.", Color.ORANGE)
+					return
+				g = Game.cell_center(cell)
 			Game.issue(["rally", Game.nid(b), g])
 			FX.marker(g, Color(0.4, 0.8, 1.0))
 			Game.notify("Sammelpunkt gesetzt.", Color(0.7, 0.9, 1.0))
@@ -949,6 +975,9 @@ func _key(k: InputEventKey) -> void:
 		KEY_L:
 			begin_unload()
 		KEY_R:
+			if single_building() != null:
+				begin_rally(k.shift_pressed)
+				return
 			var hero = selected_hero()
 			if hero != null:
 				begin_ability(Heroes.SECONDARY[hero.def.ability])

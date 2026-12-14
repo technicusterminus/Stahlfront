@@ -1,5 +1,16 @@
 # Stahlfront
 
+Im freien Gefecht stehen **55 Karten mit zehn Geländeformen** zur Auswahl. Unter „Karte und Tageszeit“ blättert „Neue Karten“ durch die Vorlagen 44 bis 55. Über „Kartentyp“ kannst du jede Form für eine eigene Karte verwenden.
+
+| Kartentyp | Vorlagen |
+|---|---|
+| Ringinsel | Atoll der Gezeiten, Eisring |
+| Zwillingsfluss | Zweistromland, Grenzkanäle |
+| Fjordland | Wolfsfjord, Kap der Stürme |
+| Windrad | Vier Winde, Rosendorn |
+| Flussdelta | Smaragddelta, Schilfstrom |
+| Tafelberge | Rote Mesas, Himmelstreppe |
+
 **Echtzeitstrategie in Godot 4.7** – drei grundverschiedene Fraktionen, Basisbau mit Nachschub-Wirtschaft, Generalsfähigkeiten, Superwaffen, Nebel des Krieges, Luftwaffe und ein Computergegner. Alle Grafik, Effekte und der Großteil der Modelle entstehen im Code oder in Blender-Skripten; es werden keine fremden Assets verwendet.
 
 > Stand: spielbarer Prototyp (Skirmish gegen KI oder Zuschauermodus). Vier Tutorials und drei Kampagnen (21 Kapitel), Ton (Stimmen und Geräusche), Mehrspieler im lokalen Netz (zwei bis acht Plätze) mit Wiederholungen. Siehe [Stand und bekannte Lücken](#stand-und-bekannte-lücken).
@@ -198,7 +209,7 @@ Die Karte hat einen **Mittelsee**, vier **Kanäle** zu den Ecken und je eine **B
 | **Rote Allianz** | Schiffswerft mit Sägedach, Schlot, Drehkran | Sturm-Kanonenboot: billig und robust | Oktober-Schlachtkreuzer: drei Doppelgeschütze, zerlegt Gebäude |
 | **Schattenfront** | Schmugglerhafen aus Holz, Zeltplane, Ausguck | Schmuggler-Kutter: schnell, MG | Piraten-Fregatte: Raketensalven, Containerstapel, Totenkopfflagge |
 
-Alle Schiffe haben Reling, Bullaugen, Rettungsboote, Besatzung, drehendes Radar, wehende Flaggen und Rauch. Die KI baut eine Werft und eine Flotte von höchstens sechs Schiffen, die ab drei Schiffen die Werft oder Küste des Gegners angreift. Test: `--seashow` stellt Werft und alle Schiffe in die Heimatbucht. Test der Abwehrbauten: `--defensetest` (Drehung, Ausrichtung, Schaden je Fraktion). Karten: `--map=1..43`, `--size= --water= --islands= --resources= --hills= --forest= --seed=` und `--mapimg=datei.png` (Kartenbild in `shots/`); Tageszeit: `--hour=` und `--daycycle=` (Minuten pro Tag); Explosionen: `--boomtest`; Menü: `--mapdialog`, `--menupick=N`. Schnellboot (Rote Allianz) und Jetski (Schattenfront) sind schnelle, zerbrechliche Ergänzungen der Werft; der Westbund hat mit der Korvette sein Schnellschiff. Nahaufnahme der Arbeiterfiguren: `--workershow`. U-Boote (Rote Allianz, Schattenfront) sind getaucht unsichtbar, solange kein Gegner näher als 10 m ist, und tauchen nur nach einem Torpedoschuss kurz auf. Der Atlas-Flugzeugträger (Westbund) baut selbstständig bis zu vier Falken-Kampfdrohnen (je 250 Credits).
+Alle Schiffe haben Reling, Bullaugen, Rettungsboote, Besatzung, drehendes Radar, wehende Flaggen und Rauch. Die KI baut eine Werft und eine Flotte von höchstens sechs Schiffen, die ab drei Schiffen die Werft oder Küste des Gegners angreift. Test: `--seashow` stellt Werft und alle Schiffe in die Heimatbucht. Test der Abwehrbauten: `--defensetest` (Drehung, Ausrichtung, Schaden je Fraktion). Karten: `--map=1..55`, `--size= --water= --islands= --resources= --hills= --forest= --seed=` und `--mapimg=datei.png` (Kartenbild in `shots/`); Tageszeit: `--hour=` und `--daycycle=` (Minuten pro Tag); Explosionen: `--boomtest`; Menü: `--mapdialog`, `--menupick=N`. Schnellboot (Rote Allianz) und Jetski (Schattenfront) sind schnelle, zerbrechliche Ergänzungen der Werft; der Westbund hat mit der Korvette sein Schnellschiff. Nahaufnahme der Arbeiterfiguren: `--workershow`. U-Boote (Rote Allianz, Schattenfront) sind getaucht unsichtbar, solange kein Gegner näher als 10 m ist, und tauchen nur nach einem Torpedoschuss kurz auf. Der Atlas-Flugzeugträger (Westbund) baut selbstständig bis zu vier Falken-Kampfdrohnen (je 250 Credits).
 
 Der **Nebel des Krieges** verdeckt Gelände, das du noch nicht erkundet hast. Bauplätze müssen erkundet sein.
 
@@ -327,7 +338,7 @@ Jede Waffe hat gegen jede Panzerungsklasse (Infanterie, leicht, schwer, Luft, Ge
 | Kontrollgruppe speichern / wählen | Strg+1…9 / 1…9 (2× drücken: Kamera hin) |
 | Nachschub sammeln | Rechtsklick eines Sammlers auf ein Depot |
 | Bauen / reparieren | Bauarbeiter auswählen, Gebäude unten wählen und platzieren; Rechtsklick auf Baustelle setzt fort |
-| Sammelpunkt | Produktionsgebäude auswählen, Rechtsklick ins Gelände |
+| Sammelpunkt | Produktionsgebäude auswählen, R oder Fahne und Ziel auf dem Spielfeld oder der Minikarte wählen. Direkt per Rechtsklick geht es auch. Umschalt+R oder Rechtsklick auf die Schaltfläche löscht das Ziel. Sammler arbeiten automatisch. |
 | Kamera | Pfeiltasten / Bildschirmrand / mittlere Maustaste ziehen |
 | Zoom / Drehen | Mausrad / **Q** und **E** |
 | Zur letzten Meldung | Leertaste |

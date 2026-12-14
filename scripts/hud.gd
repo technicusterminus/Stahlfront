@@ -432,7 +432,7 @@ func _build_help() -> void:
 	var txt = """Linksklick – auswählen · Ziehen – Rahmenauswahl · Shift – zur Auswahl hinzufügen
 Doppelklick / Strg+Klick – alle gleichen Typs auf dem Bildschirm
 Rechtsklick – bewegen, angreifen, Nachschub sammeln (auf Depot), bauen/reparieren (Bauarbeiter auf Gebäude)
-Rechtsklick mit Fabrik ausgewählt – Sammelpunkt setzen
+R oder Rechtsklick – Sammelpunkt setzen · Umschalt+R löscht ihn
 A – Angriffsbewegung · S – Stopp · Strg+A – alle Kampfeinheiten
 Shift+Rechtsklick – Wegpunkt anhängen · A, dann Shift+Klick – Angriffsmarsch anhängen
 V – Wachposten wählen · F – Fahrzeuge zum Mauszeiger drehen · Strg+F – Aufstellung speichern / lösen
@@ -853,6 +853,13 @@ func _open_map_dialog(summary: Label) -> void:
 			pre.select(i + 1)
 	pre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(pre)
+	var explore := _button("Neue Karten  ›", func():
+		var first := all.size() - Maps.REGIONS.size() + 1
+		var next: int = pre.selected + 1 if pre.selected >= first and pre.selected < all.size() else first
+		pre.select(next)
+		pre.item_selected.emit(next), Vector2(160, 40))
+	explore.tooltip_text = "Durch die zwölf neuen Karten blättern"
+	top.add_child(explore)
 	var body = HBoxContainer.new()
 	body.add_theme_constant_override("separation", 22)
 	v.add_child(body)
@@ -861,7 +868,13 @@ func _open_map_dialog(summary: Label) -> void:
 	prev.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	prev.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	prev.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	body.add_child(prev)
+	var preview_column := VBoxContainer.new()
+	body.add_child(preview_column)
+	preview_column.add_child(prev)
+	var route = _label("", 14, Color(0.79,0.87,0.94))
+	route.custom_minimum_size.x = 330
+	route.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	preview_column.add_child(route)
 	var right = VBoxContainer.new()
 	right.add_theme_constant_override("separation", 6)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -874,6 +887,7 @@ func _open_map_dialog(summary: Label) -> void:
 	layer.add_child(timer)
 	var terr = load("res://scripts/terrain.gd").new()
 	var refresh = func():
+		route.text = Maps.ROUTES[_cfg.map.layout]
 		var img: Image = terr.preview_image(Maps.clean(_cfg["map"]), 150)
 		prev.texture = ImageTexture.create_from_image(img)
 	timer.timeout.connect(refresh)
@@ -923,7 +937,7 @@ func _open_map_dialog(summary: Label) -> void:
 	add_slider.call("forest", "Wald", 0.0, 1.0, 0.05)
 	var lrow = HBoxContainer.new()
 	lrow.add_theme_constant_override("separation", 10)
-	var llab = _label("Gewässerform", 14)
+	var llab = _label("Kartentyp", 14)
 	llab.custom_minimum_size = Vector2(110, 0)
 	lrow.add_child(llab)
 	var lob = OptionButton.new()
@@ -1011,7 +1025,7 @@ func _open_map_dialog(summary: Label) -> void:
 	v.add_child(bh)
 	bh.add_child(_button("Zufällige Karte", func():
 		var rs = {"name": "Zufallskarte", "size": [192, 240, 288][randi() % 3], "water": randf(), "islands": randf(), "resources": randf_range(0.2, 0.9),
-			"hills": randf(), "forest": randf(), "layout": randi() % 4, "seed": randi() % 100000}
+			"hills": randf(), "forest": randf(), "layout": randi() % Maps.LAYOUT_NAMES.size(), "seed": randi() % 100000}
 		_cfg["map"] = Maps.clean(rs)
 		pre.select(0)
 		show_spec.call(), Vector2(180, 44)))
@@ -1285,8 +1299,8 @@ func _update_info() -> void:
 					st += "\nStrommangel: Produktion halbiert, Abwehr und Superwaffe außer Betrieb. Kraftwerk bauen!"
 				if o.def["role"] == "super":
 					st += "\n" + ("Feuerbereit – unten auf Abfeuern klicken." if o.super_ready else "Lädt: noch %s" % _clock(o.super_t))
-				if not o.def["produces"].is_empty():
-					st += "\nRechtsklick ins Gelände setzt den Sammelpunkt."
+				if not o.def["produces"].is_empty() and o.def.role != "supply":
+					st += "\nSammelpunkt aktiv · Umschalt+R löscht ihn." if o.has_rally else "\nR oder Rechtsklick setzt den Sammelpunkt."
 					if not o.queue.is_empty():
 						prod_bar.visible = true
 						prod_bar.value = o.prod_progress() * 100.0
@@ -1630,6 +1644,8 @@ func _rebuild_grid() -> void:
 				_add_cmd(Upgrades.LIST[up_id]["name"], "upgrade", up_id)
 			if b.def["role"] == "super":
 				_add_cmd("Superwaffe", "fire_super", "")
+			if not b.def.produces.is_empty() and b.def.role != "supply":
+				_add_cmd("Sammelpunkt", "rally", "").tooltip_text = "R und Ziel auf Karte oder Minikarte wählen. Rechtsklick auf die Fahne oder Umschalt+R löscht das Ziel."
 			_add_cmd("Verkaufen", "sell", "")
 	elif not c.selected_units().is_empty():
 		_add_cmd("Stopp", "stop", "")
@@ -1798,6 +1814,8 @@ func _refresh_grid() -> void:
 func _on_cmd(kind: String, id: String) -> void:
 	var c = Game.ctrl
 	match kind:
+		"rally":
+			c.begin_rally()
 		"build":
 			c.begin_place(id)
 		"train":
@@ -1861,6 +1879,9 @@ func _on_cmd(kind: String, id: String) -> void:
 				Game.issue(["sell", Game.nid(b4)])
 
 func _on_cmd_input(ev: InputEvent, kind: String, id: String) -> void:
+	if kind == "rally" and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
+		Game.ctrl.begin_rally(true)
+		return
 	if kind == "upgrade" and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
 		var rb = Game.ctrl.single_building()
 		if rb != null and rb.research == id:
@@ -2094,10 +2115,18 @@ func _draw_overlay() -> void:
 			for i in o.rank:
 				var x: float = sp.x + w / 2 + 4 + i * 6
 				overlay.draw_colored_polygon(PackedVector2Array([Vector2(x, sp.y + 5), Vector2(x + 2.5, sp.y - 1), Vector2(x + 5, sp.y + 5)]), Color(1, 0.85, 0.2))
-		if o.is_building and o.selected and o.owner_id == Game.human and o.has_rally:
-			var rp = cam.unproject_position(o.rally)
-			overlay.draw_dashed_line(cam.unproject_position(o.position), rp, Color(0.4, 0.8, 1.0, 0.6), 1.5, 6.0)
-			overlay.draw_circle(rp, 4.0, Color(0.4, 0.8, 1.0))
+	var producer = c.single_building()
+	if producer != null and producer.has_rally and not cam.is_position_behind(producer.rally):
+		var rp := cam.unproject_position(producer.rally)
+		if not cam.is_position_behind(producer.position):
+			overlay.draw_dashed_line(cam.unproject_position(producer.position), rp, accent.lightened(0.3), 2.0, 7.0)
+		overlay.draw_circle(rp, 6, Color.BLACK)
+		overlay.draw_circle(rp, 4, accent)
+		overlay.draw_line(rp, rp+Vector2(0,-32), Color.WHITE, 3.0)
+		var pennant := PackedVector2Array([rp+Vector2(1,-32),rp+Vector2(24,-28),rp+Vector2(18,-22),rp+Vector2(24,-16),rp+Vector2(1,-19)])
+		overlay.draw_colored_polygon(pennant, accent)
+		pennant.append(pennant[0])
+		overlay.draw_polyline(pennant, Color.WHITE, 1.3, true)
 	# Wegziele ausgewählter Einheiten
 	for o in c.selection:
 		if is_instance_valid(o) and o.is_building and o.alive and o.complete and o.owner_id == Game.human and o.def.has("support_radius"):

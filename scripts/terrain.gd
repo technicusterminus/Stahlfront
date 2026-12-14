@@ -24,7 +24,7 @@ var _zn1: FastNoiseLite
 var _zn2: FastNoiseLite
 var zone_tex: ImageTexture
 var _why = ""
-var _layout = 0       # Gewässerform: 0 Kreuz, 1 Windungen, 2 getrennte Seen, 3 Uferkanal
+var _layout = 0
 var _mist_volumes: Array[FogVolume] = []
 
 static func _volcano_height(p: Vector2, size: float, base: float, wobble: float) -> float:
@@ -139,13 +139,17 @@ func _seg_d(p: Vector2, a: Vector2, b: Vector2) -> float:
 ## Abstand zu den Landbrücken: Ring durch die Startecken und Speichen entlang der Achsen.
 func _bridge_dist(p: Vector2) -> float:
 	var e: float = absf(_starts[0].x)
-	var c = [Vector2(-e, -e), Vector2(e, -e), Vector2(e, e), Vector2(-e, e)]
-	var best = 1e9
-	for i in 4:
-		best = min(best, _seg_d(p, c[i], c[(i + 1) % 4]))
-		var ax = [Vector2(e, 0), Vector2(0, e), Vector2(-e, 0), Vector2(0, -e)][i]
-		best = min(best, _seg_d(p, Vector2.ZERO, ax))
-	return best
+	# Außerhalb des Quadrats ist der Rand näher als jede Speiche.
+	var q := p.abs()
+	var rim := maxf(q.x, q.y)
+	if rim > e:
+		return (q - Vector2(e,e)).max(Vector2.ZERO).length()
+	return minf(e - rim, minf(q.x,q.y))
+
+func _mesa(p: Vector2, base: float, noise: float) -> float:
+	var q := p.abs() * (240.0 / SIZE)
+	var edge := maxf(absf(q.x - 31.0), absf(q.y - 31.0)) + noise * 4.0
+	return lerpf(base, 8.5 + 4.0 * float(spec.hills) + noise, smoothstep(21.0, 9.0, edge))
 
 func _try_generate(seed_val: int, starts: Array, depots: Array) -> bool:
 	_starts = starts
@@ -229,6 +233,8 @@ func _try_generate(seed_val: int, starts: Array, depots: Array) -> bool:
 			var e: float = min(half - abs(x), half - abs(z))
 			if e < 16.0:
 				h += (16.0 - e) * (16.0 - e) * 0.085
+			if _layout == 9:
+				h = _mesa(Vector2(x,z), h, r)
 			var bd = _bridge_dist(Vector2(x, z))
 			if bd < 9.0:
 				h = lerp(h, 1.6, smoothstep(9.0, 4.0, bd))
@@ -314,7 +320,7 @@ func _try_generate(seed_val: int, starts: Array, depots: Array) -> bool:
 			deep[cz * G + cx] = 1 if sm / 9.0 < WATER_Y - 0.3 else 0
 	var sstack: Array = []
 	var mid_deep: bool = deep[(G / 2) * G + G / 2] == 1
-	if not mid_deep and float(_ctx.get("dry", 0.0)) <= 0.0 and float(_ctx.get("cw", 0.0)) <= 0.0:
+	if _layout < 4 and not mid_deep and float(_ctx.get("dry", 0.0)) <= 0.0 and float(_ctx.get("cw", 0.0)) <= 0.0:
 		return false
 	if mid_deep:
 		sstack.append(Vector2i(G / 2, G / 2))
@@ -512,6 +518,8 @@ func preview_image(sp: Dictionary, res: int) -> Image:
 			if e < 16.0:
 				h += (16.0 - e) * (16.0 - e) * 0.085
 			var p = Vector2(wx, wz)
+			if _layout == 9:
+				h = _mesa(p, h, r)
 			var bd = _bridge_dist(p)
 			if bd < 9.0:
 				h = lerp(h, 1.6, smoothstep(9.0, 4.0, bd))

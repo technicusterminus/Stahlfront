@@ -85,6 +85,11 @@ func _draw() -> void:
 			draw_rect(Rect2(p - Vector2(1.6, 1.6), Vector2(3.2, 3.2)), c.lightened(0.3))
 	# Kamerasicht
 	if Game.ctrl != null:
+		var producer = Game.ctrl.single_building()
+		if producer != null and producer.has_rally:
+			var goal := w2m(producer.rally)
+			draw_dashed_line(w2m(producer.position),goal,Color.GOLD,1.5,4)
+			draw_arc(goal,4,0,TAU,16,Color.GOLD,2,true)
 		for unit in Game.ctrl.selected_units():
 			if unit.order == "guard":
 				draw_arc(w2m(unit.guard_pos), 4, 0, TAU, 14, Color.SKY_BLUE, 1.5)
@@ -141,9 +146,11 @@ func _gui_input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			_drag = mb.pressed
 			if mb.pressed:
-				if Game.ctrl.mode in ["attackmove", "guard", "power", "super"]:
+				if Game.ctrl.mode in ["attackmove", "guard", "power", "super", "rally"]:
 					var g = m2w(mb.position)
-					if Game.ctrl.mode == "attackmove":
+					if Game.ctrl.mode == "rally":
+						Game.ctrl.command_at(g, null, false)
+					elif Game.ctrl.mode == "attackmove":
 						Game.ctrl.command_at(g, null, true, mb.shift_pressed)
 					elif Game.ctrl.mode == "guard":
 						Game.ctrl.guard_at(g)
