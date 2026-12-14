@@ -60,6 +60,14 @@ func _run() -> void:
 		foe.hp = 1e9
 		for u in us:
 			u.cmd_stop()
+		var idle := 0.0
+		for i in 15:
+			await physics_frame
+		var prev := Time.get_ticks_usec()
+		for i in 30:
+			await physics_frame
+			idle = maxf(idle, (Time.get_ticks_usec() - prev) / 1000.0)
+			prev = Time.get_ticks_usec()
 		var at := Time.get_ticks_usec()
 		game.issue(["attack", ids, game.nid(foe)])
 		var given := (Time.get_ticks_usec() - at) / 1000.0
@@ -70,7 +78,7 @@ func _run() -> void:
 			worst = maxf(worst, (Time.get_ticks_usec() - last) / 1000.0)
 			last = Time.get_ticks_usec()
 		var with_path := us.filter(func(u): return not u.path.is_empty()).size()
-		print("ANGRIFF %3d Einheiten: Befehl %.1f ms, laengster Takt danach %.1f ms, mit Weg %d" % [n, given, worst, with_path])
+		print("ANGRIFF %3d Einheiten: Befehl %.1f ms, laengster Takt danach %.1f ms (ohne Befehl %.1f ms), mit Weg %d" % [n, given, worst, idle, with_path])
 		foe.die(-1, null)
 		for u in us:
 			u.die(-1, null)
