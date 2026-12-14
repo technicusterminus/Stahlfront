@@ -731,8 +731,9 @@ func start_match(cfg: Dictionary, saved := {}) -> void:
 		Game.explore(Vector3(0, 0, 0), 400.0)
 	Game.update_fog()
 	Game.hud.on_match_started()
-	# Spielertest: Partiebericht für alles, was ein Mensch spielt; Testläufe ohne Fenster nur mit --spielertest
-	if not Game.spectator and not Game.lockstep.replaying and (DisplayServer.get_name() != "headless" or args.has("spielertest")):
+	# Spielertest: Partiebericht für alles, was ein Mensch spielt; automatische Testläufe nur mit --spielertest
+	var test_run: bool = DisplayServer.get_name() == "headless" or ["autostart", "missionauto", "duel", "uitest"].any(args.has)
+	if not Game.spectator and not Game.lockstep.replaying and (not test_run or args.has("spielertest")):
 		var report := preload("res://scripts/playtest.gd").new()
 		report.name = "Spielertest"
 		add_child(report)

@@ -53,6 +53,8 @@ Das Spiel überträgt davon nichts von selbst. Du kannst die ZIP-Datei vorher ö
 
 WENN ETWAS SCHIEFGEHT
 
+In der ersten Minute einer Partie kann das Bild kurz stocken. Das ist bekannt.
+
 Stürzt das Spiel ab, starte es neu und erstelle trotzdem das Paket. Startet es gar nicht, schreib
 kurz, welche Meldung erscheint und welche Grafikkarte du hast.
 

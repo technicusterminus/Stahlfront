@@ -30,5 +30,6 @@ try {
     Write-Output "Starttest bestanden. Fassung $($data.fassung). Protokoll $log"
 } finally {
     $env:PATH = $originalPath
+    if ($env:APPDATA -ne $originalAppData) { Remove-Item -LiteralPath $env:APPDATA -Recurse -Force -ErrorAction SilentlyContinue }
     $env:APPDATA = $originalAppData
 }
