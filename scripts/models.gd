@@ -145,6 +145,7 @@ static func hard(kind: String, col := Color.WHITE) -> Material:
 		m.set_shader_parameter("normal_depth", st["nd"] * 0.5)
 		m.set_shader_parameter("camo_weight", 0.68)
 	if kind == "uniform":
+		m.set_shader_parameter("cloth", true)
 		m.set_shader_parameter("camo_scale", st["camo_scale"] * 6.0)
 		m.set_shader_parameter("panel_lines", false)
 		m.set_shader_parameter("metallic_v", 0.0)
@@ -439,9 +440,9 @@ static func _imported_finish(material: BaseMaterial3D, mesh_name: StringName, co
 		simple.albedo_color = col.lerp(Color(0.45, 0.45, 0.42), 0.25)
 		return simple
 	if _soldier:
-		if surface in ["Overall", "Gear", "Pack", "Cloth", "Scarf", "HiViz", "Lace", "Boots", "Gloves"]:
+		if surface in ["Overall", "Gear", "Pack", "Cloth", "Scarf", "HiViz", "Lace", "Boots", "Gloves", "KarpowBandana"]:
 			return _detail_finish(material, "fabric")
-		if surface == "Armor" or surface == "HardHat":
+		if surface in ["Armor","HardHat","MiraCeramic","KarpowCopper"]:
 			return _detail_finish(material, "metal")
 		return null
 	if _bld:
@@ -465,6 +466,12 @@ static func _detail_finish(source: BaseMaterial3D, kind: String) -> BaseMaterial
 	var key := "detail/%d/%s" % [source.get_instance_id(), kind]
 	if not _painted_materials.has(key):
 		var material: BaseMaterial3D = source.duplicate()
+		if kind == "fabric":
+			material.metallic = 0.0
+			material.roughness = maxf(0.82,material.roughness)
+			material.rim_enabled = true
+			material.rim = 0.11
+			material.rim_tint = 0.86
 		ART_SURFACES.apply_standard(material, kind)
 		_painted_materials[key] = material
 	return _painted_materials[key]
@@ -531,6 +538,8 @@ const TRACKED := ["tank", "heavy_tank", "aa", "artillery", "dozer", "laser_tank"
 static func build_unit(model: String, col: Color, faction: String) -> Dictionary:
 	set_style(faction, col, false)
 	var out = _build_unit(model, col, faction)
+	if model in ["inf","inf_at","hero"] and out.has("anim") and faction in ["west","red","shadow"]:
+		load("res://scripts/uniform_detail.gd").new().fit(out.root, faction, model)
 	if model in ["tank", "scorpion", "heavy_tank", "flame_tank", "laser_tank", "truck"]:
 		load("res://scripts/bodywork.gd").new().vehicle(out, faction, model)
 	if model in ["inf", "inf_at"] and out.has("anim") and faction in ["west", "red", "shadow"]:

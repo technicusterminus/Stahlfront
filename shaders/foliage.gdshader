@@ -24,14 +24,22 @@ void vertex() {
 	vec3 origin = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	hf = clamp(VERTEX.y / sway_h, 0.0, 1.0);
 	vec2 uv = origin.xz / world_size + 0.5;
-	vec4 oc = texture(occ_tex, uv);
-	float occ = use_occ ? clamp(max(max(oc.r, oc.g), max(oc.b, oc.a)) * 1.6 - 0.3, 0.0, 1.0) : 0.0;
+	float occ = 0.0;
+	if (use_occ) {
+		vec4 oc = textureLod(occ_tex, uv, 0.0);
+		occ = clamp(max(max(oc.r, oc.g), max(oc.b, oc.a)) * 1.6 - 0.3, 0.0, 1.0);
+	}
 	float ph = TIME * 1.6 + origin.x * 0.13 + origin.z * 0.11;
 	float gust = 0.6 + 0.4 * sin(TIME * 0.35 + origin.x * 0.02);
 	vec2 sw = vec2(sin(ph), cos(ph * 0.8 + 1.3) * 0.6) * wind * gust * hf * hf;
 	// Eine Windfront läuft in Weltkoordinaten durch die ganze Wiese.
 	float wave = smoothstep(0.55, 1.0, sin(dot(origin.xz, vec2(0.21, 0.09)) - TIME * 2.1));
 	vec2 force = sw + vec2(0.82, 0.31) * wind * wave * hf * hf;
+	// Kleine Bewegungen an den Blattspitzen, der Ansatz bleibt am Zweig.
+	if (!use_occ) {
+		float flutter = sin(ph*3.1 + dot(VERTEX,vec3(3.2,1.3,2.4)));
+		force += vec2(0.024,-0.013)*flutter*UV.y*gust*hf;
+	}
 	vec2 scar = use_occ ? textureLod(disturbance, uv, 0.0).rg : vec2(0.0);
 	force += vec2(0.31, 0.13) * scar.g * hf;
 	VERTEX += vec3(force.x, 0.0, force.y) * mat3(MODEL_MATRIX) / max(0.01, dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz));

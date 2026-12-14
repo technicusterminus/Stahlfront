@@ -25,6 +25,7 @@ uniform float rough_v = 0.5;
 uniform float normal_depth = 0.8;
 uniform float detail_scale = 1.6;
 uniform float coating_wear : hint_range(0.0, 1.0) = 0.0;
+uniform bool cloth = false;
 
 varying vec3 opos;
 varying vec3 onrm;
@@ -77,7 +78,7 @@ void fragment() {
 	}
 
 	// Rost: fleckig, entlang der Fugen und als Laufspuren
-	float rmask = smoothstep(1.0 - rust, 1.0, g * 0.7 + g2 * 0.3 + near_line * 0.25 + (g3 - 0.5) * 0.3);
+	float rmask = smoothstep(1.0 - max(rust,0.001), 1.0, g * 0.7 + g2 * 0.3 + near_line * 0.25 + (g3 - 0.5) * 0.3);
 	rmask *= clamp(rust * 3.0, 0.0, 1.0);
 	// Schmutz: unten mehr, fleckig
 	float low = clamp((1.0 - opos.y) / 1.2, 0.0, 1.0);
@@ -115,11 +116,25 @@ void fragment() {
 		col *= 1.0 + art_signal.r * 1.65;
 	}
 
+	float relief = 0.0;
+	if (cloth) {
+		// Querfalten an Knien und Taille laufen mit zunehmender Entfernung weich aus.
+		float fold_zone = min(abs(opos.y-0.51),abs(opos.y-0.99));
+		float fade = (1.0-smoothstep(0.035,0.20,fold_zone))*(1.0-smoothstep(0.009,0.04,fwidth(opos.y)));
+		relief = sin(opos.y*111.0+opos.x*13.0+g2*4.0)*fade;
+		col *= 1.0+0.17*relief;
+		col = mix(col,vec3(0.17,0.125,0.082),0.34*(1.0-smoothstep(0.09,0.39,opos.y+0.10*g2)));
+	} else {
+		float lip = near_line*(1.0-line)*smoothstep(0.34,0.72,g2);
+		col *= 1.0 + lip*0.22;
+		relief = lip-line;
+	}
 	ALBEDO = col;
 	METALLIC = mix(metallic_v, 0.68, exposed) * (1.0 - rmask) * (1.0 - dmask * 0.7);
 	ROUGHNESS = clamp(rough_v + (g2 - 0.5) * 0.25 + rmask * 0.35 + dmask * 0.3 + line * 0.15 - rv * 0.2 + finish_variation * 0.35 - exposed * 0.18 + art_signal.g * 0.64, 0.05, 1.0);
 	NORMAL_MAP = tri_n(opos, n, detail_scale).rgb;
-	NORMAL_MAP_DEPTH = (normal_depth + art_signal.b * 0.22) * (1.0 + rmask * 1.5);
+	NORMAL_MAP_DEPTH = clamp(normal_depth + art_signal.b*0.22,0.0,0.75) * (1.0 + rmask * 0.45);
+	ROUGHNESS = clamp(ROUGHNESS-0.09*relief,0.05,1.0);
 	AO = 1.0 - line * 0.7;
 	AO_LIGHT_AFFECT = 0.4;
 }

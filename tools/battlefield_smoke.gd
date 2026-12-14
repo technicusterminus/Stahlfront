@@ -29,7 +29,13 @@ func _run() -> void:
 			var u = game.spawn_unit(f + ["_inf","_at","_hero"][j], i, origin + Vector3((j-1)*1.36,0,0))
 			u.body.rotation.y = [-0.32,0.22,2.73][j]
 			check(u.model.has("anim"), f + " Animation")
+			var gear := u.body.find_children("Tailoring","MeshInstance3D",true,false) as Array
+			check(gear.size()==3, f+" Gürtel und Gamaschen")
+			for piece in gear:
+				check(piece.mesh.get_surface_count()==1 and piece.visibility_range_end<=26.0, f+" Nahdetails")
+				check(piece.get_parent().get_parent() is BoneAttachment3D, f+" Gelenkbindung")
 			if j < 2:
+				check(u.body.find_child("Headwear",true,false)!=null, f+" Kopfbedeckung")
 				var detail = u.body.find_child("Formation",true,false)
 				check(detail != null and detail.parts.size() >= 10 and detail.mesh.get_surface_count() == 1, f+" Fernmodell")
 				check(u.body.find_children("Insignia","MeshInstance3D",true,false).size() == 2, f+" Besätze")
@@ -46,6 +52,16 @@ func _run() -> void:
 	quit(1 if errors else 0)
 
 func _land() -> void:
+	var plants = load("res://scripts/vegetation.gd")
+	for family in plants.TREE_COLORS:
+		var pair: Array = plants._tree_meshes(family)
+		check(pair[0].get_aabb().size.y>2, family+" Stamm")
+		if family!="snag":
+			var crown: ArrayMesh = pair[1]
+			check(crown.get_aabb().size.y>0.5, family+" Krone")
+			if family!="palm":
+				var channels := crown.surface_get_arrays(0)
+				check(channels[Mesh.ARRAY_TEX_UV]!=null, family+" Blattadern")
 	var trees: Array = game.terrain.tree_cells
 	var at: Vector3 = game.cell_center(trees[trees.size()/2]) if not trees.is_empty() else origin
 	at.y = game.terrain.height_at(at.x,at.z)

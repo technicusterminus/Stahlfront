@@ -109,9 +109,9 @@ static func build(t, seed_val: int) -> void:
 				_add(bushes, Vector3(px, h - 0.1, pz), rng.randf_range(0.7, 1.6), rng, bc)
 		x += 0.64
 
-	_emit_chunks(t, grass, grass_mesh, grass_m, 150.0)
-	_emit_chunks(t, grass_s, short_mesh, grass_m, 120.0)
-	_emit_chunks(t, grass_t, tall_mesh, grass_m, 150.0)
+	_emit_chunks(t, grass, grass_mesh, grass_m, 118.0)
+	_emit_chunks(t, grass_s, short_mesh, grass_m, 96.0)
+	_emit_chunks(t, grass_t, tall_mesh, grass_m, 132.0)
 	_emit_chunks(t, flowers, flower_mesh, flower_m, 130.0)
 	_emit_chunks(t, reeds, reed_mesh, reed_m, 170.0)
 	_emit_chunks(t, bushes, bush_mesh, bush_m, 220.0, true)
@@ -175,26 +175,41 @@ static func _foliage(base: Color, tip: Color, wind: float, sway_h: float, occ: b
 static func _clump(rng, blades: int, h: float, w: float, spread: float) -> ArrayMesh:
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var far := PackedInt32Array()
+	var cursor := 0
 	for i in blades:
 		var a = rng.randf() * TAU
 		var r = sqrt(rng.randf()) * spread
 		var base = Vector3(cos(a) * r, 0, sin(a) * r)
 		var face = rng.randf() * TAU
-		var right = Vector3(cos(face), 0, sin(face)) * w * (0.5 + 0.12 * (i % 4))
+		var right = Vector3(cos(face), 0, sin(face)) * w * (0.40 + 0.085 * (i % 4))
 		var hh = h * rng.randf_range(0.6, 1.1)
 		var lean = Vector3(cos(a), 0, sin(a)) * hh * rng.randf_range(0.16, 0.59)
-		var mid = base + lean * 0.26 + Vector3(0, hh * 0.64, 0)
-		var tip = base + lean + Vector3(0, hh * (0.78 + 0.08 * (i % 4)), 0)
-		var tint := Color("#c9aa68") if i == 3 else Color.WHITE * (0.72 + 0.09 * (i%5))
-		st.set_color(tint)
-		st.set_normal((Vector3.UP + lean).normalized())
-		for v in [base - right, base + right, mid + right * 0.68, base - right, mid + right * 0.68, mid - right * 0.68,
-				mid - right * 0.68, mid + right * 0.68, tip]:
-			st.add_vertex(v)
+		var bend := 0.73 + 0.09 * (i%5)
+		var mid: Vector3 = base + lean * 0.37 + Vector3.UP * hh * 0.51
+		var tip: Vector3 = base + lean*bend + Vector3.UP * hh * (bend-0.09)
+		var tint := Color("#d5b376") if i == 3 else Color.WHITE * (0.77 + 0.057 * (i%5))
+		var crossbar: Vector3 = right.rotated(Vector3.UP,0.37*sin(face))*0.65
+		var points := [base-right,base+right,mid-crossbar,mid+crossbar,tip]
+		var normal: Vector3 = (Vector3.UP + lean*1.6).normalized()
+		for j in [0,1,3,0,3,2,2,3,4]:
+			st.set_color(tint if j<4 else tint.lerp(Color("#ffe7a9"),0.27))
+			st.set_normal((normal + right*(8 if j%2 else -8)).normalized())
+			st.add_vertex(points[j])
+		# In der Ferne reicht ein Dreieck von der Wurzel zur Spitze.
+		far.append_array(PackedInt32Array([cursor,cursor+1,cursor+8]))
+		cursor += 9
 		if h > 0.8 and i % 5 == 0:
 			_leaf_blade(st, tip, (Vector3.UP + lean).normalized(), h*0.17, w*0.82, Color("#bf864e"))
+			cursor += 6
 	st.index()
-	return st.commit()
+	var arrays: Array = st.commit_to_arrays()
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for j in far.size():
+		far[j] = indices[far[j]]
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{0.048:far})
+	return mesh
 
 static func _flowers(rng) -> ArrayMesh:
 	var st = SurfaceTool.new()
@@ -313,7 +328,7 @@ static func _trees(t, rng, kind) -> void:
 			leaf *= rng.randf_range(0.83, 1.18)
 			families[family][0].append([pose, Color.WHITE])
 			families[family][1].append([pose, leaf])
-	var leaf_material := _foliage(Color(0.46, 0.57, 0.37), Color(0.92, 1.0, 0.82), 0.15, 5.5, false, 0.32)
+	var leaf_material := _foliage(Color(0.55, 0.63, 0.43), Color(0.98, 1.0, 0.85), 0.15, 5.5, false, 0.36)
 	var shadows := not OS.get_cmdline_user_args().has("--notreeshadow")
 	for family in families:
 		var meshes := _tree_meshes(family)
@@ -368,8 +383,8 @@ static func _tree_meshes(family: String) -> Array:
 			for j in 5:
 				var yaw := layer * 0.71 + j * TAU / 5.0
 				var p := Vector3(cos(yaw) * width * 0.57, y + sin(yaw * 2.0) * 0.20, sin(yaw) * width * 0.57)
-				_tree_pad(crown, clump, p, Vector3(width * 0.94, 0.61, width * 0.76), yaw)
-		_tree_pad(crown, clump, tip - Vector3(0, 0.28, 0), Vector3(0.46, 0.88, 0.45), 0.0)
+				_tree_pad(crown, clump, p, Vector3(width * 1.04, 1.08, width * 0.93), yaw)
+		_tree_pad(crown, clump, tip - Vector3(0, 0.28, 0), Vector3(0.68, 1.22, 0.68), 0.0)
 	elif family == "palm":
 		for j in 8:
 			var yaw := 0.3 + j * TAU / 8.0
@@ -402,6 +417,8 @@ static func _tree_meshes(family: String) -> Array:
 					var hanging := end + v * 0.43 + cross * float(stripe) * 0.32
 					hanging.y -= 0.72 + 0.22 * absf(stripe)
 					_tree_pad(crown, clump, hanging, Vector3(0.31, 1.8 + 0.22 * sin(j), 0.40), yaw)
+		if family in ["pine","birch","willow"]:
+			_tree_pad(crown,clump,tip-Vector3.UP*0.14,Vector3(1.42,1.15,1.26),0.72)
 		if family == "oak" or family == "mangrove":
 			var broad := 2.4 if family == "oak" else 2.1
 			_tree_pad(crown, clump, tip + Vector3(-0.1, 0.44, 0.28), Vector3(broad, 1.06, broad * 0.88), 0.37)
@@ -413,7 +430,25 @@ static func _tree_meshes(family: String) -> Array:
 			var knee := v * 0.65 + Vector3.UP * (0.39 + 0.06 * j)
 			_tree_branch(wood, stem, Vector3(0.0, 1.28, 0.0), knee, 0.13, 0.08)
 			_tree_branch(wood, stem, knee, root - Vector3.UP * 0.16, 0.082, 0.040)
-	return [wood.commit(), null if family == "snag" else crown.commit()]
+	if family=="snag":
+		return [wood.commit(),null]
+	if family=="palm":
+		return [wood.commit(),crown.commit()]
+	# Jedes Blatt besteht aus zwei Dreiecken. Im Fernbild ganze Blätter
+	# auslassen und dabei beide Seiten jedes Zweigs beibehalten.
+	var arrays := crown.commit_to_arrays()
+	var full: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var reduced := PackedInt32Array()
+	var far := PackedInt32Array()
+	for i in range(0,full.size(),6):
+		var leaf := i/6
+		if leaf%3!=1:
+			reduced.append_array(full.slice(i,i+6))
+		if leaf%5 in [0,3]:
+			far.append_array(full.slice(i,i+6))
+	var canopy := ArrayMesh.new()
+	canopy.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{0.039:reduced,0.081:far})
+	return [wood.commit(),canopy]
 
 static func _tree_branch(st: SurfaceTool, mesh: CylinderMesh, a: Vector3, b: Vector3, base: float, tip: float) -> void:
 	var span := b - a
@@ -427,7 +462,7 @@ static func _tree_branch(st: SurfaceTool, mesh: CylinderMesh, a: Vector3, b: Vec
 static func _tree_leaf_pad(family: String) -> ArrayMesh:
 	var needles: bool = family in ["spruce", "pine"]
 	var length: float = {"spruce": 0.24, "pine": 0.27, "oak": 0.31, "willow": 0.30, "birch": 0.25, "mangrove": 0.28}[family]
-	var half_width: float = {"spruce": 0.042, "pine": 0.031, "oak": 0.099, "willow": 0.057, "birch": 0.083, "mangrove": 0.099}[family]
+	var half_width: float = {"spruce": 0.073, "pine": 0.056, "oak": 0.099, "willow": 0.057, "birch": 0.083, "mangrove": 0.099}[family]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
@@ -437,15 +472,18 @@ static func _tree_leaf_pad(family: String) -> ArrayMesh:
 		var height := -0.70 + float(shoot % 4) * 0.46
 		var axis := Vector3(cos(angle), height, sin(angle)).normalized()
 		var side := axis.cross(Vector3.UP).normalized()
-		for pair in (6 if needles else 5):
-			var t := 0.09 + 0.077 * pair
+		for pair in (4 if needles else 5):
+			var t := 0.09 + (0.126 if needles else 0.077)*pair
 			var stem := axis * t + Vector3.UP * (0.055 * sin(float(shoot + pair)))
 			for s in [-1.0, 1.0]:
 				var width := half_width * rng.randf_range(0.72, 1.22)
 				var tilt := -0.25 if family == "willow" else rng.randf_range(-0.24, 0.29)
 				var dir := (axis * (0.66 if needles else 0.42) + side * float(s) * 0.76 + Vector3.UP * tilt).normalized()
-				var tint := Color.WHITE * rng.randf_range(0.68, 1.21)
-				_leaf_blade(st, stem + side * float(s) * 0.012, dir, length * rng.randf_range(0.72, 1.22), width, tint)
+				var tint := Color("#a9c6a2").lerp(Color("#fff5bd"),pair*0.18) * rng.randf_range(0.77, 1.3)
+				if needles:
+					dir = (dir + Vector3.UP*(0.52*sin(shoot*2.4)-0.18)).normalized()
+					width *= 1.18
+				_leaf_blade(st, stem + side * float(s) * 0.012, dir, length * rng.randf_range(0.72, 1.22), width, tint, true)
 	st.index()
 	return st.commit()
 
@@ -466,7 +504,7 @@ static func _palm_frond(st: SurfaceTool, root: Vector3, yaw: float, length: floa
 			_leaf_blade(st, point - out * (0.05 if s < 0.0 else 0.0), dir, leaflet, 0.105 * (1.08 - t), Color.WHITE)
 		prev = point
 
-static func _leaf_blade(st: SurfaceTool, root: Vector3, dir: Vector3, length: float, width: float, tint: Color) -> void:
+static func _leaf_blade(st: SurfaceTool, root: Vector3, dir: Vector3, length: float, width: float, tint: Color, canopy := false) -> void:
 	var edge := dir.cross(Vector3.UP).normalized()
 	var normal := edge.cross(dir)
 	var tip := root + dir * length - normal * (length * 0.09)
@@ -474,8 +512,10 @@ static func _leaf_blade(st: SurfaceTool, root: Vector3, dir: Vector3, length: fl
 	var lhs := center + edge * width
 	var rhs := center - edge * width
 	for p in [root, lhs, tip, root, tip, rhs]:
-		st.set_normal(normal)
-		st.set_color(tint)
+		if canopy:
+			st.set_uv(Vector2(0.5+0.5*(p-root).dot(edge)/width,(p-root).dot(dir)/length))
+		st.set_normal((normal+(p-center)*1.95).normalized())
+		st.set_color(tint.darkened(0.27) if p==root else tint)
 		st.add_vertex(p)
 
 static func _emit_list(t, arr: Array, mesh: Mesh, m: Material, shadows: bool, trees := false) -> void:

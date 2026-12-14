@@ -55,11 +55,13 @@ func _beam(a: Vector3, b: Vector3, width: float, color: Color) -> void:
 func _mount(parent: Node3D, key: String, label: String, offset := Transform3D.IDENTITY) -> void:
 	if not meshes.has(key):
 		var kind := "concrete" if label=="Plinth" or key=="red/crown" else ("timber" if key=="shadow/crown" else "metal")
+		if key.begins_with("uniform/"):
+			kind = "fabric"
 		if not finishes.has(kind):
 			var finish := StandardMaterial3D.new()
 			finish.vertex_color_use_as_albedo = true
 			finish.vertex_color_is_srgb = true
-			finish.roughness = 0.62
+			finish.roughness = 0.87 if kind=="fabric" else 0.62
 			finish.metallic = 0.24 if kind=="metal" else 0.02
 			preload("res://scripts/art_surfaces.gd").apply_standard(finish,kind)
 			finishes[kind] = finish
