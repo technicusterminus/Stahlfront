@@ -214,6 +214,7 @@ static func _fire(u, t) -> void:
 			Game.lockstep.after(5.0, &"_charge_hit", [Game.nid(t), pos, u.owner_id])
 		"mark":
 			t.target_marks[u.owner_id] = Game.time + MARK_SECONDS
+			Game.invalidate_search()
 			FX.marker(t.position, C_MIRA)
 			Game.notify_player(t.owner_id, "%s trägt Miras Zielmarke." % t.def.name, C_MIRA)
 		"repair":

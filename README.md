@@ -452,6 +452,8 @@ Die drei Kampagnen sind spielbar. Die Missionsfiguren nutzen bestehende Einheite
 
 ## Grafik und Technik
 
+**Optionale C++-Suche für große Gruppen unter Windows x64.** Im Projektordner mit installiertem Godot 4.7 und den Visual Studio Build Tools 2022 (Desktopentwicklung mit C++) einmal `native\build.cmd` ausführen. Bei anderem Dateinamen den vollständigen Pfad zur Godot-Konsolenversion als erstes Argument übergeben. Der Build erzeugt die Schnittstelle mit dem lokalen Godot und legt `native/search.dll` ab. Nach Änderungen an der C++-Datei oder einem Wechsel der Godot-Version bei geschlossenem Spiel neu bauen. Die DLL ist ein lokales Build-Ergebnis. Ohne sie läuft die Skriptsuche weiter. Der Spielparameter `--script-search` erzwingt sie für Vergleiche.
+
 Im [Grafikvergleich der drei Parteien](docs/grafik-gefechte.md) zeigen animierte Aufnahmen aus dem Spiel, wie die Hauptquartiere einstürzen. Die Nahaufnahmen zeigen auch die neuen Fahrzeugseiten, Laufrollen und ausglühenden Wracks.
 
 Der [Vorher-nachher-Vergleich mit 96 Soldaten](docs/grafik-schlachtfeld.md) zeigt die Infanterie der drei Parteien, Waldboden und Bewuchs sowie dasselbe Gefecht bei Tag und in der Dämmerung. Dichte Gefechte wirbeln Staub auf, größere Einschläge drücken das Gras nieder und hinterlassen vorübergehend Brandspuren.

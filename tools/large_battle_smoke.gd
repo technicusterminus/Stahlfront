@@ -20,6 +20,9 @@ func _run() -> void:
 	await scene_changed
 	game = root.get_node("Game")
 	game.hud.hide()
+	print("C++ Suche ",game.native_search.is_valid())
+	if current_scene.args.has("require-native"):
+		check(game.native_search.is_valid(),"Native Suche geladen")
 	game.cam.set_process(false)
 	game.daynight.configure(15.0,0.0)
 	prefix = current_scene.args.get("prefix","gross_")
@@ -93,6 +96,7 @@ func _contact() -> void:
 		var batch = fx._volley
 		check(is_instance_valid(batch) and batch.multimesh.visible_instance_count > 0,"Entfernte Effekte gebündelt")
 		print("LIVE Skalierung ",root.scaling_3d_scale," MSAA ",root.msaa_3d)
+	print("Vorauswahl ",game.shortlist_hits)
 	await shot("kontakt")
 
 func _spawn(count: int) -> void:
@@ -223,6 +227,8 @@ func _compare_targets() -> void:
 	game.players[2].team = 1
 	troops[1].set_meta("truce",true)
 	troops[3].target_marks[2] = game.time+1.0
+	game.invalidate_search()
+	var hits: int = game.shortlist_hits
 	var expected := []
 	var start := Time.get_ticks_usec()
 	for u in troops:
@@ -249,7 +255,41 @@ func _compare_targets() -> void:
 		var u = troops[i]
 		check(game.find_target(u.owner_id,u.position,20.0,true,true,1.0) == expected[i],"Zielwahl mit Bündnis und Markierung")
 	print("ZIELE ",troops.size()," Referenz ms ",reference/1000.0," Index ms ",(Time.get_ticks_usec()-start)/1000.0)
+	if game.native_search.is_valid():
+		print("Vorauswahl ",game.shortlist_hits-hits)
+		check(game.shortlist_hits>hits,"Vorauswahl verwendet")
+		# Derselbe Zustand und dieselben Abfragen, mit wechselnder Reihenfolge.
+		var module: Callable = game.native_search
+		var timings := [[],[]]
+		for pass_id in 6:
+			var mode := (pass_id+pass_id/2)%2
+			game.native_search = module if mode else Callable()
+			start = Time.get_ticks_usec()
+			for i in troops.size():
+				var u = troops[i]
+				check(game.find_target(u.owner_id,u.position,20.0,true,true,1.0) == expected[i],"Gegenprobe")
+			timings[mode].append((Time.get_ticks_usec()-start)/1000.0)
+		game.native_search = module
+		print("VERGLEICH ",troops.size()," Skript ms ",timings[0]," C++ ms ",timings[1])
+		# Die ersten acht Kandidaten sind hier alle ungültig. Eine weitere
+		# Einheit muss durch die vollständige Suche erreicht werden.
+		var p: Vector3 = troops[0].position
+		var saved := []
+		for i in range(1,troops.size(),2):
+			saved.append(troops[i].position)
+			troops[i].position = p+Vector3(2.0 if i < 19 else 10.0,0,0)
+		game.refresh_unit_index()
+		var before: int = game.shortlist_hits
+		var actual = game.find_target(0,p,20.0,true,true,5.0)
+		game.native_search = Callable()
+		var reference_target = game.find_target(0,p,20.0,true,true,5.0)
+		game.native_search = module
+		check(actual != null and actual == reference_target and before == game.shortlist_hits,"Rückfall bei ungültiger Vorauswahl")
+		for i in range(1,troops.size(),2):
+			troops[i].position = saved[i/2]
+		game.refresh_unit_index()
 	troops[1].remove_meta("truce")
 	troops[3].target_marks.erase(2)
+	game.invalidate_search()
 	game.players[0].team = allies
 	game.players[2].team = partner

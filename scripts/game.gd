@@ -182,7 +182,18 @@ var _fog_mats = {}
 const PLAYER_COLORS := [Color(0.22, 0.5, 1.0), Color(0.95, 0.2, 0.15), Color(0.95, 0.75, 0.15), Color(0.3, 0.85, 0.4),
 	Color(0.68, 0.34, 0.92), Color(0.15, 0.85, 0.92), Color(0.95, 0.94, 0.9), Color(0.98, 0.45, 0.72), Color(0.55, 0.36, 0.18)]
 
+var native_search := Callable()
+var _search_data := PackedFloat64Array()
+var shortlist_hits := 0
+
+func invalidate_search() -> void:
+	_search_data.clear()
+
 func _ready() -> void:
+	if OS.has_feature("windows") and Engine.get_architecture_name() == "x86_64" and not OS.get_cmdline_user_args().has("--script-search") and FileAccess.file_exists("res://native/search.dll"):
+		GDExtensionManager.load_extension("res://native/search.gdextension")
+		if Engine.has_meta("stahlfront_search_v1"):
+			native_search = Engine.get_meta("stahlfront_search_v1")
 	UnitScript = load("res://scripts/unit.gd")
 	BuildingScript = load("res://scripts/building.gd")
 	DepotScript = load("res://scripts/depot.gd")
@@ -216,6 +227,7 @@ func setup_world(size: int) -> void:
 	_bucket_owners.clear()
 	_close_cells.clear()
 	_indexed_units.clear()
+	invalidate_search()
 	close_valid = false
 	depots.clear()
 
@@ -814,6 +826,7 @@ func refresh_unit_index() -> void:
 	if not reuse:
 		_close_cells.clear()
 		_indexed_units = units.duplicate() if close_valid else []
+		invalidate_search()
 		_largest_radius = 0.0
 		_renew_close = false
 	var index := 0
@@ -945,6 +958,53 @@ func units_near(pos: Vector3, r: float, separation_radius := -1.0) -> Array:
 func flat_dist(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
+# Vorauswahl auf dem unveränderten Feinraster. Die Diagonale der
+# Bewegungsreserve begrenzt den Fehler jeder geschätzten Entfernung.
+const SEARCH_MARGIN := CLOSE_PAD*1.415+0.001
+
+func _shortlist(pid: int, pos: Vector3, r: float, air: bool, ground: bool, min_r: float, hostile: int) -> Array:
+	if _search_data.is_empty():
+		_search_data.resize(_indexed_units.size()*4)
+		var i := 0
+		for u in _indexed_units:
+			var p: Vector3 = u.index_position
+			_search_data[i] = p.x
+			_search_data[i+1] = p.z
+			_search_data[i+2] = u.owner_id
+			_search_data[i+3] = u.radius+(4.0 if u.def.weapon != null else 0.0)+(7.0 if not u.target_marks.is_empty() else 0.0)
+			i += 4
+	var reach := r+2.0
+	var candidates: PackedFloat64Array = native_search.call(_search_data,pos.x,pos.z,reach+SEARCH_MARGIN,hostile)
+	var best = null
+	var bd := 1e9
+	for j in int(candidates[0]):
+		if candidates[j*2+3]-SEARCH_MARGIN > bd:
+			break
+		var u = _indexed_units[int(candidates[j*2+2])]
+		if not u.alive or (u.flying and not air) or (not u.flying and not ground):
+			continue
+		if (u.stealthed and not u.detectable_from(pos)) or u.has_meta("truce"):
+			continue
+		var p: Vector3 = u.position
+		var dx := p.x-pos.x
+		var dz := p.z-pos.z
+		if dx*dx+dz*dz > reach*reach:
+			continue
+		var d: float = Vector2(dx,dz).length()-u.radius
+		if d > r or d < min_r:
+			continue
+		var score := d-(4.0 if u.def.weapon != null else 0.0)
+		if not u.target_marks.is_empty() and u.marked_for(pid):
+			score -= 7.0
+		if score < bd or (score == bd and best != null and u.index_order < best.index_order):
+			best = u
+			bd = score
+	# Auch ein Gleichstand außerhalb der acht Kandidaten erfordert die volle Suche.
+	if bd >= candidates[1]-SEARCH_MARGIN:
+		return []
+	shortlist_hits += 1
+	return [best,bd]
+
 ## Nächstes feindliches Ziel in Reichweite.
 func find_target(pid: int, pos: Vector3, r: float, air: bool, ground: bool, min_r := 0.0):
 	var best = null
@@ -955,42 +1015,49 @@ func find_target(pid: int, pos: Vector3, r: float, air: bool, ground: bool, min_
 	for i in players.size():
 		if enemies(pid,i):
 			hostile |= 1 << i
-	# Leere und rein verbündete Zellen überspringen. Der Besitzer einer
-	# Einheit steht ab setup fest, die Bündnisse werden laufend ausgewertet.
-	var reach := r+2.0
-	var r2 := reach*reach
-	for z in range(floori((pos.z-reach)/BUCKET),floori((pos.z+reach)/BUCKET)+1):
-		for x in range(floori((pos.x-reach)/BUCKET),floori((pos.x+reach)/BUCKET)+1):
-			var cell := Vector2i(x,z)
-			if (int(_bucket_owners.get(cell,0)) & hostile) == 0:
-				continue
-			for u in buckets[cell]:
-				if not is_instance_valid(u) or not u.alive or u.owner_id < 0 or (hostile & (1 << u.owner_id)) == 0:
+	var result := []
+	if close_valid and native_search.is_valid() and _indexed_units.size() <= 1000000:
+		result = _shortlist(pid,pos,r,air,ground,min_r,hostile)
+	if not result.is_empty():
+		best = result[0]
+		bd = result[1]
+	else:
+		# Leere und rein verbündete Zellen überspringen. Der Besitzer einer
+		# Einheit steht ab setup fest, die Bündnisse werden laufend ausgewertet.
+		var reach := r+2.0
+		var r2 := reach*reach
+		for z in range(floori((pos.z-reach)/BUCKET),floori((pos.z+reach)/BUCKET)+1):
+			for x in range(floori((pos.x-reach)/BUCKET),floori((pos.x+reach)/BUCKET)+1):
+				var cell := Vector2i(x,z)
+				if (int(_bucket_owners.get(cell,0)) & hostile) == 0:
 					continue
-				var p: Vector3 = u.position
-				var dx := p.x-pos.x
-				var dz := p.z-pos.z
-				var d2 := dx*dx+dz*dz
-				if d2 > r2:
-					continue
-				var marked: bool = not u.target_marks.is_empty()
-				# Selbst mit dem größtmöglichen Bonus kein besserer Kandidat.
-				var limit: float = bd+u.radius+(11.0 if marked else 4.0)+0.001
-				if limit <= 0.0 or d2 > limit*limit:
-					continue
-				if (u.flying and not air) or (not u.flying and not ground):
-					continue
-				if (u.stealthed and not u.detectable_from(pos)) or u.has_meta("truce"):
-					continue
-				var d: float = Vector2(dx,dz).length()-u.radius
-				if d > r or d < min_r:
-					continue
-				var score := d-(4.0 if u.def["weapon"] != null else 0.0)
-				if marked and u.marked_for(pid):
-					score -= 7.0
-				if score < bd:
-					bd = score
-					best = u
+				for u in buckets[cell]:
+					if not is_instance_valid(u) or not u.alive or u.owner_id < 0 or (hostile & (1 << u.owner_id)) == 0:
+						continue
+					var p: Vector3 = u.position
+					var dx := p.x-pos.x
+					var dz := p.z-pos.z
+					var d2 := dx*dx+dz*dz
+					if d2 > r2:
+						continue
+					var marked: bool = not u.target_marks.is_empty()
+					# Selbst mit dem größtmöglichen Bonus kein besserer Kandidat.
+					var limit: float = bd+u.radius+(11.0 if marked else 4.0)+0.001
+					if limit <= 0.0 or d2 > limit*limit:
+						continue
+					if (u.flying and not air) or (not u.flying and not ground):
+						continue
+					if (u.stealthed and not u.detectable_from(pos)) or u.has_meta("truce"):
+						continue
+					var d: float = Vector2(dx,dz).length()-u.radius
+					if d > r or d < min_r:
+						continue
+					var score := d-(4.0 if u.def["weapon"] != null else 0.0)
+					if marked and u.marked_for(pid):
+						score -= 7.0
+					if score < bd:
+						bd = score
+						best = u
 	if ground:
 		for b in buildings:
 			if not b.alive or not enemies(pid, b.owner_id):

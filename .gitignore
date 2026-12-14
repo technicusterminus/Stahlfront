@@ -1,4 +1,5 @@
 .godot/
+native/search.dll
 export/
 shots/
 *.blend1
