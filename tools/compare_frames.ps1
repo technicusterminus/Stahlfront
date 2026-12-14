@@ -9,6 +9,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $labels = @{
+    west_face='Mira Tanaka · Gesicht'; red_face='Dmitri Karpow · Gesicht'; shadow_face='Asha Karim · Gesicht'
+    west_stand='Westbund · Stand'; red_stand='Rote Allianz · Stand'; shadow_stand='Schattenfront · Stand'
+    west_step0='Westbund · Gehen'; red_step0='Rote Allianz · Gehen'; shadow_step0='Schattenfront · Gehen'
+    p_mira_step0='Funk · Mira · Alarm'; p_funke_step0='Funk · Dmitri · Freude'; p_asha_step0='Funk · Asha · Frage'
     west='Infanterie · Westbund'; red='Infanterie · Rote Allianz'; shadow='Infanterie · Schattenfront'
     wald18='Wald · Nahansicht'; wald54='Wald · Übersicht'; boden='Wiese'
     aufmarsch='Aufmarsch'; schlacht='Gefecht'; front='Front'; abend='Abendlicht'; nah='Nahansicht'
@@ -23,7 +27,7 @@ $pairs = foreach ($scene in $Scenes) {
         'data:image/png;base64,' + [Convert]::ToBase64String($bytes)
     }
     $title = if ($labels.ContainsKey($scene)) { $labels[$scene] } else { $scene }
-    @{ title=$title; images=$images }
+    @{ title=$title; images=$images; group=($scene -replace '_step\d+$','_step') }
 }
 $page = @'
 <!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -41,16 +45,47 @@ input{flex:1;min-width:100px;accent-color:#efb765;cursor:ew-resize}p{color:#b6c6
 <small>STAHLFRONT</small><header><h1>Vorher und nachher</h1><select id="scene" aria-label="Motiv"></select></header>
 <main id="stage"><img id="new" alt="Nachher"><img id="old" alt="Vorher"><i></i></main>
 <footer><button id="left">Vorher</button><input id="slider" type="range" value="50" aria-label="Anteil des alten Bildes"><button id="right">Nachher</button></footer>
-<p>Ziehe die Trennlinie oder wähle eine ganze Ansicht. Wind, Körperhaltung und Effekte können sich zwischen Aufnahmen unterscheiden.</p>
+<footer id="motion" style="display:none"><button id="play">Pause</button><input id="phase" type="range" min="0" value="0" aria-label="Einzelbild"></footer>
+<p id="note">Ziehe die Trennlinie oder wähle eine ganze Ansicht.</p>
 <script>
 const pairs = PAIRS;
 const get = id => document.getElementById(id);
 const stage=get('stage'), menu=get('scene'), slider=get('slider');
-function show(){
-  const pair=pairs[menu.selectedIndex];
+const groups=new Map(), phase=get('phase'), play=get('play');
+for(const p of pairs){
+  if(!groups.has(p.group)){
+    groups.set(p.group,[]);
+    menu.add(new Option(p.title,p.group));
+  }
+  groups.get(p.group).push(p);
+}
+let frames, timer;
+function render(){
+  const pair=frames[Number(phase.value)];
   get('old').src=pair.images[0];
   get('new').src=pair.images[1];
 }
+function animate(on){
+  clearInterval(timer);
+  timer=null;
+  play.textContent=on?'Pause':'Abspielen';
+  if(on) timer=setInterval(()=>{
+    phase.value=(Number(phase.value)+1)%frames.length;
+    render();
+  },1000/12);
+}
+function show(){
+  frames=groups.get(menu.value);
+  phase.max=frames.length-1;
+  phase.value=0;
+  get('motion').style.display=frames.length>1?'flex':'none';
+  stage.style.maxWidth=menu.value.startsWith('p_')?'500px':'';
+  get('note').textContent=menu.value.startsWith('p_')?'Stumme Mimikprobe mit vorgegebenem Sprachpegel. Im Spiel folgt der Mund der Aufnahme.':'Ziehe die Trennlinie oder wähle eine ganze Ansicht.';
+  render();
+  animate(frames.length>1);
+}
+play.onclick=()=>animate(timer===null);
+phase.oninput=()=>{animate(false);render()};
 function split(value){
   slider.value=value;
   stage.style.setProperty('--split',slider.value+'%');
@@ -59,7 +94,6 @@ function drag(e){
   const r=stage.getBoundingClientRect();
   split((e.clientX-r.left)*100/r.width);
 }
-pairs.forEach(p=>menu.add(new Option(p.title)));
 menu.onchange=show;
 slider.oninput=()=>split(slider.value);
 get('left').onclick=()=>split(100);

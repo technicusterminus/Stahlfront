@@ -87,7 +87,7 @@ def build_body(mat_uniform, mat_boot):
             q += Vector((0, 0.012, 0))       # Ellbogenspitze
         verts.append(q)
         if n in ("chest", "spine"):
-            radii.append((r * 1.25, r * 0.85))
+            radii.append((r * (1.32 if n=="chest" else 1.18), r * 0.88))
         elif n == "pelvis":
             radii.append((r * 1.15, r * 0.9))
         else:
@@ -124,7 +124,18 @@ def build_body(mat_uniform, mat_boot):
     sub.render_levels = 1
     bpy.ops.object.modifier_apply(modifier="Skin")
     bpy.ops.object.modifier_apply(modifier="Sub")
-    # Kopf und Hals haben eigene Meshes. Der Körper trägt Uniform und Stiefel.
+    # Die Silhouette unter dem Stoff folgt Oberschenkel, Wade und Oberarm.
+    for vertex in ob.data.vertices:
+        x,y,z = vertex.co
+        if 0.26 < z < 0.89 and abs(x)<0.23:
+            mid = math.copysign(0.11,x)
+            bulk = 0.094*math.exp(-((z-0.715)/0.115)**2)+0.085*math.exp(-((z-0.38)/0.07)**2)
+            crease = 0.043*math.sin(92*z+15*x)*math.exp(-((z-0.52)/0.13)**2)
+            vertex.co.x += (x-mid)*(bulk+crease)
+            vertex.co.y += y*(bulk+crease)-0.012*math.exp(-((z-0.676)/0.135)**2)
+        elif z>1.05 and abs(x)>0.184:
+            vertex.co.x += math.copysign(0.016*math.exp(-((z-1.375)/0.102)**2),x)
+    ob.data.update()
     ob.data.materials.append(mat_uniform)
     ob.data.materials.append(mat_boot)
     for p in ob.data.polygons:
@@ -239,6 +250,10 @@ def join_gear(rig, parts):
     for ob, bone in parts:
         by_bone.setdefault(bone, []).append(ob)
     for bone, objects in by_bone.items():
+        if bone == "head":
+            for part in objects:
+                if not part.data.color_attributes:
+                    pigmented(part.data, [(1,1,1)]*len(part.data.vertices))
         activate(objects[0])
         for ob in objects[1:]:
             ob.select_set(True)
@@ -313,27 +328,140 @@ HEAD_A = Vector((0.1, 0.118, 0.132))
 def _G(x, z, x0, z0, sx, sz):
     return math.exp(-((x - x0) / sx) ** 2 - ((z - z0) / sz) ** 2)
 
+# Proportionen in Metern im lokalen Kopfraum. Die Schalen für Haar und
+# Kopfbedeckung benutzen dieselbe Stirn und denselben Kiefer wie die Haut.
+PORTRAITS = { # Kieferbreite, Nasenrücken, Augenabstand, Lidneigung, Mundbreite
+    "west":   (0.24, 0.85, 0.034, 0.0017, 0.028),
+    "red":    (0.03, 1.10, 0.036, -0.0003, 0.031),
+    "shadow": (0.17, 0.99, 0.034, 0.0012, 0.029),
+}
+profile = PORTRAITS["west"]
+
+def jaw(z):
+    return (0.96 if profile==PORTRAITS["red"] else 0.895) - profile[0]*max(0.0,-z-0.12)**1.25
+
 def head_shape(nx, ny, nz):
-    """Menschliche Kopfform aus einer Kugel: Kiefer, Nase, Brauenwulst, Augenhöhlen, Wangenknochen, Lippen, Kinn."""
-    x, y, z = nx, ny, nz
-    if z < -0.2:
-        t = (-z - 0.2) / 0.8
-        x *= 1.0 - 0.34 * t ** 1.1
-    front = max(0.0, -y)
-    dy = 0.0
-    for sg in (-1, 1):
-        dy += 0.11 * _G(x, z, 0.45 * sg, 0.1, 0.2, 0.1)        # Augenhöhlen (nach innen)
-        dy -= 0.06 * _G(x, z, 0.55 * sg, -0.15, 0.2, 0.15)     # Wangenknochen
-        dy -= 0.12 * _G(x, z, 0.19 * sg, -0.22, 0.09, 0.07)    # Nasenflügel
-    dy -= 0.34 * _G(x, z, 0.0, -0.22, 0.13, 0.1)               # Nasenspitze
-    dy -= 0.14 * _G(x, z, 0.0, 0.05, 0.07, 0.24)               # Nasenrücken
-    dy -= 0.08 * _G(x, z, 0.0, 0.31, 0.6, 0.08)                # Brauenwulst
-    dy += 0.06 * _G(x, z, 0.0, -0.5, 0.3, 0.03)                # Mundspalte
-    dy -= 0.09 * _G(x, z, 0.0, -0.435, 0.26, 0.05)             # Oberlippe
-    dy -= 0.09 * _G(x, z, 0.0, -0.575, 0.22, 0.055)            # Unterlippe
-    dy -= 0.1 * _G(x, z, 0.0, -0.82, 0.3, 0.1)                 # Kinn
-    y = y + dy * front
-    return x, y, z
+    x, z = nx * jaw(nz), nz
+    if ny >= 0:
+        return x, ny, z
+    a = abs(x)
+    # Augenhöhle, Jochbein, Schläfe und Brauenbogen.
+    d = -0.094 * _G(a,z,0.38,0.076,0.245,0.122)
+    d += 0.065 * _G(a,z,0.49,-0.135,0.29,0.22)
+    d -= 0.04 * _G(a,z,0.78,0.14,0.16,0.24)
+    d += 0.075 * _G(a,z,0.35,0.235,0.34,0.115)
+    d += profile[1]*(0.102*_G(x,z,0,0.015,0.103,0.26) +
+                     0.145*_G(x,z,0,-0.188,0.115,0.093))
+    d += 0.074*_G(a,z,0.123,-0.227,0.069,0.056)
+    d -= 0.035 * _G(a,z,0.093,-0.268,0.05,0.044)
+    d += 0.065 * _G(x,z,0,-0.44,0.32,0.18)
+    d -= 0.023 * _G(x,z,0,-0.335,0.034,0.063)
+    d += (0.186 if profile==PORTRAITS["red"] else 0.136)*_G(x,z,0,-0.735,0.34,0.158)
+    d += 0.05*_G(a,z,0.68,-0.43,0.17,0.22)
+    return x, ny*(1+d), z
+
+def depth(x, z):
+    v = (z-HEAD_C.z)/HEAD_A.z
+    u = x/(HEAD_A.x*jaw(v))
+    return HEAD_C.y + HEAD_A.y*head_shape(u,-math.sqrt(max(0,1-u*u-v*v)),v)[1]
+
+def pigmented(mesh, colors):
+    attr = mesh.color_attributes.new(name="Complexion", type="BYTE_COLOR", domain="POINT")
+    for v, color in zip(attr.data, colors):
+        v.color = (*color, 1.0)
+
+def complexion(p, beard):
+    x, z = abs(p.x), p.z
+    socket = _G(x,z,0.038,1.703,0.031,0.019)
+    flush = _G(x,z,0.054,1.672,0.035,0.022) + _G(x,z,0,1.659,0.021,0.016)
+    shadow = 0.5*socket + 0.29*_G(x,z,0,1.653,0.023,0.006)
+    if beard:
+        edge = 1.597 + 0.073*(x/0.084)**1.6 + 0.003*math.sin(370*x)
+        stubble = min(1,max(0,(edge-z)*72)) * min(1,max(0,(1.697-z)*48))
+        stubble = max(stubble,0.68*_G(x,z,0.016,1.641,0.021,0.006))
+        shadow += stubble*(0.64+0.09*math.sin(1300*x+940*z))
+    shade = max(0.12,1-shadow)
+    return (shade,shade*(1-0.23*flush),shade*(1-0.17*flush))
+
+def patch(name, mat, nu, nv, sample, reverse=False):
+    # Stetige Bänder statt einzelner Kugeln für Lid, Augenfläche und Lippen.
+    points, faces, colors = [], [], []
+    for j in range(nv+1):
+        for i in range(nu+1):
+            x,z,lift,col = sample(i/nu,j/nv)
+            points.append((x,depth(x,z)-lift,z))
+            colors.append(col)
+            if i and j:
+                k = len(points)-1
+                face = (k-nu-2,k-nu-1,k,k-1)
+                faces.append(face[::-1] if reverse else face)
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(points,[],faces)
+    mesh.materials.append(mat)
+    pigmented(mesh,colors)
+    for face in mesh.polygons:
+        face.use_smooth = True
+    ob = bpy.data.objects.new(name,mesh)
+    bpy.context.collection.objects.link(ob)
+    return ob
+
+def features(parts, M, faction):
+    _, _, spacing, tilt, mouth = profile
+    white = (1,1,1)
+    def add(*args):
+        parts.append((patch(*args),"head"))
+    for sign in [-1,1]:
+        def orbit(u):
+            t = 2*u-1
+            arch = max(0.01,1-t*t)**0.8
+            mid = 1.697 + tilt*t
+            height = 0.73 if faction=="red" else (0.8 if faction=="west" else 0.91)
+            return sign*(spacing+0.016*t),mid-0.005*arch*height,mid+0.006*arch*height,arch
+        def eye(u,v):
+            x,lo,hi,arch = orbit(u)
+            z = lo+(hi-lo)*v
+            dx, dz = x-sign*spacing,z-1.698
+            radius = math.hypot(dx,dz)
+            c = (0.53,0.49,0.45)
+            if radius<0.0059:
+                c = (0.13,0.06,0.028) if faction!="red" else (0.067,0.115,0.122)
+                if radius<0.0029 or radius>0.0049:
+                    c = (0.009,0.007,0.006)
+                if math.hypot(dx+0.002,dz-0.002)<0.0011:
+                    c = white
+            return x,z,0.0013+arch*(0.003+0.001*math.sin(v*math.pi)),tuple(q*(1-0.53*v**3) for q in c)
+        add("Eye",M["eyew"],32,12,eye,sign<0)
+        for upper in [False,True]:
+            def lid(u,v):
+                x,lo,hi,arch = orbit(u)
+                z = hi+0.009*v*arch if upper else lo-0.006*v*arch
+                lift = (0.0016+0.003*arch)*(1-v)+0.0013*arch*math.sin(math.pi*v)
+                value = 0.63+0.34*v-0.18*math.exp(-((v-0.74)/0.15)**2)
+                return x,z,lift,(value,value*0.86,value*0.82)
+            add("Lid",M["skin"],20,5,lid,(sign<0)==upper)
+        def lash(u,v):
+            x,lo,hi,arch = orbit(u)
+            return x,hi+(v-0.56)*0.0015*arch,0.0021+arch*0.003,white
+        add("Lash",M["pupil"],22,1,lash,sign<0)
+        def brow(u,v):
+            x = sign*(0.014+0.048*u)
+            z = 1.715 + (0.004 if faction=="red" else 0.006)*math.sin(3.35*u)+tilt*u
+            z += (v-0.5)*(0.008 if faction=="red" else 0.005)*(1-u**3)*(0.4+0.6*min(1,7*u))
+            return x,z,0.0012+0.0004*math.sin(v*math.pi),white
+        add("Brow",M["brow"],20,3,brow,sign<0)
+        def nostril(u,v):
+            return sign*(0.005+0.009*u),1.655+0.002*u+0.0033*(v-0.5)*math.sin(math.pi*u),0.0014,white
+        add("Nostril",M["brow"],10,2,nostril,sign<0)
+    def lips(u,v):
+        t = u*2-1
+        arch = (1-t*t)**0.85
+        mid = 1.63 + (0.0004 if faction=="red" else 0.0017)*t*t - 0.0005*math.cos(2*math.pi*t)
+        high = 0.0045+0.0019*math.exp(-((abs(t)-0.25)/0.19)**2)
+        z = mid+arch*(v-0.5)*2*(high if v>0.5 else 0.006)*(0.76 if faction=="red" else 1)
+        volume = 0.001 + arch*(0.0012+0.0014*abs(math.sin(v*math.tau)))
+        value = (0.94 if v<0.5 else 0.75)*(1-0.70*math.exp(-((v-0.5)/0.068)**2))
+        return t*mouth,z,volume,(value,value,value)
+    add("Lips",M["lip"],32,12,lips)
 
 def make_head(name, scale, mat_skin, mat_lip, keep=None, smooth=0):
     """Kopfnetz. keep(nx,ny,nz) wählt Flächen (für Haar-/Bartschalen); ohne keep: ganzer Kopf mit Lippenmaterial."""
@@ -357,13 +485,8 @@ def make_head(name, scale, mat_skin, mat_lip, keep=None, smooth=0):
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
     me.materials.append(mat_skin)
-    if mat_lip is not None:
-        me.materials.append(mat_lip)
-        for p in me.polygons:
-            c = (p.center - HEAD_C)
-            nx, ny, nz = c.x / HEAD_A.x, c.y / HEAD_A.y, c.z / HEAD_A.z
-            if ny < -0.4 and (nx / 0.27) ** 2 + ((nz + 0.505) / 0.115) ** 2 < 1.0:
-                p.material_index = 1
+    if name == "Head":
+        pigmented(me,[complexion(v.co,profile==PORTRAITS["red"]) for v in me.vertices])
     for p in me.polygons:
         p.use_smooth = True
     if smooth > 0:
@@ -377,6 +500,55 @@ def make_head(name, scale, mat_skin, mat_lip, keep=None, smooth=0):
         for p in ob.data.polygons:
             p.use_smooth = True
     return ob
+
+def swept_hair(parts, faction, hair):
+    """Gebündelte Strähnen vom Scheitel zu den Schläfen, mit verjüngten Spitzen."""
+    vertices, polygons, colors = [], [], []
+    bob = faction=="west"
+    def lock(a,b,c,d,r,tint):
+        a,b,c,d = map(Vector,(a,b,c,d))
+        for j in range(15):
+            t = j/14
+            u = 1-t
+            p = u**3*a+3*u*u*t*b+3*u*t*t*c+t**3*d
+            tangent = (u*u*(b-a)+2*u*t*(c-b)+t*t*(d-c)).normalized()
+            width = tangent.cross(Vector((0,1,0))).normalized()
+            normal = tangent.cross(width)
+            radius = r*(0.25+0.82*math.sin(math.pi*t)**0.5)*(1-t**7*0.96)
+            for k in range(8):
+                angle = math.tau*k/8
+                vertices.append(p+radius*(width*math.cos(angle)+normal*0.64*math.sin(angle)))
+                value = tint*(0.68+0.27*math.sin(k*2.2)+0.3*t)
+                colors.append((value,value,value))
+                if j:
+                    i = len(vertices)-1
+                    nxt = i+1 if k<7 else i-7
+                    polygons.append((i-8,nxt-8,nxt,i))
+    for s in (-1,1):
+        for i in range(12):
+            t = i/11
+            part = -0.031 if bob else 0.013
+            lock((part, -0.065+0.082*t,1.801+0.025*t),
+                 (part+s*0.048,-0.161+0.102*t,1.752+0.098*t),
+                 (s*0.097,-0.104+0.053*t,1.797+0.022*t),
+                 (s*(0.103+0.006*t),-0.025+0.045*t,1.654+0.043*t),
+                 0.014+0.004*math.sin(i*0.8),0.58+0.37*math.cos(i*1.43)**2)
+        for i in range(10):
+            y = -0.06+0.014*i
+            lock((s*0.077,y,1.788),(s*0.111,y-0.021,1.73),
+                 (s*0.13,y-0.028,1.62 if bob else 1.72),
+                 (s*(0.082+i*0.003),y-0.008 if bob else 0.101,
+                  1.546+0.025*math.sin(2*i) if bob else 1.645),
+                 0.014,0.62+0.36*(i%3)/2)
+    mesh = bpy.data.meshes.new("Locks")
+    mesh.from_pydata(vertices,[],polygons)
+    mesh.materials.append(hair)
+    pigmented(mesh,colors)
+    for poly in mesh.polygons:
+        poly.use_smooth=True
+    ob = bpy.data.objects.new("Locks",mesh)
+    bpy.context.collection.objects.link(ob)
+    parts.append((ob,"head"))
 
 def hero_shawl(faction, cloth, border):
     """Drapierte Stoffbahnen mit einem am Saum eingewebten Streifen."""
@@ -428,14 +600,15 @@ def hero_gear(faction, M):
         piece("hand.R", "cyl", "TorchBell", (-0.065, -0.63, 1.10), (0.12, 0.12, 0.21), copper, rot=(math.pi/2, 0, 0))
         return parts
 
-    hair = material("DarkHair", (0.027, 0.021, 0.023), rough=0.56)
+    hair = material("DarkHair", (0.042,0.029,0.023) if faction=="west" else (0.056,0.028,0.017), rough=0.72)
+    swept_hair(parts,faction,hair)
     cap = make_head("MiraBob" if faction == "west" else "AshaHair", 1.09, hair, None,
                     keep=lambda x, y, z: z > 0.42 or (y > -0.13 and z > -0.56) or (abs(x) > 0.79 and z > -0.22), smooth=1)
     parts.append((cap, "head"))
     parts.append((hero_shawl(faction, M["cloth"], M["gear"] if faction == "west" else M["mark"]), "chest"))
     if faction == "west":
-        for x in (-0.108, 0.108):
-            piece("head", "sphere", "BobSide", (x, 0.018, 1.66), (0.079, 0.194, 0.224), hair)
+        for x in (-0.095,0.095):
+            piece("head","sphere","BobSide",(x,0.02,1.68),(0.046,0.144,0.178),hair)
         piece("hand.R", "cube", "MiraRifle", (-0.057, -0.36, 1.1), (0.077, 0.61, 0.096), M["armor"], bevel=0.018)
         piece("hand.R", "cyl", "LongBarrel", (-0.057, -0.88, 1.114), (0.044, 0.044, 0.52), M["gun"], rot=(math.pi/2, 0, 0))
         piece("hand.R", "cyl", "Optic", (-0.057, -0.406, 1.18), (0.078, 0.078, 0.214), M["visor"], rot=(math.pi/2, 0, 0))
@@ -447,6 +620,8 @@ def hero_gear(faction, M):
     return parts
 
 def gear(faction, variant, rig, M):
+    global profile
+    profile = PORTRAITS[faction]
     objs = []
     masked = faction == "shadow"
     # Kopfbedeckung
@@ -493,19 +668,14 @@ def gear(faction, variant, rig, M):
         objs.append((prim("cube", "HelmetMark", (0, -0.12, 1.779), (0.065, 0.017, 0.022), M["mark"], bevel=0.004), "head"))
         objs.append((prim("cyl", "Collar", (0, 0.0, 1.5), (0.22, 0.2, 0.08), M["team"], v=14), "chest"))
     # Gesicht: modellierter Kopf mit Augen, Brauen, Ohren; Haar und Bart als Schalen
-    iris = {"west": "iris_blue", "red": "iris_grey", "shadow": "iris_brown"}[faction]
-    objs.append((prim("sphere", "Neck", (0, 0.014, 1.553), (0.115, 0.116, 0.147), M["skin"]), "neck"))
+    objs.append((prim("sphere", "Neck", (0, 0.014, 1.553), (0.131, 0.126, 0.147), M["skin"]), "neck"))
     objs.append((make_head("Head", 1.0, M["skin"], None), "head"))
-    objs.append((make_head("Lips", 1.012, M["lip"], None, keep=lambda x, y, z: y < -0.4 and (x / 0.27) ** 2 + ((z + 0.505) / 0.115) ** 2 < 1.0, smooth=1), "head"))
+    if faction != "west" or variant in ("hero","worker"):
+        features(objs,M,faction)
     for sx in (-0.043, 0.043):
-        sg = 1 if sx > 0 else -1
-        objs.append((prim("sphere", "EyeW", (sx, -0.094, 1.7), (0.029, 0.022, 0.016), M["eyew"]), "head"))
-        objs.append((prim("sphere", "Iris", (sx, -0.104, 1.7), (0.012, 0.006, 0.013), M[iris]), "head"))
-        objs.append((prim("sphere", "Pupil", (sx, -0.107, 1.7), (0.006, 0.004, 0.006), M["pupil"]), "head"))
-        objs.append((prim("sphere", "LidUp", (sx, -0.095, 1.711), (0.035, 0.028, 0.01), M["skin"]), "head"))
-        objs.append((prim("cube", "Brow", (sx, -0.115, 1.735), (0.052, 0.014, 0.013), M["hair"], rot=(0, 0, 0.18 * sg), bevel=0.004), "head"))
-        objs.append((prim("sphere", "Ear", (sx * 2.5, 0.012, 1.682), (0.016, 0.034, 0.05), M["skin"]), "head"))
-        objs.append((prim("sphere", "EarInner", (sx * 2.38, 0.008, 1.682), (0.008, 0.02, 0.032), M["skin_dark"]), "head"))
+        ex = sx * (2.24 if faction=="red" else 2.08)
+        objs.append((prim("sphere","Ear",(ex,0.012,1.682),(0.022,0.036,0.056),M["skin"]),"head"))
+        objs.append((prim("sphere","EarInner",(ex,0.0,1.682),(0.012,0.02,0.033),M["skin_dark"]),"head"))
     objs.append((prim("sphere", "AdamsApple", (0, -0.045, 1.52), (0.022, 0.024, 0.026), M["skin"]), "head"))
     if not masked and variant != "hero":
         if faction == "west":
@@ -514,8 +684,6 @@ def gear(faction, variant, rig, M):
         else:
             hair = make_head("Hair", 1.025, M["hair"], None, keep=lambda x, y, z: z > 0.6 or (y > 0.0 and z > -0.2), smooth=1)
         objs.append((hair, "head"))
-    if faction == "red":
-        objs.append((make_head("Stubble", 1.012, M["hair"], None, keep=lambda x, y, z: z < -0.4 and z > -0.9 and y < 0.0 and (abs(x) > 0.18 or z < -0.62 or z > -0.42), smooth=1), "head"))
     # Reißverschluss mit Zipper, Werkzeuggürtel (Arbeiter)
     if variant == "worker":
         objs.append((prim("cube", "Zip", (0, -0.151, 1.28), (0.009, 0.006, 0.247), M["gear"]), "chest"))
@@ -648,15 +816,28 @@ def new_action(rig, name):
     rig.animation_data.action = act
     return act
 
-def _leg(t):
-    """Ein Bein im Gangzyklus (t in Radiant). Gibt (Oberschenkel, Knie, Fuß) zurück."""
-    thigh = -24.0 * math.sin(t)
-    swing = max(0.0, math.cos(t + 0.3)) ** 1.5           # Schwungphase: Knie stark gebeugt
-    load = max(0.0, math.sin(t)) * max(0.0, -math.cos(t))  # nach Fersenaufsatz: leichte Federung
-    knee = 5.0 + 55.0 * swing + 14.0 * load
-    toe_off = max(0.0, -math.sin(t)) * max(0.0, math.cos(t)) # Abstoßen mit dem Ballen
-    foot = -(thigh + knee) * 0.9 + 22.0 * toe_off - 6.0 * swing
-    return thigh, knee, foot
+def _leg(phase, drop, reach):
+    """Zweigliedrige IK im Seitenprofil. Standfuß läuft linear unter der Hüfte durch."""
+    phase %= 1.0
+    lift = pitch = 0.0
+    if phase < 0.5:
+        y = reach*(4*phase-1)
+    else:
+        u = (phase-0.5)*2
+        swing = math.sin(math.pi*u)
+        # Hermite-Übergang mit der gleichen Geschwindigkeit wie im Bodenkontakt.
+        y = reach*(1+2*u-12*u*u+8*u**3)
+        pitch = math.radians(22*math.sin(2*math.pi*u)*swing + 9*swing*swing)
+        lift = 0.102*swing*swing + max(0,0.18*math.sin(pitch),-0.086*math.sin(pitch))
+    ankle_y, down = 0.02+y, 0.80-drop-lift
+    upper, lower = math.hypot(0.38,0.01), math.hypot(0.42,0.03)
+    cosine = (ankle_y**2+down**2-upper**2-lower**2)/(2*upper*lower)
+    knee = math.acos(min(1.0,max(-1.0,cosine)))
+    thigh = math.atan2(ankle_y,down)-math.atan2(lower*math.sin(knee),upper+lower*math.cos(knee))
+    # Gelenke relativ zur leicht gebeugten Ruhepose des importierten Skeletts.
+    a = thigh-math.atan2(-0.01,0.38)
+    b = thigh+knee-math.atan2(0.03,0.42)
+    return tuple(math.degrees(v) for v in (a,b-a,pitch-b))
 
 def make_anims(rig, variant):
     worker = variant == "worker"
@@ -672,32 +853,39 @@ def make_anims(rig, variant):
             "thigh.L": (-3, -2.0 * shift, 0), "shin.L": (4 + 2 * max(0, shift), 0, 0), "foot.L": (-1, 0, 0),
             "thigh.R": (3, -2.0 * shift, 0), "shin.R": (4 + 2 * max(0, -shift), 0, 0), "foot.R": (-7, 0, 0),
             "spine": (1.5 * math.sin(2 * t), -1.5 * shift, 0), "chest": (1.5 * math.sin(2 * t), 0, 0),
-            "head": (2 * math.sin(2 * t + 1), 0, 18 * math.sin(t * 0.5 + 0.4)),
+            "neck": (-0.7*math.sin(2*t), 0, 2*shift),
+            "head": (1.4*math.sin(2*t), -shift, 8*shift-3*math.sin(2*t)),
+            "upperarm.L": (0, 0, 4), "upperarm.R": (0, 0, -4),
         }
         if worker:
             pose.update({"upperarm.L": (4, 0, 4), "upperarm.R": (4, 0, -4), "forearm.L": (-10, 0, 0), "forearm.R": (-10, 0, 0)})
         key_pose(rig, f, pose, (0.006 * shift, 0, -0.006 + 0.004 * math.sin(2 * t)))
     acts.append(a)
 
-    # ---------- Walk: 13 Posen pro Schritt-Paar (1 s)
+    # Walk: ein geschlossener Zyklus mit 24 Abtastpunkten für die Fernanimation.
     a = new_action(rig, "Walk")
-    for f in range(1, 26, 2):
-        t = (f - 1) / 24.0 * math.tau
-        tl, kl, fl = _leg(t)
-        tr, kr, fr = _leg(t + math.pi)
+    reach = 0.284 if worker else (0.301 if variant=="inf_at" else 0.323)
+    lean = 3 if worker else (8 if variant=="inf_at" else 6)
+    for f in range(1,26):
+        phase = (f-1)/24
+        t = phase * math.tau
+        sway, turn = math.sin(t), math.cos(t)
+        drop = 0.027 + 0.061*turn*turn
+        tl, kl, fl = _leg(phase,drop,reach)
+        tr, kr, fr = _leg(phase+0.5,drop,reach)
         pose = {
-            "thigh.L": (tl, 0, 0), "shin.L": (kl, 0, 0), "foot.L": (fl, 0, 0),
-            "thigh.R": (tr, 0, 0), "shin.R": (kr, 0, 0), "foot.R": (fr, 0, 0),
-            "root": (3, 3.0 * math.sin(t), 6.0 * math.sin(t)),
-            "spine": (4, 0, -5.0 * math.sin(t)), "chest": (2, 0, -3.0 * math.sin(t)),
-            "neck": (0, 0, 3.0 * math.sin(t)), "head": (-3 + 2 * math.cos(2 * t), 0, 2.0 * math.sin(t)),
+            "thigh.L": (tl,0,0), "shin.L": (kl,0,0), "foot.L": (fl,0,0),
+            "thigh.R": (tr,0,0), "shin.R": (kr,0,0), "foot.R": (fr,0,0),
+            "spine": (lean+1.2*math.sin(2*t), -2*sway, 4*turn),
+            "chest": (-1, 1.3*sway, 3*math.cos(t-0.28)),
+            "neck": (1-lean*0.48,0,-2*turn),
+            "head": (-lean*0.46+0.9*math.cos(2*t),0.6*sway,-4*turn),
         }
-        if worker:
-            pose.update({"upperarm.L": (22 * math.sin(t), 0, 5), "upperarm.R": (-22 * math.sin(t), 0, -5),
-                         "forearm.L": (-12 - 10 * max(0, -math.sin(t)), 0, 0), "forearm.R": (-12 - 10 * max(0, math.sin(t)), 0, 0)})
-        else:
-            pose.update({"upperarm.R": (-3 * math.sin(t), 0, 0), "upperarm.L": (3 * math.sin(t), 0, 0)})
-        key_pose(rig, f, pose, (0, 0, 0.022 * math.cos(2 * t) - 0.012))
+        swing = 20 if worker else (4 if variant=="inf_at" else 7)
+        for s, side in [(1,"L"),(-1,"R")]:
+            pose["upperarm."+side] = (s*swing*turn,0,0)
+            pose["forearm."+side] = (-9-7*max(0,-s*turn) if worker else -2+2*s*sway,0,0)
+        key_pose(rig, f, pose, (0.016*sway,0,-drop))
     acts.append(a)
 
     # ---------- Shoot: Gewehr an die Schulter, Rückstoß (0,5 s)
@@ -772,10 +960,11 @@ def soldier_materials(faction, variant):
         "wood": material("Wood", (0.45, 0.3, 0.16), 0.0, 0.8),
         "sole": material("Sole", (0.04, 0.04, 0.04), 0.0, 0.9),
         "lace": material("Lace", (0.14, 0.13, 0.105), 0.0, 0.8),
-        "eyew": material("EyeWhite", (0.66, 0.63, 0.6), 0.0, 0.44),
+        "eyew": material("EyeWhite", (0.94, 0.95, 0.95), 0.0, 0.35),
+        "brow": material("Eyebrow", (0.047, 0.026, 0.019), 0.0, 0.88),
         "pupil": material("Pupil", (0.05, 0.05, 0.06), 0.0, 0.2),
         "hair": material("Hair", (0.14, 0.1, 0.07) if faction != "west" else (0.32, 0.22, 0.12), 0.0, 0.85),
-        "lip": material("Lip", (0.5, 0.25, 0.22), 0.0, 0.6),
+        "lip": material("Lip", (0.315,0.146,0.112) if faction=="red" else (0.405,0.161,0.134),0,0.81),
     }
     if variant == "worker":
         # Arbeitskleidung je Fraktion
@@ -784,6 +973,9 @@ def soldier_materials(faction, variant):
               "shadow": ((0.44, 0.35, 0.24), (0.55, 0.47, 0.33), (0.3, 0.26, 0.18))}[faction]
         M["hard"] = material("HardHat", wk[1], 0.1, 0.4)
         M["hiviz"] = material("HiViz", wk[2], 0.0, 0.7)
+    if variant == "hero":
+        M["skin"].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = {
+            "west": (0.69,0.43,0.313,1), "red": (0.57,0.315,0.215,1), "shadow": (0.455,0.245,0.155,1)}[faction]
     if variant == "hero" and faction == "west":
         M["armor"] = material("MiraCeramic", (0.72, 0.77, 0.79), 0.12, 0.52)
         M["iris_blue"] = M["iris_brown"]
@@ -806,7 +998,7 @@ def build(faction, variant):
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_apply=False, export_yup=True,
                               export_animations=True, export_animation_mode="ACTIONS", export_force_sampling=True,
-                              export_skins=True, export_def_bones=False)
+                              export_skins=True, export_def_bones=False, export_vertex_color="ACTIVE")
     print("SOLDIER_OK", out)
     return rig
 

@@ -41,6 +41,7 @@ var _radio_who: Label
 var _radio_text: Label
 var _radio_frame: PanelContainer
 var _radio_pic: TextureRect
+var _expression := preload("res://scripts/radio_expression.gd").new()
 var _still: TextureRect
 var _still_tw: Tween
 var _portrait_cache := {}
@@ -1387,6 +1388,7 @@ func _clock(seconds: float) -> String:
 
 func _radio_tick(delta: float) -> void:
 	if _radio_left > 0.0:
+		_expression.advance(delta, Audio.radio_level())
 		_radio_left -= delta
 		if _radio_left <= 0.0:
 			_radio_panel.visible = false
@@ -1424,6 +1426,7 @@ func _show_radio_line(r: Dictionary) -> void:
 	_radio_text.text = r.text
 	var tex = _portrait(String(PORTRAITS.get(String(r.who), "")))
 	_radio_pic.texture = tex
+	_expression.begin(_radio_pic, PORTRAITS.get(String(r.who), ""), r.text)
 	_radio_frame.visible = tex != null
 	_radio_frame.add_theme_stylebox_override("panel", _style(Color(0.0, 0.0, 0.0, 0.7), r.col))
 

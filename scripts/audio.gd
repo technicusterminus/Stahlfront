@@ -22,7 +22,13 @@ func _ready() -> void:
 		add_child(p)
 		_pool.append(p)
 	_line_player = AudioStreamPlayer.new()
-	_line_player.bus = "Master"
+	# Nur der Missionsfunk soll die Lippen bewegen, auch bei gleichzeitigem Gefechtslärm.
+	if AudioServer.get_bus_index("MissionRadio") < 0:
+		var index := AudioServer.bus_count
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(index, "MissionRadio")
+		AudioServer.set_bus_send(index, "Master")
+	_line_player.bus = "MissionRadio"
 	add_child(_line_player)
 	var path = "res://audio/voice/index.json"
 	if FileAccess.file_exists(path):
@@ -129,6 +135,16 @@ func stop_line() -> void:
 
 func radio_playing() -> bool:
 	return enabled and _line_player != null and _line_player.playing
+
+func radio_level() -> float:
+	if not radio_playing():
+		return 0.0
+	var bus := AudioServer.get_bus_index("MissionRadio")
+	if bus < 0:
+		return 0.0
+	var peak := maxf(AudioServer.get_bus_peak_volume_left_db(bus, 0),
+			AudioServer.get_bus_peak_volume_right_db(bus, 0))
+	return smoothstep(-40.0, -5.0, peak)
 
 func toggle() -> void:
 	enabled = not enabled
