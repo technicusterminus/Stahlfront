@@ -195,6 +195,7 @@ var group_result := PackedFloat64Array()
 var group_steps := 0
 var group_calls := 0
 var motion_cells := PackedByteArray()
+const GROUP_PATHS := 8     # Wege je Takt bei Marschbefehlen an große Gruppen
 var motion_steps := 0
 var profile_steps := false
 var step_us := PackedInt64Array([0,0,0,0,0,0,0,0,0,0])
@@ -1561,6 +1562,9 @@ func exec_cmd(pid: int, cmd: Array) -> void:
 			var goals: Array = cmd[2]
 			if goals.is_empty():
 				return
+			# Jede Wegsuche kostet 2 bis 4 ms. Große Gruppen rechnen deshalb gestaffelt, GROUP_PATHS je Takt:
+			# Das Spiel friert beim Befehl nicht ein. Die Reihenfolge ist fest, alle Rechner bleiben gleich.
+			var ground := 0
 			for k in us.size():
 				var u = us[k]
 				u.ability_state = ""
@@ -1569,15 +1573,23 @@ func exec_cmd(pid: int, cmd: Array) -> void:
 				if cmd[0] == "guard":
 					u.cmd_guard(goal)
 				else:
-					u.march_to(goal, bool(cmd[3]), cmd.size() > 4 and bool(cmd[4]), float(cmd[5]) if cmd.size() > 5 else 0.0)
+					var wait := 0
+					if not u.flying:
+						wait = ground / GROUP_PATHS
+						ground += 1
+					u.march_to(goal, bool(cmd[3]), cmd.size() > 4 and bool(cmd[4]), float(cmd[5]) if cmd.size() > 5 else 0.0, wait)
 		"attack":     # [attack, ids, ziel]
 			var t = obj(int(cmd[2]))
 			if t == null or not t.alive or Transport.aboard(t):
 				return
+			var chasing := 0
 			for u in _own_units(pid, cmd[1]):
 				u.ability_state = ""
 				if u.can_target(t):
 					u.cmd_attack(t)
+					if not u.flying:
+						u.path_wait = chasing / GROUP_PATHS
+						chasing += 1
 				else:
 					u.cmd_move(t.position)
 		"face":

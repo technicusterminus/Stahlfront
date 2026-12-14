@@ -54,6 +54,7 @@ var tilt_n = Vector3.UP
 var cd := 0.0
 var scan_t := 0.0
 var repath_t := 0.0
+var path_wait := 0      # Takte, bis ein Marschbefehl an eine große Gruppe den Weg dieser Einheit rechnet
 var burst_left := 0
 var burst_t = 0.0
 var burst_target = null
@@ -357,14 +358,14 @@ func cmd_move(p: Vector3, attack := false) -> void:
 	waypoints.clear()
 	_start_leg(p, attack, 0.0)
 
-func march_to(p: Vector3, attack: bool, append: bool, pace: float) -> void:
+func march_to(p: Vector3, attack: bool, append: bool, pace: float, wait := 0) -> void:
 	if append and order in ["move", "attackmove"]:
 		waypoints.append({"goal": p, "attack": attack, "pace": pace})
 		return
 	waypoints.clear()
-	_start_leg(p, attack, pace)
+	_start_leg(p, attack, pace, wait)
 
-func _start_leg(p: Vector3, attack: bool, pace: float) -> void:
+func _start_leg(p: Vector3, attack: bool, pace: float, wait := 0) -> void:
 	_leave_house()
 	march_speed = pace
 	_resume = false
@@ -374,6 +375,12 @@ func _start_leg(p: Vector3, attack: bool, pace: float) -> void:
 	target = null
 	build_target = null
 	stuck_t = 0.0
+	if wait > 0 and not flying:
+		path.clear()
+		path_wait = wait
+		repath_t = wait / 60.0 + 0.5
+		_formation_slot = Vector3.INF
+		return
 	_set_path(p)
 	_formation_slot = path.back() if pace > 0.0 and not path.is_empty() else Vector3.INF
 
@@ -650,6 +657,7 @@ func crusher() -> bool:
 	return is_vehicle and not flying and not naval and String(def.get("armor", "")) == "heavy"
 
 func _set_path(p: Vector3) -> void:
+	path_wait = 0
 	_progress_point = Vector3.INF
 	stuck_t = 0.0
 	if flying:
@@ -756,6 +764,15 @@ func _physics_process(delta: float) -> void:
 	scan_t -= delta
 	repath_t -= delta
 	want = Vector3.ZERO
+	if path_wait > 0:
+		if order != "move" and order != "attackmove" and order != "attack":
+			path_wait = 0
+		else:
+			path_wait -= 1
+			if path_wait == 0 and order != "attack":
+				_set_path(dest)
+				if march_speed > 0.0 and not path.is_empty():
+					_formation_slot = path.back()
 	_regen(delta)
 	if def["hero"]:
 		Heroes.tick(self, delta)
@@ -884,7 +901,7 @@ func _follow(delta: float) -> bool:
 	if fixed_wing:
 		return _fixed_follow(delta)
 	if path.is_empty():
-		return true
+		return path_wait == 0
 	var p: Vector3 = path[0]
 	var d = Game.flat_dist(position, p)
 	var last = path.size() == 1
@@ -1042,7 +1059,7 @@ func _engage(t, delta: float) -> void:
 	var here := position
 	var d: float = Vector2(here.x-goal.x, here.z-goal.z).length() - t.radius
 	if d > weapon["range"]:
-		if repath_t <= 0.0 or path.is_empty():
+		if path_wait == 0 and (repath_t <= 0.0 or path.is_empty()):
 			repath_t = 1.0
 			_set_path(goal)
 		_follow(delta)
