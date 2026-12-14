@@ -1,5 +1,33 @@
 # Große Gefechte mit 200 und 400 Einheiten
 
+## Sichtfelder und KI-Sichtkontakte
+
+Die Simulation berechnet für jede Zeile eines Sichtkreises den linken und rechten Rand. Damit entfallen die Prüfungen der vier Ecken des umschließenden Quadrats. Die KI liest Position und Sichtweite jedes Beobachters einmal pro Abfrage ein. Für mögliche Kontakte nach der rechteckigen Vorauswahl gelten die bisherige Entfernung und Tarnprüfung.
+
+Godot 4.7.2, 400 Einheiten, Standardkarte, Seed 41. Median aus sechs Messungen pro Variante im selben Prozess, jeweils in Millisekunden.
+
+| Teilaufgabe | Referenz | Neu |
+| --- | ---: | ---: |
+| Sicht und Erkundung für alle 400 Einheiten markieren | 36,19 | 11,92 |
+| KI-Sichtkontakte der Schattenfront bestimmen | 2,81 | 2,34 |
+
+Der Test vergleicht beide Karten byteweise, zusätzlich für sieben Radien an drei Positionen, sowie die vollständige Reihenfolge der erkannten Einheiten. Die Referenz für die Kreise verwendet die bisherige quadratische Schleife mit lokalen Array-Verweisen. Das Markieren umfasst weder die Texturübertragung noch die Darstellung. In einer Partie zählen nur verbündete Sichtfelder. Aus diesen Teilzeiten lässt sich keine Bildrate ableiten.
+
+```text
+godot --headless --disable-render-loop --audio-driver Dummy --fixed-fps 60 --script res://tools/large_battle_smoke.gd -- --seed=41 --only400
+```
+
+### Wegfindung und Formation
+
+Die Wegglättung übernimmt zusammenhängende A*-Schritte derselben Richtung direkt. Alle drei Raster lassen diagonale Schritte nur bei zwei freien Seitenzellen zu. Ab der ersten Richtungsänderung prüft die Glättung wieder die Sichtlinie. Bei einer blockierten Ecke müssen Infanterie und schwere Fahrzeuge einen Umweg nehmen. Die Tests prüfen außerdem unerreichbare Ziele und temporäre Ausweichkosten.
+
+In beiden Läufen erreichten acht von acht Einheiten ihre Aufstellung auf freien Zellen. Der Bewegungsvergleich meldete 13.048 Schritte an der Engstelle und 13.483 auf der Südbrücke ohne Abweichung. Beim zusätzlichen Lauf mit 400 Einheiten und `--mixed --verify-motion` waren es 32.122 Schritte ohne Abweichung. Die 400er-Infanterieprobe vor und nach dem Umbau hatte dieselbe Prüfsumme 441962923 und jeweils 2.376 Zieltreffer. Die Marschzeit schwankte zwischen 20,47 und 23,11 ms je Schritt bei unterschiedlicher Hintergrundlast.
+
+```text
+godot --headless --disable-render-loop --audio-driver Dummy --fixed-fps 60 --script res://tools/troop_orders_smoke.gd -- --autostart --map=41 --noevents --verify-motion
+godot --headless --disable-render-loop --audio-driver Dummy --fixed-fps 60 --script res://tools/troop_orders_smoke.gd -- --mission=c4 --missionauto --verify-motion
+```
+
 ## Nachbarsuche für den Gruppenbonus
 
 Für den Gruppenbonus der Roten Allianz reicht die vierte passende Nachbareinheit. Die Suche überspringt Rasterzellen ohne eigene Einheiten und endet beim vierten Treffer. Die Bewegungsberechnung liest die Objektkennungen nur, wenn sie für die Marschpriorität oder für die Trennung beinahe deckungsgleicher Einheiten benötigt werden.

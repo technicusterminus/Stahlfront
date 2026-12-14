@@ -102,6 +102,7 @@ func _check_shadow(game, pid: int, home: Vector3, squad: Array) -> void:
 	check(squad.filter(func(u): return u.order == "guard" and not brain.attackers.has(u)).size() == 5,"Fünf Wachposten bleiben beim Lager")
 	for player in game.players:
 		player.alive = true
+	_check_scouting(game,brain)
 	for u in squad:
 		u.cmd_stop()
 	brain.attackers.clear()
@@ -115,6 +116,12 @@ func _check_shadow(game, pid: int, home: Vector3, squad: Array) -> void:
 	brain._production()
 	check(academy.queue.is_empty() and p.credits == 1750.0,"Normale Produktion schont die Rücklage")
 	p.attacked_at = -99.0
+	brain.wave = 0
+	brain.next_attack = game.time + 60.0
+	brain.shadow_midgame = false
+	brain._military()
+	check(brain.attackers.is_empty() and squad.any(func(u): return u.order == "guard" and u.dest != u.position),"Vor der ersten Welle verteilen sich freie Truppen")
+	brain.shadow_midgame = true
 	brain.next_attack = game.time
 	brain._military()
 	check(brain.attackers.size() == 12,"Bei zwei Gegnern bleiben 13 von 25 Einheiten zurück")
@@ -123,6 +130,25 @@ func _check_shadow(game, pid: int, home: Vector3, squad: Array) -> void:
 		if u.order == "guard":
 			posts[u.dest] = true
 	check(posts.size() > 1,"Mehrere Wachposten beim Ausrücken")
+	var wave_before: int = brain.wave
+	brain.next_attack = game.time
+	p.attacked_at = game.time
+	p.attacked_pos = home
+	var intruders := []
+	for i in 5:
+		intruders.append(game.spawn_unit("red_inf",1,home + Vector3(i,0,4)))
+	brain._military()
+	check(brain.base_guards.size() > 3 and brain.wave == wave_before,"Sichtbarer Großangriff bindet Reserve und verschiebt Welle")
+	check(brain.base_guards.all(func(u): return not brain.attackers.has(u)),"Keine Doppelbelegung der Verteidiger")
+	for u in intruders:
+		u.alive = false
+	game.time += 9.0
+	brain._military()
+	check(brain.base_guards.is_empty() and brain.wave > wave_before,"Gegenangriff nach Entwarnung")
+	var smelt_start: float = p.res.steel
+	p.smelt_t = 0.0
+	game._smelt(1.0)
+	check(p.res.steel == smelt_start + 1.0,"Ein fertiges Lager erzeugt einen Stahl")
 	# Rot hat mehr Objekte, Westbund den höheren Wiederbeschaffungswert.
 	for i in 4:
 		game.spawn_unit("west_tank",0,game.players[0].start + Vector3(0,0,10+i*3))
@@ -153,3 +179,23 @@ func _check_shadow(game, pid: int, home: Vector3, squad: Array) -> void:
 		worker.build_target.alive = false
 		check(not brain._try_shadow_outpost(worker) and p.credits == 3500.0,"Kein sofortiger Neubau nach Verlust")
 	brain.free()
+
+func _check_scouting(game,brain) -> void:
+	var previous_units: Array = game.units
+	var previous_buildings: Array = game.buildings
+	var previous_reveals: Array = game.reveals
+	game.units = []
+	game.buildings = []
+	game.reveals = []
+	for i in 3:
+		game.buildings.append({"alive":true,"owner_id":0,"position":Vector3(i*3,0,0)})
+	check(brain._cluster_target() != null and brain._cluster_target(true) == null,"Unbeobachtete Basis nur für Erkundung")
+	game.reveals.append({"pid":1,"until":game.time+1.0,"pos":Vector3.ZERO,"radius":10.0})
+	check(brain._cluster_target(true) == null,"Gegnerische Aufklärung liefert keine Sicht")
+	game.reveals[0].pid = brain.pid
+	check(brain._cluster_target(true) != null,"Eigene Aufklärung gibt Ziel frei")
+	game.reveals[0].until = game.time-1.0
+	check(brain._cluster_target(true) == null,"Abgelaufene Aufklärung gibt keine Sicht")
+	game.units = previous_units
+	game.buildings = previous_buildings
+	game.reveals = previous_reveals

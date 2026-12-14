@@ -437,6 +437,11 @@ func find_path(from: Vector3, to: Vector3, sea := false, heavy := false) -> Arra
 	var i = 1
 	while i < ids.size():
 		var j = i
+		# A* prüft bei jedem Diagonalschritt beide Seitenzellen. Auf geraden
+		# Folgen ist damit die ganze Strecke bereits frei, auch für Schiffe.
+		var step: Vector2i = ids[i] - anchor
+		while j + 1 < ids.size() and ids[j + 1] - ids[j] == step:
+			j += 1
 		while j + 1 < ids.size() and line_clear(anchor, ids[j + 1], sea, heavy):
 			j += 1
 		anchor = ids[j]
@@ -989,13 +994,15 @@ func _earlier_neighbour(a,b) -> bool:
 
 ## Stahlwerk: jedes fertige Nachschubgebäude schmilzt jede Sekunde aus 2 Eisen und 1 Öl einen Stahl.
 func _smelt(delta: float) -> void:
+	# Ein Durchgang über alle Gebäude genügt auch im Achtspieler-Gefecht.
+	var supplies := {}
+	for b in buildings:
+		if b.alive and b.complete and b.def["role"] == "supply":
+			supplies[b.owner_id] = supplies.get(b.owner_id, 0) + 1
 	for p in players:
 		if not p["alive"]:
 			continue
-		var n = 0
-		for b in buildings:
-			if b.owner_id == p["id"] and b.alive and b.complete and b.def["role"] == "supply":
-				n += 1
+		var n: int = supplies.get(p.id, 0)
 		if n == 0:
 			continue
 		p["smelt_t"] += delta * n
@@ -1381,21 +1388,20 @@ func update_fog_objects() -> void:
 			b.visible = _cinematic_view or spectator or fog_exp[c.y * GRID + c.x] == 1
 
 func _mark(pos: Vector3, sight: float) -> void:
-	var c = world_to_cell(pos)
-	var r = int(ceil(sight / CELL))
-	var r2 = (sight / CELL) * (sight / CELL)
-	for dz in range(-r, r + 1):
-		var z = c.y + dz
-		if z < 0 or z >= GRID:
-			continue
-		for dx in range(-r, r + 1):
-			var x = c.x + dx
-			if x < 0 or x >= GRID:
-				continue
-			if dx * dx + dz * dz <= r2:
-				var i = z * GRID + x
-				fog_vis[i] = 1
-				fog_exp[i] = 1
+	var c := world_to_cell(pos)
+	var r := floori(sight / CELL)
+	var r2 := (sight / CELL) * (sight / CELL)
+	# Pro Zeile nur das innerhalb des Sichtkreises liegende Intervall besuchen.
+	for z in range(maxi(0,c.y-r),mini(GRID,c.y+r+1)):
+		var dz := z-c.y
+		var width := floori(sqrt(r2-dz*dz))
+		# Rundung direkt unter einer ganzzahligen Kreisgrenze abfangen.
+		if width*width + dz*dz > r2:
+			width -= 1
+		var offset := z*GRID
+		for i in range(offset+maxi(0,c.x-width),offset+mini(GRID,c.x+width+1)):
+			fog_vis[i] = 1
+			fog_exp[i] = 1
 
 ## Gebiet als erkundet markieren (z. B. Umgebung der Startbasis).
 func explore(pos: Vector3, r: float) -> void:

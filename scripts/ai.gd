@@ -1122,15 +1122,24 @@ func _defend_logistics(army: Array, player: Dictionary) -> void:
 ## Sichtmeldungen eigener Einheiten und Gebäude, einschließlich der normalen Tarnprüfung.
 func _spotted_units(ground_threats_only := false) -> Array:
 	var spotted: Array = []
-	var observers := _mine_units() + _mine_buildings()
+	# Position und Sichtweite nur einmal pro Beobachter auslesen.
+	var observers := PackedVector3Array()
+	var ranges := PackedFloat64Array()
+	for observer in _mine_units() + _mine_buildings():
+		observers.append(observer.position)
+		ranges.append(observer.def.sight * Game.sight_mult)
 	for enemy in Game.units:
 		if not enemy.alive or not Game.enemies(pid, enemy.owner_id) or enemy.has_meta("truce"):
 			continue
 		if ground_threats_only and (enemy.weapon == null or not enemy.weapon.ground):
 			continue
-		for observer in observers:
-			if (Game.flat_dist(observer.position, enemy.position) <= observer.def.sight * Game.sight_mult
-					and enemy.detectable_from(observer.position)):
+		var pos: Vector3 = enemy.position
+		for i in observers.size():
+			var origin := observers[i]
+			var reach := ranges[i]
+			if absf(origin.x-pos.x) > reach + 0.001 or absf(origin.z-pos.z) > reach + 0.001:
+				continue
+			if Game.flat_dist(origin, pos) <= reach and enemy.detectable_from(origin):
 				spotted.append(enemy)
 				break
 	return spotted
@@ -1188,22 +1197,32 @@ func _cover_production(army: Array) -> void:
 
 # Alarmierte Einheiten dürfen im selben Denkzyklus weder für eine Welle noch
 # für ein Kartenziel abgezogen werden. Der Rest der Armee bleibt verfügbar.
-func _defend_base(army: Array, player: Dictionary) -> void:
+func _defend_base(army: Array, player: Dictionary) -> bool:
 	if not _base_alarm(player):
 		base_guards.clear()
-		return
+		return false
 	var alarm: Vector3 = player.attacked_pos
+	var pressure := 0
+	if Game.faction_openings and faction == "shadow" and not first_bike_raid and _multiple_fronts():
+		for enemy in _spotted_units(true):
+			if Game.flat_dist(enemy.position, alarm) <= 42.0:
+				pressure += 1
+	var siege := pressure >= 4
 	var available := army.filter(func(u):
 		return (u.weapon != null and u.garrison < 0 and u.carrier == null
-			and (u.order == "idle" or base_guards.has(u)) and not attackers.has(u)
+			and (base_guards.has(u) or (u.order == "idle" and not attackers.has(u))
+				or (siege and (u.order == "guard" or attackers.has(u))))
 			and not raiders.has(u) and not logistics_guards.has(u) and not loading_guards.has(u)
 			and not event_squad.has(u) and Game.flat_dist(u.position, alarm) < 70.0))
 	available.sort_custom(func(a,b):
 		return Game.flat_dist(a.position,alarm) / maxf(a.def.speed,0.1) < Game.flat_dist(b.position,alarm) / maxf(b.def.speed,0.1))
-	base_guards = available.slice(0, 3)
+	base_guards = available.slice(0, mini(pressure + 2, 16) if siege else 3)
 	for u in base_guards:
-		if not is_instance_valid(u.target) and (u.order == "idle" or Game.flat_dist(u.dest,alarm) > 8.0):
+		if siege:
+			attackers.erase(u)
+		if not is_instance_valid(u.target) and (u.order in ["idle","guard"] or Game.flat_dist(u.dest,alarm) > 8.0):
 			u.cmd_move(alarm, true)
+	return siege
 
 func _multiple_fronts() -> bool:
 	var rivals := 0
@@ -1245,8 +1264,9 @@ func _military() -> void:
 	if free_match and Game.faction_openings and faction == "west":
 		_cover_production(army)
 	# Verteidigung
+	var siege := false
 	if free_match:
-		_defend_base(army, p)
+		siege = _defend_base(army, p)
 		army = army.filter(func(u): return not base_guards.has(u) and u.garrison < 0 and u.carrier == null)
 	elif Game.time - float(p.get("attacked_at", -99.0)) < 8.0:
 		var ap: Vector3 = p["attacked_pos"]
@@ -1287,7 +1307,20 @@ func _military() -> void:
 	# Angriffswelle
 	var home: Array = army.filter(func(u): return not attackers.has(u) and not raiders.has(u) and not event_squad.has(u) and not logistics_guards.has(u) and not loading_guards.has(u))
 	var need: int = [5, 7, 9][Game.difficulty] + min(wave * 2, 14)
-	if Game.time >= next_attack and home.size() >= need:
+	# Bereits beim Sammeln vor der ersten Welle die Produktionsausgänge räumen.
+	# Wachposten bleiben für den späteren Marsch in der Heimatgruppe.
+	if (free_match and Game.faction_openings and faction == "shadow" and not first_bike_raid
+			and wave == 0 and Game.time < next_attack and home.size() >= 12
+			and not _base_alarm(p) and _multiple_fronts()):
+		var depot = _first_building("supply")
+		if depot != null:
+			var center: Vector3 = depot.position.lerp(hq_pos,0.5)
+			for u in home:
+				if u.order == "idle" and u.target == null and not u.flying and not u.def.raider and u.weapon != null:
+					var post := _shadow_post(u,center)
+					if post != u.position:
+						u.cmd_guard(post)
+	if not siege and Game.time >= next_attack and home.size() >= need:
 		_repick_target()
 		var t = _enemy_target()
 		if t != null:
@@ -1596,7 +1629,9 @@ func _powers() -> void:
 				if fighting[1] >= 5:
 					Game.powers.use(pid, pw, fighting[0])
 			_:
-				var tgt = _cluster_target()
+				# Fallschirmtruppen dürfen selbst aufklären. Für Folgeschläge
+				# im Mehrfrontengefecht muss die KI das Ziel sehen.
+				var tgt = _cluster_target(free_match and pw.id != "paradrop" and _multiple_fronts())
 				if tgt != null:
 					if OS.get_cmdline_user_args().has("--verbose"):
 						print("KI-FAEHIGKEIT P%d %s bei t=%d s auf (%d, %d)" % [pid, pw["id"], int(Game.time), int(tgt.x), int(tgt.z)])
@@ -1640,12 +1675,31 @@ func _power_locked_by_grace(pw: Dictionary) -> bool:
 	return Game.time - _t_start < OFFENSIVE_POWER_GRACE_S
 
 ## Ziel mit vielen Feinden auf einem Haufen (Einheiten oder Gebäude).
-func _cluster_target():
+func _cluster_target(require_sight := false):
 	var best = null
 	var bs = 0
+	var eyes := []
+	if require_sight:
+		for observer in Game.units + Game.buildings:
+			if observer.alive and Game.allied(pid,observer.owner_id) and not observer.has_meta("cine_actor"):
+				eyes.append(Vector3(observer.position.x,observer.def.sight*Game.sight_mult,observer.position.z))
+		for reveal in Game.reveals:
+			if reveal.until >= Game.time and Game.allied(pid,reveal.get("pid",Game.human)):
+				eyes.append(Vector3(reveal.pos.x,reveal.radius,reveal.pos.z))
 	for b in Game.buildings:
 		if not b.alive or not Game.enemies(pid, b.owner_id):
 			continue
+		if require_sight:
+			var pos: Vector3 = b.position
+			var seen := false
+			for eye: Vector3 in eyes:
+				var dx := eye.x-pos.x
+				var dz := eye.z-pos.z
+				if dx*dx+dz*dz <= eye.y*eye.y:
+					seen = true
+					break
+			if not seen:
+				continue
 		var n = 1
 		for o in Game.buildings:
 			if o != b and o.alive and o.owner_id == b.owner_id and Game.flat_dist(o.position, b.position) < 14.0:

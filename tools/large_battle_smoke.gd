@@ -263,6 +263,88 @@ func _simulate() -> void:
 	_compare_grid()
 	_compare_support()
 	_compare_targets()
+	_compare_sight()
+	_compare_fog()
+
+func _compare_fog() -> void:
+	var saved_vis: PackedByteArray = game.fog_vis.duplicate()
+	var saved_exp: PackedByteArray = game.fog_exp.duplicate()
+	var grid: int = game.GRID
+	var points := [Vector2i.ZERO,Vector2i(grid-1,grid-1),Vector2i(grid/2,grid/2)]
+	var timings := [[],[]]
+	for trial in 6:
+		var expected := PackedByteArray()
+		for mode in 2:
+			game.fog_vis.fill(0)
+			game.fog_exp.fill(0)
+			var start := Time.get_ticks_usec()
+			for u in troops:
+				if mode == 0:
+					_mark_reference(u.position,u.def.sight*game.sight_mult)
+				else:
+					game._mark(u.position,u.def.sight*game.sight_mult)
+			timings[mode].append((Time.get_ticks_usec()-start)/1000.0)
+			if mode == 0:
+				expected = game.fog_vis.duplicate()
+			else:
+				check(game.fog_vis == expected and game.fog_exp == expected,"Sicht und Erkundung im Verband")
+	for cell in points:
+		for radius in [0.0,1.99,2.0,9.999999,10.0,16.75,27.0]:
+			game.fog_vis.fill(0)
+			var p: Vector3 = game.cell_center(cell)
+			_mark_reference(p,radius)
+			var reference: PackedByteArray = game.fog_vis.duplicate()
+			game.fog_vis.fill(0)
+			game.fog_exp.fill(0)
+			game._mark(p,radius)
+			check(game.fog_vis == reference and game.fog_exp == reference,"Sichtkreis am Rand und an Zellgrenzen")
+	game.fog_vis = saved_vis
+	game.fog_exp = saved_exp
+	print("NEBEL ",troops.size()," Referenz ms ",timings[0]," Zeilen ms ",timings[1])
+
+func _mark_reference(pos: Vector3, sight: float) -> void:
+	var c: Vector2i = game.world_to_cell(pos)
+	var r := ceili(sight/game.CELL)
+	var r2: float = (sight/game.CELL)*(sight/game.CELL)
+	var grid: int = game.GRID
+	var vis: PackedByteArray = game.fog_vis
+	var explored: PackedByteArray = game.fog_exp
+	for dz in range(-r,r+1):
+		var z := c.y+dz
+		if z < 0 or z >= grid:
+			continue
+		for dx in range(-r,r+1):
+			var x := c.x+dx
+			if x >= 0 and x < grid and dx*dx+dz*dz <= r2:
+				vis[z*grid+x] = 1
+				explored[z*grid+x] = 1
+
+func _compare_sight() -> void:
+	var brain = load("res://scripts/ai.gd").new()
+	brain.setup(2,41)
+	var timings := [[],[]]
+	for trial in 8:
+		var expected := []
+		var actual := []
+		for mode in ([0,1] if trial%2 == 0 else [1,0]):
+			var start := Time.get_ticks_usec()
+			if mode == 0:
+				var observers: Array = brain._mine_units() + brain._mine_buildings()
+				for enemy in game.units:
+					if not enemy.alive or not game.enemies(2,enemy.owner_id) or enemy.has_meta("truce"):
+						continue
+					for observer in observers:
+						if (game.flat_dist(observer.position,enemy.position) <= observer.def.sight * game.sight_mult
+								and enemy.detectable_from(observer.position)):
+							expected.append(enemy)
+							break
+			else:
+				actual = brain._spotted_units()
+			if trial >= 2:
+				timings[mode].append((Time.get_ticks_usec()-start)/1000.0)
+		check(actual == expected,"Sichtkontakte und Reihenfolge wie bei vollständiger Sichtprüfung")
+	brain.free()
+	print("SICHT ",troops.size()," Referenz ms ",timings[0]," Vorauswahl ms ",timings[1])
 
 func _restore_march(states: Array) -> void:
 	for i in troops.size():

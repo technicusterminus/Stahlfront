@@ -1,5 +1,20 @@
 # Schattenfront zwischen Minute fünf und fünfzehn
 
+## Frühe Wachposten und Sichtprüfung im Dreiergefecht
+
+Vergleich mit `a49f4c3` nach dem unten beschriebenen Verfahren auf der Standardkarte. Die Schattenfront verteilt vor ihrer ersten Welle freie Einheiten ab zwölf verfügbaren Kämpfern auf direkt erreichbare Posten. Nach dem ersten Überfall kann sie bei Basisalarm und mindestens vier sichtbaren Angreifern in der Nähe bis zu 16 Verteidiger einsetzen, auch aus nahen Angriffstrupps. Neue Wellen warten dann auf Entwarnung. Es gibt keine zusätzlichen Ressourcen.
+
+Im zweiten Versuch ohne Sichtprüfung trafen bei Seed 73 die Fähigkeiten der Roten Allianz und des Westbunds bei 5:12 und 5:17 dieselbe Position (87, 87). Die Zielwahl konnte jedes gegnerische Gebäude als Zentrum auswählen. Im freien Gefecht mit mehreren Gegnern prüft die KI jetzt für gezielte Generalfähigkeiten die Sicht auf das Zentrum durch eigene oder verbündete Beobachter und aktive Aufklärung. Fallschirmtruppen können weiterhin selbst aufklären. Die Dichtebewertung rund um ein sichtbares Zentrum und die separate Superwaffenlogik bleiben unverändert.
+
+| KI-Seed | Einheiten / Gebäude bisher 6:15 | Nur Alarm | Mit frühen Posten | Mit Posten und Sichtprüfung | Einkommen bisher → neu 6:15 |
+| --- | --- | --- | --- | --- | --- |
+| 41 | 1 / 2 | 2 / 2 | 8 / 5 | 7 / 6 | 82.893 → 85.772 |
+| 73 | 2 / 3 | 3 / 3 | 1 / 1 | 4 / 4 | 65.206 → 79.132 |
+
+Im ersten Bericht ab 6:00 fehlten in beiden Schlussläufen alle Fahrer. Bei Seed 41 blieb ein Lager erhalten, bei Seed 73 keines. Zuvor gab es bei Seed 41 noch einen Fahrer. Alle drei Parteien lebten bei 6:15 in beiden Läufen. Ein nachhaltiger Wiederaufbau oder eine ausgeglichene Siegquote ist damit nicht belegt.
+
+`tools/base_defense_smoke.gd` prüft die Alarmreaktion aller Fraktionen, die Freigabe der Gegenoffensive, die Sichtprüfung mit eigenen, fremden und abgelaufenen Aufklärungsdaten sowie die Stahlproduktion.
+
 ## Wirtschaft und Reserve im Dreiergefecht
 
 Die Tests starten auf der Standardkarte mit Westbund, Roter Allianz und Schattenfront. Beide KI-Seeds werden mit denselben Startplätzen bis 6:15 gespielt. Der Schalter `--economy-log` protokolliert im ersten Denkzyklus nach jeder vollen Minute den Kassenstand, das kumulierte Einkommen, die Fahrer mit ihren Aufträgen, fertige Lager, Armee, Flotte, Verluste und Vorräte.

@@ -168,6 +168,22 @@ func _fill_region(rect: Rect2i, solid: bool) -> void:
 			game.set_land_solid(Vector2i(x,z),solid)
 
 func _check_partial(anchor: Vector2i) -> void:
+	var start: Vector2i = anchor + Vector2i(-20,-8)
+	var end: Vector2i = start + Vector2i(12,12)
+	for heavy in [false,true]:
+		var route: Array = game.find_path(game.cell_center(start), game.cell_center(end), false, heavy)
+		check(route == [game.cell_center(end)],"Freie Diagonale ohne Zwischenstopp")
+		var corner := Rect2i(start + Vector2i(6,5),Vector2i.ONE)
+		_fill_region(corner,true)
+		route = game.find_path(game.cell_center(start),game.cell_center(end),false,heavy)
+		var last := start
+		var clear := route.size() > 1
+		for point in route:
+			var cell: Vector2i = game.world_to_cell(point)
+			clear = clear and game.line_clear(last,cell,false,heavy)
+			last = cell
+		check(clear and last == end,"Diagonale umgeht die gesperrte Ecke")
+		_fill_region(corner,false)
 	var isolated := anchor + Vector2i(0, -11)
 	game.set_land_solid(isolated, false)
 	var p: Array = game.find_path(game.cell_center(anchor + Vector2i(-10, 0)), game.cell_center(isolated))
