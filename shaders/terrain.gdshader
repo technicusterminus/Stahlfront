@@ -103,7 +103,7 @@ void fragment() {
 	// Rote Allianz: grobe Platten 4 m, Risse, Ölflecken
 	vec2 tr = abs(fract(wpos.xz / 4.0 + 0.5) - 0.5);
 	float jr = smoothstep(0.47, 0.49, max(tr.x, tr.y));
-	float crack = smoothstep(0.495, 0.5, n3) * smoothstep(0.505, 0.5, n3);
+	float crack = 1.0-smoothstep(0.0,0.006,abs(n3-0.5));
 	vec3 cr = vec3(0.4, 0.38, 0.35) * (0.85 + 0.25 * n2) * (1.0 - jr * 0.5) * (1.0 - crack * 0.6);
 	cr = mix(cr, vec3(0.08, 0.07, 0.06), smoothstep(0.66, 0.72, n1 * 0.6 + n3 * 0.4) * 0.7);
 	// Schattenfront: festgefahrene Erde mit Reifenspuren
@@ -123,8 +123,23 @@ void fragment() {
 	float puddle = wetness * smoothstep(0.64, 0.78, n2 + grit*0.12) * (1.0-smoothstep(0.0,0.04,slope)) * (1.0-snow);
 	rough = mix(rough,0.16,puddle);
 	col = mix(col, col*vec3(0.56,0.64,0.72),puddle);
-	float scar = texture(disturbance, wpos.xz/world_size+0.5).r;
+	// Feiner Schotter im offenen Boden, abgeriebene Kanten an den Platten.
+	float near_mask = 1.0-smoothstep(24.0,76.0,length(VERTEX));
+	float soil = (1.0-max(mw,mr))*(1.0-snow)*(1.0-cliff)*(1.0-wet_band);
+	float chips = smoothstep(0.45,0.65,grit+0.25*(n3-0.5))*near_mask;
+	float pebbles = chips*soil*(0.25+0.75*max(exposed,ms));
+	col = mix(col,rock*1.45,pebbles*0.68);
+	float joint = max(mw*jw,mr*jr);
+	float bevel = max(mw*smoothstep(0.45,0.475,max(tw.x,tw.y)),mr*smoothstep(0.45,0.47,max(tr.x,tr.y)));
+	col *= 1.0 + near_mask*(bevel-joint)*(0.06+chips*0.17);
+	vec2 impact = texture(disturbance, wpos.xz/world_size+0.5).rg;
+	float scar = impact.r;
+	float rim = smoothstep(0.045,0.20,scar)*(1.0-smoothstep(0.21,0.43,scar));
+	float pit = smoothstep(0.20,0.88,scar);
+	col = mix(col,vec3(0.185,0.112,0.058)*(0.55+grit*1.9),rim*(0.52+0.35*n3));
 	col = mix(col, vec3(0.045, 0.031, 0.022) * (0.3 + grit * 1.8), smoothstep(0.0,0.85,scar*(0.62 + n3)));
+	col *= 1.0+impact.g*0.17;
+	rough = mix(rough,0.94,pit*(1.0-wetness));
 	float vis = fog_at(wpos.xz / world_size + 0.5);
 	ALBEDO = col * vis;
 	EMISSION = glow * vis;
@@ -132,6 +147,8 @@ void fragment() {
 	SPECULAR = 0.25 * vis;
 	// Das Geländegitter hat keine Tangenten. Das Relief im Sichtraum ableiten.
 	float relief = mix(grit*0.015, granite*0.036-seam*0.044, cliff) * (1.0-snow*0.8) * (1.0-puddle) * (1.0-max(mw,mr));
+	relief += (pebbles*0.018-joint*0.012*near_mask)*(1.0-puddle);
+	relief += rim*(0.08+grit*0.075)-pit*0.26;
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
 	vec3 r = cross(dy,NORMAL);

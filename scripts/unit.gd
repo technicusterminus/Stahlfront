@@ -1752,6 +1752,13 @@ func _lay_marks(delta: float) -> void:
 		tm.add(position + right * off * sgn + back, heading, w, tracked)
 
 func _animate_chassis(delta: float) -> void:
+	if visible and model.has("pennant"):
+		var wind := clampf(speed_now / maxf(1.0,def.speed),0.0,1.0)
+		var band := roundi(wind*12.0)
+		if model.get("wind_band",-1) != band:
+			model.wind_band = band
+			if DisplayServer.get_name() != "headless":
+				model.pennant.set_instance_shader_parameter("pace",band/12.0)
 	if _damage_stage > 0 and hp >= max_hp * (0.25 if _damage_stage == 2 else 0.5):
 		_update_damage_fx()   # repariert
 	var impulse := clampf((speed_now - _previous_visual_speed) * 0.055, -0.2, 0.2)

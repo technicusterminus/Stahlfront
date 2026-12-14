@@ -58,6 +58,25 @@ func _run() -> void:
 		view(u.position + Vector3.UP + Vector3(-0.4, 0, 0.4), 9.35, 0.49, -20)
 		await process_frame
 		await shot(faction + "_unit")
+		check(u.model.has("pennant"), "Wimpel fehlt")
+		if u.model.has("pennant"):
+			check(u.model.pennant.mesh.material.get_shader_parameter("style") == ["west","red","shadow"].find(faction), "Falsches Wappen")
+			for pace in [1.0, 0.0]:
+				u.speed_now = u.def.speed * pace
+				u._animate_chassis(1.0/60.0)
+				check(u.model.wind_band == roundi(12*pace), "Fahrtwind")
+		if current_scene.args.has("surface"):
+			var ground: Vector3 = u.position + Vector3(0,0,5)
+			ground.y = game.terrain.height_at(ground.x,ground.z)
+			var trails = load("res://scripts/trail_marks.gd").get_or_make()
+			for i in 12:
+				for side in [-1,1]:
+					trails.add(ground+Vector3(side*2.5,0,(i-5)*0.7),0,0.65,side>0)
+			game.terrain.battle.blast(ground,1.6)
+			game.terrain.battle.advance(game.time+0.8)
+			view(ground,12,0.35,-48)
+			await process_frame
+			await shot(faction + "_surface")
 		if current_scene.args.has("garage"):
 			for id in [faction + "_harv", {"west":"west_laser", "red":"red_heavy", "shadow":"shadow_tech"}[faction]]:
 				var other = game.spawn_unit(id, pid, u.position)

@@ -98,8 +98,34 @@ static func vehicle(out: Dictionary, faction: String, model: String, team: Color
 		var mount: Node3D = out.get("chassis", out.root)
 		part.position = M._rel(mount, out.root).affine_inverse() * part.position
 		mount.add_child(part)
+		if side == 1:
+			_pennant(out,part,faction,team,length,tracked)
 		panels.append(part)
 	out.panels = panels
+
+static func _pennant(out: Dictionary, part: Node3D, faction: String, team: Color, length: float, tracked: bool) -> void:
+	var key := "pennant/%s/%s" % [faction,team.to_html()]
+	if not _cache.has(key):
+		var cloth := PlaneMesh.new()
+		cloth.orientation = PlaneMesh.FACE_Z
+		cloth.size = Vector2(0.86,0.40)
+		cloth.subdivide_width = 16
+		cloth.subdivide_depth = 5
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://shaders/vehicle_pennant.gdshader")
+		mat.set_shader_parameter("dye",team)
+		mat.set_shader_parameter("style",["west","red","shadow"].find(faction))
+		cloth.material = mat
+		_cache[key] = cloth
+	var flag := MeshInstance3D.new()
+	flag.name = "Pennant"
+	flag.mesh = _cache[key]
+	flag.position = Vector3(0.08,1.68 if tracked else 1.53,-length*0.41-0.43)
+	flag.rotation.y = PI*0.5
+	flag.extra_cull_margin = 0.45
+	flag.visibility_range_end = 72.0
+	part.add_child(flag)
+	out.pennant = flag
 
 static func _panel(faction: String, team: Color, side: int, length: float, tracked: bool) -> ArrayMesh:
 	var frame := M.mat(Color("#2d3033"), 0.48, 0.67)
@@ -111,6 +137,35 @@ static func _panel(faction: String, team: Color, side: int, length: float, track
 	var h := 0.38 if tracked else 0.28
 	M._bt.clear()
 	M._bb(Vector3(0.22, h * 0.58, length), Vector3(-side * 0.097, 0, 0), frame)
+	if side == 1:
+		var base := Vector3(0.08,0,-length*0.41)
+		var height := 1.9 if tracked else 1.75
+		M._bc(0.017,0.031,height,base+Vector3.UP*height*0.5,frame)
+		M._bc(0.062,0.085,0.36,base+Vector3.UP*0.19,bolt)
+		M._bc(0.033,0.033,0.06,base+Vector3.UP*height,paint)
+	# Das Gepäck wird mit der Schürze zusammen gebacken und löst sich mit ihr.
+	var kit := Vector3(side*0.09,h*0.53,-length*0.275)
+	if faction == "west":
+		M._bb(Vector3(0.29,0.26,0.71),kit,frame)
+		M._bb(Vector3(0.31,0.07,0.73),kit+Vector3.UP*0.14,plate)
+		M._bb(Vector3(0.025,0.06,0.42),kit+Vector3(side*0.15,0,0),paint)
+	elif faction == "red":
+		for i in [-1,1]:
+			var pack := kit+Vector3(0,0,i*0.19)
+			M._bb(Vector3(0.26,0.39,0.33),pack,plate)
+			M._bb(Vector3(0.07,0.055,0.19),pack+Vector3.UP*0.23,frame)
+			for slope in [-1,1]:
+				M._bb(Vector3(0.035,0.035,0.34),pack+Vector3(side*0.13,0,0),frame,Vector3(slope*0.85,0,0))
+	else:
+		M._bc(0.16,0.18,0.76,kit,M.olive(),Vector3(PI/2,0,0),12)
+		M._bc(0.09,0.09,0.78,kit,frame,Vector3(PI/2,0,0),12)
+	for i in [-1,1]:
+		var strap := kit+Vector3(0,0,i*0.235)
+		if faction == "shadow":
+			M._bc(0.184,0.184,0.055,strap,paint,Vector3(PI/2,0,0),12)
+		else:
+			M._bb(Vector3(0.33,0.038,0.06),strap+Vector3.UP*(0.19 if faction == "west" else 0.2),bolt)
+			M._bb(Vector3(0.045,0.36,0.06),strap+Vector3(side*0.16,0.015,0),bolt)
 	for i in count:
 		var z := pitch * (i - (count - 1.0) * 0.5)
 		var p := Vector3(side * 0.036, 0, z)

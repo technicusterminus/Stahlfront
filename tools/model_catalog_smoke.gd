@@ -34,6 +34,7 @@ func _run() -> void:
 		check(is_instance_valid(unit.body) and unit.model.height > 0, d.id)
 		if unit.model.has("panels"):
 			panels += 1
+			check(unit.model.has("pennant") and unit.model.pennant.get_parent() == unit.model.panels[1], d.id + " Wimpel")
 			for panel in unit.model.panels:
 				var pos: Vector3 = unit.body.to_local(panel.global_position)
 				check(panel.mesh != null and pos.y > 0.3 and pos.y < unit.model.height, d.id + " Lage")
