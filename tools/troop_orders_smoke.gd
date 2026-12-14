@@ -75,6 +75,27 @@ func _run() -> void:
 			reserve.set_meta("truce",true)
 			reserve.set_physics_process(false)
 	ctrl.set_selection(troops)
+	if not bridge:
+		# Ein ausschließlich für schwere Fahrzeuge passierbares Ziel simulieren.
+		game.refresh_unit_index()
+		var obstacle: Vector2i = anchor + Vector2i(-8,0)
+		game.set_land_solid(obstacle,true)
+		var goal: Vector3 = game.cell_center(obstacle)
+		var normal_cost: float = game.astar_heavy.get_point_weight_scale(center)
+		var heavy_route: Array = game.path_around_units(troops[1],goal)
+		check(not heavy_route.is_empty() and heavy_route.back() == goal,"Schweres Fahrzeug nutzt sein eigenes Ausweichraster")
+		check(game.path_around_units(troops[0],goal).is_empty(),"Infanterie respektiert gesperrte Zielzelle")
+		check(game.astar_heavy.get_point_weight_scale(center) == normal_cost,"Ausweichkosten zurückgesetzt")
+		game.set_land_solid(obstacle,false)
+		# Eine freie Formation muss die seitliche Reihenfolge über beide Reihen halten.
+		var center_goal: Vector3 = game.cell_center(anchor + Vector2i(15,0))
+		ctrl.command_at(center_goal, null, false)
+		var crossings := 0
+		for a in troops:
+			for b in troops:
+				if a.position.z < b.position.z and a.dest.z > b.dest.z + 0.01:
+					crossings += 1
+		check(crossings == 0, "Freie Formation ohne Seitenwechsel zwischen den Reihen")
 	var key := InputEventKey.new()
 	key.keycode = KEY_F
 	key.ctrl_pressed = true

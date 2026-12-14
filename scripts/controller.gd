@@ -774,12 +774,17 @@ func _formation_move(us: Array, g: Vector3, attack: bool, append := false, guard
 		biggest = maxf(biggest, float(u.radius))
 	var spacing := maxf(2.6, biggest * 2.0 + 1.6)
 	# Sortieren: Einheiten links/rechts passend zu ihrem Platz
-	us.sort_custom(func(a, b): return (a.position - centroid).dot(right) < (b.position - centroid).dot(right))
+	if not locked:
+		us.sort_custom(func(a, b):
+			var ax: float = a.position.dot(right)
+			var bx: float = b.position.dot(right)
+			return ax < bx if ax != bx else a.position.dot(dir) > b.position.dot(dir))
 	var goals: Array = []
 	for i in n:
 		var row = i / cols
 		var col = i % cols
-		var off = right * (col - (cols - 1) * 0.5) * spacing - dir * row * spacing
+		var width := mini(cols, n - row * cols)
+		var off = right * (col - (width - 1) * 0.5) * spacing - dir * row * spacing
 		if locked:
 			off = layout[Game.nid(us[i])] - layout_center
 		var goal: Vector3 = g + off
@@ -793,6 +798,22 @@ func _formation_move(us: Array, g: Vector3, attack: bool, append := false, guard
 				indices.append(i)
 		if not indices.is_empty():
 			_fit_slots(g, goals, indices, sea)
+	# Nach der Uferkorrektur die Plätze je Bewegungsart links nach rechts vergeben.
+	# Sonst kreuzt die zweite Reihe die erste auf dem Weg zur nächsten Spalte.
+	if not locked:
+		for layer in [0, 1, 2]:
+			var slots: Array[Vector3] = []
+			var members: Array[int] = []
+			for i in n:
+				if (2 if us[i].flying else int(us[i].naval)) == layer:
+					members.append(i)
+					slots.append(goals[i])
+			slots.sort_custom(func(a: Vector3, b: Vector3):
+				var ax := a.dot(right)
+				var bx := b.dot(right)
+				return ax < bx if ax != bx else a.dot(dir) > b.dot(dir))
+			for i in members.size():
+				goals[members[i]] = slots[i]
 	Game.issue([kind, Game.nids(us), goals, attack, append, pace if locked else 0.0])
 
 ## Freie Zielplätze auf derselben Seite von Ufer und Hindernissen wie der angeklickte Punkt.

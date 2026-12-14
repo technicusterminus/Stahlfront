@@ -1,5 +1,26 @@
 # Große Gefechte mit 200 und 400 Einheiten
 
+## Simulation, Aufstellung und Basisalarm
+
+Der Infanteriepfad verwendet den beim Modellaufbau ermittelten AnimationPlayer. Der Bewegungstest prüft nach der Zeitmessung bei allen drei Parteien die Laufgeschwindigkeit, das Ducken sowie den Wechsel von Walk zu Shoot und Idle. Die Simulation prüft mögliche Kontakte über quadrierte Entfernungen mit Rundungsreserve, bevor sie Daten zur Einzelbewegung an C++ übergibt.
+
+Im Profil mit 400 Starteinheiten, Seed 41, 150 Schritten und einem logischen Prozessor brauchte der Ausgangsstand bei zwei Läufen 7,10 und 3,20 s, die letzte Fassung 2,95 s. Davon entfielen 658 und 313 ms beziehungsweise 238 ms auf die Animation. Wegen der stark schwankenden Rechnerlast lässt sich aus diesen Einzelmessungen kein zuverlässiger prozentualer Gewinn ableiten. Alle drei Läufe endeten mit Prüfsumme 1933317251. Ein weiterer Lauf ohne Profilierung während eines zusätzlichen KI-Gefechts benötigte 5,70 s und endete mit derselben Prüfsumme. Das Headless-Profil misst keine gerenderten Bilder.
+
+Weitere Prüfungen lassen sich mit folgenden Befehlen wiederholen.
+
+```text
+godot --headless --audio-driver Dummy --fixed-fps 60 --script res://tools/large_battle_smoke.gd -- --seed=41 --verify-motion --require-group --require-contacts
+godot --headless --audio-driver Dummy --fixed-fps 60 --script res://tools/troop_orders_smoke.gd -- --seed=41 --autostart --map=41 --noevents --group-orders --verify-motion
+godot --headless --audio-driver Dummy --fixed-fps 60 --script res://tools/troop_orders_smoke.gd -- --seed=41 --mission=c4 --missionauto --group-orders --verify-motion
+godot --headless --audio-driver Dummy --fixed-fps 60 --script res://tools/base_defense_smoke.gd -- --seed=41
+```
+
+Der Engstellentest prüft die seitliche Reihenfolge freier Formationen und das separate Ausweichraster schwerer Fahrzeuge. Auf der Südbrücke und im versetzten Durchgang folgt die gemischte Gruppe anschließend einer festen Aufstellung mit Wegpunkten.
+
+Im freien Gefecht bleiben bei einem Alarm nahe der Basis bis zu drei verfügbare Einheiten mit kurzer Anfahrt für die Verteidigung reserviert. Im Test treten alle drei Parteien jeweils gegen beide Gegner an. Bei zehn verfügbaren Soldaten und mittlerem Schwierigkeitsgrad bleiben drei zur Abwehr und sieben starten die fällige Welle. Nach Ablauf des achtsekündigen Alarmfensters gibt die KI die Reserve frei. Sind im Umkreis von 55 Metern weniger als drei für Bodenziele geeignete Einheiten verfügbar, prüft die KI zuerst die eigene Kaserne. Läuft dort ein Auftrag oder kann die KI Infanterie bestellen, setzt sie neue Werftaufträge während des Engpasses aus. Die Tests prüfen die Bestellung, den Schutz laufender Aufträge und die anschließende Freigabe bei allen drei Parteien.
+
+Der kontrollierte Test nutzt KI-Seed 41. Zusätzliche freie Dreiergefechte mit Karten-Seed 41 und ohne festen KI-Seed prüfen das Zusammenspiel über 375 Sekunden. Sie liefern keine vergleichbaren Siegquoten. Für reproduzierbare KI-Entscheidungen im freien Gefecht zusätzlich `--aiseed=41` angeben.
+
 ## Befehle und Zielwahl
 
 Der unten beschriebene Test mit `--live --profile-steps --require-group` erfasst zusätzlich die automatische Zielsuche in `_scan` und die Prüfung vorhandener Ziele in `_valid_target`. Beide Zeiten sind im Befehlswert enthalten. Die Prüfung liest Team und Neutralität bei jedem Aufruf neu. Gebäude nutzen dieselbe Gegnerauswahl wie Einheiten innerhalb derselben Suchanfrage.

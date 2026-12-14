@@ -50,6 +50,7 @@ func _run() -> void:
 		_spawn(n)
 		if cpu:
 			_simulate()
+			_check_foot_animation()
 		else:
 			await _render()
 		for u in troops:
@@ -60,6 +61,30 @@ func _run() -> void:
 	_check_motion()
 	print("GROSS Fehler ",errors)
 	quit(1 if errors else 0)
+
+func _check_foot_animation() -> void:
+	# Erst nach der Messung und vor dem Entfernen der Testeinheiten.
+	var tested := {}
+	for u in troops:
+		if u.is_vehicle or tested.has(u.owner_id):
+			continue
+		tested[u.owner_id] = true
+		var ap: AnimationPlayer = u.model.anim
+		var height: float = u.body.scale.y
+		u.pinned = true
+		u.speed_now = 3.0
+		u._animate(1.0/60)
+		check(ap.current_animation == "Walk" and is_equal_approx(ap.speed_scale,0.75),"Lauftempo der Infanterie")
+		check(u.body.scale.y < height,"Infanterie duckt sich")
+		u.speed_now = 0.0
+		u.pinned = false
+		u._last_fire_t = game.time
+		u._animate(1.0/60)
+		check(ap.current_animation == "Shoot" and ap.speed_scale == 1.0,"Schuss nach Bewegung")
+		u._last_fire_t -= 1.0
+		u._animate(1.0/60)
+		check(ap.current_animation == "Idle","Rückkehr in den Stand")
+	check(tested.size() == 3,"Infanterieanimation aller drei Parteien")
 
 func _check_motion() -> void:
 	print("GRUPPE Aufrufe ",game.group_calls," Schritte ",game.group_steps," Fahrzeuge ",game.vehicle_steps," Nachbarlisten ",game.dense_steps," Kontakte ",game.contact_steps)

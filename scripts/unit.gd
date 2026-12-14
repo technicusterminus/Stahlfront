@@ -18,12 +18,12 @@ var character_id := ""
 var owner_id = 0
 var hp = 100.0
 var max_hp = 100.0
-var alive = true
+var alive := true
 var selected = false
 const Heroes = preload("res://scripts/heroes.gd")
 const Capture = preload("res://scripts/capture.gd")
 var capture_target = null
-var radius = 0.8
+var radius := 0.8
 var index_position := Vector3.ZERO
 var index_order := 0
 var close_candidates = null
@@ -31,9 +31,9 @@ var _ground_sample := Vector3.INF
 var _surface_normal := Vector3.ZERO
 var ring_r := 0.8         # Halbmesser des Auswahlrings quer (umschließt bei Fahrzeugen den Rumpf)
 var ring_rz := -1.0       # längs, nur bei Fahrzeugen (ovaler Ring)
-var flying = false
+var flying := false
 var weapon = null
-var is_vehicle = true
+var is_vehicle := true
 
 var order = "idle"
 var target = null
@@ -44,17 +44,17 @@ var march_speed := 0.0
 var _formation_slot := Vector3.INF
 var guard_pos = Vector3.ZERO
 var heading := 0.0
-var speed_now = 0.0
-var want = Vector3.ZERO
+var speed_now := 0.0
+var want := Vector3.ZERO
 var group_slot := -1
 var group_goal := Vector3.ZERO
 var group_speed := -1.0
 var tilt_n = Vector3.UP
 
-var cd = 0.0
-var scan_t = 0.0
-var repath_t = 0.0
-var burst_left = 0
+var cd := 0.0
+var scan_t := 0.0
+var repath_t := 0.0
+var burst_left := 0
 var burst_t = 0.0
 var burst_target = null
 var burst_pos = Vector3.ZERO
@@ -66,7 +66,7 @@ var target_marks := {}      # Spieler der markierenden Mira -> Ablaufzeit
 var ability_state := ""      # "", "approach" (läuft hin), "channel" (Asha redet)
 var ability_t := 0.0
 var rank = 0
-var last_hit_t = -99.0
+var last_hit_t := -99.0
 var suppress := 0.0      # Druck durch Beschuss (scripts/tactics.gd)
 var pinned := false      # niedergehalten: langsamer, längere Feuerpause
 var last_position_mod := 1.0
@@ -83,7 +83,7 @@ var _resume = false
 var cargo = 0.0
 var h_state = ""
 const ShipsScript = preload("res://scripts/ships.gd")
-var naval = false
+var naval := false
 var h_depot = null
 var h_kind = "supply"
 var cargo_kind = "supply"
@@ -98,7 +98,9 @@ var body: Node3D
 var turret: Node3D
 var ring: MeshInstance3D
 var muzzle_local = Vector3.ZERO
-var _anim_t = 0.0
+var _anim_t := 0.0
+var _foot_player: AnimationPlayer
+var _has_shoot := false
 var _fly_cur = 0.0
 
 # Fraktionsbesonderheiten
@@ -110,7 +112,7 @@ var _recoil_tw: Tween
 var _damage_stage := 0          # 0 heil, 1 raucht (unter 50 %), 2 brennt (unter 25 %)
 var _damage_fx: Array = []
 var _flash_t = 0.0
-var fixed_wing = false    # Flächenflieger: kann nicht schweben
+var fixed_wing := false    # Flächenflieger: kann nicht schweben
 var _bank = 0.0
 var shield = 0.0          # Westbund: Energieschild
 var max_shield = 0.0
@@ -138,8 +140,8 @@ var field_aid := false
 var _shield_link_check := 0.0
 var _shield_fx_t = 0.0
 var stealthed = false     # Schattenfront: Tarnung
-var _still_t = 0.0
-var _last_fire_t = -99.0
+var _still_t := 0.0
+var _last_fire_t := -99.0
 var _last_animated_shot := -99.0
 var _previous_visual_speed := 0.0
 var _suspension_pitch := 0.0
@@ -150,8 +152,8 @@ var _steer_heading := 0.0     # Kurs im letzten Bild (Kurvenlage am Boden)
 var _idle_turret_t := 0.0
 var salvage = 0           # Schattenfront: Schrottbergung (0..3)
 var aura = false          # Rote Allianz: Propaganda in Reichweite
-var _aura_t = 0.0
-var _hangar_t = 0.0
+var _aura_t := 0.0
+var _hangar_t := 0.0
 var _wings: Array = []   # vom Träger gestartete Drohnen
 var _stealth_shown = false
 
@@ -180,6 +182,8 @@ func setup(d: Dictionary, pid: int, story_tag := "") -> void:
 	var col: Color = Game.players[pid]["color"]
 	model = Models.build_unit("hero" if not character_id.is_empty() else d.model, col, d.faction)
 	body = model["root"]
+	_foot_player = model.get("anim")
+	_has_shoot = _foot_player != null and _foot_player.has_animation(&"Shoot")
 	body.scale = Vector3.ONE * float(d["scale"])
 	add_child(body)
 	turret = model["turret"]
@@ -755,7 +759,8 @@ func _physics_process(delta: float) -> void:
 	_regen(delta)
 	if def["hero"]:
 		Heroes.tick(self, delta)
-	_do_burst(delta)
+	if burst_left > 0:
+		_do_burst(delta)
 	var ready_at := Time.get_ticks_usec() if profile else 0
 	if garrison >= 0:
 		_do_garrison(delta)
@@ -884,7 +889,7 @@ func _follow(delta: float) -> bool:
 	var d = Game.flat_dist(position, p)
 	var last = path.size() == 1
 	var tolerance := 1.0 if last else 0.7
-	if not last and d < 2.2 and Game.line_clear(Game.world_to_cell(position), Game.world_to_cell(path[1]), naval):
+	if not last and d < 2.2 and Game.line_clear(Game.world_to_cell(position), Game.world_to_cell(path[1]), naval, crusher() and Game.astar_heavy != null):
 		tolerance = 2.2
 	if d < tolerance:
 		path.pop_front()
@@ -1117,8 +1122,6 @@ func _fire_at(p: Vector3) -> void:
 	_still_t = 0.0
 
 func _do_burst(delta: float) -> void:
-	if burst_left <= 0:
-		return
 	burst_t -= delta
 	if burst_t > 0.0:
 		return
@@ -1295,13 +1298,14 @@ func _integrate(delta: float) -> void:
 	if Game.native_motion.is_valid() and Game.HALF == Game.GRID and not Game.motion_cells.is_empty():
 		var original_want: Vector3 = want
 		var original_heading: float = heading
+		var here := position
 		var rows := Game.group_result
 		var i := group_slot
 		# Nur eine unveränderte Anfrage darf das vorberechnete Ergebnis nutzen.
 		var prepared: bool = (Game.close_valid and i >= 10 and i+Game.GROUP_STRIDE <= rows.size()
 			and rows[i+19] >= 0.0 and rows[0] == delta
 			and Game._indexed_units[(i-10)/Game.GROUP_STRIDE] == self
-			and position.x == rows[i] and position.z == rows[i+1])
+			and here.x == rows[i] and here.z == rows[i+1])
 		var grouped: bool = (prepared and rows[i+11] >= 0.0
 			and original_want == Vector3(rows[i+5],0,rows[i+6]))
 		if grouped and rows[i+19] > 0:
@@ -1318,7 +1322,9 @@ func _integrate(delta: float) -> void:
 				var p: Vector3 = o.position
 				if not included:
 					var gap: float = (radius+o.radius)*(1.0 if is_vehicle and o.is_vehicle else 0.85)
-					if Game.flat_dist(position,p) < gap+0.001:
+					var limit := gap+0.001
+					var diff := Vector2(here.x-p.x,here.z-p.z)
+					if diff.length_squared() <= limit*limit:
 						grouped = false
 						break
 					continue
@@ -1341,7 +1347,7 @@ func _integrate(delta: float) -> void:
 				want = original_want
 			else:
 				Game.vehicle_steps += 1
-		var result := PackedFloat64Array()
+		var result: PackedFloat64Array
 		if grouped:
 			Game.group_steps += 1
 			if rows[i+29] != 0:
@@ -1411,6 +1417,8 @@ func _motion_step(delta: float, rows: PackedFloat64Array, slot: int) -> PackedFl
 		var gap: float = (radius+o.radius)*(1.2 if flying else (1.0 if is_vehicle and o.is_vehicle else 0.85))
 		# Erst bei möglichem Kontakt die Priorität und die Ausweichregel abfragen.
 		if absf(p.x-other.x) > gap+0.001 or absf(p.z-other.z) > gap+0.001:
+			continue
+		if Vector2(p.x-other.x,p.z-other.z).length_squared() > (gap+0.001)*(gap+0.001):
 			continue
 		var first := Game.nid(self) < Game.nid(o)
 		var same: bool = o.owner_id == owner_id
@@ -1534,6 +1542,9 @@ func _animate(delta: float) -> void:
 	if _shown_upgrades != upgrades.size() and visible:
 		_shown_upgrades = upgrades.size()
 		UpgradeVisuals.show_on(self)
+	if not is_vehicle and not flying and not naval:
+		_animate_foot(delta)
+		return
 	# Staubfahne hinter fahrenden Bodenfahrzeugen
 	if naval and visible:
 		# Heckwelle: Ringe auf dem Wasser hinter fahrenden Schiffen
@@ -1625,37 +1636,38 @@ func _animate(delta: float) -> void:
 		var tr = model.get("tail_rotor")
 		if tr:
 			tr.rotation.x += 30.0 * delta
-	elif not is_vehicle:
-		# Niedergehalten: Soldat duckt sich sichtbar (nur Darstellung)
-		var crouch: float = body.scale.x * (0.72 if pinned else 1.0)
-		if absf(body.scale.y - crouch) > 0.005:
-			body.scale.y = lerpf(body.scale.y, crouch, minf(1.0, 8.0 * delta))
-		var ap = model.get("anim")
-		if ap != null:
-			# Animierter Soldat: Gehen, Schießen oder Stehen
-			var want_anim = "Idle"
-			if speed_now > 0.4:
-				want_anim = "Walk"
-			elif Game.time - _last_fire_t < 0.5 and ap.has_animation("Shoot"):
-				want_anim = "Shoot"
-			if ap.current_animation != want_anim:
-				ap.play(want_anim, 0.15)
-				if want_anim in ["Idle", "Walk"]:
-					ap.seek(fposmod(_anim_t, maxf(ap.current_animation_length, 0.001)))
-			if want_anim == "Walk":
-				ap.speed_scale = clamp(speed_now / 4.0, 0.6, 1.6)
+
+func _animate_foot(delta: float) -> void:
+	# Niedergehalten: Soldat duckt sich sichtbar (nur Darstellung)
+	var scale_now := body.scale
+	var crouch: float = scale_now.x * (0.72 if pinned else 1.0)
+	if absf(scale_now.y - crouch) > 0.005:
+		body.scale.y = lerpf(scale_now.y, crouch, minf(1.0, 8.0 * delta))
+	var ap := _foot_player
+	if ap != null:
+		# Animierter Soldat: Gehen, Schießen oder Stehen
+		var want_anim: StringName = &"Idle"
+		if speed_now > 0.4:
+			want_anim = &"Walk"
+		elif Game.time - _last_fire_t < 0.5 and _has_shoot:
+			want_anim = &"Shoot"
+		if ap.current_animation != want_anim:
+			ap.play(want_anim, 0.15)
+			if want_anim != &"Shoot":
+				ap.seek(fposmod(_anim_t, maxf(ap.current_animation_length, 0.001)))
+		var pace := clampf(speed_now / 4.0, 0.6, 1.6) if want_anim == &"Walk" else 1.0
+		if ap.speed_scale != pace:
+			ap.speed_scale = pace
+		if want_anim == &"Shoot" and _last_animated_shot != _last_fire_t:
+			_last_animated_shot = _last_fire_t
+			if ap.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL and ap.has_meta("formation"):
+				ap.get_meta("formation").restart_shot()
 			else:
-				ap.speed_scale = 1.0
-			if want_anim == "Shoot" and _last_animated_shot != _last_fire_t:
-				_last_animated_shot = _last_fire_t
-				if ap.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL and ap.has_meta("formation"):
-					ap.get_meta("formation").restart_shot()
-				else:
-					ap.seek(0.0, true)
-		elif speed_now > 0.4:
-			body.position.y = abs(sin(_anim_t * 9.0)) * 0.1
-		else:
-			body.position.y = 0.0
+				ap.seek(0.0, true)
+	elif speed_now > 0.4:
+		body.position.y = abs(sin(_anim_t * 9.0)) * 0.1
+	else:
+		body.position.y = 0.0
 
 ## Abwind unter Helis und Wirbelfäden an den Flügelspitzen hart kurvender Flugzeuge (nur Optik).
 var _wash_t := 0.0

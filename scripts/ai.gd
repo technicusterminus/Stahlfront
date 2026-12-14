@@ -31,6 +31,7 @@ const LOGISTICS_RESPONSE_RADIUS := 75.0
 var _t_start := 0.0
 var next_attack = 0.0
 var attackers: Array = []
+var base_guards: Array = []
 var event_squad: Array = []   # Trupp, der gerade ein Gefechtsereignis sichert
 var raiders: Array = []      # Plänkler auf Beutezug (Kradräuber, Sandviper)
 var returning_bikes: Array = []
@@ -743,14 +744,37 @@ func _queue_opening_unit(b, naval_steel: float) -> bool:
 	opening_training[id] = step + 1
 	return true
 
+func _base_alarm(player: Dictionary) -> bool:
+	return (Game.time - float(player.get("attacked_at", -99.0)) < 8.0
+		and Game.flat_dist(player.attacked_pos, hq_pos) < 55.0)
+
+# Bei akutem Mangel zuerst einen bezahlbaren Verteidiger bestellen. Bestehende
+# Aufträge bleiben erhalten. Ohne Kaserne bringt eine Werftpause keinen Vorteil.
+func _reinforce_base() -> bool:
+	if not free_match or not _base_alarm(Game.players[pid]):
+		return false
+	var barracks = _first_building("barracks")
+	if barracks == null:
+		return false
+	var defenders := 0
+	for u in _army():
+		if u.carrier == null and u.garrison < 0 and u.weapon != null and u.weapon.ground and Game.flat_dist(u.position, hq_pos) < 55.0:
+			defenders += 1
+			if defenders >= 3:
+				return false
+	if barracks.queue.is_empty():
+		return barracks.queue_unit(faction + "_inf").is_empty()
+	return true
+
 func _production() -> void:
+	var reinforce := _reinforce_base()
 	var next = _next_role()
 	var reserve = 0.0
 	if next != "":
 		reserve = float(Defs.buildings[faction + "_" + next]["cost"]) * 0.6
 	var naval_steel := 0.0
-	var patrol_dock = _coastal_patrol_dock()
-	if shore_duel and next == "dock":
+	var patrol_dock = null if reinforce else _coastal_patrol_dock()
+	if not reinforce and shore_duel and next == "dock":
 		naval_steel = float(Defs.buildings[faction + "_dock"]["res"].get("steel", 0.0))
 	elif patrol_dock != null:
 		if patrol_dock.queue.size() < 2:
@@ -763,7 +787,7 @@ func _production() -> void:
 			enemy_air = true
 			break
 	for b in _mine_buildings():
-		if not b.complete or b.def["role"] == "supply":
+		if not b.complete or b.def["role"] == "supply" or (reinforce and b.def.role in ["dock","barracks"]):
 			continue
 		if _queue_opening_unit(b, naval_steel) or b.def["role"] == "hq":
 			continue
@@ -861,7 +885,7 @@ func _garrison() -> void:
 	var sent := 0
 	for u in mine:
 		if sent < 2 and Strongholds.can_enter(u) and not u.def["hero"] and u.order == "idle" and u.target == null \
-				and not attackers.has(u) and not raiders.has(u) and not event_squad.has(u):
+				and not attackers.has(u) and not raiders.has(u) and not event_squad.has(u) and not base_guards.has(u):
 			u.cmd_garrison(best)
 			sent += 1
 	if sent > 0 and OS.get_cmdline_user_args().has("--verbose"):
@@ -1078,12 +1102,32 @@ func _cover_production(army: Array) -> void:
 		if assigned >= 4:
 			break
 
+# Alarmierte Einheiten dürfen im selben Denkzyklus weder für eine Welle noch
+# für ein Kartenziel abgezogen werden. Der Rest der Armee bleibt verfügbar.
+func _defend_base(army: Array, player: Dictionary) -> void:
+	if not _base_alarm(player):
+		base_guards.clear()
+		return
+	var alarm: Vector3 = player.attacked_pos
+	var available := army.filter(func(u):
+		return (u.weapon != null and u.garrison < 0 and u.carrier == null
+			and (u.order == "idle" or base_guards.has(u)) and not attackers.has(u)
+			and not raiders.has(u) and not logistics_guards.has(u) and not loading_guards.has(u)
+			and not event_squad.has(u) and Game.flat_dist(u.position, alarm) < 70.0))
+	available.sort_custom(func(a,b):
+		return Game.flat_dist(a.position,alarm) / maxf(a.def.speed,0.1) < Game.flat_dist(b.position,alarm) / maxf(b.def.speed,0.1))
+	base_guards = available.slice(0, 3)
+	for u in base_guards:
+		if not is_instance_valid(u.target) and (u.order == "idle" or Game.flat_dist(u.dest,alarm) > 8.0):
+			u.cmd_move(alarm, true)
+
 func _military() -> void:
 	var p: Dictionary = Game.players[pid]
 	var army = _army()
 	# Nach dem Verlust beider Basen kann eine neue Angriffswelle nicht mehr
 	# auf Verstärkung warten. Sichtmeldungen erreichen auch marschierende Trupps.
 	if free_match and not army.is_empty() and not Game.buildings.any(func(b): return b.alive and (b.owner_id == pid or Game.enemies(pid, b.owner_id))):
+		base_guards.clear()
 		var contacts := _spotted_units()
 		for u in army:
 			if u.weapon != null and u.garrison < 0 and not is_instance_valid(u.target):
@@ -1094,7 +1138,10 @@ func _military() -> void:
 	if free_match and Game.faction_openings and faction == "west":
 		_cover_production(army)
 	# Verteidigung
-	if Game.time - float(p.get("attacked_at", -99.0)) < 8.0:
+	if free_match:
+		_defend_base(army, p)
+		army = army.filter(func(u): return not base_guards.has(u) and u.garrison < 0 and u.carrier == null)
+	elif Game.time - float(p.get("attacked_at", -99.0)) < 8.0:
 		var ap: Vector3 = p["attacked_pos"]
 		if Game.flat_dist(ap, hq_pos) < 55.0:
 			for u in army:
@@ -1223,7 +1270,7 @@ func _raids() -> void:
 	var ready: Array = _army().filter(func(u):
 		var fit := 0.85 if Game.faction_openings and u.def["bike"] else 0.7
 		return (u.def["raider"] and u.hp > u.max_hp * fit and not raiders.has(u)
-			and not attackers.has(u) and not logistics_guards.has(u) and not event_squad.has(u)))
+			and not attackers.has(u) and not logistics_guards.has(u) and not event_squad.has(u) and not base_guards.has(u)))
 	if ready.size() < 2:
 		return
 	var center := Vector3.ZERO
@@ -1284,7 +1331,7 @@ func _wants_transport(b, ud: Dictionary) -> bool:
 func _spare_infantry() -> Array:
 	return _army().filter(func(u):
 		return (Transport.can_ride(u) and not u.def["hero"] and u.weapon != null and u.garrison < 0 and u.order == "idle" and u.target == null
-			and not attackers.has(u) and not raiders.has(u) and not event_squad.has(u) and not logistics_guards.has(u) and not loading_guards.has(u)))
+			and not attackers.has(u) and not raiders.has(u) and not event_squad.has(u) and not logistics_guards.has(u) and not loading_guards.has(u) and not base_guards.has(u)))
 
 ## Transporter holen freie Fußtruppen ab und setzen sie neben einem schwach verteidigten Gebäude des Gegners ab.
 ## Es gibt keinen eigenen Merker dafür: Befehl und Besetzung des Fahrzeugs sagen, was als Nächstes dran ist.

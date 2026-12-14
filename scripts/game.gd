@@ -455,10 +455,11 @@ func find_path(from: Vector3, to: Vector3, sea := false, heavy := false) -> Arra
 ## Beim Festfahren Umwege um stehende Einheiten bevorzugen. Weiche Kosten lassen
 ## auch eine Einheit ausweichen, die bereits im Abstandsradius eines Nachbarn steht.
 func path_around_units(unit, goal: Vector3) -> Array:
+	var grid: AStarGrid2D = astar_heavy if unit.crusher() and astar_heavy != null else astar
 	var previous_cost := {}
 	var start := world_to_cell(unit.position)
 	var end := world_to_cell(goal)
-	if not is_free(start) or not is_free(end):
+	if not in_grid(start) or not in_grid(end) or grid.is_point_solid(start) or grid.is_point_solid(end):
 		return []
 	for other in units_near(unit.position, 12.0):
 		if other == unit or other.flying or other.naval or other.speed_now > 1.0:
@@ -469,19 +470,19 @@ func path_around_units(unit, goal: Vector3) -> Array:
 		for z in range(-spread, spread + 1):
 			for x in range(-spread, spread + 1):
 				var c := cell + Vector2i(x, z)
-				if c == start or c == end or not is_free(c):
+				if c == start or c == end or not in_grid(c) or grid.is_point_solid(c):
 					continue
 				var gap := flat_dist(cell_center(c), other.position)
 				if gap < clearance + 1.0:
 					if not previous_cost.has(c):
-						previous_cost[c] = astar.get_point_weight_scale(c)
+						previous_cost[c] = grid.get_point_weight_scale(c)
 					var cost := 2.0 + 12.0 * maxf(clearance + 1.0 - gap, 0.0)
-					astar.set_point_weight_scale(c, maxf(cost, astar.get_point_weight_scale(c)))
+					grid.set_point_weight_scale(c, maxf(cost, grid.get_point_weight_scale(c)))
 	if previous_cost.is_empty():
 		return []
-	var ids := astar.get_id_path(start, end)
+	var ids := grid.get_id_path(start, end)
 	for c in previous_cost:
-		astar.set_point_weight_scale(c, previous_cost[c])
+		grid.set_point_weight_scale(c, previous_cost[c])
 	if ids.is_empty():
 		return []
 	# Nur gerade Teilstrecken zusammenfassen, sonst würde die Glättung den Umweg abschneiden.
