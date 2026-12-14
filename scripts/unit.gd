@@ -54,6 +54,7 @@ var tilt_n = Vector3.UP
 var cd := 0.0
 var scan_t := 0.0
 var repath_t := 0.0
+var slot_tries := -1     # Spielerbefehl: so oft noch auf den Platz zurückkehren (-1 = feste Formation/kein loser Platz)
 var path_wait := 0      # Takte, bis ein Marschbefehl an eine große Gruppe den Weg dieser Einheit rechnet
 var burst_left := 0
 var burst_t = 0.0
@@ -371,14 +372,21 @@ func cmd_move(p: Vector3, attack := false) -> void:
 	waypoints.clear()
 	_start_leg(p, attack, 0.0)
 
+const SLOT_TRIES := 3
+
 func march_to(p: Vector3, attack: bool, append: bool, pace: float, wait := 0) -> void:
 	if append and order in ["move", "attackmove"]:
 		waypoints.append({"goal": p, "attack": attack, "pace": pace})
 		return
 	waypoints.clear()
 	_start_leg(p, attack, pace, wait)
+	if pace <= 0.0:
+		slot_tries = SLOT_TRIES
+		if not path.is_empty():
+			_formation_slot = path.back()
 
 func _start_leg(p: Vector3, attack: bool, pace: float, wait := 0) -> void:
+	slot_tries = -1
 	_leave_house()
 	march_speed = pace
 	_resume = false
@@ -787,7 +795,7 @@ func _physics_process(delta: float) -> void:
 			path_wait -= 1
 			if path_wait == 0 and order != "attack":
 				_set_path(dest)
-				if march_speed > 0.0 and not path.is_empty():
+				if (march_speed > 0.0 or slot_tries >= 0) and not path.is_empty():
 					_formation_slot = path.back()
 	_regen(delta)
 	if def["hero"]:
@@ -999,7 +1007,11 @@ func _valid_target() -> bool:
 
 func _do_idle(delta: float) -> void:
 	if _formation_slot.is_finite() and target == null and path.is_empty() and repath_t <= 0.0:
-		if Game.flat_dist(position, _formation_slot) > maxf(1.5, radius):
+		# Lose Plätze mit etwas Spielraum und begrenzt oft, sonst schieben sich Nachbarn endlos hin und her.
+		var slack := maxf(1.5, radius) if slot_tries < 0 else maxf(3.0, radius * 2.0)
+		if slot_tries != 0 and Game.flat_dist(position, _formation_slot) > slack:
+			if slot_tries > 0:
+				slot_tries -= 1
 			repath_t = 1.2
 			_set_path(_formation_slot)
 	if weapon == null:
