@@ -6,6 +6,7 @@ const Heroes = preload("res://scripts/heroes.gd")
 
 const MinimapScript = preload("res://scripts/minimap.gd")
 const SaveGames = preload("res://scripts/save_games.gd")
+const Playtest = preload("res://scripts/playtest.gd")
 const UITheme = preload("res://scripts/ui_theme.gd")
 const EmblemScript = preload("res://scripts/emblem.gd")
 
@@ -727,6 +728,7 @@ func show_menu() -> void:
 	var foot = HBoxContainer.new()
 	modes.add_child(foot)
 	foot.alignment = BoxContainer.ALIGNMENT_END
+	foot.add_child(_button("Rückmeldung …", func(): Playtest.open(self), Vector2(140, 34)))
 	foot.add_child(_button("Spielstand laden …", func(): SaveGames.open_menu(self), Vector2(150, 34)))
 	foot.add_child(_button("Wiederholungen …", func(): load("res://scripts/replay_menu.gd").open(self), Vector2(160, 34)))
 	foot.add_child(_button("Optionen …", func(): load("res://scripts/options_menu.gd").open(self), Vector2(130, 34)))
@@ -2322,6 +2324,8 @@ func _on_match_end(won: bool) -> void:
 		review.visible = not review.visible
 		g.visible = not review.visible, Vector2(150, 44)))
 	bh.add_child(_button("Zuschauen", _close_end, Vector2(115, 44)))
+	if not Game.spectator:
+		bh.add_child(_button("Rückmeldung …", func(): Playtest.open(self), Vector2(140, 44)))
 	bh.add_child(_button("Beenden", _quit, Vector2(95, 44)))
 
 func _build_battle_review(parent: VBoxContainer) -> VBoxContainer:

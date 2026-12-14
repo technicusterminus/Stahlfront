@@ -731,6 +731,12 @@ func start_match(cfg: Dictionary, saved := {}) -> void:
 		Game.explore(Vector3(0, 0, 0), 400.0)
 	Game.update_fog()
 	Game.hud.on_match_started()
+	# Spielertest: Partiebericht für alles, was ein Mensch spielt; Testläufe ohne Fenster nur mit --spielertest
+	if not Game.spectator and not Game.lockstep.replaying and (DisplayServer.get_name() != "headless" or args.has("spielertest")):
+		var report := preload("res://scripts/playtest.gd").new()
+		report.name = "Spielertest"
+		add_child(report)
+		report.begin(cfg, not saved.is_empty())
 	if not saved.is_empty():
 		preload("res://scripts/match_state.gd").restore(self, saved)
 		return

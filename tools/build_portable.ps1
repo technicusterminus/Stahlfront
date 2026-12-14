@@ -27,6 +27,13 @@ if (Test-Path native/search.dll) {
 } elseif (Test-Path "$out/native/search.dll") {
     throw "Alte DLL im Ausgabeordner. Bitte native/build.cmd ausführen oder in einen frischen Ordner exportieren."
 }
+# Anleitung und Fassung für den Spielertest (docs/spielertest.md); die Fassung steht in jedem Partiebericht
+Copy-Item "$PSScriptRoot/spielertest/LIESMICH.txt" "$out/LIESMICH.txt"
+$commit = (git rev-parse --short HEAD)
+if ($LASTEXITCODE -eq 0) {
+    if (git status --porcelain --untracked-files=no -- scripts scenes shaders project.godot) { $commit += '-veraendert' }
+    Set-Content "$out/fassung.txt" $commit -Encoding ASCII
+}
 & "$PSScriptRoot/test_portable.ps1" -Folder $out
 Compress-Archive -LiteralPath $out -DestinationPath export/Stahlfront-Windows-x64.zip -Force
 Write-Output "Spielordner: $out"

@@ -1584,6 +1584,7 @@ func _show_end(won: bool, text: String) -> void:
 		row.add_child(next)
 	row.add_child(_btn("Wiederholen", func(): _go(m["id"])))
 	row.add_child(_btn("Kampagnenmenü", func(): _go("")))
+	row.add_child(_btn("Rückmeldung …", func(): preload("res://scripts/playtest.gd").open(hud)))
 	get_tree().paused = false
 
 # ---------------------------------------------------------------- Filmsequenzen und Effekte

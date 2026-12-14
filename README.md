@@ -640,6 +640,7 @@ powershell -File tools/balance_test.ps1 -Godot <pfad\zu\godot_console.exe> -Seed
 - **Kampagne.** 21 Kapitel in drei Feldzügen. Der [Spielbericht](docs/kampagnen-spieltest.md) dokumentiert die automatisierten Durchläufe aller 21 Kapitel mit regulären Spielbefehlen, die Missionszeiten und die Änderungen an den Aufträgen. Den Stand nach dem Ausbau der elf Kapitel und die offenen Vergleichspunkte beschreibt der [Vergleich mit Generäle](docs/vergleich-generals.md).
 - **Musik.** Die drei Fraktionen haben eigene Stücke für Aufbau, Gefecht, Superwaffen und Wendepunkte in Missionen. Angriffsankündigungen in der Kampagne und abgefeuerte Superwaffen lösen die Gefechtsmusik aus. Während gesprochenen Missionsfunks sinkt der Musikpegel um 7 dB. Chor und Blechbläser bilden einzelne Sänger und Spieler nach, bleiben aber synthetisch; der Chor singt Silben ohne Text. Abgestimmt sind sie nach Spektrum und Pegel, ein Hörvergleich mit echten Aufnahmen steht aus.
 - **Mehrspieler.** Zwei bis acht Plätze im lokalen Netz, feste Teams, KI-Mitspieler und -Gegner, öffentlicher Gefechtschat und Mehrspieler-Wiederholungen. Internetvermittlung ist offen.
+- **Spielertest:** Vorbereitet, aber noch nicht durchgeführt. Das Spiel schreibt zu jeder eigenen Partie einen Bericht und fragt unter **Rückmeldung …** nach dem Eindruck. Ablauf, Einladung und Auswertung stehen in [docs/spielertest.md](docs/spielertest.md).
 - **Plattformen:** nur unter Windows 11 getestet.
 
 ---

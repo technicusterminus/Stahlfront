@@ -1,0 +1,60 @@
+﻿STAHLFRONT – SPIELERTEST
+
+Danke fürs Mitmachen! Plane etwa 60 bis 90 Minuten ein, gern auf mehrere Tage verteilt.
+
+
+STARTEN
+
+1. Die ZIP-Datei vollständig entpacken.
+2. Im Ordner "Stahlfront" die Datei Stahlfront.exe starten.
+   Windows kann vor einer unbekannten App warnen, weil das Spiel nicht signiert ist. Starte es nur,
+   wenn du die ZIP-Datei direkt von der Person bekommen hast, die dich eingeladen hat.
+3. Du brauchst Windows 10 oder 11 (64 Bit) und eine Grafikkarte mit Vulkan. Installiert wird nichts.
+
+
+WAS DU SPIELEN SOLLST
+
+Spiel so, wie du es privat tun würdest. Wenn du keine Lust mehr hast, brich ruhig ab: Auch das ist
+ein Ergebnis. Die Reihenfolge ist wichtig, weitere Partien sind freiwillig.
+
+1. Tutorial 1 und 2 (Hauptmenü, "Tutorial"). Überspringe sie, wenn du solche Spiele gut kennst.
+2. Freies Gefecht, 1 KI-Gegner, Schwierigkeit Mittel, Fraktion nach Wahl.
+3. Freies Gefecht mit einer anderen Fraktion. Wähle Leicht, wenn Partie 2 zu schwer war, sonst Schwer.
+4. Freies Gefecht, 2 KI-Gegner, Mittel.
+
+Wenn du noch Zeit hast:
+5. Karte "Goldbucht", du mit dem Westbund gegen die Rote Allianz, Mittel.
+6. Eine lange Partie mit möglichst großen Armeen.
+7. Eine Partie gegen einen anderen Menschen im selben Netzwerk ("Mehrspieler").
+
+
+NACH JEDER PARTIE
+
+Klicke auf "Rückmeldung …" und beantworte vier kurze Fragen. Schreib dazu, was dich gestört oder
+gefreut hat. Deine Antworten werden sofort gespeichert. Den Knopf gibt es auch im Hauptmenü.
+
+
+ZUM SCHLUSS
+
+1. Im Hauptmenü auf "Rückmeldung …" und dann auf "Paket auf den Desktop legen" klicken.
+2. Schick die Datei "Stahlfront-Spielertest-….zip" an die Person, die dich eingeladen hat.
+
+
+WAS IM PAKET STEHT
+
+- zu jeder Partie: Fraktionen, Karte, Schwierigkeit, Dauer, Ausgang, Verlauf und Bildrate
+- dein Windows-Stand, Prozessor, Grafikkarte, Arbeitsspeicher und Fenstergröße
+- deine Antworten
+- Wiederholungen deiner letzten zehn Partien, bei Mehrspielerpartien mit den eingetippten Spielernamen
+- Protokolle des Spiels für die Fehlersuche, ohne den Pfad deines Benutzerordners
+
+Das Spiel überträgt davon nichts von selbst. Du kannst die ZIP-Datei vorher öffnen und ansehen.
+
+
+WENN ETWAS SCHIEFGEHT
+
+Stürzt das Spiel ab, starte es neu und erstelle trotzdem das Paket. Startet es gar nicht, schreib
+kurz, welche Meldung erscheint und welche Grafikkarte du hast.
+
+Alle Daten löschen: den Ordner  %APPDATA%\Godot\app_userdata\Stahlfront  entfernen. Damit verschwinden
+auch Spielstände und Kampagnenfortschritt.
