@@ -112,6 +112,8 @@ func _contact() -> void:
 		var u = troops[i]
 		u.cmd_move(u.position+Vector3(0,0,-10.0 if i%2 else 10.0),true)
 	game.profile_steps = current_scene.args.has("profile-steps")
+	if current_scene.args.has("steps"):
+		Engine.max_physics_steps_per_frame = int(current_scene.args.steps)
 	var started := Time.get_ticks_usec()
 	_sample()
 	process_frame.connect(_sample)

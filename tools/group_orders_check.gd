@@ -58,6 +58,14 @@ func _run() -> void:
 		check(sums[0] == sums[1], "%s: zwei Läufe, Prüfsumme %s / %s" % [cmd_name, sums[0], sums[1]])
 
 	await _start()
+	await physics_frame
+	await physics_frame
+	check(Engine.max_physics_steps_per_frame == 2, "Einzelspiel holt höchstens 2 Takte je Bild nach (%d)" % Engine.max_physics_steps_per_frame)
+	Engine.time_scale = 8.0
+	for i in 12:
+		await physics_frame
+	check(Engine.max_physics_steps_per_frame == 8, "Zeitraffer darf aufholen (%d)" % Engine.max_physics_steps_per_frame)
+	Engine.time_scale = 1.0
 	var us: Array = await _order("move")
 	await physics_frame
 	await physics_frame

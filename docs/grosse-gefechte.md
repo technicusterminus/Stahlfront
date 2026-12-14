@@ -72,6 +72,14 @@ godot --headless --audio-driver Dummy --fixed-fps 60 --script res://tools/group_
 godot --headless --audio-driver Dummy --script res://tools/path_smooth_check.gd -- --autostart --map=41 --noevents --seed=41
 ```
 
+## Spieltempo bei Überlast
+
+Im Einzelspiel mit normalem Tempo holt Godot höchstens zwei Takte je Bild nach (`scripts/lockstep.gd`). Braucht die Simulation länger, läuft die Spielzeit langsamer, statt dass die Bildrate auf wenige Bilder einbricht. Netzwerkpartien, Wiederholungen und `--speed` holen weiter bis zu acht Takte auf. Im Gefecht mit 400 Einheiten stieg die Bildrate im Median aus drei Läufen von 4,8 auf 8,9 Bilder pro Sekunde. Die Läufe schwankten stark (3,2 bis 12,8), weil nebenher Testpartien liefen. Die Spielzeit lief dabei auf etwa 30 bis 45 Prozent. 30 Bilder pro Sekunde sind damit nicht erreicht.
+
+```powershell
+./tools/godot_still.ps1 -Skript res://tools/large_battle_smoke.gd -Argumente "--bild --seed=41 --live --steps=2"
+```
+
 ## Befehle und Zielwahl
 
 Der unten beschriebene Test mit `--live --profile-steps --require-group` erfasst zusätzlich die automatische Zielsuche in `_scan` und die Prüfung vorhandener Ziele in `_valid_target`. Beide Zeiten sind im Befehlswert enthalten. Die Prüfung liest Team und Neutralität bei jedem Aufruf neu. Gebäude nutzen dieselbe Gegnerauswahl wie Einheiten innerhalb derselben Suchanfrage.

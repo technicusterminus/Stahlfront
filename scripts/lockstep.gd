@@ -26,6 +26,8 @@ const CHAT_LIMIT := 240
 
 const DELAY := 3            # Takte Vorlauf für eigene Befehle (bei 60 Takten/s = 50 ms)
 const CHECK_EVERY := 120    # Prüfsumme alle 2 s
+const LIVE_STEPS := 2       # höchstens so viele Takte je Bild im Einzelspiel; bei Überlast läuft das Spiel langsamer
+const CATCH_UP_STEPS := 8   # Netz, Wiederholung und Zeitraffer dürfen aufholen
 const WAIT_NOTE := 1.0      # ab dieser Wartezeit „Warte auf Mitspieler …“
 
 var online := false          # Mehrspieler aktiv
@@ -134,7 +136,14 @@ func _ready_for(t: int) -> bool:
 
 # ---------------------------------------------------------------- Takt
 
+## Bei Überlast würde Godot bis zu 8 Takte je Bild nachholen: Die Bildrate bricht dann auf wenige Bilder
+## ein. Im Einzelspiel mit normalem Tempo wird stattdessen die Spielzeit gedehnt.
+func step_cap() -> int:
+	return LIVE_STEPS if not online and not replaying and Engine.time_scale == 1.0 else CATCH_UP_STEPS
+
 func _physics_process(delta: float) -> void:
+	if _match_on and not replaying:   # die Wiederholung setzt ihr Tempo selbst (set_replay_speed)
+		Engine.max_physics_steps_per_frame = step_cap()
 	if Game.game_over and not online and not replaying:
 		_close_record()
 		return
@@ -266,10 +275,11 @@ func _running_match() -> bool:
 func begin_match() -> void:
 	reset()
 	_match_on = true
-	Engine.max_physics_steps_per_frame = maxi(Engine.max_physics_steps_per_frame, 8)
+	Engine.max_physics_steps_per_frame = CATCH_UP_STEPS if replaying else step_cap()
 
 func end_match() -> void:
 	_match_on = false
+	Engine.max_physics_steps_per_frame = CATCH_UP_STEPS
 
 # ---------------------------------------------------------------- Zeitplaner im Spieltakt
 
