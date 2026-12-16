@@ -18,6 +18,7 @@ func _tri(a: Vector3, b: Vector3, c: Vector3, inside: Vector3, color: Color) -> 
 		return
 	var reverse := normal.dot(a-inside) < 0
 	st.set_normal(-normal if reverse else normal)
+	st.set_uv(Vector2(1,0) if color==GLASS else Vector2.ZERO)
 	if color == GLASS:
 		# Heller Himmel oben, dunkle Armatur unten, ohne zusätzliche Oberfläche.
 		for point: Vector3 in [a,c if reverse else b,b if reverse else c]:
@@ -64,12 +65,11 @@ func _mount(parent: Node3D, key: String, label: String, offset := Transform3D.ID
 		if key.begins_with("uniform/"):
 			kind = "fabric"
 		if not finishes.has(kind):
-			var finish := StandardMaterial3D.new()
-			finish.vertex_color_use_as_albedo = true
-			finish.vertex_color_is_srgb = true
-			finish.roughness = 0.87 if kind=="fabric" else 0.62
-			finish.metallic = 0.24 if kind=="metal" else 0.02
-			preload("res://scripts/art_surfaces.gd").apply_standard(finish,kind)
+			var finish := ShaderMaterial.new()
+			finish.shader = preload("res://shaders/weathered.gdshader")
+			finish.set_shader_parameter("metal",kind=="metal")
+			finish.set_shader_parameter("cloth",kind=="fabric")
+			preload("res://scripts/art_surfaces.gd").apply_shader(finish,kind)
 			finishes[kind] = finish
 		st.index()
 		st.set_material(finishes[kind])
@@ -110,6 +110,30 @@ func vehicle(out: Dictionary, faction: String, model: String) -> void:
 					finishes[src] = lamp
 				part.set_surface_override_material(i, finishes[src])
 
+func _arch(hub: Vector3, side: float, radius: float, paint: Color) -> void:
+	# Durchgehender Blechbogen mit umgelegtem Rand und dunkler Innenfläche.
+	var profile := [Vector2(-0.37,0.04),Vector2(-0.04,0.04),Vector2(0.018,-0.015),
+		Vector2(0.018,-0.09),Vector2(-0.37,-0.09)]
+	var prev := PackedVector3Array()
+	for i in 9:
+		var a := (i-4)*0.30625
+		var radial := Vector3(0,cos(a),sin(a))
+		var ring := PackedVector3Array()
+		for v in profile:
+			ring.append(hub+Vector3.RIGHT*side*v.x+radial*(radius+v.y))
+		if i>0:
+			var inside := (prev[0]+prev[3]+ring[0]+ring[3])*0.25
+			for k in profile.size():
+				var j := (k+1)%profile.size()
+				var tint := paint if k==0 else (paint.lightened(0.21) if k==1 else TRIM)
+				_tri(prev[k],prev[j],ring[j],inside,tint)
+				_tri(prev[k],ring[j],ring[k],inside,tint)
+			if i==1 or i==8:
+				var cap := prev if i==1 else ring
+				for k in range(1,4):
+					_tri(cap[0],cap[k],cap[k+1],inside,TRIM)
+		prev = ring
+
 func _cab(f: String) -> void:
 	var west := f == "west"
 	var red := f == "red"
@@ -146,11 +170,7 @@ func _cab(f: String) -> void:
 		for axle in axles:
 			var radius := 0.585 if west else 0.72
 			var hub := Vector3(sign_x*(1.19 if west else 1.305),0.48 if west else 0.59,axle)
-			for i in 6:
-				var angle := (i-2.5)*PI/8
-				var pos := hub + Vector3(0,cos(angle),sin(angle))*radius
-				_solid(pos,Vector3(0.105,0.086,radius*0.43),TRIM,0.02,1,Vector3.ZERO,Vector3(angle,0,0))
-				_solid(pos+Vector3(-sign_x*0.17,0.063,0),Vector3(0.36,0.076,radius*0.44),paint,0.025,1,Vector3.ZERO,Vector3(angle,0,0))
+			_arch(hub,sign_x,radius+0.068,paint)
 			_solid(hub+Vector3(-sign_x*0.18,0,-radius),Vector3(0.45,0.58,0.052),TRIM)
 		if west:
 			for z in [-0.08,-3.16]:
@@ -178,13 +198,13 @@ func _cab(f: String) -> void:
 		_solid(Vector3(x*1.055,sill-0.11,center.z-0.45),Vector3(0.06,0.054,0.22),TRIM)
 		_beam(Vector3(x,top-0.08,front-rake-0.15),Vector3(x*1.25,top-0.14,front-rake),0.052,TRIM)
 		_solid(Vector3(x*1.25,top-0.26,front-rake),Vector3(0.145,0.29,0.105),TRIM,0.04)
-		_solid(Vector3(x,0.95,center.z-0.17),Vector3(0.26,0.08,0.86),ALLOY,0.06)
+		_solid(Vector3(x,0.95,center.z-0.17),Vector3(0.26,0.08,0.86),ALLOY)
 		for z in [-0.43,0.10]:
 			_beam(Vector3(x,0.95,center.z+z),Vector3(x*0.9,sill-0.44,center.z+z),0.07,TRIM)
 	var nose := 2.53 if west else (3.57 if red else 2.86)
 	_solid(Vector3(0,top+0.045,front-rake+0.046),Vector3(w+0.08,0.102,0.31),paint,0.08,0.93)
 	for j in 5:
-		_solid(Vector3((j-2)*0.34,top+0.123,front-rake+0.11),Vector3(0.135,0.056,0.083),Color("#e79935"),0.02)
+		_solid(Vector3((j-2)*0.34,top+0.123,front-rake+0.11),Vector3(0.135,0.056,0.083),Color("#e79935"))
 	if not red:
 		for j in 3:
 			_beam(Vector3(-0.78,top+0.26,0.52+j*0.44),Vector3(0.78,top+0.26,0.52+j*0.44),0.065,TRIM)
@@ -194,8 +214,15 @@ func _cab(f: String) -> void:
 			_solid(Vector3(0,2.9,-0.72-j*0.68),Vector3(1.88,0.06,0.57),Color("#344b63"),0.07)
 	elif red:
 		for j in 7:
-			_solid(Vector3(0,1.945,2.26+0.107*j),Vector3(0.78,0.05,0.06),TRIM,0.02)
+			_solid(Vector3(0,1.945,2.26+0.107*j),Vector3(0.78,0.05,0.06),TRIM)
 	var y := 1.32 if west else 1.44
+	# Stoßfänger mit abgewinkelten Enden, eingelassenem Tritt und Reflektoren.
+	var bar := Vector3(0,0.79 if west else 0.89,nose+0.13)
+	_solid(bar,Vector3(2.18,0.36,0.31),paint.darkened(0.24),0.14,0.97)
+	_solid(bar+Vector3(0,0.015,0.16),Vector3(0.82,0.13,0.028),TRIM)
+	for s in [-1,1]:
+		_solid(bar+Vector3(s*0.81,0.035,0.16),Vector3(0.22,0.07,0.026),Color("#d79848"))
+		_solid(bar+Vector3(s*0.56,0.0,0.1),Vector3(0.105,0.3,0.21),TRIM)
 	_solid(Vector3(0,y,nose),Vector3(1.11,0.5,0.12),TRIM,0.05)
 	for i in 6:
 		var vertical := red
@@ -222,6 +249,11 @@ func _deck(f: String, model: String) -> void:
 			_solid(shoulder+Vector3(0,0.15,z),Vector3(0.36*scale,0.045,0.052),paint.lightened(0.15),0,1,Vector3.ZERO,Vector3(0.36,0,0))
 		var rail: float = (0.54 if west else 0.69)*x
 		_beam(Vector3(rail,y+0.055,1.43*scale),Vector3(rail,y+0.055,(reach-0.43)*scale),0.046,TRIM)
+		var lip := Vector3(x*1.21,y-0.28,scale*(2.05 if west else 2.23))
+		_solid(lip,Vector3(0.69*scale,0.13,0.58*scale),paint,0.095,0.96,Vector3.ZERO,Vector3(0.33,0,0))
+		_solid(lip+Vector3(0,-0.235,0.24*scale),Vector3(0.61*scale,0.33,0.05),TRIM,0.016,1.08,Vector3(0,0,-0.05))
+		for j in [-1,1]:
+			_solid(lip+Vector3(j*0.205*scale,-0.053,0.284*scale),Vector3(0.066,0.085,0.051),ALLOY)
 
 func building(root: Node3D, d: Dictionary) -> void:
 	var f: String = d.faction
@@ -293,6 +325,13 @@ func _foundation(f: String, half: float, dock: bool) -> void:
 				_solid(mid+Vector3.UP*(h-0.32)*0.5,size,color,0.12,0.9)
 			_solid(p+Vector3.UP*0.14,Vector3(0.48,0.62,0.48),color.darkened(0.27),0.09,0.75)
 			_solid(p+Vector3.UP*0.46,Vector3(0.38,0.07,0.38),color.lightened(0.25),0.065)
+			# Unterschiedliche Abschlüsse der Fundamentpfosten.
+			if f=="shadow":
+				for i in 3:
+					_solid(p+Vector3.UP*(0.22+i*0.061),Vector3(0.46,0.045,0.46),WOOD,0.112)
+			else:
+				_solid(p+Vector3.UP*0.515,Vector3(0.245,0.058,0.245),TRIM,0.052)
+				_solid(p+Vector3.UP*0.561,Vector3(0.116,0.064,0.116),ALLOY,0.034)
 
 func _gallery() -> void:
 	# Westbund: auskragende Lamellen vor der achteckigen Glasfassade.
@@ -300,6 +339,13 @@ func _gallery() -> void:
 		var a := i*PI/4.0
 		var dir := Vector3(sin(a),0,cos(a))
 		var right := Vector3(dir.z,0,-dir.x)
+		# Schmale Sonnenblenden mit seitlichen Konsolen vor der unteren Fensterreihe.
+		for j in 3:
+			var ledge := dir*(3.59+0.047*j)+Vector3.UP*(3.54+0.196*j)
+			_solid(ledge,Vector3(2.95,0.065,0.37),PAINT.west.lightened(0.14),0.025,1,Vector3.ZERO,Vector3(0.22,a,0))
+		for side in [-1,1]:
+			var support: Vector3 = dir*3.45+right*side*1.15+Vector3.UP*3.32
+			_beam(support,support+dir*0.28+Vector3.UP*0.72,0.082,TRIM)
 		for h in [4.59,5.53,5.69]:
 			_solid(dir*2.46+Vector3.UP*h,Vector3(2.12,0.075,0.45),ALLOY if h!=5.53 else TRIM,0.06,0.97,Vector3.ZERO,Vector3(0,a,0))
 		for offset in [-0.88,0.88]:
@@ -315,6 +361,18 @@ func _cornices() -> void:
 		var size := Vector3(tier.x*2+0.45,0.12,tier.y*2+0.45)
 		_solid(top-Vector3.UP*0.22,size,stone,0.15,1.025)
 		_solid(top+Vector3.UP*0.05,size,Color("#83382e"),0.13,0.96)
+		# Gefalzte Dachhaut mit Patina und abgesetzter Regenrinne.
+		var ribs := int(tier.x/0.48)
+		for rib in range(-ribs,ribs+1):
+			_solid(top+Vector3(rib*0.48,0.139,0),Vector3(0.049,0.07,size.z-0.19),Color("#763531"))
+		for end in [-1,1]:
+			var gutter := top+Vector3(0,-0.067,end*(tier.y+0.22))
+			_solid(gutter,Vector3(size.x,0.115,0.105),Color("#544438"))
+			for side in [-1,1]:
+				var neck := gutter+Vector3(side*(tier.x-0.25),0,0)
+				var elbow := neck+Vector3(0,-0.31,-end*0.18)
+				_beam(neck,elbow,0.091,TRIM)
+				_beam(elbow,elbow-Vector3.UP*1.85,0.091,TRIM)
 		var h: float = tier.y*0.22+1.49
 		for i in [-1,1]:
 			for j in [-1,1]:
@@ -325,6 +383,19 @@ func _cornices() -> void:
 func _lookout() -> void:
 	# Schattenfront: verbreiterter Laufsteg, tragende Streben und gefalztes Satteldach.
 	var center := Vector3(4.1,3.78,1.7)
+	# Durchhängende Stoffblende am Rand des Aussichtsturms.
+	var last := Vector3.ZERO
+	for i in 13:
+		var t := i/12.0
+		var knot := center+Vector3(2.28*t-1.14,0.94-0.26*sin(PI*t),1.24)
+		if i>0:
+			_beam(last,knot,0.039,WOOD)
+			var hem := Vector3(0,-0.34-0.055*sin(t*19),0.035+0.07*sin(t*23))
+			var prev_hem := Vector3(0,-0.34-0.055*sin((t-1.0/12)*19),0.035+0.07*sin((t-1.0/12)*23))
+			var fabric := Color("#aa7941") if i%4 else Color("#946035")
+			_tri(last,knot,knot+hem,center,fabric)
+			_tri(last,knot+hem,last+prev_hem,center,fabric)
+		last = knot
 	for i in 11:
 		_solid(center+Vector3((i-5)*0.205,0,0),Vector3(0.196,0.14,2.16),WOOD.lightened(0.05*(i%3)))
 	for side in [-1,1]:

@@ -9,6 +9,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $labels = @{
+    west_hq='Westbund · Hauptquartier'; red_hq='Rote Allianz · Hauptquartier'; shadow_hq='Schattenfront · Hauptquartier'
+    west_harv='Westbund · Sammler'; red_harv='Rote Allianz · Sammler'; shadow_harv='Schattenfront · Sammler'
+    west_tank='Westbund · Kettenfahrzeug'; red_tank='Rote Allianz · Kettenfahrzeug'; shadow_tank='Schattenfront · Kettenfahrzeug'
+    west_inf='Westbund · Infanterie'; red_inf='Rote Allianz · Infanterie'; shadow_inf='Schattenfront · Infanterie'
     west_camp='Westbund · Vorplatz'; red_camp='Rote Allianz · Vorplatz'; shadow_camp='Schattenfront · Vorplatz'
     detail='Westbund · Nahansicht'; fjord='Wolfsfjord · Mittag'; dusk='Wolfsfjord · Abend'
     mira='Westbund · Mira Tanaka'; funke='Rote Allianz · Dmitri Karpow'; asha='Schattenfront · Asha Karim'

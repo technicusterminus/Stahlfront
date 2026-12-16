@@ -32,6 +32,11 @@ func _run() -> void:
 	for d in defs.units.values():
 		var unit = game.spawn_unit(d.id, ids[d.faction], base)
 		check(is_instance_valid(unit.body) and unit.model.height > 0, d.id)
+		if d.model in ["inf","inf_at"] and unit.model.has("anim"):
+			var chest = unit.body.find_child("Equipment_chest",true,false)
+			check(chest != null,d.id + " Brustgelenk")
+			if chest != null:
+				check_mesh(chest.get_node_or_null("Tailoring"),d.id + " Kragen")
 		if d.model in ["tank","truck","scorpion","laser_tank","flame_tank","heavy_tank"]:
 			check_mesh(unit.body.find_child("Bodywork",true,false), d.id)
 		if unit.model.has("panels"):
@@ -115,7 +120,7 @@ func check_mesh(part: MeshInstance3D, id: String) -> void:
 	var a := part.mesh.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var indices: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-	check(indices.size()>0 and indices.size()<=6000, id + " Geometriebudget")
+	check(indices.size()>0 and indices.size()<=6000, id + " Geometriebudget (%d Indizes)" % indices.size())
 	for i in range(0,indices.size(),3):
 		var p := v[indices[i]]
 		var n := (v[indices[i+2]]-p).cross(v[indices[i+1]]-p)

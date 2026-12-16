@@ -216,7 +216,7 @@ static func _head(f: String, team: Color) -> Mesh:
 	return _finish()
 
 static func _chest(f: String, team: Color, heavy: bool) -> Mesh:
-	var stripe = M._detail_finish(M.mat(team.darkened(0.09),0.0,0.76),"fabric")
+	var stripe = M._detail_finish(M.mat(team.darkened(0.24),0.0,0.83),"fabric")
 	var seam = M._detail_finish(M.mat(team.darkened(0.35),0.0,0.82),"fabric")
 	var rim = M.mat(Color("#ffe4ad") if f != "west" else Color("#e3f8ff"),0.15,0.55)
 	var dark = M.mat(Color("#282939"),0.1,0.7)
