@@ -9,6 +9,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $labels = @{
+    west_helmet='Westbund · Helm'; red_helmet='Rote Allianz · Helm'; shadow_helmet='Schattenfront · Kopftuch'
+    west_hands='Westbund · Handschuhe'; red_hands='Rote Allianz · Handschuhe'; shadow_hands='Schattenfront · Handschuhe'
     west_walk_step0='Westbund · Schrittfolge'; red_walk_step0='Rote Allianz · Schrittfolge'; shadow_walk_step0='Schattenfront · Schrittfolge'
     west_low='Westbund · Ducken'; red_low='Rote Allianz · Ducken'; shadow_low='Schattenfront · Ducken'
     west_arty='Westbund · Fahrzeug'; west_dunebuggy='Westbund · Geländewagen'; west_jet='Westbund · Jet'

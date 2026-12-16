@@ -2,6 +2,8 @@ extends RefCounted
 ## Profile in Modellkoordinaten. Pro Variante ein gemeinsames Netz mit Vertexfarben.
 static var meshes := {}
 static var finishes := {}
+var vehicle_edges := false
+var pane_uv := {}
 var st := SurfaceTool.new()
 const TRIM := Color("#34383c")
 const ALLOY := Color("#9a9990")
@@ -18,10 +20,11 @@ func _tri(a: Vector3, b: Vector3, c: Vector3, inside: Vector3, color: Color) -> 
 		return
 	var reverse := normal.dot(a-inside) < 0
 	st.set_normal(-normal if reverse else normal)
-	st.set_uv(Vector2(1,0) if color==GLASS else Vector2.ZERO)
+	st.set_uv(Vector2.ZERO)
 	if color == GLASS:
 		# Heller Himmel oben, dunkle Armatur unten, ohne zusätzliche Oberfläche.
 		for point: Vector3 in [a,c if reverse else b,b if reverse else c]:
+			st.set_uv(pane_uv[point])
 			st.set_color(Color("#14252d").lerp(Color("#63889a"),clampf(0.48+point.y-inside.y,0,1)))
 			st.add_vertex(point)
 		return
@@ -45,11 +48,31 @@ func _solid(p: Vector3, size: Vector3, color: Color, cut := 0.0, taper := 1.0, s
 			continue
 		lower.append(p-h+basis*v)
 		upper.append(p+h+basis*v*taper+shift)
+	if color==GLASS:
+		# UV.x ab 1 markiert Glas. Normierte Koordinaten folgen auch geneigten Scheiben.
+		pane_uv.clear()
+		for i in lower.size():
+			var v := basis.inverse()*(lower[i]-p)
+			var u := 1.5+0.5*(v.x/x if x>z else v.z/z)
+			pane_uv[lower[i]] = Vector2(u,0)
+			pane_uv[upper[i]] = Vector2(u,1)
 	var inside := p+shift*0.5
+	var lip := PackedVector3Array()
+	if vehicle_edges and cut>=0.08 and color!=GLASS:
+		var depth := minf(0.035,minf(minf(x,z)*0.23,size.y*0.27))
+		for i in upper.size():
+			lip.append(upper[i].lerp(lower[i],depth/size.y))
+			var v := basis.inverse()*(upper[i]-p-h-shift)
+			upper[i] -= basis*Vector3(v.x*depth/(x*taper),0,v.z*depth/(z*taper))
+	var edge := upper if lip.is_empty() else lip
 	for i in lower.size():
 		var j := (i+1)%lower.size()
-		_tri(lower[i],lower[j],upper[j],inside,color)
-		_tri(lower[i],upper[j],upper[i],inside,color)
+		_tri(lower[i],lower[j],edge[j],inside,color)
+		_tri(lower[i],edge[j],edge[i],inside,color)
+		if not lip.is_empty():
+			var rim := color.lightened(0.065)
+			_tri(lip[i],lip[j],upper[j],inside,rim)
+			_tri(lip[i],upper[j],upper[i],inside,rim)
 		if i > 0 and j != 0:
 			_tri(lower[0],lower[i],lower[j],inside,color)
 			_tri(upper[0],upper[i],upper[j],inside,color)
@@ -89,6 +112,7 @@ func shell(parent: Node3D, size: Vector3, center: Vector3, material: Material, c
 	preload("res://scripts/models.gd")._mi(parent,meshes[key],center,material,Vector3.ZERO)
 
 func vehicle(out: Dictionary, faction: String, model: String) -> void:
+	vehicle_edges = true
 	var key := faction+"/"+model
 	if not meshes.has(key):
 		if model == "truck":
@@ -135,6 +159,7 @@ func _arch(hub: Vector3, side: float, radius: float, paint: Color) -> void:
 		prev = ring
 
 func utility(root: Node3D, faction: String, model: String) -> void:
+	vehicle_edges = true
 	var key := faction+"/utility/"+model
 	if not meshes.has(key):
 		var pickup := model.begins_with("technical")
@@ -162,6 +187,11 @@ func utility(root: Node3D, faction: String, model: String) -> void:
 			_solid(Vector3(0,bottom-0.14-i*0.06,nose),Vector3(w*1.22,0.039,0.076),TRIM)
 		for sign_x in [-1,1]:
 			var x: float = sign_x*w
+			var foot := glass+Vector3(sign_x*w*0.62,0,0.06)-span*0.84
+			var arm := foot+Vector3(-sign_x*w*0.17,0.082,-0.021)
+			var blade := Vector3(0.26,0.038,-0.012)
+			_beam(foot,arm,0.021,TRIM)
+			_beam(arm-blade,arm+blade,0.023,TRIM)
 			var pane := Vector3(x,center,(front+back)/2)
 			_solid(pane,Vector3(0.038,top-bottom-0.075,front-back-0.25),GLASS,0,0.88,Vector3(-x*0.042,0,-0.098))
 			_beam(Vector3(x,top,back+0.39),Vector3(x,bottom,back+0.39),0.052,trim)
@@ -175,6 +205,7 @@ func utility(root: Node3D, faction: String, model: String) -> void:
 	_mount(root,key,"Cabin")
 
 func tractor(root: Node3D) -> void:
+	vehicle_edges = true
 	if not meshes.has("tractor"):
 		var paint := Color("#b18940")
 		_solid(Vector3(0,2.09,0.054),Vector3(1.18,0.64,0.05),GLASS)
@@ -243,7 +274,8 @@ func _cab(f: String) -> void:
 				var z := -0.14-j*0.67
 				_beam(Vector3(sign_x*1.045,1.42,z),Vector3(sign_x*1.045,2.57,z),0.047,TRIM)
 				_beam(Vector3(sign_x*1.045,2.57,z),Vector3(sign_x*0.83,2.79,z),0.047,TRIM)
-				_beam(Vector3(sign_x*0.83,2.79,z),Vector3(0,2.79,z),0.047,TRIM)
+				if sign_x>0:
+					_beam(Vector3(-0.83,2.79,z),Vector3(0.83,2.79,z),0.047,TRIM)
 				_solid(Vector3(sign_x*1.056,1.69,z),Vector3(0.046,0.11,0.094),ALLOY)
 		else:
 			_beam(Vector3(x,top+0.13,0.32),Vector3(x,1.48,-1.78),0.087,TRIM)
@@ -314,7 +346,7 @@ func _hull(f: String, model: String, scale: float, y: float) -> void:
 		for side in [-1.0,1.0]:
 			var edge := [Vector3(0,bottom,z),Vector3(side*w*0.83,bottom,z),
 				Vector3(side*w,bottom+bevel,z),Vector3(side*w,top-bevel,z)]
-			var steps := 4 if rounded else 1
+			var steps := 6 if rounded else 3
 			for step in range(1,steps+1):
 				var a := step*PI*0.5/steps
 				edge.append(Vector3(side*(w-bevel+bevel*cos(a)),top-bevel+bevel*sin(a),z))

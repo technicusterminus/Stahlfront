@@ -45,16 +45,16 @@ func _fold(p: Vector3, radii: Vector2, h: float, tilt: float, sag: float, tint: 
 	for j in 4:
 		var ring := PackedVector3Array()
 		var width: float = [0.91,1.0,0.98,0.87][j]
-		for i in 16:
-			var a := TAU*i/16
+		for i in 28:
+			var a := TAU*i/28
 			var drape := maxf(0.0,cos(a+0.43*sin(p.y*48)))
 			var y := tilt*sin(a)-sag*drape*drape+h*(j/3.0-0.5)
 			var r := width+0.034*sin(3*a+0.6*j+p.y*15)
 			ring.append(p+Vector3(r*radii.x*sin(a),y,r*radii.y*cos(a)))
 		if j>0:
 			var shade := tint.darkened(0.16) if j==1 else (tint.lightened(0.045) if j==3 else tint)
-			for i in 16:
-				var k := (i+1)%16
+			for i in 28:
+				var k := (i+1)%28
 				var inner := Vector3(p.x,(ring[i].y+last[i].y)*0.5,p.z)
 				_tri(last[i],last[k],ring[k],inner,shade)
 				_tri(last[i],ring[k],ring[i],inner,shade)
@@ -116,11 +116,20 @@ func _headwear(f: String) -> void:
 		for i in 3:
 			_fold(Vector3(0,1.598+i*0.025,0.02),Vector2(0.134,0.14),0.045,0.012-i*0.009,0.006,CLOTH[f].lightened(i*0.065))
 	else:
-		_fold(Vector3(0,1.774,0),Vector2(0.151,0.156),0.034,0.0,0.006,TRIM)
+		for s in [-1,1]:
+			# Schmale Einsätze entlang des Schalenprofils
+			var width := 0.129 if f=="west" else 0.136
+			var last := Vector3.ZERO
+			for point in [Vector3(0.83,1.774,-0.56),Vector3(0.8,1.806,-0.45),Vector3(0.67,1.837,-0.31),Vector3(0.46,1.857,-0.17)]:
+				var next := Vector3(s*width*point.x,point.y,point.z*0.153-0.009)
+				if last!=Vector3.ZERO:
+					_beam(last,next,0.007,TRIM)
+				last = next
+			_beam(Vector3(s*0.127,1.75,0.02),Vector3(s*0.109,1.68,0.058),0.014,LEATHER)
 	for s in [-1.0,1.0]:
 		if f=="west":
-			_beam(Vector3(0,1.717,0.177),Vector3(s*0.098,1.721,0.163),0.014,TRIM)
-			_beam(Vector3(s*0.099,1.72,0.163),Vector3(s*0.132,1.695,0.024),0.02,TRIM)
+			_beam(Vector3(0,1.696,0.168),Vector3(s*0.098,1.694,0.14),0.007,TRIM)
+			_beam(Vector3(s*0.099,1.71,0.133),Vector3(s*0.132,1.695,0.024),0.02,TRIM)
 			_beam(Vector3(0,1.615,0.153),Vector3(s*0.078,1.642,0.147),0.017,TRIM)
 		elif f=="red":
 			_beam(Vector3(s*0.08,1.81,0.112),Vector3(s*0.142,1.765,-0.019),0.023,LEATHER)

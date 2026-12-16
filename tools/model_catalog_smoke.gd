@@ -52,7 +52,7 @@ func _run() -> void:
 				var yaw: float = wheel[0].rotation.y
 				check(yaw>0.01 if is_equal_approx(wheel[0].position.z,front_z) else absf(yaw)<0.001,d.id+" Lenkeinschlag")
 		if d.model in ["technical","technical_aa","rocketlauncher","scud","toxin_truck","bombtruck","dozer"]:
-			check_mesh(unit.body.find_child("Cabin",true,false),d.id+" Fahrerhaus")
+			check_mesh(unit.body.find_child("Cabin",true,false),d.id+" Fahrerhaus",true)
 		if d.model in ["inf","inf_at"] and unit.model.has("anim"):
 			var size: Vector3 = unit.body.scale
 			unit.pinned = true
@@ -69,7 +69,7 @@ func _run() -> void:
 			if chest != null:
 				check_mesh(chest.get_node_or_null("Tailoring"),d.id + " Kragen")
 		if d.model in ["tank","truck","scorpion","laser_tank","flame_tank","heavy_tank"]:
-			check_mesh(unit.body.find_child("Bodywork",true,false), d.id)
+			check_mesh(unit.body.find_child("Bodywork",true,false), d.id,d.model=="truck")
 		if unit.model.has("panels"):
 			panels += 1
 			check(unit.model.has("pennant") and unit.model.pennant.get_parent() == unit.model.panels[1], d.id + " Wimpel")
@@ -143,7 +143,7 @@ func _run() -> void:
 	print("KATALOG ", defs.units.size(), " Einheiten, ", panels, " mit Verkleidung, ", belts, " mit Laufrollen, ", defs.buildings.size(), " Gebäude, ", breaks, " segmentiert, Fehler ", errors)
 	quit(1 if errors else 0)
 
-func check_mesh(part: MeshInstance3D, id: String) -> void:
+func check_mesh(part: MeshInstance3D, id: String, glazed := false) -> void:
 	check(part != null and part.mesh != null, id + " Modellteil")
 	if part == null or part.mesh == null:
 		return
@@ -151,6 +151,12 @@ func check_mesh(part: MeshInstance3D, id: String) -> void:
 	var a := part.mesh.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var indices: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	if glazed:
+		var corners := {}
+		for uv: Vector2 in a[Mesh.ARRAY_TEX_UV]:
+			if uv.x>0.99:
+				corners[Vector2i(roundi(uv.x),roundi(uv.y))] = true
+		check(corners.size()==4,id+" Scheibenkoordinaten")
 	check(indices.size()>0 and indices.size()<=6000, id + " Geometriebudget (%d Indizes)" % indices.size())
 	for i in range(0,indices.size(),3):
 		var p := v[indices[i]]

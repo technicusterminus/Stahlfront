@@ -125,7 +125,7 @@ def build_body(mat_uniform, mat_boot, faction):
         sleeve = []
         for t,r in [(-.16,.048),(0,.085),(.18,.093),(.37,.086),(.58,.082),(.74,.074),
                     (.81,.082),(.89,.068),(.96,.076),(1.05,.067),(1.16,.079),
-                    (1.29,.076),(1.55,.069),(1.73,.058),(1.82,.063),(1.94,.054),(2,.055),(2.31,.042)]:
+                    (1.29,.076),(1.55,.069),(1.73,.058),(1.82,.063),(1.94,.054),(2,.043),(2.12,.031)]:
             p = shoulder.lerp(elbow,t) if t<=1 else (elbow.lerp(wrist,t-1) if t<=2 else wrist.lerp(hand,t-2))
             weights = mix("upperarm"+side,"forearm"+side,min(1,max(0,(t-.78)/.44)))
             if t<.2:
@@ -271,43 +271,97 @@ def join_gear(rig, parts):
         attach(merged, rig, bone)
 
 
-def _chain(pos, ang, yaw, seglen, curl, thick, mat, name, objs, bone):
-    """Ein Fingerglied als kleiner Quader entlang der Greifrichtung, nach unten gekrümmt."""
-    a = ang + curl
-    c = Vector(pos) + _rz(yaw, Vector((0, seglen * 0.5 * math.cos(a), -seglen * 0.5 * math.sin(a))))
-    o = prim("cube", name, tuple(c), (thick, seglen, thick), mat, rot=(-a, 0, yaw), bevel=0.003)
-    objs.append((o, bone))
-    end = Vector(pos) + _rz(yaw, Vector((0, seglen * math.cos(a), -seglen * math.sin(a))))
-    return end, a
+def loft(name, mat, rows, sample, count=16):
+    """Closed, smooth sections. Each sample follows the positive section normal."""
+    verts, faces = [], []
+    for row in rows:
+        k = len(verts)
+        for i in range(count):
+            a = math.tau*i/count
+            verts.append(sample(row,math.cos(a),math.sin(a)))
+            if k:
+                j = (i+1)%count
+                faces.append((k-count+i,k-count+j,k+j,k+i))
+    faces += [tuple(reversed(range(count))),tuple(range(k,k+count))]
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts,[],faces)
+    mesh.materials.append(mat)
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    ob = bpy.data.objects.new(name,mesh)
+    bpy.context.collection.objects.link(ob)
+    return ob
 
-def _rz(yaw, v):
-    cs, sn = math.cos(yaw), math.sin(yaw)
-    return Vector((v.x * cs - v.y * sn, v.x * sn + v.y * cs, v.z))
 
 def hand_parts(side, M, objs):
-    """Hand: Handfläche, vier Finger mit je zwei Gliedern und Daumen, dazu Handgelenkmanschette."""
-    wr = Vector(J["wrist." + side][0])
-    hd = Vector(J["hand." + side][0])
-    d = Vector((hd.x - wr.x, hd.y - wr.y, 0)).normalized()
-    yaw = math.atan2(-d.x, d.y)
-    bone = "hand." + side
-    palm_c = hd + Vector((d.x, d.y, 0)) * 0.015
-    glove = M["glove"]
-    objs.append((prim("cube", "Palm", tuple(palm_c), (0.082, 0.085, 0.034), glove, rot=(0, 0, yaw), bevel=0.01), bone))
-    armor = palm_c + _rz(yaw, Vector((0.0, 0.017, 0.018)))
-    objs.append((prim("cube", "KnucklePad", armor, (0.062, 0.033, 0.014), M["gear"], rot=(0, 0, yaw), bevel=0.006), bone))
-    lx = _rz(yaw, Vector((1, 0, 0)))
-    inward = Vector((-1 if side == "L" else 1, 0, 0))
-    tsign = 1 if lx.dot(inward) > 0 else -1
-    lens = (0.04, 0.045, 0.042, 0.034)
-    for i, x in enumerate((-0.03, -0.01, 0.01, 0.03)):
-        base = palm_c + _rz(yaw, Vector((x, 0.043, 0.0)))
-        pos, ang = _chain(base, 0.0, yaw, lens[i] * 0.55, 0.35, 0.016, glove, "Finger", objs, bone)
-        _chain(pos, ang, yaw, lens[i] * 0.5, 0.7, 0.014, glove, "Finger", objs, bone)
-    tb = palm_c + _rz(yaw, Vector((tsign * 0.04, 0.0, 0.004)))
-    pos, ang = _chain(tb, -0.2, yaw + tsign * -0.5, 0.034, 0.3, 0.017, glove, "Thumb", objs, bone)
-    _chain(pos, ang, yaw + tsign * -0.5, 0.028, 0.5, 0.015, glove, "Thumb", objs, bone)
-    objs.append((prim("sphere", "Cuff", wr, (0.105, 0.105, 0.08), M.get("cuff", glove), rot=(hd - wr).to_track_quat("Z", "Y").to_euler()), "forearm." + side))
+    """One continuous glove from wrist to metacarpals. Fingers curl around their own axes."""
+    bone = "hand."+side
+    wr = Vector(J["wrist."+side][0])
+    d = (Vector(J[bone][0])-wr).normalized()
+    x = Vector((0,0,1)).cross(d).normalized()
+    up = d.cross(x)
+    sign = 1 if side=="R" else -1
+    def palm(row,c,s):
+        t,w,h = row
+        return wr+d*t+x*w*c+up*(h*s-.09*t)
+    objs.append((loft("Palm",M["glove"],[
+        (-.023,.033,.031),(.014,.042,.034),(.045,.039,.024),
+        (.082,.048,.024),(.099,.046,.021),(.109,.039,.012)],palm),bone))
+    objs.append((loft("Wristband",M["gear"],[
+        (-.024,.043,.041),(-.019,.053,.05),(.012,.052,.048),(.019,.043,.04)],palm),bone))
+
+    def digit(start,forward,width,scale,curl):
+        # Each ring follows the bend, including the fingertip.
+        sections = [(0,0,1,0)]
+        t = h = 0
+        for length,angle,radius in [(.012,.15,1.04),(.017,.38,.86),(.004,.67,.96),
+                                    (.016,1.0,.84),(.004,1.28,.89),(.014,1.58,.75),(.005,1.76,.43)]:
+            a = angle*curl
+            t += length*scale*math.cos(a)
+            h -= length*scale*math.sin(a)
+            sections.append((t,h,radius,a))
+        def ring(row,c,s):
+            t,h,r,a = row
+            return start+forward*t+up*h+.011*scale*r*(width*c+(up*math.cos(a)+forward*math.sin(a))*s)
+        objs.append((loft("Digit",M["glove"],sections,ring,9),bone))
+
+    for i,scale in enumerate((1.0,1.07,.99,.83)):
+        offset = (1.5-i)*.022*sign
+        base = wr+d*(.096-.003*abs(i-1))+x*offset-up*.009
+        digit(base,d,x,scale,.72+i*.13)
+        objs.append((prim("sphere","Knuckle",base+up*.019-d*.009,
+                          (.019,.028,.012),M["boot"],rot=d.to_track_quat("Y","Z").to_euler()),bone))
+    digit(wr+d*.046+x*sign*.032-up*.004,d*.8+x*sign*.6,x*.8-d*sign*.6,1.15,.86)
+
+
+def headgear(objs, faction, M, worker=False):
+    wrapped = faction=="shadow"
+    radius = .129 if faction=="west" else .136
+    def section(row,c,s):
+        z,r = row
+        fall = max(0,(1.855-z)*9)
+        drop = (.014*c+.005*math.sin(4*c+2*s)) if wrapped else .021*s+.006*s*s
+        if wrapped:
+            r += .012*math.sin(12*c+4*s+z*45)
+        return (radius*r*c,.009+.153*r*s,z-drop*fall)
+    cover = M["cloth" if wrapped else ("hard" if worker else "armor")]
+    rows = [(1.727,.92),(1.742,1),(1.778,.99),(1.811,.91),(1.839,.73),
+            (1.858,.48),(1.867,.24),(1.869,.065)]
+    objs.append((loft("Crown",cover,rows,section,36),"head"))
+    if wrapped:
+        for i in range(3):
+            z = 1.725+i*.024
+            def pleat(row,c,s):
+                a,b,h = section(row,c,s)
+                return a,b,h+.011*math.sin(3*c+2*s+i*1.4)
+            objs.append((loft("Fold",M["scarf" if i==0 else "cloth"],
+                         [(z,.97),(z+.007,1.04),(z+.017,1.06),(z+.034,.99)],pleat,36),"head"))
+    else:
+        objs.append((loft("Binding",M["gear"],[(1.726,.93),(1.727,1.02),(1.733,1.035),
+                     (1.743,1.025),(1.746,.99)],section,36),"head"))
+        objs.append((loft("Band",M["mark"],[(1.75,.99),(1.753,1.007),
+                     (1.764,1.005),(1.766,.99)],section,36),"head"))
+
 
 def boot_parts(side, M, objs):
     """Stiefel: Sohle, Absatz, Kappe, Schaft mit Zunge, Schnürung und Hosensaum."""
@@ -1022,9 +1076,7 @@ def gear(faction, variant, rig, M):
     if variant == "hero":
         objs.extend(hero_gear(faction, M))
     elif masked:
-        objs.append((prim("sphere", "Headscarf", (0, 0.016, 1.779), (0.262, 0.274, 0.176), M["cloth"]), "head"))
-        for z, tilt in ((1.758, 0.11), (1.788, -0.11)):
-            objs.append((prim("sphere", "HeadscarfFold", (0, 0.013, z), (0.264, 0.276, 0.078), M["cloth"], rot=(0, tilt, 0)), "head"))
+        headgear(objs,faction,M)
         objs.append((prim("sphere", "Knot", (0.067, 0.13, 1.742), (0.107, 0.069, 0.068), M["cloth"]), "head"))
         objs.append((prim("sphere", "ScarfTail", (0.118, 0.097, 1.655), (0.055, 0.082, 0.19), M["scarf"], rot=(0.16, -0.36, 0)), "head"))
         for z, depth, tilt in ((1.563, 0.203, 0.15), (1.601, 0.224, -0.12), (1.629, 0.246, 0.095)):
@@ -1035,15 +1087,13 @@ def gear(faction, variant, rig, M):
                 objs.append((prim("cube", "GoggleFrame", (sx, -0.113, 1.7), (0.101, 0.051, 0.074), M["gear"], bevel=0.02), "head"))
                 objs.append((prim("cube", "GoggleLens", (sx, -0.141, 1.7), (0.077, 0.015, 0.047), M["visor"], bevel=0.006), "head"))
     elif variant == "worker":
-        h = prim("sphere", "Helmet", (0, 0.0, 1.79), (0.255, 0.275, 0.15), M["hard"])
-        objs.append((h, "head"))
-        objs.append((prim("cube", "Brim", (0, -0.115, 1.775), (0.17, 0.06, 0.014), M["hard"], rot=(-0.12, 0, 0), bevel=0.005), "head"))
-        objs.append((prim("cube", "Ridge", (0, 0.0, 1.865), (0.035, 0.24, 0.016), M["hard"], bevel=0.008), "head"))
+        headgear(objs,faction,M,True)
+        objs.append((prim("cube", "Brim", (0, -0.115, 1.757), (0.19, 0.09, 0.014), M["hard"], rot=(-0.12, 0, 0), bevel=0.005), "head"))
+        objs.append((prim("cube", "Ridge", (0, 0.0, 1.869), (0.035, 0.24, 0.016), M["hard"], bevel=0.008), "head"))
         if faction != "west":
             objs.append((prim("sphere", "Star", (0, -0.135, 1.81), (0.04, 0.018, 0.04), M["gold"]), "head"))
     elif faction == "west":
-        h = prim("sphere", "Helmet", (0, 0.01, 1.775), (0.24, 0.267, 0.192), M["armor"])
-        objs.append((h, "head"))
+        headgear(objs,faction,M)
         visor = [(-0.103, 1.748), (0, 1.756), (0.103, 1.748), (0.083, 1.689),
                  (0.028, 1.682), (0, 1.693), (-0.028, 1.682), (-0.083, 1.689)]
         gasket = [(x * 1.14, 1.72 + (z - 1.72) * 1.28) for x, z in visor]
@@ -1057,9 +1107,7 @@ def gear(faction, variant, rig, M):
             objs.append((prim("sphere", "HelmetEarCup", (side * 0.11, 0.005, 1.715), (0.045, 0.106, 0.089), M["armor"]), "head"))
             objs.append((prim("cube", "HelmetRail", (side * 0.122, 0.008, 1.721), (0.022, 0.08, 0.03), M["gear"], bevel=0.009), "head"))
     elif faction == "red":
-        objs.append((prim("sphere", "Helmet", (0, 0.017, 1.775), (0.263, 0.274, 0.198), M["armor"]), "head"))
-        objs.append((prim("sphere", "HelmetRim", (0, 0.018, 1.745), (0.274, 0.286, 0.051), M["gear"]), "head"))
-        objs.append((prim("cube", "HelmetMark", (0, -0.12, 1.779), (0.065, 0.017, 0.022), M["mark"], bevel=0.004), "head"))
+        headgear(objs,faction,M)
         objs.append((prim("cyl", "Collar", (0, 0.0, 1.5), (0.22, 0.2, 0.08), M["team"], v=14), "chest"))
     # Gesicht: modellierter Kopf mit Augen, Brauen, Ohren; Haar und Bart als Schalen
     objs.append((prim("sphere", "Neck", (0, 0.014, 1.553), (0.131, 0.126, 0.147), M["skin"]), "neck"))
@@ -1371,7 +1419,7 @@ def soldier_materials(faction, variant):
         "gun": material("Gun", (0.06, 0.06, 0.065), 0.5, 0.5),
         "metal": material("Metal", (0.35, 0.36, 0.38), 0.85, 0.35),
         "launcher": material("Launcher", (0.25, 0.3, 0.2), 0.3, 0.6),
-        "visor": material("Visor", (0.035, 0.045, 0.053), 0.12, 0.27),
+        "visor": material("Visor", (0.021, 0.074, 0.09), 0.48, 0.14),
         "gold": material("Gold", (0.95, 0.75, 0.2), 0.9, 0.3),
         "cloth": material("Cloth", (0.55, 0.47, 0.33), 0.0, 0.95),
         "scarf": material("Scarf", (0.24, 0.163, 0.108), 0.0, 0.93),

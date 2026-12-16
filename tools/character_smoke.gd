@@ -124,6 +124,17 @@ func check_voice(hero, faction: String) -> void:
 func check_rig(id: String) -> void:
 	var unit := (load("res://models/units/"+id+".glb") as PackedScene).instantiate()
 	root.add_child(unit)
+	for side in ["L","R"]:
+		var hand := unit.find_child("Equipment_hand_"+side,true,false) as MeshInstance3D
+		check(hand != null and hand.get_parent() is BoneAttachment3D,id+" Handgelenk "+side)
+		if hand == null:
+			continue
+		var glove := false
+		for index in hand.mesh.get_surface_count():
+			var mat := hand.get_active_material(index)
+			if mat != null and mat.resource_name=="Gloves":
+				glove = hand.mesh.surface_get_array_len(index)>=300
+		check(glove,id+" Handfläche und Finger "+side)
 	if id.ends_with("_hero"):
 		var face := unit.find_child("Portrait",true,false) as MeshInstance3D
 		check(face != null,id+" Kopf")

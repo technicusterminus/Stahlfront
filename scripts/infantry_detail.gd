@@ -193,26 +193,27 @@ static func _finish() -> Mesh:
 static func _head(f: String, team: Color) -> Mesh:
 	var stripe = M.mat(team, 0.05, 0.62)
 	var dark = M.mat(Color("#242735"), 0.1, 0.7)
-	var brass = M.mat(Color("#e8ba67"), 0.6, 0.38)
+	var brass = M.mat(Color("#a88455"),0.64,0.39)
 	match f:
 		"west":
-			M._bc(0.12,0.138,0.057,Vector3(0,1.798,0),stripe)
-			M._bb(Vector3(0.21,0.011,0.008), Vector3(0,1.741,0.176), M.glow(Color("#57ddff"),1.3))
 			for s in [-1,1]:
-				M._bc(0.045,0.045,0.032,Vector3(s*0.132,1.69,0),dark,Vector3(0,0,PI/2))
-				M._bc(0.031,0.031,0.034,Vector3(s*0.133,1.69,0),stripe,Vector3(0,0,PI/2))
+				var axis := Vector3(0,0,PI/2)
+				M._bc(0.039,0.039,0.026,Vector3(s*0.13,1.698,0),dark,axis,24)
+				M._bc(0.028,0.028,0.029,Vector3(s*0.13,1.698,0),stripe,axis,24)
+				M._bc(0.022,0.022,0.032,Vector3(s*0.13,1.698,0),dark,axis,24)
+				for j in [-1,0,1]:
+					M._bb(Vector3(0.004,0.003,0.022),Vector3(s*0.146,1.698+j*0.007,0),brass)
 		"red":
-			M._bc(0.129,0.143,0.05,Vector3(0,1.801,0),stripe)
 			for s in [-1,1]:
-				var turn := Vector3(PI/2-0.2,s*0.32,0)
-				var at := Vector3(s*0.051,1.808,0.123)
-				M._bc(0.05,0.05,0.037,at,dark,turn)
-				M._bc(0.041,0.041,0.04,at,brass,turn)
-				M._bc(0.034,0.034,0.043,at,M.mat(Color("#314254"),0.35,0.13),turn)
+				var turn := Vector3(PI/2-0.23,s*0.38,0)
+				var at := Vector3(s*0.046,1.803,0.123)
+				M._bc(0.041,0.041,0.037,at,dark,turn,24)
+				M._bc(0.035,0.035,0.04,at,brass,turn,24)
+				M._bc(0.031,0.031,0.043,at,M.mat(Color("#283b44"),0.49,0.12),turn,24)
+			M._bb(Vector3(0.033,0.012,0.013),Vector3(0,1.805,0.132),dark)
 		"shadow":
-			M._bc(0.136,0.15,0.052,Vector3(0,1.794,0),dark,Vector3(0.06,0,0.16),14)
-			M._bc(0.15,0.149,0.018,Vector3(0,1.782,0),stripe,Vector3(0.06,0,0.16),14)
-			M._bb(Vector3(0.042,0.042,0.012),Vector3(0,1.79,0.15),brass,Vector3(0,0,PI/4))
+			M._bb(Vector3(0.033,0.033,0.009),Vector3(0,1.772,0.151),brass,Vector3(0,0,PI/4))
+			M._bb(Vector3(0.022,0.022,0.01),Vector3(0,1.772,0.153),stripe,Vector3(0,0,PI/4))
 	return _finish()
 
 static func _chest(f: String, team: Color, heavy: bool) -> Mesh:
