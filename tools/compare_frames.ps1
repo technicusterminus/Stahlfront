@@ -9,6 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $labels = @{
+    west_blink_step0='Westbund · Blickwechsel'; red_blink_step0='Rote Allianz · Blickwechsel'; shadow_blink_step0='Schattenfront · Blickwechsel'
     west_close='Westbund · Gesicht'; red_close='Rote Allianz · Gesicht'; shadow_close='Schattenfront · Gesicht'
     west_squat='Westbund · Haltung'; red_squat='Rote Allianz · Haltung'; shadow_squat='Schattenfront · Haltung'
     west_helmet='Westbund · Helm'; red_helmet='Rote Allianz · Helm'; shadow_helmet='Schattenfront · Kopftuch'
@@ -41,6 +42,9 @@ $pairs = foreach ($scene in $Scenes) {
     $size = $null
     $images = foreach ($prefix in $Before,$After) {
         $file = Join-Path $root ".godot/$prefix$scene.png"
+        if ($prefix -eq $Before -and $scene -match '^([a-z]+)_blink_step\d+$' -and !(Test-Path -LiteralPath $file)) {
+            $file = Join-Path $root ".godot/$prefix$($Matches[1])_close.png"
+        }
         # Ältere Helden besitzen keine Gesichtsmuskulatur. Dieselbe neutrale
         # Aufnahme dient dann für sämtliche Phasen als Vergleich.
         if ($prefix -eq $Before -and $scene -match '^([a-z]+)_speech_step\d+$' -and !(Test-Path -LiteralPath $file)) {
@@ -108,6 +112,7 @@ function show(){
   stage.style.maxWidth=menu.value.startsWith('p_')?'500px':'';
   get('note').textContent=menu.value.startsWith('p_')?'Stumme Mimikprobe mit vorgegebenem Sprachpegel. Im Spiel folgt der Mund der Aufnahme.':'Ziehe die Trennlinie oder wähle eine ganze Ansicht.';
   if(menu.value.endsWith('_speech_step')) get('note').textContent='Stumme 3D-Probe mit festen Mundformen und Lidschluss. Im Spiel steuert die Stimme die Lippen.';
+  if(menu.value.endsWith('_blink_step')) get('note').textContent='Acht ausgewählte Phasen mit Blickwechsel und Blinzeln. Vorher bleibt die alte Nahaufnahme stehen.';
   render();
   animate(frames.length>1);
 }

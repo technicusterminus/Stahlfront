@@ -55,8 +55,26 @@ func setup(root: Node3D, faction: String, model: String, team: Color) -> void:
 	root.add_child(self)
 	for i in head.mesh.get_surface_count():
 		if head.mesh.surface_get_material(i).resource_name == "Skin":
-			set_instance_shader_parameter("skin_color", head.get_active_material(i).albedo_color)
+			var tone: Color = head.get_active_material(i).albedo_color
+			set_instance_shader_parameter("skin_color",tone)
+			head.set_instance_shader_parameter("lid_tone",tone)
 			break
+	for i in head.mesh.get_surface_count():
+		if head.mesh.surface_get_material(i).resource_name != "EyeWhite":
+			continue
+		if not kit.has("eye"):
+			var eye := ShaderMaterial.new()
+			eye.shader = preload("res://shaders/field_eye.gdshader")
+			var rest: Transform3D = rig.get_bone_global_rest(head.get_parent().bone_idx)*head.transform
+			var axes := rest.basis.transposed()
+			eye.set_shader_parameter("local_x",Vector4(axes.x.x,axes.x.y,axes.x.z,rest.origin.x))
+			eye.set_shader_parameter("local_y",Vector4(axes.y.x,axes.y.y,axes.y.z,rest.origin.y))
+			eye.set_shader_parameter("orbit",{"west":Vector3(0.034,0.0017,0.8),"red":Vector3(0.036,-0.0003,0.73),"shadow":Vector3(0.034,0.0012,0.91)}[faction])
+			eye.set_shader_parameter("iris",{"west":Color("#644326"),"red":Color("#41585c"),"shadow":Color("#513521")}[faction])
+			kit.eye = eye
+		head.set_surface_override_material(i,kit.eye)
+		head.set_instance_shader_parameter("look_phase",float(head.get_instance_id()%859)*0.01)
+		break
 
 func restart_shot() -> void:
 	_clip = -1
