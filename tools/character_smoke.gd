@@ -135,6 +135,18 @@ func check_rig(id: String) -> void:
 			if mat != null and mat.resource_name=="Gloves":
 				glove = hand.mesh.surface_get_array_len(index)>=300
 		check(glove,id+" Handfläche und Finger "+side)
+	if not id.ends_with("_hero"):
+		var head := unit.find_child("Equipment_head",true,false) as MeshInstance3D
+		var detailed := false
+		if head != null:
+			for i in head.mesh.get_surface_count():
+				var skin := head.get_active_material(i) as BaseMaterial3D
+				if skin == null or skin.resource_name!="FieldSkin":
+					continue
+				detailed = skin.albedo_texture!=null and skin.normal_enabled and skin.normal_texture!=null
+				if detailed:
+					check(skin.albedo_texture.get_size()==Vector2(512,384) and skin.normal_texture.get_size()==skin.albedo_texture.get_size(),id+" Hautauflösung")
+		check(detailed,id+" Gesichtsfarbe und Relief")
 	if id.ends_with("_hero"):
 		var face := unit.find_child("Portrait",true,false) as MeshInstance3D
 		check(face != null,id+" Kopf")
@@ -167,6 +179,18 @@ func check_rig(id: String) -> void:
 				check(bones[i+j]<body.skin.get_bind_count(),id+" Knochenindex")
 			check(absf(1.0-total)<0.001,id+" Gewichtssumme")
 	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	if id.ends_with("_inf"):
+		var left := rig.find_bone("hand.L")
+		var right := rig.find_bone("hand.R")
+		for motion in ["Idle","Walk","Crouch","LowWalk","Shoot"]:
+			ap.play(motion,0)
+			ap.advance(0.0)
+			for frame in 24:
+				ap.seek(frame/24.0*ap.current_animation_length,true)
+				var a := rig.get_bone_global_pose(left).origin
+				var b := rig.get_bone_global_pose(right).origin
+				var span := a.distance_to(b)
+				check(absf(span-0.3432)<0.006,id+" "+motion+" Handabstand %.4f" % span)
 	for name in ["Idle","Walk","Shoot","Die","Crouch","LowWalk"]:
 		check(ap.has_animation(name),id+" "+name)
 		if name not in ["Idle","Walk","Crouch","LowWalk"] or not ap.has_animation(name):

@@ -41,31 +41,42 @@ func fit(root: Node3D, faction: String, model: String) -> void:
 
 # Elliptische Stoffbahnen. Die Falte sinkt vorn ab und läuft seitlich aus.
 func _fold(p: Vector3, radii: Vector2, h: float, tilt: float, sag: float, tint: Color) -> void:
-	var last := PackedVector3Array()
+	const STEPS := 32
+	const WIDTH := [0.86,0.98,1.0,0.97,0.82]
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	for j in WIDTH.size():
+		var t := j/4.0
+		for i in STEPS:
+			var a := TAU*i/STEPS
+			var drape := maxf(0.0,cos(a+0.32*sin(p.y*48)))
+			var y := tilt*sin(a)-sag*drape*drape+h*(t-0.5)
+			y += h*(0.11*sin(3*a+2*t+p.y*37)+0.047*sin(6*a-t))
+			var r: float = WIDTH[j]+0.034*sin(3*a+1.7*t+p.y*15)+0.015*cos(8*a+2*t)
+			points.append(p+Vector3(r*radii.x*sin(a),y,r*radii.y*cos(a)))
+	# Gemeinsame Normalen über die Naht hinweg. Vertiefungen bleiben dunkler.
+	for j in WIDTH.size():
+		for i in STEPS:
+			var k := j*STEPS+i
+			var across := points[j*STEPS+(i+1)%STEPS]-points[j*STEPS+posmod(i-1,STEPS)]
+			var up := points[k+STEPS if j<4 else k]-points[k-STEPS if j>0 else k]
+			normals.append(across.cross(up).normalized())
+	st.set_uv(Vector2.ZERO)
 	for j in 4:
-		var ring := PackedVector3Array()
-		var width: float = [0.91,1.0,0.98,0.87][j]
-		for i in 28:
-			var a := TAU*i/28
-			var drape := maxf(0.0,cos(a+0.43*sin(p.y*48)))
-			var y := tilt*sin(a)-sag*drape*drape+h*(j/3.0-0.5)
-			var r := width+0.034*sin(3*a+0.6*j+p.y*15)
-			ring.append(p+Vector3(r*radii.x*sin(a),y,r*radii.y*cos(a)))
-		if j>0:
-			var shade := tint.darkened(0.16) if j==1 else (tint.lightened(0.045) if j==3 else tint)
-			for i in 28:
-				var k := (i+1)%28
-				var inner := Vector3(p.x,(ring[i].y+last[i].y)*0.5,p.z)
-				_tri(last[i],last[k],ring[k],inner,shade)
-				_tri(last[i],ring[k],ring[i],inner,shade)
-		last = ring
+		for i in STEPS:
+			var a := j*STEPS+i
+			var b := j*STEPS+(i+1)%STEPS
+			for k: int in [a,a+STEPS,b,b,a+STEPS,b+STEPS]:
+				st.set_normal(normals[k])
+				st.set_color(tint.darkened(0.25*(1.0-sin(PI*floorf(float(k)/STEPS)*0.25))))
+				st.add_vertex(points[k])
 
 func _collar(f: String) -> void:
 	var tint: Color = {"west":Color("#48576b"),"red":Color("#863a30"),"shadow":Color("#9f764a")}[f]
 	var wide := f!="west"
 	for i in (4 if wide else 3):
-		var w := (0.252 if wide else 0.206)-i*0.026
-		_fold(Vector3(0,1.487+i*0.028,0.007),Vector2(w,w*0.95),0.064,
+		var w := (0.226 if wide else 0.192)-i*0.022
+		_fold(Vector3(0,1.487+i*0.028,0.007),Vector2(w,w*0.94),0.081,
 			(-0.026 if f=="shadow" else 0.012)+0.012*sin(i*2.0),0.053 if wide else 0.032,tint.lightened(i*0.019))
 	for side in [-1,1]:
 		var top := Vector3(side*0.142,1.467,0.139)
@@ -114,7 +125,7 @@ func _gaiter(f: String, side: float) -> void:
 func _headwear(f: String) -> void:
 	if f=="shadow":
 		for i in 3:
-			_fold(Vector3(0,1.598+i*0.025,0.02),Vector2(0.134,0.14),0.045,0.012-i*0.009,0.006,CLOTH[f].lightened(i*0.065))
+			_fold(Vector3(0,1.598+i*0.025,0.02),Vector2(0.118,0.138),0.058,0.019-i*0.014,0.003,CLOTH[f].lightened(i*0.065))
 	else:
 		for s in [-1,1]:
 			# Schmale Einsätze entlang des Schalenprofils
@@ -128,17 +139,12 @@ func _headwear(f: String) -> void:
 			_beam(Vector3(s*0.127,1.75,0.02),Vector3(s*0.109,1.68,0.058),0.014,LEATHER)
 	for s in [-1.0,1.0]:
 		if f=="west":
-			_beam(Vector3(0,1.696,0.168),Vector3(s*0.098,1.694,0.14),0.007,TRIM)
-			_beam(Vector3(s*0.099,1.71,0.133),Vector3(s*0.132,1.695,0.024),0.02,TRIM)
-			_beam(Vector3(0,1.615,0.153),Vector3(s*0.078,1.642,0.147),0.017,TRIM)
+			_beam(Vector3(s*0.089,1.78,0.115),Vector3(s*0.132,1.725,0.024),0.018,TRIM)
+			_beam(Vector3(s*0.112,1.689,0.025),Vector3(s*0.068,1.607,0.062),0.013,LEATHER)
+			_beam(Vector3(s*0.068,1.607,0.062),Vector3(0,1.564,0.09),0.013,LEATHER)
 		elif f=="red":
 			_beam(Vector3(s*0.08,1.81,0.112),Vector3(s*0.142,1.765,-0.019),0.023,LEATHER)
 			_beam(Vector3(s*0.116,1.735,0.015),Vector3(s*0.081,1.62,0.055),0.015,LEATHER)
 			_beam(Vector3(s*0.081,1.62,0.055),Vector3(0,1.578,0.081),0.015,LEATHER)
 		else:
 			_beam(Vector3(s*0.122,1.737,-0.018),Vector3(s*0.092,1.644,0.074),0.018,CLOTH[f])
-			for i in 3:
-				var fold := Vector3(s*0.064,1.603+i*0.019,0.128)
-				var shade: Color = CLOTH[f].lightened(0.09*i)
-				_beam(Vector3(0,1.608+i*0.017,0.144),fold,0.016,shade)
-				_beam(fold,Vector3(s*0.105,1.59+i*0.021,0.064),0.016,shade)

@@ -77,7 +77,10 @@ def build_body(mat_uniform, mat_boot, faction):
                 p += tangent*(fold*0.092*math.sin(a*2+i*0.6))
                 # Mehr Stoff an der Außenseite der Gelenke, Zugfalten innen.
                 if not boot and fold>.05:
-                    p += front*(fold*.085*math.sin(a+i*1.8))
+                    p += front*(fold*.055*math.sin(a+i*1.8))
+                    # Diagonal compression lines turn into the inner joint.
+                    p += tangent*(.009*math.cos(a+.7*i)+.003*math.sin(3*a+i))
+                    p += (p-centers[i])*(.047*math.cos(i*2.7+2*a))
                 vertices.append(p)
                 bindings.append(weights)
                 if i:
@@ -293,7 +296,7 @@ def loft(name, mat, rows, sample, count=16):
     return ob
 
 
-def hand_parts(side, M, objs):
+def hand_parts(side, M, objs, variant):
     """One continuous glove from wrist to metacarpals. Fingers curl around their own axes."""
     bone = "hand."+side
     wr = Vector(J["wrist."+side][0])
@@ -301,6 +304,11 @@ def hand_parts(side, M, objs):
     x = Vector((0,0,1)).cross(d).normalized()
     up = d.cross(x)
     sign = 1 if side=="R" else -1
+    if variant=="inf":
+        d = Vector((-.97,-.23,.08) if side=="L" else (.39,-.9,.19)).normalized()
+        normal = Vector((.08,-.12,-1) if side=="L" else (-1,-.25,.1))
+        x = normal.cross(d).normalized()
+        up = d.cross(x)
     def palm(row,c,s):
         t,w,h = row
         return wr+d*t+x*w*c+up*(h*s-.09*t)
@@ -328,7 +336,7 @@ def hand_parts(side, M, objs):
     for i,scale in enumerate((1.0,1.07,.99,.83)):
         offset = (1.5-i)*.022*sign
         base = wr+d*(.096-.003*abs(i-1))+x*offset-up*.009
-        digit(base,d,x,scale,.72+i*.13)
+        digit(base,d,x,scale,(1.04 if variant=="inf" else .72)+i*.11)
         objs.append((prim("sphere","Knuckle",base+up*.019-d*.009,
                           (.019,.028,.012),M["boot"],rot=d.to_track_quat("Y","Z").to_euler()),bone))
     digit(wr+d*.046+x*sign*.032-up*.004,d*.8+x*sign*.6,x*.8-d*sign*.6,1.15,.86)
@@ -398,29 +406,6 @@ PORTRAITS = { # Kieferbreite, Nasenrücken, Augenabstand, Lidneigung, Mundbreite
 }
 profile = PORTRAITS["west"]
 
-def jaw(z):
-    return (0.96 if profile==PORTRAITS["red"] else 0.895) - profile[0]*max(0.0,-z-0.12)**1.25
-
-def head_shape(nx, ny, nz):
-    x, z = nx * jaw(nz), nz
-    if ny >= 0:
-        return x, ny, z
-    a = abs(x)
-    # Augenhöhle, Jochbein, Schläfe und Brauenbogen.
-    d = -0.094 * _G(a,z,0.38,0.076,0.245,0.122)
-    d += 0.065 * _G(a,z,0.49,-0.135,0.29,0.22)
-    d -= 0.04 * _G(a,z,0.78,0.14,0.16,0.24)
-    d += 0.075 * _G(a,z,0.35,0.235,0.34,0.115)
-    d += profile[1]*(0.102*_G(x,z,0,0.015,0.103,0.26) +
-                     0.145*_G(x,z,0,-0.188,0.115,0.093))
-    d += 0.074*_G(a,z,0.123,-0.227,0.069,0.056)
-    d -= 0.035 * _G(a,z,0.093,-0.268,0.05,0.044)
-    d += 0.065 * _G(x,z,0,-0.44,0.32,0.18)
-    d -= 0.023 * _G(x,z,0,-0.335,0.034,0.063)
-    d += (0.186 if profile==PORTRAITS["red"] else 0.136)*_G(x,z,0,-0.735,0.34,0.158)
-    d += 0.05*_G(a,z,0.68,-0.43,0.17,0.22)
-    return x, ny*(1+d), z
-
 # Querschnitte in Millimetern ab Kinn. Halbe Breite, Vorder- und Hinterkante.
 # Das Kinn liegt vor dem Hals, der Kieferwinkel unterhalb des Ohrs.
 SECTIONS = (
@@ -488,11 +473,6 @@ def sculpt(v):
     z += raise_by*chin*chin*(3-2*chin)
     return Vector((x/HEAD_A.x,(y-HEAD_C.y)/HEAD_A.y,(z-HEAD_C.z)/HEAD_A.z))
 
-def depth(x, z):
-    v = (z-HEAD_C.z)/HEAD_A.z
-    u = x/(HEAD_A.x*jaw(v))
-    return HEAD_C.y + HEAD_A.y*head_shape(u,-math.sqrt(max(0,1-u*u-v*v)),v)[1]
-
 def pigmented(mesh, colors):
     attr = mesh.color_attributes.new(name="Complexion", type="BYTE_COLOR", domain="POINT")
     for v, color in zip(attr.data, colors):
@@ -525,7 +505,7 @@ def patch(name, mat, nu, nv, sample, reverse=False, portrait=False):
     for j in range(nv+1):
         for i in range(nu+1):
             x,z,lift,col = sample(i/nu,j/nv)
-            points.append((x,(facial_depth(x,z) if portrait else depth(x,z))-lift,z))
+            points.append((x,facial_depth(x,z)-lift,z))
             colors.append(col)
             if i and j:
                 k = len(points)-1
@@ -541,11 +521,11 @@ def patch(name, mat, nu, nv, sample, reverse=False, portrait=False):
     bpy.context.collection.objects.link(ob)
     return ob
 
-def portrait_skin(faction, base):
+def portrait_skin(faction, base, field=False):
     """Abgestimmte Farb- und Tangentennormalkarten für die Kopfabwicklung."""
     import numpy as np
     rng = np.random.default_rng({"red":13,"west":38,"shadow":76}[faction])
-    rows,cols = 768,1024
+    rows,cols = (384,512) if field else (768,1024)
     z = 1.54+0.30*(np.arange(rows)[:,None]+0.5)/rows
     phi = math.tau*((np.arange(cols)[None,:]+0.5)/cols-0.5)
     x = np.sin(phi)*np.array([section(v)[0] for v in z[:,0]])[:,None]
@@ -595,7 +575,7 @@ def portrait_skin(faction, base):
     pigment *= 1-0.21*socket-0.12*spot(0.015,1.655,0.008,0.006)
     rgba = np.ones((*shape,4),dtype=np.float32)
     color = base.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value
-    rgba[:,:,:3] = pigment[:,:,None]*np.array(color[:3])
+    rgba[:,:,:3] = pigment[:,:,None]*(.91 if field else np.array(color[:3]))
     rgba[:,:,0] *= 1+0.043*blush+0.017*blood
     rgba[:,:,1] *= 1-0.12*blush-0.045*socket
     rgba[:,:,2] *= 1-0.055*blush+0.057*socket
@@ -606,7 +586,7 @@ def portrait_skin(faction, base):
     image.pixels.foreach_set(rgba.ravel())
     image.pack()
     mat = base.copy()
-    mat.name = "PortraitSkin"
+    mat.name = "FieldSkin" if field else "PortraitSkin"
     nodes = mat.node_tree.nodes
     tex = nodes.new("ShaderNodeTexImage")
     tex.image = image
@@ -748,6 +728,10 @@ def expressive_head(rig, faction, M):
         ob.select_set(True)
     bpy.ops.object.join()
     face.name = "Portrait"
+    unwrap_skin(face)
+    attach(face,rig,"head")
+
+def unwrap_skin(face):
     uv = face.data.uv_layers.new(name="PortraitUV")
     # Abwicklung nach Winkel statt Frontalprojektion. Die Naht liegt am Hinterkopf.
     coords = []
@@ -763,7 +747,6 @@ def expressive_head(rig, faction, M):
         wraps = max(u for u,v in corners)-min(u for u,v in corners)>0.5
         for loop,(u,v) in zip(poly.loop_indices,corners):
             uv.data[loop].uv = (u+1 if wraps and u<0.5 else u,v)
-    attach(face,rig,"head")
 
 def seam(t,faction):
     return 1.63 + (0.0028 if faction=="red" else 0.0012)*t*t - 0.0005*math.cos(2*math.pi*t)
@@ -789,28 +772,29 @@ def features(parts, M, faction, portrait=False):
             z = lo+(hi-lo)*v
             dx, dz = x-sign*spacing,z-1.698
             radius = math.hypot(dx,dz)
-            c = (0.53,0.49,0.45)
+            c = (0.36,0.33,0.29)
             if radius<0.0059:
                 c = (0.13,0.06,0.028) if faction!="red" else (0.067,0.115,0.122)
                 if radius<0.0029 or radius>0.0049:
                     c = (0.009,0.007,0.006)
                 if math.hypot(dx+0.002,dz-0.002)<0.0011:
                     c = white
-            return x,z,0.0013+arch*(0.003+0.001*math.sin(v*math.pi)),tuple(q*(1-0.53*v**3) for q in c)
+            return x,z,0.0013+arch*(0.003+0.001*math.sin(v*math.pi)),tuple(q*(1-0.65*v**2) for q in c)
         if portrait:
             parts.append((eye_globe(sign,M["eyew"]),"head"))
         else:
+            M["eyew"].node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = .56
             add("Eye",M["eyew"],32,12,eye,sign<0)
         for upper in [False,True]:
             def lid(u,v):
                 x,lo,hi,arch = orbit(u)
-                z = hi+(0.006 if portrait else 0.009)*v*arch if upper else lo-(0.004 if portrait else 0.006)*v*arch
-                lift = (0.0016+0.003*arch)*(1-v)+0.0013*arch*math.sin(math.pi*v)
+                z = hi+(0.006 if portrait else 0.0065)*v*arch if upper else lo-(0.004 if portrait else 0.0045)*v*arch
+                lift = (0.0016+0.003*arch)*(1-v)+0.0008*arch*math.sin(math.pi*v)
                 if portrait:
                     boundary = hi if upper else lo
                     rim = max(0.0006,facial_depth(x,boundary)-globe_front(x,boundary)+0.00045)
                     lift = rim*(1-v)**1.35+0.0011*arch*math.sin(math.pi*v)
-                value = 0.63+0.34*v-0.18*math.exp(-((v-0.74)/0.15)**2)
+                value = 0.58+0.39*v-0.18*math.exp(-((v-0.74)/0.15)**2)
                 return x,z,lift,(value,value*0.86,value*0.82)
             add("Lid",M["skin"],20,5,lid,(sign<0)==upper)
         def lash(u,v):
@@ -852,10 +836,10 @@ def make_head(name, scale, mat_skin, mat_lip, keep=None, smooth=0, portrait=Fals
     """Kopfnetz. keep(nx,ny,nz) wählt Flächen (für Haar-/Bartschalen); ohne keep: ganzer Kopf mit Lippenmaterial."""
     bm = bmesh.new()
     # Kopf feiner, Schalen (Haar, Bart, Lippen) gröber: sie werden anschließend noch geglättet
-    segments = (144,96) if portrait else ((64,40) if keep is None else (40,26))
+    segments = (144,96) if portrait else ((80,54) if keep is None else (40,26))
     bmesh.ops.create_uvsphere(bm, u_segments=segments[0], v_segments=segments[1], radius=1.0)
     for v in bm.verts:
-        v.co = sculpt(v.co) if portrait else Vector(head_shape(*v.co))
+        v.co = sculpt(v.co)
         if portrait and v.co.y<0:
             # Augenhöhle hinter der Sklera, mit weichem Übergang an den Augenwinkeln.
             x,z = abs(v.co.x)*HEAD_A.x, HEAD_C.z+v.co.z*HEAD_A.z
@@ -876,7 +860,7 @@ def make_head(name, scale, mat_skin, mat_lip, keep=None, smooth=0, portrait=Fals
     bpy.context.scene.collection.objects.link(ob)
     me.materials.append(mat_skin)
     if name == "Head":
-        pigmented(me,[complexion(v.co,profile==PORTRAITS["red"],portrait) for v in me.vertices])
+        pigmented(me,[complexion(v.co,profile==PORTRAITS["red"],True) for v in me.vertices])
     for p in me.polygons:
         p.use_smooth = True
     if smooth > 0:
@@ -1094,17 +1078,14 @@ def gear(faction, variant, rig, M):
             objs.append((prim("sphere", "Star", (0, -0.135, 1.81), (0.04, 0.018, 0.04), M["gold"]), "head"))
     elif faction == "west":
         headgear(objs,faction,M)
-        visor = [(-0.103, 1.748), (0, 1.756), (0.103, 1.748), (0.083, 1.689),
-                 (0.028, 1.682), (0, 1.693), (-0.028, 1.682), (-0.083, 1.689)]
-        gasket = [(x * 1.14, 1.72 + (z - 1.72) * 1.28) for x, z in visor]
-        objs.append((plate("VisorGasket", gasket, -0.156, 0.063, M["gear"], 0.009), "head"))
-        objs.append((plate("Visor", visor, -0.167, 0.027, M["visor"], 0.005), "head"))
-        chin = [(-0.094, 1.696), (-0.04, 1.684), (0, 1.697), (0.04, 1.684), (0.094, 1.696),
-                (0.085, 1.624), (0.043, 1.585), (-0.043, 1.585), (-0.085, 1.624)]
-        objs.append((plate("JawGuard", chin, -0.167, 0.061, M["armor"], 0.011), "head"))
-        objs.append((prim("cube", "JawVent", (0, -0.168, 1.633), (0.062, 0.012, 0.013), M["visor"], bevel=0.004), "head"))
+        # Visier in der hochgeklappten Stellung.
+        visor = [(-.093,1.806),(0,1.818),(.093,1.806),(.082,1.764),
+                 (.024,1.758),(0,1.766),(-.024,1.758),(-.082,1.764)]
+        gasket = [(x*1.1,1.784+(z-1.784)*1.19) for x,z in visor]
+        objs.append((plate("VisorGasket", gasket,-.157,.047,M["gear"],.007),"head"))
+        objs.append((plate("Visor", visor,-.164,.016,M["visor"],.004),"head"))
         for side in (-1, 1):
-            objs.append((prim("sphere", "HelmetEarCup", (side * 0.11, 0.005, 1.715), (0.045, 0.106, 0.089), M["armor"]), "head"))
+            objs.append((prim("sphere", "HelmetEarCup", (side * 0.11, 0.005, 1.715), (0.068, 0.106, 0.105), M["armor"]), "head"))
             objs.append((prim("cube", "HelmetRail", (side * 0.122, 0.008, 1.721), (0.022, 0.08, 0.03), M["gear"], bevel=0.009), "head"))
     elif faction == "red":
         headgear(objs,faction,M)
@@ -1114,16 +1095,12 @@ def gear(faction, variant, rig, M):
     if variant=="hero":
         expressive_head(rig,faction,M)
     else:
-        objs.append((make_head("Head", 1.0, M["skin"], None), "head"))
-        if faction != "west" or variant=="worker":
-            features(objs,M,faction)
-    for sx in (-0.043, 0.043):
-        if variant=="hero":
-            objs.append((auricle(1 if sx>0 else -1,M["skin"]),"head"))
-            continue
-        ex = sx * (2.24 if faction=="red" else 2.08)
-        objs.append((prim("sphere","Ear",(ex,0.012,1.682),(0.022,0.036,0.056),M["skin"]),"head"))
-        objs.append((prim("sphere","EarInner",(ex,0.0,1.682),(0.012,0.02,0.033),M["skin_dark"]),"head"))
+        face = make_head("Head",1.0,portrait_skin(faction,M["skin"],field=True),None)
+        unwrap_skin(face)
+        objs.append((face,"head"))
+        features(objs,M,faction)
+    for sign in (-1,1):
+        objs.append((auricle(sign,M["skin"]),"head"))
     objs.append((prim("sphere", "AdamsApple", (0, -0.045, 1.52), (0.022, 0.024, 0.026), M["skin"]), "head"))
     if not masked and variant != "hero":
         if faction == "west":
@@ -1217,7 +1194,7 @@ def gear(faction, variant, rig, M):
     # Schuhe und Hände mit allen Einzelheiten
     for side in ("L", "R"):
         boot_parts(side, M, objs)
-        hand_parts(side, M, objs)
+        hand_parts(side, M, objs, variant)
     # Kleidungsdetails: Kragen, Taschen und Gürtelschlaufen
     objs.append((prim("cyl", "Collar2", (0, 0.0, 1.52), (0.17, 0.16, 0.05), M["team"], v=14), "chest"))
     for sx in (-0.095, 0.095):
@@ -1246,7 +1223,41 @@ def _q(rig, bname, deg):
     q = Euler([math.radians(a) for a in deg], "XYZ").to_quaternion()
     return rest.inverted() @ q @ rest
 
+def carry_pose(pose, action, frame):
+    """Solve each arm in chest space. The two wrists share one moving reference."""
+    if action=="Die":
+        return
+    t = math.tau*(frame-1)/24
+    low = action in ("LowWalk","Crouch")
+    moving = action in ("Walk","LowWalk")
+    lift = .008*math.cos(t*(2 if moving else 1))
+    offset = Vector((.008*math.sin(t),-.012 if low else 0,.060 if low else .025))
+    pitch = -18 if low else -6
+    if action=="Shoot":
+        pitch = -12
+        offset = Vector((-.04,-.019,.24))
+    turn = Euler((math.radians(pitch),0,.028*math.sin(t))).to_quaternion()
+    pivot = Vector((-.106,-.17,1.11+lift))+offset
+    for side,sign in (("L",1),("R",-1)):
+        shoulder, elbow, wrist = [Vector(J[k+"."+side][0]) for k in ("shoulder","elbow","wrist")]
+        target = pivot+turn@Vector((.227,-.255,.035) if side=="L" else (0,0,0))
+        a,b = elbow-shoulder,wrist-elbow
+        axis = (target-shoulder).normalized()
+        length = min((target-shoulder).length,a.length+b.length-.001)
+        reach = (a.length_squared-b.length_squared+length**2)/(2*length)
+        pole = Vector((sign*.62,.34,-1))
+        bend = (pole-axis*pole.dot(axis)).normalized()
+        upper = axis*reach+bend*math.sqrt(max(0,a.length_squared-reach**2))
+        q = a.rotation_difference(upper)
+        r = b.rotation_difference(axis*length-upper)
+        for bone,rot in (("upperarm",q),("forearm",q.inverted()@r),("hand",r.inverted()@turn)):
+            pose[bone+"."+side] = tuple(math.degrees(v) for v in rot.to_euler("XYZ"))
+
+
 def key_pose(rig, frame, pose, root_loc=(0, 0, 0)):
+    if rig.get("carry",False):
+        pose = pose.copy()
+        carry_pose(pose,rig.animation_data.action.name,frame)
     for b in ALL_BONES:
         pb = rig.pose.bones[b]
         pb.rotation_mode = "QUATERNION"
@@ -1293,6 +1304,7 @@ def _leg(phase, drop, reach):
     return tuple(math.degrees(v) for v in (a,b-a,pitch-b))
 
 def make_anims(rig, variant):
+    rig["carry"] = variant=="inf"
     worker = variant == "worker"
     acts = []
 

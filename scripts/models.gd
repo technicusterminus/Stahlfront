@@ -416,9 +416,9 @@ static func _individualize(n: Node) -> void:
 			var mt = mesh.mesh.surface_get_material(i)
 			if mt is BaseMaterial3D:
 				var nm = String(mt.resource_name)
-				if nm == "Skin" or nm == "SkinDark" or nm == "Hair":
+				if nm in ["Skin","FieldSkin","SkinDark","Hair"]:
 					var dm: BaseMaterial3D = mt.duplicate()
-					dm.albedo_color = tone if nm == "Skin" else (tone.darkened(0.35) if nm == "SkinDark" else hair)
+					dm.albedo_color = tone if nm in ["Skin","FieldSkin"] else (tone.darkened(0.35) if nm == "SkinDark" else hair)
 					mesh.set_surface_override_material(i, dm)
 
 static func _teamcolor(n: Node, col: Color) -> void:

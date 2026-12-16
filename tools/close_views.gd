@@ -15,7 +15,7 @@ func _run() -> void:
 		var start: Vector2 = current_scene.starts_all[i]
 		var at: Vector3 = game.cell_center(game.world_to_cell(Vector3(start.x,0,start.y)))
 		var pid: int = game.add_player(f,false,at).id
-		for role in ["inf","harv",["arty","dozer","tech"][i]]:
+		for role in (["inf"] if current_scene.args.has("portrait") else ["inf","harv",["arty","dozer","tech"][i]]):
 			var id: String = f+"_"+role
 			var u = game.spawn_unit(id,pid,at)
 			u.body.rotation.y = -0.24
@@ -24,8 +24,13 @@ func _run() -> void:
 				ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 				ap.play("Walk",0)
 				ap.seek(ap.current_animation_length*0.25,true)
-				await capture(f+"_helmet",u.position+Vector3.UP*1.87,1.65,0.46,-6)
-				await capture(f+"_hands",u.position+Vector3.UP*1.21,1.7,0.32,-32)
+				await capture(f+"_helmet",u.position+Vector3.UP*1.96,1.95,0.18,-6)
+				await capture(f+"_hands",u.position+Vector3.UP*1.32,2.21,0.32,-24)
+				if current_scene.args.has("portrait"):
+					await capture(f+"_close",u.position+Vector3.UP*2.045,1.08,-0.12,-3)
+					ap.play("Crouch",0)
+					ap.seek(0.2,true)
+					await capture(f+"_squat",u.position+Vector3.UP*1.15,3.7,0.51,-13)
 			else:
 				await capture(id,u.position+Vector3.UP*1.47,9,0.55,-15)
 			game.remove_object(u)

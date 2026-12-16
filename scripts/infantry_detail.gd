@@ -121,8 +121,8 @@ func _merge(rig: Skeleton3D) -> ArrayMesh:
 				var material: Material = source.get_active_material(i)
 				var shade: Color = material.albedo_color if material is BaseMaterial3D else material.get_shader_parameter("base_col")
 				var surface: String = source.mesh.surface_get_material(i).resource_name
-				if surface in ["Skin","SkinDark"]:
-					shade = Color(1,1,1,0) if surface == "Skin" else Color(0.65,0.65,0.65,0)
+				if surface in ["Skin","FieldSkin","SkinDark"]:
+					shade = Color(1,1,1,0) if surface in ["Skin","FieldSkin"] else Color(0.65,0.65,0.65,0)
 				elif surface == "Hair":
 					shade = Color("#452f23")
 				# Nur für das Fernmodell. Jeder gemeinsame Punkt bleibt auf genau
@@ -223,15 +223,15 @@ static func _chest(f: String, team: Color, heavy: bool) -> Mesh:
 	var dark = M.mat(Color("#282939"),0.1,0.7)
 	match f:
 		"west":
-			M._bc(0.124,0.19,0.09,Vector3(0,1.507,0),stripe)
+			M._bc(0.08,0.14,0.092,Vector3(0,1.49,0),dark)
 			for s in [-1,1]:
 				var turn := Vector3(0,s*0.28,s*0.48)
 				M._bb(Vector3(0.132,0.053,0.022),Vector3(s*0.056,1.36,0.206),stripe,turn)
 				M._bb(Vector3(0.132,0.014,0.022),Vector3(s*0.056,1.324,0.206),rim,turn)
 				M._bb(Vector3(0.048,0.29,0.032),Vector3(s*0.084,1.335,-0.221),stripe)
 		"red":
-			M._bc(0.126,0.235,0.114,Vector3(0,1.507,0),stripe,Vector3(0.15,0,0.11))
-			M._bc(0.21,0.229,0.025,Vector3(0,1.46,0),seam,Vector3(0.15,0,0.11))
+			M._bc(0.091,0.167,0.108,Vector3(0,1.493,0),seam,Vector3(0.15,0,0.11))
+			M._bc(0.158,0.169,0.025,Vector3(0,1.46,0),seam,Vector3(0.15,0,0.11))
 			var roll := Vector3(0,1.446,-0.211)
 			M._bc(0.083,0.083,0.46,roll,M.mat(Color("#918160")),Vector3(0,0,PI/2))
 			for s in [-1,1]:
@@ -241,8 +241,8 @@ static func _chest(f: String, team: Color, heavy: bool) -> Mesh:
 			M._bb(Vector3(0.09,0.121,0.018),Vector3(-0.115,1.30,0.238),stripe,Vector3(0.03,0,0.08))
 			M._bb(Vector3(0.092,0.019,0.022),Vector3(-0.117,1.266,0.237),rim,Vector3(0.03,0,0.08))
 		"shadow":
-			M._bc(0.143,0.234,0.115,Vector3(0,1.514,0),dark,Vector3(0.19,0,-0.18))
-			M._bc(0.205,0.24,0.032,Vector3(0,1.466,0),stripe,Vector3(0.19,0,-0.18))
+			M._bc(0.087,0.16,0.121,Vector3(0,1.497,0),dark,Vector3(0.19,0,-0.18))
+			M._bc(0.147,0.172,0.032,Vector3(0,1.466,0),stripe,Vector3(0.19,0,-0.18))
 			for s in [-1,1]:
 				var at := Vector3(s*0.089,1.285+s*0.034,-0.254)
 				M._bb(Vector3(0.145,0.45,0.029),at,stripe,Vector3(0.25,0,s*0.21))
