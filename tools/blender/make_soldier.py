@@ -1,4 +1,4 @@
-"""Soldaten für Stahlfront: organischer Körper (Skin-Modifier), Rig, Ausrüstung, Animationen.
+"""Soldaten für Stahlfront: anatomische Körperquerschnitte, Rig, Ausrüstung, Animationen.
 
 Aufruf:
   blender -b -P tools/blender/make_soldier.py -- <projektordner> [fraktion] [variante]
@@ -57,93 +57,92 @@ EDGES = [("pelvis", "spine"), ("spine", "chest"), ("chest", "neck"),
          ("chest", "shoulder.L"), ("shoulder.L", "elbow.L"), ("elbow.L", "wrist.L"), ("wrist.L", "hand.L"),
          ("chest", "shoulder.R"), ("shoulder.R", "elbow.R"), ("elbow.R", "wrist.R"), ("wrist.R", "hand.R")]
 
-# Gliedmaßen werden fein unterteilt, damit Knie und Ellbogen sauber knicken.
-# Profil: (t entlang des Knochens, Radiusfaktor, Vorschub nach vorne in m)
-PROFILES = {
-    ("hip", "knee"):       [(0.2, 1.02, 0.0), (0.45, 0.98, -0.008), (0.7, 0.88, -0.004), (0.88, 0.8, 0.0)],
-    ("knee", "ankle"):     [(0.08, 0.98, -0.012), (0.3, 1.04, 0.012), (0.55, 0.92, 0.01), (0.8, 0.78, 0.0)],
-    ("shoulder", "elbow"): [(0.25, 1.0, 0.0), (0.5, 1.03, -0.006), (0.82, 0.86, 0.0)],
-    ("elbow", "wrist"):    [(0.12, 1.0, 0.008), (0.4, 1.02, 0.0), (0.75, 0.86, 0.0)],
-}
+def build_body(mat_uniform, mat_boot, faction):
+    """Loft through anatomical sections in rest pose, with explicit joint weights."""
+    vertices, faces, bindings, slots = [], [], [], []
+    ease = {"west": 0.99, "red": 1.045, "shadow": 1.015}[faction]
 
-def _limb_kind(a, b):
-    for (ka, kb), prof in PROFILES.items():
-        if a.startswith(ka) and b.startswith(kb):
-            return prof
-    return None
+    def tube(rows, n=14, boot=False):
+        start = len(vertices)
+        centers = [Vector(row[0]) for row in rows]
+        for i, (center, width, depth, weights, fold) in enumerate(rows):
+            tangent = (centers[min(i+1,len(rows)-1)]-centers[max(0,i-1)]).normalized()
+            across = Vector((1,0,0))
+            front = tangent.cross(across).normalized()
+            across = front.cross(tangent)
+            for k in range(n):
+                a = math.tau*k/n
+                ripple = 1 + fold*(0.72*math.sin(3*a+i*1.4)+0.28*math.cos(5*a-i))
+                p = centers[i] + ripple*(across*(width*math.cos(a)) + front*(depth*math.sin(a)))
+                p += tangent*(fold*0.061*math.sin(a*2+i*0.6))
+                vertices.append(p)
+                bindings.append(weights)
+                if i:
+                    j = start+i*n+k
+                    nxt = start+i*n+(k+1)%n
+                    faces.append((j-n, nxt-n, nxt, j))
+                    slots.append(int(boot))
+        faces.extend([tuple(reversed(range(start,start+n))), tuple(range(len(vertices)-n,len(vertices)))])
+        slots.extend([int(boot)]*2)
 
-def build_body(mat_uniform, mat_boot):
-    verts = []
-    radii = []
-    index = {}
-    for n, (p, r) in J.items():
-        if n in ("head", "headtop"):
-            continue  # Der Kopf hat ein eigenes, detaillierteres Netz.
-        index[n] = len(verts)
-        q = Vector(p)
-        if n.startswith("knee"):
-            q += Vector((0, -0.018, 0))      # Kniescheibe
-        if n.startswith("elbow"):
-            q += Vector((0, 0.012, 0))       # Ellbogenspitze
-        verts.append(q)
-        if n in ("chest", "spine"):
-            radii.append((r * (1.32 if n=="chest" else 1.18), r * 0.88))
-        elif n == "pelvis":
-            radii.append((r * 1.15, r * 0.9))
-        else:
-            radii.append((r, r))
-    edges = []
-    for a, b in EDGES:
-        prof = _limb_kind(a, b)
-        if prof is None:
-            edges.append((index[a], index[b]))
-            continue
-        pa, ra = Vector(J[a][0]), J[a][1]
-        pb, rb = Vector(J[b][0]), J[b][1]
-        prev = index[a]
-        for t, k, fwd in prof:
-            v = pa.lerp(pb, t) + Vector((0, fwd, 0))
-            rr = (ra + (rb - ra) * t) * k
-            verts.append(v)
-            radii.append((rr, rr))
-            edges.append((prev, len(verts) - 1))
-            prev = len(verts) - 1
-        edges.append((prev, index[b]))
-    me = bpy.data.meshes.new("Body")
-    me.from_pydata([tuple(v) for v in verts], edges, [])
-    ob = bpy.data.objects.new("Body", me)
-    bpy.context.scene.collection.objects.link(ob)
-    activate(ob)
-    sk = ob.modifiers.new("Skin", "SKIN")
-    sk.use_smooth_shade = True
-    for i, rr in enumerate(radii):
-        me.skin_vertices[0].data[i].radius = rr
-    me.skin_vertices[0].data[index["pelvis"]].use_root = True
-    sub = ob.modifiers.new("Sub", "SUBSURF")
-    sub.levels = 1
-    sub.render_levels = 1
-    bpy.ops.object.modifier_apply(modifier="Skin")
-    bpy.ops.object.modifier_apply(modifier="Sub")
-    # Die Silhouette unter dem Stoff folgt Oberschenkel, Wade und Oberarm.
-    for vertex in ob.data.vertices:
-        x,y,z = vertex.co
-        if 0.26 < z < 0.89 and abs(x)<0.23:
-            mid = math.copysign(0.11,x)
-            bulk = 0.094*math.exp(-((z-0.715)/0.115)**2)+0.085*math.exp(-((z-0.38)/0.07)**2)
-            crease = 0.043*math.sin(92*z+15*x)*math.exp(-((z-0.52)/0.13)**2)
-            vertex.co.x += (x-mid)*(bulk+crease)
-            vertex.co.y += y*(bulk+crease)-0.012*math.exp(-((z-0.676)/0.135)**2)
-        elif z>1.05 and abs(x)>0.184:
-            vertex.co.x += math.copysign(0.016*math.exp(-((z-1.375)/0.102)**2),x)
-    ob.data.update()
-    ob.data.materials.append(mat_uniform)
-    ob.data.materials.append(mat_boot)
-    for p in ob.data.polygons:
-        c = p.center
-        if c.z < 0.26:
-            p.material_index = 1
-        p.use_smooth = True
-    return ob
+    def mix(a,b,t):
+        return {a:1-t,b:t}
+
+    torso = []
+    for z,y,w,d in [(0.825,0.01,0.129,0.090),(0.88,0.016,0.183,0.136),
+                    (0.94,0.009,0.188,0.14),(1.00,0,0.162,0.132),(1.055,0,0.179,0.147),
+                    (1.096,0.004,0.159,0.128),(1.13,0.003,0.172,0.142),
+                    (1.22,0,0.186,0.148),(1.335,0,0.207,0.164),(1.41,0.003,0.227,0.139),
+                    (1.455,0.013,0.215,0.118),(1.493,0.014,0.143,0.098),(1.545,0,0.073,0.069)]:
+        weights = mix("root","spine",min(1,max(0,(z-0.883)/0.22))) if z<1.11 else mix("spine","chest",min(1,(z-1.11)/0.16))
+        torso.append(((0,y,z),w*ease,d,weights,0.052 if 1.02<z<1.17 else 0.014))
+    tube(torso,20)
+    for sign,side in [(1,".L"),(-1,".R")]:
+        leg = []
+        for z,x,y,w,d in [(0.145,.115,.02,.064,.058),(.23,.115,.019,.074,.081),
+                          (.31,.114,.024,.079,.082),(.39,.113,.019,.092,.097),
+                          (.438,.111,.008,.084,.088),(.467,.11,0,.093,.092),
+                          (.51,.11,-.012,.081,.091),(.55,.11,-.016,.089,.091),
+                          (.584,.11,-.014,.101,.104),(.612,.11,-.012,.091,.092),
+                          (.646,.11,-.011,.099,.106),(.708,.108,-.009,.106,.118),
+                          (.793,.102,.003,.108,.124),(.875,.097,.008,.109,.122),(.94,.09,.008,.092,.09)]:
+            weights = mix("shin"+side,"thigh"+side,min(1,max(0,(z-.445)/.146)))
+            if z>.81:
+                weights = mix("thigh"+side,"root",min(1,(z-.81)/.13))
+            leg.append(((sign*x,y,z),w*ease*.92,d*ease*.94,weights,.065 if .39<z<.67 else .031))
+        tube(leg)
+        tube([((sign*.115,y,z),w,d,mix("foot"+side,"shin"+side,t),0) for z,y,w,d,t in [
+            (.034,-.039,.051,.121,0),(.055,-.034,.054,.12,0),(.083,-.028,.054,.105,.1),
+            (.119,.0,.055,.063,.53),(.176,.016,.059,.061,1),(.224,.017,.063,.063,1)]],14,True)
+        shoulder, elbow, wrist, hand = [Vector(J[key+side][0]) for key in ("shoulder","elbow","wrist","hand")]
+        sleeve = []
+        for t,r in [(-.16,.048),(0,.085),(.18,.093),(.37,.086),(.58,.082),(.74,.074),
+                    (.81,.082),(.89,.068),(.96,.076),(1.05,.067),(1.16,.079),
+                    (1.29,.076),(1.55,.069),(1.73,.058),(1.82,.063),(1.94,.054),(2,.055),(2.31,.042)]:
+            p = shoulder.lerp(elbow,t) if t<=1 else (elbow.lerp(wrist,t-1) if t<=2 else wrist.lerp(hand,t-2))
+            weights = mix("upperarm"+side,"forearm"+side,min(1,max(0,(t-.78)/.44)))
+            if t<.2:
+                weights = mix("chest","upperarm"+side,(t+.16)/.36)
+            if t>1.9:
+                weights = mix("forearm"+side,"hand"+side,(t-1.9)/.42)
+            sleeve.append((p,r*ease*.94,r*.97,weights,.078 if .72<t<1.31 or t>1.7 else .025))
+        tube(sleeve,12)
+
+    mesh = bpy.data.meshes.new("Body")
+    mesh.from_pydata(vertices,[],faces)
+    mesh.materials.append(mat_uniform)
+    mesh.materials.append(mat_boot)
+    for poly,slot in zip(mesh.polygons,slots):
+        poly.material_index = slot
+        poly.use_smooth = True
+    body = bpy.data.objects.new("Body",mesh)
+    bpy.context.scene.collection.objects.link(body)
+    groups = {name:body.vertex_groups.new(name=name) for name in sorted(PARENT.keys() | {"root"})}
+    for index,weights in enumerate(bindings):
+        for bone,weight in weights.items():
+            if weight>0:
+                groups[bone].add([index],weight,"REPLACE")
+    return body
 
 # ------------------------------------------------------------------ Rig
 BONES = [
@@ -183,7 +182,7 @@ def skin_to(rig, body):
     body.select_set(True)
     rig.select_set(True)
     bpy.context.view_layer.objects.active = rig
-    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    bpy.ops.object.parent_set(type="ARMATURE")
 
 def attach(ob, rig, bone):
     """Objekt fest an einen Knochen hängen (bleibt in Weltlage)."""
@@ -1090,7 +1089,7 @@ def gear(faction, variant, rig, M):
     for side, x in (("L", 0.11), ("R", -0.11)):
         shin = "shin." + side
         objs.append((prim("sphere", "KneePadding", (x, -0.069, 0.519), (0.149, 0.109, 0.16), M["gear"]), shin))
-        objs.append((prim("cube", "KneeShell", (x, -0.114, 0.513), (0.101, 0.04, 0.114), M["armor"], bevel=0.018), shin))
+        objs.append((prim("cube", "KneeShell", (x, -0.114, 0.513), (0.11, 0.047, 0.107), M["armor"], bevel=0.018), shin))
     # Weste/Rucksack
     if variant != "worker":
         chest = [(-0.09, 1.47), (0.09, 1.47), (0.181, 1.375), (0.152, 1.225),
@@ -1110,7 +1109,7 @@ def gear(faction, variant, rig, M):
                 objs.append((plate("AbdominalLame", layer, -0.221, 0.059, M["armor"], 0.007), "chest"))
         elif faction == "red":
             for x in (-0.098, 0, 0.098):
-                objs.append((prim("cube", "VestPadding", (x, -0.16, 1.329), (0.092, 0.098, 0.207), M["pack"], rot=(0, x, x * 2.0), bevel=0.026), "chest"))
+                objs.append((prim("cube", "VestPadding", (x, -0.16, 1.329), (0.089, 0.095, 0.18), M["pack"], rot=(0, x, x * 2.0), bevel=0.026), "chest"))
             for z in (1.285, 1.354):
                 objs.append((prim("cube", "VestWebbing", (0, -0.213, z), (0.267, 0.024, 0.026), M["gear"], bevel=0.006), "chest"))
         else:
@@ -1123,7 +1122,7 @@ def gear(faction, variant, rig, M):
             upper_arm = shoulder.lerp(elbow, 0.22) + Vector((sign * 0.033, -0.005, 0.025))
             patch = M["mark"] if faction != "shadow" or side == "R" else M["gear"]
             shoulder_mat = M["pack"] if faction == "red" else M["armor"]
-            objs.append((prim("cube", "ShoulderPanel", upper_arm, (0.127, 0.168, 0.143), shoulder_mat, rot=(0, -sign * 0.32, 0), bevel=0.031), "upperarm." + side))
+            objs.append((prim("cube", "ShoulderPanel", upper_arm, (0.112, 0.164, 0.128), shoulder_mat, rot=(0, -sign * 0.32, 0), bevel=0.05), "upperarm." + side))
             objs.append((prim("cube", "ShoulderMark", upper_arm + Vector((sign * 0.04, -0.071, 0.025)), (0.05, 0.037, 0.038), patch, rot=(0, -sign * 0.32, 0), bevel=0.009), "upperarm." + side))
             if faction == "west":
                 wrist = Vector(J["wrist." + side][0])
@@ -1380,7 +1379,7 @@ def soldier_materials(faction, variant):
 def build(faction, variant):
     reset()
     M, uniform = soldier_materials(faction, variant)
-    body = build_body(uniform, M["boot"])
+    body = build_body(uniform, M["boot"], faction)
     rig = build_rig()
     skin_to(rig, body)
     gear(faction, variant, rig, M)

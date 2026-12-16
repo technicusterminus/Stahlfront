@@ -186,7 +186,8 @@ func _cab(f: String) -> void:
 				_beam(Vector3(sign_x*0.83,2.79,z),Vector3(0,2.79,z),0.047,TRIM)
 				_solid(Vector3(sign_x*1.056,1.69,z),Vector3(0.046,0.11,0.094),ALLOY)
 		else:
-			_beam(Vector3(x,2.58,0.16),Vector3(x,1.48,-1.78),0.087,TRIM)
+			_beam(Vector3(x,top+0.13,0.32),Vector3(x,1.48,-1.78),0.087,TRIM)
+			_beam(Vector3(x,top+0.13,0.32),Vector3(x*0.65,top+0.25,0.46),0.081,TRIM)
 			for j in 5:
 				_solid(Vector3(x*0.63,top+0.21,0.46+j*0.28),Vector3(0.085,0.09,0.11),TRIM)
 			_beam(Vector3(x*0.65,top+0.3,0.34),Vector3(x*0.65,top+0.3,1.7),0.074,ALLOY)
@@ -229,6 +230,53 @@ func _cab(f: String) -> void:
 		_solid(Vector3((i-2.5)*0.166 if vertical else 0,y if vertical else y+(i-2.5)*0.068,nose+0.072),
 			Vector3(0.05,0.42,0.04) if vertical else Vector3(1,0.024,0.04),ALLOY if f!="shadow" else PAINT[f])
 
+func _hull(f: String, model: String, scale: float, y: float) -> void:
+	# Längsschnitte von Heck bis Bug. Bei importierten Modellen bleibt der
+	# untere Teil mit den beweglichen Laufwerken im Originalnetz.
+	var full := model in ["scorpion","laser_tank","flame_tank"]
+	var rounded := f=="red"
+	var stations := [
+		Vector4(-2.12,0.82,-0.16,0.19), Vector4(-1.90,1.03,0.02,0.16),
+		Vector4(-1.37,1.09,0.065,0.14),Vector4(0.94,1.08,0.03,0.12),
+		Vector4(1.31,1.07,0.09,0.14),Vector4(1.56,1.04,0.075,0.15),
+		Vector4(1.92,0.99,-0.035,0.17),Vector4(2.21,0.92,-0.178,0.18),
+		Vector4(2.39,0.79,-0.27,0.12)]
+	var prev := PackedVector3Array()
+	var color: Color = PAINT[f]
+	for i in range(0 if full else 3,stations.size()):
+		var station: Vector4 = stations[i]
+		var z := station.x*scale
+		var w := station.y*scale*(0.87 if f=="west" else 1.0)
+		var top := y+station.z
+		var bottom := y-(0.73 if full else 0.55)+smoothstep(1.72,2.4,absf(station.x))*0.19
+		var bevel := minf(station.w,(top-bottom)*0.4)
+		var ring := PackedVector3Array()
+		for side in [-1.0,1.0]:
+			var edge := [Vector3(0,bottom,z),Vector3(side*w*0.83,bottom,z),
+				Vector3(side*w,bottom+bevel,z),Vector3(side*w,top-bevel,z)]
+			var steps := 4 if rounded else 1
+			for step in range(1,steps+1):
+				var a := step*PI*0.5/steps
+				edge.append(Vector3(side*(w-bevel+bevel*cos(a)),top-bevel+bevel*sin(a),z))
+			if side>0:
+				edge.reverse()
+				edge.pop_back()
+			ring.append_array(PackedVector3Array(edge))
+		ring.insert(1+ring.size()/2,Vector3(0,top+(0.044 if rounded else 0.023),z))
+		if not prev.is_empty():
+			var inside := Vector3(0,(top+bottom)*0.5,(z+prev[0].z)*0.5)
+			for k in ring.size():
+				var j := (k+1)%ring.size()
+				var shade := color.darkened(0.24) if minf(ring[k].y,ring[j].y)<bottom+0.02 else color
+				_tri(prev[k],prev[j],ring[j],inside,shade)
+				_tri(prev[k],ring[j],ring[k],inside,shade)
+			if i==(1 if full else 4) or i==stations.size()-1:
+				var cap := ring if i==stations.size()-1 else prev
+				var center := Vector3(0,(cap[0].y+cap[cap.size()/2].y)*0.5,cap[0].z)
+				for k in cap.size():
+					_tri(center,cap[k],cap[(k+1)%cap.size()],inside,color.darkened(0.16))
+		prev = ring
+
 func _deck(f: String, model: String) -> void:
 	var west := f=="west"
 	var heavy := model=="heavy_tank"
@@ -236,8 +284,7 @@ func _deck(f: String, model: String) -> void:
 	var y := 1.57 if heavy else (1.19 if model=="tank" else 1.27)
 	var paint: Color = PAINT[f]
 	var reach := 2.30 if west else 2.36
-	var width := 1.70 if west else 2.12
-	_solid(Vector3(0,y-0.165,(reach-0.47)*scale),Vector3(width*scale,0.4,1.08*scale),paint,0.23,0.91,Vector3(0,0,-0.37*scale))
+	_hull(f,model,scale,y)
 	for side in [-1.0,1.0]:
 		var x: float = side*scale
 		var shoulder := Vector3(x*1.21,y-0.105,(1.33 if west else 1.53)*scale)

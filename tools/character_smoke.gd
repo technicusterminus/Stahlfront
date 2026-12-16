@@ -1,6 +1,12 @@
 extends "res://tools/graphics_smoke.gd"
 ## Gleiches Licht, dieselbe Kameraposition und feste Phasen des Schrittpaars.
 func _run() -> void:
+	# Kein laufender Menütrack beim schnellen Beenden des Figurentests.
+	var music := root.get_node("Music")
+	music.set_process(false)
+	for player in music.get_children():
+		if player is AudioStreamPlayer:
+			player.stop()
 	for f in ["west","red","shadow"]:
 		for variant in ["inf","inf_at","worker","hero"]:
 			check_rig(f+"_"+variant)
@@ -137,6 +143,18 @@ func check_rig(id: String) -> void:
 			check(found,id+" Hautmaterial")
 	var ap: AnimationPlayer = unit.find_children("*","AnimationPlayer",true,false)[0]
 	var rig: Skeleton3D = unit.find_children("*","Skeleton3D",true,false)[0]
+	var body := rig.get_node("Body") as MeshInstance3D
+	for surface in body.mesh.get_surface_count():
+		var arrays := body.mesh.surface_get_arrays(surface)
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		check(weights.size()==4*arrays[Mesh.ARRAY_VERTEX].size(),id+" Hautgewichte")
+		for i in range(0,weights.size(),4):
+			var total := 0.0
+			for j in 4:
+				total += weights[i+j]
+				check(bones[i+j]<body.skin.get_bind_count(),id+" Knochenindex")
+			check(absf(1.0-total)<0.001,id+" Gewichtssumme")
 	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	for name in ["Idle","Walk","Shoot","Die"]:
 		check(ap.has_animation(name),id+" "+name)

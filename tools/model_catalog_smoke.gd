@@ -32,6 +32,15 @@ func _run() -> void:
 	for d in defs.units.values():
 		var unit = game.spawn_unit(d.id, ids[d.faction], base)
 		check(is_instance_valid(unit.body) and unit.model.height > 0, d.id)
+		if d.model=="truck":
+			var wheels: Array = unit.model.get("wheels",[])
+			check(wheels.size()==(4 if d.faction=="shadow" else 6),d.id+" Radzahl")
+			unit.speed_now = 1.0
+			unit._animate_chassis(0.05)
+			for wheel in wheels:
+				var pivot: Node3D = wheel[0]
+				check(absf(pivot.position.y-wheel[1])<0.015,d.id+" Bodenkontakt")
+				check(pivot.basis.x.dot(Vector3.RIGHT)>0.99 and pivot.basis.y.z>0.0,d.id+" Drehrichtung")
 		if d.model in ["inf","inf_at"] and unit.model.has("anim"):
 			var chest = unit.body.find_child("Equipment_chest",true,false)
 			check(chest != null,d.id + " Brustgelenk")

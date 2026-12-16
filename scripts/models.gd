@@ -429,6 +429,16 @@ static func _teamcolor(n: Node, col: Color) -> void:
 
 static func _imported_finish(material: BaseMaterial3D, mesh_name: StringName, col: Color) -> Material:
 	var surface := String(material.resource_name)
+	if surface=="FleetPaint" or surface=="FleetWheel":
+		if not _painted_materials.has(surface):
+			var finish := ShaderMaterial.new()
+			finish.shader = preload("res://shaders/weathered.gdshader")
+			finish.set_shader_parameter("linear_colors",true)
+			finish.set_shader_parameter("wheel",surface=="FleetWheel")
+			finish.set_shader_parameter("metal",surface=="FleetPaint")
+			ART_SURFACES.apply_shader(finish,"metal")
+			_painted_materials[surface] = finish
+		return _painted_materials[surface]
 	if "team" in surface.to_lower():
 		if surface == "TeamMarking":
 			return mat(col.lerp(Color(0.29, 0.31, 0.32), 0.17), 0.03, 0.54)
@@ -690,8 +700,7 @@ static func _tank(r: Node3D, pc: Material, model: String, out: Dictionary) -> vo
 			tr.set_meta("track", true)
 		box(r, Vector3(0.74 * k, 0.12, 4.0 * k), Vector3(sx * 1.15 * k, 0.88, 0), pc)
 	var profile = load("res://scripts/bodywork.gd")
-	profile.new().shell(r, Vector3(2.05 * k, 0.65, 3.8 * k), Vector3(0, 0.95, -0.1), pc, 0.29, 0.96)
-	box(r, Vector3(2.0 * k, 0.4, 0.9 * k), Vector3(0, 0.9, 1.95 * k), pc, Vector3(-0.45, 0, 0))
+	# Die durchgehende Wanne entsteht in Bodywork zusammen mit den Seitenteilen.
 	box(r, Vector3(1.6 * k, 0.3, 0.6), Vector3(0, 1.2, -1.85 * k), dark())
 	var t = node(r, Vector3(0, 1.28, -0.1))
 	profile.new().shell(t, Vector3(1.74 * k, 0.55, 1.97 * k), Vector3(0, 0.27, 0), pc, 0.32, 0.79)

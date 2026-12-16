@@ -1,280 +1,200 @@
-"""Nachschub-Lkw je Fraktion (Blender): west_truck, red_truck, shadow_truck.
-
-blender -b -P tools/blender/make_trucks.py -- <projektordner> <west|red|shadow>
-Ergebnis: models/units/<fraktion>_truck.glb (vorne = -Y, Boden = z 0). Die Fraktionsfassung hat Vorrang vor truck.glb.
-  Westbund      - aerodynamischer Kofferlaster: Fahrerhaus mit Pfeilform, Panoramascheibe, Containerkoffer mit Rolltor, Seitenschuerzen
-  Rote Allianz  - schwerer Armeelaster: Haubenfahrerhaus, 3 Achsen, Radkaesten, Planenaufbau mit Spriegeln, Reserverad, Seilwinde
-  Schattenfront - Schrott-Pickup: Kabine mit Panzerplatten, Ueberrollkaefig, offene Ladeflaeche mit Beute, Reifenstapel, Planen
+"""Rebuild three game-ready haulers. blender -b -P tools/blender/make_trucks.py -- . [west|red|shadow|all]
+Coordinates below are lateral, forward, height. Each wheel pivots at its own axle.
 """
-import math, os, sys, random
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import bpy
-import sf_common as S
-import sf_bld as B
+import bmesh
+from math import sin, cos, pi, tau
+from pathlib import Path
+import sys
 
-which, P = B.setup(33)
-random.seed(5)
-m = B.mats()
-DK, ST, YE, GLS, GLW, LC, LR, LW, WD, WL, CO, CD, RS, RB, WH = m.DK, m.ST, m.YE, m.GLS, m.GLW, m.LC, m.LR, m.LW, m.WD, m.WL, m.CO, m.CD, m.RS, m.RB, m.WH
-TP = B.M("TeamPaint", (0.6, 0.62, 0.58), 0.35, 0.55, 0.5, 0.5)
-OL = B.M("Olive", (0.25, 0.29, 0.2), 0.3, 0.7, 0.5, 0.7)
-CV = B.M("Canvas", (0.36, 0.38, 0.27), 0.0, 0.95, 0.3, 0.7)
-CV2 = B.M("CanvasShadow", (0.38, 0.33, 0.24), 0.0, 0.95, 0.3, 0.8)
-GLO = B.M("GlowOrange", (1.0, 0.55, 0.15), 0.0, 0.3, 0.0, 0.0, 7.0)
-WHT = B.M("TruckWhite", (0.84, 0.87, 0.9), 0.35, 0.3, 0.4, 0.4)
-WHT2 = B.M("TruckGrey", (0.55, 0.58, 0.62), 0.5, 0.4, 0.4, 0.5)
-RED = B.M("TruckRedPaint", (0.5, 0.08, 0.06), 0.3, 0.6, 0.4, 0.5)
-RUSTA = B.M("TruckRust", (0.42, 0.22, 0.12), 0.4, 0.85, 0.8, 0.8)
-RUSTB = B.M("TruckRustGrey", (0.3, 0.3, 0.28), 0.5, 0.8, 0.8, 0.8)
-RUSTC = B.M("TruckRustBlue", (0.2, 0.3, 0.38), 0.4, 0.8, 0.7, 0.8)
-PL = B.M("TruckPlate", (0.35, 0.37, 0.38), 0.5, 0.7, 0.6, 0.7)
-ROPE = B.M("TruckRope", (0.6, 0.55, 0.38), 0.0, 0.95, 0.2, 0.6)
-extras = []
+args = sys.argv[sys.argv.index("--")+1:]
+ROOT = Path(args[0]) / "models" / "units"
+RUBBER, BLACK, STEEL, EDGE = "272828", "333638", "656b68", "989e98"
 
 
-def add(o):
-    P.append(o)
-    return o
+class Shell:
+    def __init__(self):
+        self.vertices, self.colors, self.faces = [], [], []
+
+    def loft(self, rings, color, smooth=False):
+        n = len(rings[0])
+        start = len(self.vertices)
+        for j, ring in enumerate(rings):
+            for i, (x,y,z) in enumerate(ring):
+                self.vertices.append((x,-y,z))
+                self.colors.append(color if isinstance(color,str) else color[j])
+                if j:
+                    a = start + j*n+i
+                    b = start + j*n+(i+1)%n
+                    self.faces.append(((a-n,b-n,b,a),smooth))
+        end = len(self.vertices)
+        self.faces.extend([(tuple(reversed(range(start,start+n))),False),
+                           (tuple(range(end-n,end)),False)])
+
+    def cabin(self, sections, color, x=0, steps=4):
+        # Sections give height, half width, fore/aft limits, corner radius.
+        rings = []
+        for z,w,front,back,r in sections:
+            ring = []
+            for j,(sx,sy) in enumerate(((1,1),(-1,1),(-1,-1),(1,-1))):
+                for k in range(steps+1):
+                    a = (j+k/steps)*pi/2
+                    ring.append((x+sx*(w-r)+r*cos(a),(front if sy>0 else back)-sy*r+r*sin(a),z))
+            rings.append(ring)
+        self.loft(rings,color,True)
+
+    def box(self,x,y,z,w,d,h,color):
+        self.loft([[(x+i*w/2,y+j*d/2,z+k*h/2) for i,j in ((1,1),(-1,1),(-1,-1),(1,-1))]
+                   for k in (-1,1)],color)
+
+    def lathe(self, profile, color, y=0,z=0,n=24):
+        self.loft([[(x,y+r*cos(i*tau/n),z+r*sin(i*tau/n)) for i in range(n)]
+                   for x,r in profile], color,True)
+
+    def build(self, name):
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(self.vertices,[],[face for face,_ in self.faces])
+        for face,(_,smooth) in zip(mesh.polygons,self.faces):
+            face.use_smooth = smooth
+        attr = mesh.color_attributes.new(name="Paint",type="BYTE_COLOR",domain="POINT")
+        for dest,code in zip(attr.data,self.colors):
+            dest.color_srgb = (*[v/255 for v in bytes.fromhex(code)],1)
+        bm = bmesh.new()
+        bm.from_mesh(mesh)
+        bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+        bm.to_mesh(mesh)
+        bm.free()
+        mesh.materials.append(bpy.data.materials.new(name))
+        return mesh
 
 
-def box(size, loc, mat, bevel=0.03, rot=(0, 0, 0)):
-    return add(S.box("B", size, loc, mat, min(bevel, min(size) * 0.45), rot=rot))
+def wheel(r, half):
+    s = Shell()
+    s.lathe([(-half,.53*r),(-half,.81*r),(-half*.87,.94*r),(-half*.68,.975*r),
+             (half*.68,.975*r),(half*.87,.94*r),(half,.81*r),(half,.53*r)],RUBBER)
+    # Offset shoulders leave a narrow groove down the tread.
+    for side in (-1,1):
+        for i in range(24):
+            a = (i+0.23*side)*tau/24
+            s.loft([[(side*half*x,rad*r*cos(a+t+.065*x),rad*r*sin(a+t+.065*x))
+                     for x,t in ((.02,-.093),(.78,-.093),(.78,.093),(.02,.093))]
+                    for rad in (.94,1)],"353432")
+    s.lathe([(half*.9,.59*r),(half+.016,.59*r),(half+.028,.515*r),(half+.012,.46*r),(half+.013,.29*r)],
+            [BLACK,STEEL,EDGE,STEEL,BLACK])
+    s.lathe([(half,.25*r),(half+.071,.225*r),(half+.083,.16*r)],BLACK)
+    for i in range(8):
+        a = i*tau/8
+        s.lathe([(half+.021,.026),(half+.049,.022)],EDGE,.37*r*cos(a),.37*r*sin(a),6)
+        a += pi/8
+        s.lathe([(half+.017,.04),(half+.033,.033)],"161819",.444*r*cos(a),.444*r*sin(a),8)
+    return s.build("FleetWheel")
 
 
-def cyl(r, h, loc, mat, seg=14, rot=(0, 0, 0), r2=None):
-    return add(S.cyl("C", r, h, loc, mat, seg, r2=r2, rot=rot))
+def cargo(s,f):
+    if f=="west":
+        s.cabin([(1.06,1.00,.04,-3.18,.12),(1.18,1.07,.04,-3.22,.13),
+                 (2.56,1.07,.04,-3.22,.13),(2.73,1.02,.02,-3.20,.16),
+                 (2.82,.91,-.03,-3.17,.16)],["475569","778690","bac3c1","a1b1b6","84949c"])
+        for side in (-1,1):
+            for i in range(12):
+                s.box(side*1.066,-.24-i*.244,2,.032,.06,1.22,"869699")
+            s.box(side*1.071,-1.58,2.36,.044,2.94,.23,"355069")
+        for i in range(10):
+            s.box(0,-3.23,1.33+.133*i,1.77,.045,.106,"808e93")
+    elif f=="red":
+        s.box(0,-1.51,1.35,2.09,3.08,.43,"59563c")
+        # Stretched canvas droops between bows, with diagonal tension wrinkles.
+        rings = []
+        for j in range(41):
+            y = -.14-j*.067
+            sag = sin(pi*j/10)**2
+            ring = []
+            for i in range(25):
+                a = i*pi/24
+                x = 1.035*pow(abs(cos(a)),.36)*(1 if cos(a)>0 else -1)
+                z = 1.46+1.315*pow(abs(sin(a)),.49)
+                wrinkle = .018*sin(17*x+12*y+z*13)*sag
+                ring.append((x*(1-.054*sag+wrinkle),y,z-.083*sag+wrinkle))
+            sring = ring + [(-.97,y,1.41),(.97,y,1.41)]
+            rings.append(sring)
+        s.loft(rings,"948564",True)
+        for side in (-1,1):
+            for i in range(3):
+                s.box(side*1.06,-1.48,1.23+i*.119,.052,2.89,.098,"696045")
+    else:
+        s.box(0,-1.25,1.13,2.04,2.96,.21,"584434")
+        for side in (-1,1):
+            for i,color in enumerate(("825137","985e3b","65432e")):
+                s.box(side*1.01,-1.25,1.29+i*.135,.08,2.95,.117,color)
+            for j in range(4):
+                s.box(side*1.057,.13-j*.92,1.43,.06,.074,.59,STEEL)
+        for j in range(3):
+            s.box(0,-2.71,1.3+j*.13,1.98,.081,.11,"865737")
+        for i in range(3):
+            s.cabin([(1.2,.75,-.02-i*.83,-.81-i*.83,.12),
+                     (1.71,.8,-.02-i*.83,-.81-i*.83,.19),
+                     (1.92+.09*(i%2),.65,-.1-i*.83,-.76-i*.83,.2)],"928466")
+            s.box(0,-.46-i*.83,1.93+.09*(i%2),1.32,.076,.035,"443627")
 
 
-def sph(r, loc, mat, scl=(1, 1, 1)):
-    return add(S.sphere("S", r, loc, mat, scale=scl, segs=14, rings=8))
+def build(f):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    west, red = f=="west", f=="red"
+    paint = dict(west="899da3",red="63634d",shadow="874e39")[f]
+    s = Shell()
+    nose = 2.53 if west else 3.57 if red else 2.86
+    rear = -3.22 if west else -3.04 if red else -2.75
+    front = 2.49 if west else 1.99 if red else 1.79
+    sill = 1.59 if west else 1.88
+    for side in (-1,1):
+        s.box(.61*side,(nose+rear)/2,.78,.22,nose-rear,.37,BLACK)
+        s.box(.89*side,-.07,.87,.32,.78,.31,STEEL)
+        s.box(.81*side,rear,.91,.28,.08,.12,"9d392a")
+    s.cabin([(.91,.76,front-.06,.1,.14),(1.08,.96,front+.02,.08,.18),
+             (sill-.16,1,front+.03,.07,.18),(sill,.97,front,.07,.14)],
+            [BLACK,paint,paint,paint])
+    if not west:
+        z = 1.925 if red else 1.761
+        s.cabin([(1.02,.62,nose-.07,front-.25,.14),(1.21,.76,nose,front-.25,.17),
+                 (z-.18,.74,nose,front-.25,.16),(z-.047,.61,nose-.08,front-.25,.14),
+                 (z,.42,nose-.18,front-.25,.11)], [BLACK,paint,paint,paint,"79734e" if red else "af6438"])
+    for side in (-1,1):
+        if not west:
+            s.box(side*.754,front+.36,1.51,.043,.55,.33,"434439")
+            for j in range(5):
+                s.box(side*.779,front+.15+j*.103,1.51,.028,.046,.253,paint)
+            s.box(side*.74,(nose+front)/2,1.29,.052,nose-front-.16,.055,BLACK)
+        else:
+            s.box(side*.965,.367,1.43,.097,.32,.085,"375569")
+        x = side*(.79 if west else .634)
+        z = 1.34 if west else 1.53
+        s.box(x,nose+.018,z,.34,.139,.227,BLACK)
+        s.box(x,nose+.099,z,.229,.03,.143,"f4e5bd")
+        s.box(x+side*.14,nose+.097,z,.052,.035,.129,"e18b37")
+    cargo(s,f)
+    hull = bpy.data.objects.new("Hull",s.build("FleetPaint"))
+    bpy.context.scene.collection.objects.link(hull)
+    r,half,x = (.48,.191,.97) if west else (.59,.228,1.046)
+    mesh = wheel(r,half)
+    mirror = mesh.copy()
+    for v in mirror.vertices:
+        v.co.x *= -1
+        v.co.y *= -1
+    mirror.update()
+    for j,y in enumerate([1.5,-1,-2.1] if west else [2,-.55,-1.95] if red else [1.45,-1.55]):
+        for side in (-1,1):
+            obj = bpy.data.objects.new("Wheel%d%s"%(j,"L" if side<0 else "R"),mirror if side<0 else mesh)
+            bpy.context.scene.collection.objects.link(obj)
+            obj.location = (side*x,-y,r)
+            obj.parent = hull
+    bpy.ops.export_scene.gltf(filepath=str(ROOT/(f+"_truck.glb")),export_format="GLB",
+        export_yup=True,export_vertex_color="ACTIVE",export_animations=False)
 
 
-def sidep(prof, width, loc_x, mat, bevel=0.1):
-    """Seitenprofil (y vorwärts negativ, z hoch) quer ausgezogen."""
-    o = S.prism_xz("SP", [(y, z) for y, z in prof], width, (loc_x, 0, 0), mat, min(bevel, width * 0.3), rot=(0, 0, math.pi / 2))
-    return add(o)
-
-
-def wheel(x, y, r=0.5, w=0.4, tread=True):
-    add(S.cyl("Tire", r, w, (x, y, r), RB, 22, rot=(0, math.pi / 2, 0)))
-    add(S.cyl("Rim", r * 0.58, w + 0.04, (x, y, r), ST, 14, rot=(0, math.pi / 2, 0)))
-    add(S.cyl("Hub", r * 0.22, w + 0.1, (x, y, r), DK, 8, rot=(0, math.pi / 2, 0)))
-    side = 1 if x > 0 else -1
-    for k in range(8):
-        a = math.tau * k / 8.0
-        add(S.sphere("Bolt", 0.03, (x + side * (w / 2 + 0.05), y + math.cos(a) * r * 0.36, r + math.sin(a) * r * 0.36), ST, segs=6, rings=4))
-    if tread:
-        for k in range(14):
-            a = math.tau * k / 14.0
-            add(S.box("Lug", (w * 1.02, 0.1, 0.07), (x, y + math.cos(a) * r, r + math.sin(a) * r), RB, 0.0, rot=(a + math.pi / 2, 0, 0)))
-
-
-def fender(x, y, r, mat, w=0.5):
-    """Radlauf: halbrunder Bogen aus drei Kanten über dem Rad."""
-    side = 1 if x > 0 else -1
-    for k in range(7):
-        a = math.pi * (0.1 + 0.8 * k / 6.0)
-        add(S.box("Arch", (w, 0.17, 0.05), (x, y - math.cos(a) * (r + 0.1), r + math.sin(a) * (r + 0.1)), mat, 0.01, rot=(math.pi / 2 - a + math.pi / 2 * 0 + 0.0, 0, 0)))
-
-
-def headlights(y, z, hw, mat=LW, r=0.11):
-    for sx in (-1, 1):
-        add(S.sphere("Lamp", r, (sx * hw, y, z), mat, segs=10, rings=6))
-
-
-def finish_truck():
-    hull = P[0]
-    S.join_into(hull, P[1:])
-    hull.name = "Hull"
-    root = B.root_dir
-    tex = os.path.join(root, "models", "source", "textures")
-    S.bake(hull, 1024, tex)
-    os.makedirs(os.path.join(root, "models", "units"), exist_ok=True)
-    S.export(os.path.join(root, "models", "units", "%s_truck.glb" % which), [hull] + list(extras))
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(root, "models", "source", "%s_truck.blend" % which))
-    S.preview(os.path.join(root, "shots", "%s_truck_preview.png" % which), target=(0, 0, 1.3), cam_loc=(-9, -11, 6), lens=48, ground=(0.3, 0.32, 0.25))
-    print("TRUCK_OK", which)
-
-
-if which == "west":
-    # Fahrgestell, drei leichte Achsen, Seitenschürzen
-    box((1.9, 5.0, 0.35), (0, 0.1, 0.75), DK, 0.04)
-    for y in (-1.5, 1.0, 2.1):
-        for sx in (-1, 1):
-            wheel(sx * 0.98, y, 0.48, 0.36)
-        cyl(0.07, 1.96, (0, y, 0.48), DK, 8, rot=(0, math.pi / 2, 0))
-    for sx in (-1, 1):
-        box((0.06, 3.9, 0.3), (sx * 1.02, 0.5, 0.85), WHT2, 0.02)
-        box((0.06, 1.0, 0.1), (sx * 1.03, 0.5, 0.65), B.M("LightCyan", (0.4, 0.85, 1.0), 0.0, 0.3, 0.0, 0.0, 4.0), 0.0)
-        for y in (-1.5, 1.0, 2.1):
-            box((0.5, 1.0, 0.07), (sx * 0.98, y, 1.0), WHT, 0.03)
-    # Fahrerhaus: Pfeilform, Frontscheibe, Dach mit Windleitblech
-    sidep([(-2.45, 0.8), (-2.45, 1.45), (-1.9, 2.25), (-0.9, 2.5), (0.0, 2.5), (0.0, 0.8)], 1.9, 0, WHT, 0.16)
-    box((1.7, 0.06, 0.62), (0, -2.0, 1.95), GLS, 0.0, rot=(0.0, 0, 0))
-    box((1.7, 0.7, 0.07), (0, -1.55, 2.3), GLS, 0.0, rot=(0.32, 0, 0))
-    for sx in (-1, 1):
-        box((0.06, 0.95, 0.55), (sx * 0.96, -1.15, 1.95), GLS, 0.0)
-        box((0.07, 0.9, 1.15), (sx * 0.97, -1.0, 1.35), WHT2, 0.0)
-        add(S.cyl("Handle", 0.025, 0.2, (sx * 1.0, -0.65, 1.4), ST, 6, rot=(math.pi / 2, 0, 0)))
-        box((0.1, 0.16, 0.28), (sx * 1.1, -1.85, 2.0), DK, 0.03)
-    box((1.9, 0.06, 0.2), (0, -2.43, 1.2), DK, 0.0)
-    box((1.3, 0.05, 0.45), (0, -2.47, 1.35), DK, 0.0)
-    for sx in (-1, 1):
-        box((0.4, 0.06, 0.1), (sx * 0.65, -2.46, 1.05), B.M("LightCyan", (0.4, 0.85, 1.0), 0.0, 0.3, 0.0, 0.0, 4.0), 0.0)
-        sph(0.1, (sx * 0.82, -2.44, 1.55), LW)
-    box((1.9, 0.5, 0.18), (0, -1.0, 2.6), WHT2, 0.05, rot=(-0.12, 0, 0))
-    for sx in (-0.5, 0.0, 0.5):
-        sph(0.06, (sx, -1.55, 2.42), B.M("LightCyan", (0.4, 0.85, 1.0), 0.0, 0.3, 0.0, 0.0, 4.0))
-    # Koffer: Containeraufbau mit Rolltor, Lüftungsschlitzen und Kühlaggregat
-    box((2.1, 3.3, 1.7), (0, 1.55, 1.95), WHT, 0.1)
-    box((2.14, 3.34, 0.1), (0, 1.55, 2.82), TP, 0.03)
-    box((2.14, 3.34, 0.1), (0, 1.55, 1.15), WHT2, 0.03)
-    for k in range(9):
-        box((2.16, 0.025, 1.45), (0, -0.05 + k * 0.38, 1.95), WHT2, 0.0)
-    for sx in (-1, 1):
-        box((0.06, 2.6, 0.4), (sx * 1.07, 1.7, 2.4), TP, 0.02)
-        for k in range(6):
-            box((0.08, 0.34, 0.07), (sx * 1.08, 0.8 + k * 0.38, 1.55), DK, 0.0)
-    box((1.7, 0.06, 1.3), (0, 3.22, 1.95), WHT2, 0.0)
-    for k in range(7):
-        box((1.7, 0.07, 0.04), (0, 3.26, 1.35 + k * 0.17), ST, 0.0)
-    box((1.0, 0.5, 0.7), (0, -0.2, 2.9), WHT2, 0.06)
-    for k in range(5):
-        box((0.9, 0.05, 0.04), (0, -0.46, 2.7 + k * 0.1), DK, 0.0)
-    cyl(0.025, 1.4, (0.9, -0.2, 3.5), DK, 6)
-    box((0.5, 0.04, 0.4), (-0.7, 0.8, 3.1), WHT, 0.01, rot=(0, 0, 0.1))
-    cyl(0.09, 0.12, (-0.7, 0.8, 2.9), ST, 8)
-    box((1.9, 0.12, 0.08), (0, 3.28, 0.9), RED if False else DK, 0.0)
-    for sx in (-1, 1):
-        sph(0.07, (sx * 0.95, 3.26, 1.0), LR)
-
-elif which == "red":
-    # Schwerer Armeelaster: 3 Achsen, Haubenfahrerhaus, Planenaufbau
-    box((1.8, 5.6, 0.4), (0, 0.2, 0.8), DK, 0.04)
-    for y in (-2.0, 0.55, 1.95):
-        for sx in (-1, 1):
-            wheel(sx * 1.05, y, 0.58, 0.46)
-        cyl(0.09, 2.1, (0, y, 0.58), DK, 8, rot=(0, math.pi / 2, 0))
-        for sx in (-1, 1):
-            box((0.62, 1.3, 0.08), (sx * 1.02, y, 1.38), OL, 0.04)
-            box((0.08, 1.3, 0.28), (sx * 1.3, y, 1.28), OL, 0.04)
-    # Motorhaube lang und rund, dahinter Kabine mit Dachluke
-    box((1.5, 1.7, 0.95), (0, -2.55, 1.45), OL, 0.18)
-    box((1.6, 0.2, 0.95), (0, -3.4, 1.4), OL, 0.1)
-    box((1.15, 0.06, 0.55), (0, -3.5, 1.4), DK, 0.0)
-    for k in range(6):
-        box((1.15, 0.05, 0.03), (0, -3.52, 1.2 + k * 0.1), ST, 0.0)
-    for sx in (-1, 1):
-        cyl(0.15, 0.2, (sx * 0.6, -3.5, 1.7), ST, 14, rot=(math.pi / 2, 0, 0))
-        sph(0.1, (sx * 0.6, -3.62, 1.7), LW)
-        for k in range(3):
-            add(S.cyl("Guard", 0.012, 0.3, (sx * 0.6 - 0.15 + k * 0.15, -3.55, 1.7), ST, 5, rot=(0, math.pi / 2, 0)))
-        box((0.2, 0.9, 0.08), (sx * 0.78, -2.5, 1.95), OL, 0.02)
-    box((2.0, 0.28, 0.32), (0, -3.6, 0.9), DK, 0.08)
-    cyl(0.22, 0.2, (0, -3.7, 0.9), ST, 14, rot=(math.pi / 2, 0, 0))
-    cyl(0.04, 1.2, (0.55, -3.6, 0.88), RUSTB, 8, rot=(0, math.pi / 2, 0))
-    box((1.9, 1.5, 1.4), (0, -1.0, 1.9), OL, 0.14)
-    box((1.74, 0.06, 0.6), (0, -1.76, 2.15), GLS, 0.0)
-    for sx in (-1, 1):
-        box((0.06, 1.0, 0.55), (sx * 0.96, -1.0, 2.15), GLS, 0.0)
-        box((0.07, 1.0, 0.95), (sx * 0.97, -1.0, 1.55), CD, 0.0)
-        box((0.1, 0.2, 0.34), (sx * 1.12, -1.7, 2.0), DK, 0.03)
-        box((0.05, 0.4, 0.4), (sx * 0.98, -1.0, 1.6), RED, 0.0)
-    box((1.9, 1.5, 0.1), (0, -1.0, 2.62), OL, 0.04)
-    cyl(0.35, 0.1, (0, -1.0, 2.7), DK, 14)
-    cyl(0.03, 1.2, (0.7, -0.3, 3.2), DK, 6)
-    cyl(0.1, 1.6, (-0.95, -0.6, 2.5), ST, 10)
-    # Pritsche mit Planenaufbau auf Spriegeln
-    box((2.0, 3.4, 0.16), (0, 1.4, 1.15), DK, 0.03)
-    for sx in (-1, 1):
-        box((0.06, 3.4, 0.45), (sx * 0.98, 1.4, 1.5), OL, 0.02)
-    box((2.0, 0.06, 0.45), (0, 3.1, 1.5), OL, 0.02)
-    for k in range(6):
-        y = 0.0 + k * 0.62
-        for sx in (-1, 1):
-            box((0.05, 0.05, 1.3), (sx * 0.94, y, 2.05), ST, 0.0)
-        box((1.9, 0.05, 0.05), (0, y, 2.72), ST, 0.0)
-    cv = box((2.0, 3.4, 1.3), (0, 1.4, 2.1), CV, 0.22)
-    for k in range(5):
-        box((2.02, 0.03, 1.1), (0, 0.3 + k * 0.62, 2.1), CD, 0.0)
-    box((1.4, 0.08, 0.3), (0, 3.12, 2.2), CV, 0.0)
-    # Reserverad, Kanister, Seil, Heckleuchten
-    wheel(0.0, 0.15, 0.5, 0.36, tread=False) if False else None
-    cyl(0.5, 0.34, (0.0, 1.4, 0.9), RB, 18, rot=(math.pi / 2, 0, 0)) if False else None
-    cyl(0.52, 0.32, (-0.62, 3.35, 1.1), RB, 18, rot=(math.pi / 2, 0, 0))
-    cyl(0.3, 0.34, (-0.62, 3.35, 1.1), ST, 12, rot=(math.pi / 2, 0, 0))
-    for sx in (-1, 1):
-        box((0.35, 0.3, 0.45), (sx * 1.0, 1.0, 1.0), OL if sx > 0 else CD, 0.04)
-        sph(0.07, (sx * 0.9, 3.15, 1.2), LR)
-    cyl(0.14, 0.4, (0.9, 3.28, 1.1), B.M("JerryRed", (0.5, 0.1, 0.06), 0.3, 0.7, 0.4, 0.5), 10)
-    # roter Stern
-    for sx in (-1, 1):
-        o = B.star(0.05, (sx * 1.005, -1.0, 1.55), RED, 0.28, 0.11)
-        o.rotation_euler = (math.pi / 2, 0, math.pi / 2)
-
-else:
-    # Schattenfront: Schrott-Pickup — kurze Kabine mit Platten, Überrollkäfig, offene Ladefläche
-    box((1.8, 4.6, 0.3), (0, 0.3, 0.85), DK, 0.04)
-    for y in (-1.45, 1.55):
-        for sx in (-1, 1):
-            wheel(sx * 1.0, y, 0.6, 0.5)
-        cyl(0.08, 2.0, (0, y, 0.6), DK, 8, rot=(0, math.pi / 2, 0))
-    for sx in (-1, 1):
-        box((0.55, 1.1, 0.07), (sx * 1.0, -1.45, 1.52), RUSTB if sx > 0 else RUSTC, 0.03, rot=(0, 0, sx * 0.05))
-        box((0.55, 1.1, 0.07), (sx * 1.0, 1.55, 1.52), RUSTA, 0.03)
-    # Motorhaube mit Beulen und Gittern
-    box((1.6, 1.3, 0.55), (0, -2.1, 1.5), RUSTA, 0.15)
-    box((1.4, 0.08, 0.45), (0, -2.75, 1.45), DK, 0.0)
-    for k in range(4):
-        box((1.3, 0.05, 0.03), (0, -2.8, 1.3 + k * 0.1), ST, 0.0)
-    box((1.4, 0.6, 0.06), (0.2, -2.0, 1.82), RUSTB, 0.02, rot=(0.0, 0, 0.12))
-    cyl(0.07, 0.8, (-0.6, -2.3, 2.05), RUSTB, 8)
-    for sx in (-1, 1):
-        sph(0.12, (sx * 0.62, -2.75, 1.58), GLO if sx > 0 else LW)
-    box((2.0, 0.22, 0.22), (0, -2.85, 0.95), ST, 0.05)
-    for k in range(5):
-        cyl(0.02, 0.3, (-0.6 + k * 0.3, -2.95, 0.95), ST, 5, rot=(math.pi / 2, 0, 0))
-    # Kabine aus Blech, dazu Plattenpanzerung und Fensterschlitze
-    box((1.8, 1.4, 1.1), (0, -0.9, 1.75), RUSTC, 0.12)
-    box((1.6, 0.06, 0.4), (0, -1.6, 2.0), GLS, 0.0)
-    for sx in (-1, 1):
-        box((0.06, 0.8, 0.35), (sx * 0.91, -0.9, 2.0), GLS, 0.0)
-        box((0.08, 1.0, 0.7), (sx * 0.93, -0.9, 1.55), RUSTA if sx > 0 else PL, 0.0)
-        for dy in (-0.3, 0.3):
-            for dz in (-0.2, 0.2):
-                add(S.sphere("Bolt", 0.025, (sx * 0.98, -0.9 + dy, 1.55 + dz), ST, segs=6, rings=4))
-    box((1.9, 1.5, 0.08), (0, -0.9, 2.33), RUSTA, 0.03, rot=(0.04, 0, 0))
-    box((1.2, 0.3, 0.3), (0, -1.65, 1.55), PL, 0.04)
-    # Überrollkäfig und Scheinwerfer
-    for sx in (-1, 1):
-        cyl(0.045, 1.5, (sx * 0.85, 0.5, 2.0), ST, 8)
-        cyl(0.045, 1.7, (sx * 0.85, 0.5, 2.75), ST, 8, rot=(math.pi / 2, 0, 0))
-        cyl(0.045, 1.0, (sx * 0.85, 1.35, 2.5), ST, 8, rot=(0.6, 0, 0))
-    cyl(0.045, 1.7, (0, 0.5, 2.75), ST, 8, rot=(0, math.pi / 2, 0))
-    for sx in (-0.45, 0.45):
-        cyl(0.12, 0.2, (sx, 0.5, 2.95), DK, 12, rot=(math.pi / 2, 0, 0))
-        sph(0.1, (sx, 0.38, 2.95), LW)
-    # Ladefläche: offen, Wände aus Brettern und Blech, Beute
-    box((2.0, 2.6, 0.12), (0, 1.55, 1.15), DK, 0.02)
-    for sx in (-1, 1):
-        box((0.07, 2.6, 0.5), (sx * 0.98, 1.55, 1.5), RUSTA if sx > 0 else WD, 0.02)
-        box((0.07, 1.0, 0.5), (sx * 0.98, 2.2, 1.55), RUSTB, 0.02)
-    box((2.0, 0.07, 0.5), (0, 2.85, 1.5), WD, 0.02)
-    for k in range(4):
-        sx = (-0.5, 0.5)[k % 2]
-        box((0.7, 0.6, 0.5), (sx, 1.2 + (k // 2) * 0.8, 1.5 + (k // 3) * 0.3), WL if k % 2 else RUSTA, 0.04, rot=(0, 0, random.uniform(-0.2, 0.2)))
-    sph(0.7, (0.0, 2.15, 1.55), CV2, (1.2, 0.9, 0.55))
-    for k in range(3):
-        cyl(0.2, 0.2, (-0.55, 2.4 - k * 0.0, 1.65 + k * 0.2), RB, 12)
-    for k in range(3):
-        cyl(0.17, 0.4, (0.6 + 0.0, 2.45 - k * 0.35, 1.5), B.M("Barrel%d" % (k % 2), (0.5, 0.25, 0.12) if k % 2 == 0 else (0.2, 0.3, 0.38), 0.3, 0.8, 0.6, 0.7), 10)
-    # Reifenstapel am Heck, Ketten, Antenne mit Lumpenfahne
-    for k in range(3):
-        cyl(0.45, 0.2, (0.0, 3.1, 1.15 + k * 0.2), RB, 18, rot=(math.pi / 2, 0, 0))
-    cyl(0.012, 2.2, (-0.9, 3.0, 3.0), DK, 6)
-    box((0.02, 0.5, 0.25), (-0.9, 3.25, 4.0), B.M("Rag", (0.06, 0.06, 0.06), 0.0, 0.95, 0.2, 0.5), 0.0)
-    for sx in (-1, 1):
-        box((0.1, 0.06, 0.06), (sx * 0.9, 3.02, 1.02), RUSTB, 0.0)
-        sph(0.07, (sx * 0.85, 3.0, 1.3), LR)
-
-finish_truck()
+factions = ("west","red","shadow")
+if len(args)>1 and args[1]!="all":
+    if args[1] not in factions:
+        raise ValueError(args[1])
+    factions = (args[1],)
+for faction in factions:
+    build(faction)
