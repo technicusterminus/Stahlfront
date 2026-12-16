@@ -156,9 +156,9 @@ func check_rig(id: String) -> void:
 				check(bones[i+j]<body.skin.get_bind_count(),id+" Knochenindex")
 			check(absf(1.0-total)<0.001,id+" Gewichtssumme")
 	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	for name in ["Idle","Walk","Shoot","Die"]:
+	for name in ["Idle","Walk","Shoot","Die","Crouch","LowWalk"]:
 		check(ap.has_animation(name),id+" "+name)
-		if name not in ["Idle","Walk"] or not ap.has_animation(name):
+		if name not in ["Idle","Walk","Crouch","LowWalk"] or not ap.has_animation(name):
 			continue
 		var clip := ap.get_animation(name)
 		for t in clip.get_track_count():
@@ -190,4 +190,13 @@ func check_rig(id: String) -> void:
 		for y in stance.slice(1):
 			check(absf(y-0.10)<0.002,id+" "+side+" Stand "+str(y))
 		check(heights.max()>0.19,id+" "+side+" Anheben")
+	for clip in ["Crouch","LowWalk"]:
+		ap.play(clip,0)
+		ap.advance(0.0)
+		for frame in 24:
+			ap.seek(frame/24.0*ap.current_animation_length,true)
+			for side in ["L","R"]:
+				if clip=="Crouch" or (frame<12)==(side=="L"):
+					var foot := rig.get_bone_global_pose(rig.find_bone("foot."+side)).origin
+					check(absf(foot.y-0.1)<0.005,id+" "+clip+" Bodenkontakt "+side+" Frame %d Höhe %.5f" % [frame,foot.y])
 	unit.free()

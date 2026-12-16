@@ -9,6 +9,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $labels = @{
+    west_walk_step0='Westbund · Schrittfolge'; red_walk_step0='Rote Allianz · Schrittfolge'; shadow_walk_step0='Schattenfront · Schrittfolge'
+    west_low='Westbund · Ducken'; red_low='Rote Allianz · Ducken'; shadow_low='Schattenfront · Ducken'
+    west_arty='Westbund · Fahrzeug'; west_dunebuggy='Westbund · Geländewagen'; west_jet='Westbund · Jet'
+    red_dozer='Rote Allianz · Planierraupe'; red_heavy='Rote Allianz · Koloss'; red_heli='Rote Allianz · Hubschrauber'
+    shadow_tech='Schattenfront · Pickup'; shadow_buggy='Schattenfront · Buggy'; shadow_glider='Schattenfront · Flugzeug'
     west_hq='Westbund · Hauptquartier'; red_hq='Rote Allianz · Hauptquartier'; shadow_hq='Schattenfront · Hauptquartier'
     west_harv='Westbund · Sammler'; red_harv='Rote Allianz · Sammler'; shadow_harv='Schattenfront · Sammler'
     west_tank='Westbund · Kettenfahrzeug'; red_tank='Rote Allianz · Kettenfahrzeug'; shadow_tank='Schattenfront · Kettenfahrzeug'
@@ -89,7 +94,7 @@ function animate(on){
   if(on) timer=setInterval(()=>{
     phase.value=(Number(phase.value)+1)%frames.length;
     render();
-  },1000/12);
+  },1000/(frames[0].group.endsWith('_walk_step')?frames.length:12));
 }
 function show(){
   frames=groups.get(menu.value);

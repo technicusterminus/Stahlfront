@@ -134,6 +134,66 @@ func _arch(hub: Vector3, side: float, radius: float, paint: Color) -> void:
 					_tri(cap[0],cap[k],cap[k+1],inside,TRIM)
 		prev = ring
 
+func utility(root: Node3D, faction: String, model: String) -> void:
+	var key := faction+"/utility/"+model
+	if not meshes.has(key):
+		var pickup := model.begins_with("technical")
+		var long_body := model=="scud"
+		var west := model=="rocketlauncher"
+		var w := 0.85 if pickup else (1.05 if long_body else (1.0 if west else 0.95))
+		var front := 1.27 if pickup else (3.11 if long_body else (2.31 if west else 2.17))
+		var top := 1.78 if pickup else (2.38 if long_body else (2.18 if west else 2.10))
+		var bottom := 1.34 if pickup else top-0.62
+		var back := front-(1.29 if pickup else (1.4 if long_body else 1.2))
+		var trim: Color = PAINT[faction]
+		var slope := atan(0.31)
+		var center := (bottom+top)*0.5
+		var glass := Vector3(0,center,front+0.055-(center-bottom)*0.31)
+		_solid(glass,Vector3(1.88*w,(top-bottom)*1.02,0.048),GLASS,0,1,Vector3.ZERO,Vector3(-slope,0,0))
+		var span := Vector3(0,(top-bottom)*0.5,-(top-bottom)*0.155)
+		for offset in [-0.94,0.0,0.94]:
+			var mid := glass+Vector3(offset*w,0,0.034)
+			_beam(mid-span,mid+span,0.044 if offset==0 else 0.068,TRIM)
+		for end in [-1,1]:
+			_solid(glass+span*end,Vector3(1.94*w,0.059,0.093),trim)
+		_solid(Vector3(0,top+0.065,(front+back)/2-0.084),Vector3(2*w+0.06,0.092,front-back-0.02),trim,0.091,0.94)
+		var nose := 2.11 if pickup else front+0.053
+		for i in 5:
+			_solid(Vector3(0,bottom-0.14-i*0.06,nose),Vector3(w*1.22,0.039,0.076),TRIM)
+		for sign_x in [-1,1]:
+			var x: float = sign_x*w
+			var pane := Vector3(x,center,(front+back)/2)
+			_solid(pane,Vector3(0.038,top-bottom-0.075,front-back-0.25),GLASS,0,0.88,Vector3(-x*0.042,0,-0.098))
+			_beam(Vector3(x,top,back+0.39),Vector3(x,bottom,back+0.39),0.052,trim)
+			_solid(pane+Vector3(0,bottom-center-0.122,-0.3),Vector3(0.086,0.05,0.18),TRIM)
+			_beam(Vector3(x,top-0.12,front-0.24),Vector3(x*1.23,top-0.19,front-0.2),0.035,TRIM)
+			_solid(Vector3(x*1.23,top-0.27,front-0.2),Vector3(0.124,0.235,0.081),TRIM,0.024)
+			_solid(Vector3(x,0.69,(front+back)/2-0.56),Vector3(0.29,0.072,0.63),TRIM,0.028)
+			var radius := 0.4 if pickup else (0.55 if long_body else (0.52 if west else 0.5))
+			var axle := 1.3 if pickup else (2.4 if long_body else (1.4 if west else 1.5))
+			_arch(Vector3(sign_x*(1.18 if pickup else (1.28 if long_body else 1.23)),radius,axle),sign_x,radius+0.121,trim)
+	_mount(root,key,"Cabin")
+
+func tractor(root: Node3D) -> void:
+	if not meshes.has("tractor"):
+		var paint := Color("#b18940")
+		_solid(Vector3(0,2.09,0.054),Vector3(1.18,0.64,0.05),GLASS)
+		for side in [-1,1]:
+			var x: float = side*0.68
+			_solid(Vector3(x,2.095,-0.6),Vector3(0.035,0.61,0.89),GLASS)
+			_solid(Vector3(x,2.09,-0.84),Vector3(0.07,0.67,0.045),TRIM)
+			_solid(Vector3(x,1.68,-0.34),Vector3(0.074,0.061,0.21),TRIM)
+			_solid(Vector3(x,1.51,0.85),Vector3(0.054,0.345,0.84),TRIM)
+			for i in 9:
+				_solid(Vector3(x*1.05,1.51,0.51+i*0.091),Vector3(0.036,0.31,0.038),paint)
+			_beam(Vector3(x,2.44,0),Vector3(x*1.34,2.4,0.18),0.034,TRIM)
+			_solid(Vector3(x*1.34,2.33,0.18),Vector3(0.13,0.22,0.055),TRIM,0.026)
+			for i in 2:
+				_solid(Vector3(side*(0.81+i*0.13),1.35-i*0.11,-0.56),Vector3(0.24,0.06,0.74),paint)
+		for i in 12:
+			_solid(Vector3((i-5.5)*0.212,0.32,2.321),Vector3(0.047,0.047,0.049),ALLOY)
+	_mount(root,"tractor","Cabin")
+
 func _cab(f: String) -> void:
 	var west := f == "west"
 	var red := f == "red"

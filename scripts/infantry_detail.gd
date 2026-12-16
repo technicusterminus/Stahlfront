@@ -83,7 +83,7 @@ func _process(delta: float) -> void:
 		_length = maxf(0.001,_player.current_animation_length)
 		_elapsed = _player.current_animation_position
 	_elapsed += delta*_player.speed_scale
-	_elapsed = fposmod(_elapsed,_length) if clip < 2 else minf(_elapsed,_length)
+	_elapsed = fposmod(_elapsed,_length) if _player.get_animation(_player.current_animation).loop_mode != Animation.LOOP_NONE else minf(_elapsed,_length)
 	set_instance_shader_parameter("row",clip*(Palette.STEPS+1)+Palette.STEPS*_elapsed/_length)
 
 func _switch(far: bool) -> void:

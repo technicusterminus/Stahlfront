@@ -8,7 +8,7 @@ Ergebnis: models/units/<fraktion>_<variante>.glb. Optional: --preview für Vorsc
 
 Konventionen: vorne = Blender -Y, Z oben, Ursprung zwischen den Füßen.
 Materialname "TeamUniform" wird im Spiel durch das Tarnmuster der Fraktion ersetzt.
-Animationen: Idle, Walk, Shoot, Die.
+Animationen: Idle, Walk, Crouch, LowWalk, Shoot, Die.
 """
 import bpy, bmesh, math, os, sys
 from mathutils import Vector, Euler
@@ -60,7 +60,7 @@ EDGES = [("pelvis", "spine"), ("spine", "chest"), ("chest", "neck"),
 def build_body(mat_uniform, mat_boot, faction):
     """Loft through anatomical sections in rest pose, with explicit joint weights."""
     vertices, faces, bindings, slots = [], [], [], []
-    ease = {"west": 0.99, "red": 1.045, "shadow": 1.015}[faction]
+    ease = {"west": 0.97, "red": 1.025, "shadow": 0.99}[faction]
 
     def tube(rows, n=14, boot=False):
         start = len(vertices)
@@ -74,7 +74,10 @@ def build_body(mat_uniform, mat_boot, faction):
                 a = math.tau*k/n
                 ripple = 1 + fold*(0.72*math.sin(3*a+i*1.4)+0.28*math.cos(5*a-i))
                 p = centers[i] + ripple*(across*(width*math.cos(a)) + front*(depth*math.sin(a)))
-                p += tangent*(fold*0.061*math.sin(a*2+i*0.6))
+                p += tangent*(fold*0.092*math.sin(a*2+i*0.6))
+                # Mehr Stoff an der Außenseite der Gelenke, Zugfalten innen.
+                if not boot and fold>.05:
+                    p += front*(fold*.085*math.sin(a+i*1.8))
                 vertices.append(p)
                 bindings.append(weights)
                 if i:
@@ -109,7 +112,11 @@ def build_body(mat_uniform, mat_boot, faction):
             weights = mix("shin"+side,"thigh"+side,min(1,max(0,(z-.445)/.146)))
             if z>.81:
                 weights = mix("thigh"+side,"root",min(1,(z-.81)/.13))
-            leg.append(((sign*x,y,z),w*ease*.92,d*ease*.94,weights,.065 if .39<z<.67 else .031))
+            calf = math.exp(-((z-.373)/.085)**2)
+            quad = math.exp(-((z-.73)/.105)**2)
+            leg.append(((sign*(x+.005*quad),y+.009*calf-.006*quad,z),
+                        w*ease*(.85+.07*quad+.06*calf),d*ease*(.86+.09*calf+.08*quad),
+                        weights,.072 if .39<z<.67 else .023))
         tube(leg)
         tube([((sign*.115,y,z),w,d,mix("foot"+side,"shin"+side,t),0) for z,y,w,d,t in [
             (.034,-.039,.051,.121,0),(.055,-.034,.054,.12,0),(.083,-.028,.054,.105,.1),
@@ -125,7 +132,8 @@ def build_body(mat_uniform, mat_boot, faction):
                 weights = mix("chest","upperarm"+side,(t+.16)/.36)
             if t>1.9:
                 weights = mix("forearm"+side,"hand"+side,(t-1.9)/.42)
-            sleeve.append((p,r*ease*.94,r*.97,weights,.078 if .72<t<1.31 or t>1.7 else .025))
+            fullness = .095*math.exp(-((t-.38)/.26)**2)+.075*math.exp(-((t-1.32)/.22)**2)
+            sleeve.append((p,r*ease*(.83+fullness),r*(.88+fullness),weights,.08 if .72<t<1.31 or t>1.7 else .025))
         tube(sleeve,12)
 
     mesh = bpy.data.meshes.new("Body")
@@ -1221,6 +1229,11 @@ def _leg(phase, drop, reach):
         y = reach*(1+2*u-12*u*u+8*u**3)
         pitch = math.radians(22*math.sin(2*math.pi*u)*swing + 9*swing*swing)
         lift = 0.102*swing*swing + max(0,0.18*math.sin(pitch),-0.086*math.sin(pitch))
+        if drop > .15:
+            # Kurzer, flacher Auslauf vor dem Aufsetzen bei geducktem Gang.
+            landing = min(1.0,(1-u)*5)
+            lift *= landing*landing*(3-2*landing)
+            pitch *= landing*landing*(3-2*landing)
     ankle_y, down = 0.02+y, 0.80-drop-lift
     upper, lower = math.hypot(0.38,0.01), math.hypot(0.42,0.03)
     cosine = (ankle_y**2+down**2-upper**2-lower**2)/(2*upper*lower)
@@ -1273,12 +1286,33 @@ def make_anims(rig, variant):
             "neck": (1-lean*0.48,0,-2*turn),
             "head": (-lean*0.46+0.9*math.cos(2*t),0.6*sway,-4*turn),
         }
-        swing = 20 if worker else (4 if variant=="inf_at" else 7)
+        swing = 22 if worker else (5 if variant=="inf_at" else 9)
         for s, side in [(1,"L"),(-1,"R")]:
-            pose["upperarm."+side] = (s*swing*turn,0,0)
-            pose["forearm."+side] = (-9-7*max(0,-s*turn) if worker else -2+2*s*sway,0,0)
-        key_pose(rig, f, pose, (0.016*sway,0,-drop))
+            pose["upperarm."+side] = (s*swing*math.cos(t-.13),s*2,s*2.5*sway)
+            pose["forearm."+side] = (-9-7*max(0,-s*turn) if worker else -4+3*s*math.sin(t-.3),0,0)
+        key_pose(rig, f, pose, (0.024*sway,0,-drop))
     acts.append(a)
+
+    # Both lowered poses retain the original bone lengths and planted ankle height.
+    for moving in (False, True):
+        a = new_action(rig, "LowWalk" if moving else "Crouch")
+        for frame in range(25):
+            phase = frame/24
+            t = phase*math.tau
+            sway = math.sin(t)
+            drop = .196+.034*math.cos(2*t) if moving else .256+.006*sway
+            pose = {"spine":(21+2*sway,0,0),"chest":(6,1.5*sway,3*math.cos(t)),
+                    "neck":(-14,0,0),"head":(-11,0,-3*math.cos(t))}
+            for side,sign in (("L",1),("R",-1)):
+                step = phase+(0 if sign==1 else .5) if moving else (.06 if sign==1 else .43)
+                thigh,shin,foot = _leg(step,drop,.222 if moving else .18)
+                pose["thigh."+side] = (thigh,0,0)
+                pose["shin."+side] = (shin,0,0)
+                pose["foot."+side] = (foot,0,0)
+                pose["upperarm."+side] = (-9+sign*3*sway,0,sign*7)
+                pose["forearm."+side] = (-7,0,0)
+            key_pose(rig,frame+1,pose,(.019*sway if moving else .004*sway,.036,-drop))
+        acts.append(a)
 
     # ---------- Shoot: Gewehr an die Schulter, Rückstoß (0,5 s)
     a = new_action(rig, "Shoot")

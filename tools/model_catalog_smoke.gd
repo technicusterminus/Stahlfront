@@ -32,16 +32,38 @@ func _run() -> void:
 	for d in defs.units.values():
 		var unit = game.spawn_unit(d.id, ids[d.faction], base)
 		check(is_instance_valid(unit.body) and unit.model.height > 0, d.id)
-		if d.model=="truck":
+		var counts := {"technical":4,"technical_aa":4,"buggy":4,"rocketlauncher":6,"scud":8,"toxin_truck":6,"bombtruck":6,"truck":4 if d.faction=="shadow" else 6}
+		if d.model in counts:
 			var wheels: Array = unit.model.get("wheels",[])
-			check(wheels.size()==(4 if d.faction=="shadow" else 6),d.id+" Radzahl")
+			check(wheels.size()==counts[d.model],d.id+" Radzahl")
+			check(unit.model.get("steer",[]).size()==2,d.id+" Lenkachse")
 			unit.speed_now = 1.0
+			unit.heading = 0.0
 			unit._animate_chassis(0.05)
+			var front_z := -INF
 			for wheel in wheels:
 				var pivot: Node3D = wheel[0]
+				front_z = maxf(front_z,pivot.position.z)
 				check(absf(pivot.position.y-wheel[1])<0.015,d.id+" Bodenkontakt")
 				check(pivot.basis.x.dot(Vector3.RIGHT)>0.99 and pivot.basis.y.z>0.0,d.id+" Drehrichtung")
+			unit.heading = 0.08
+			unit._animate_chassis(0.05)
+			for wheel in wheels:
+				var yaw: float = wheel[0].rotation.y
+				check(yaw>0.01 if is_equal_approx(wheel[0].position.z,front_z) else absf(yaw)<0.001,d.id+" Lenkeinschlag")
+		if d.model in ["technical","technical_aa","rocketlauncher","scud","toxin_truck","bombtruck","dozer"]:
+			check_mesh(unit.body.find_child("Cabin",true,false),d.id+" Fahrerhaus")
 		if d.model in ["inf","inf_at"] and unit.model.has("anim"):
+			var size: Vector3 = unit.body.scale
+			unit.pinned = true
+			unit._animate_foot(0.04)
+			check(unit.model.anim.current_animation=="Crouch",d.id+" Ducken")
+			unit.speed_now = 1.0
+			unit._animate_foot(0.04)
+			check(unit.model.anim.current_animation=="LowWalk",d.id+" Geduckter Gang")
+			unit.pinned = false
+			unit._animate_foot(0.04)
+			check(unit.model.anim.current_animation=="Walk" and size==unit.body.scale,d.id+" Aufrichten")
 			var chest = unit.body.find_child("Equipment_chest",true,false)
 			check(chest != null,d.id + " Brustgelenk")
 			if chest != null:

@@ -342,7 +342,7 @@ static func load_custom(dir: String, names: Array, col: Color) -> Dictionary:
 		if m != null:
 			var ref: Node3D = t if t != null else root
 			out["muzzle"] = (_rel(ref, root).affine_inverse() * _rel(m, root)).origin
-		for key in [["Rotor", "rotor"], ["TailRotor", "tail_rotor"], ["Spin", "spin"]]:
+		for key in [["Rotor", "rotor"], ["TailRotor", "tail_rotor"], ["Spin", "spin"], ["Prop","prop"]]:
 			var nd = inst.find_child(key[0], true, false)
 			if nd != null:
 				out[key[1]] = nd
@@ -363,11 +363,17 @@ static func load_custom(dir: String, names: Array, col: Color) -> Dictionary:
 			wheels.append([wn, maxf(wb.size.y, wb.size.z) * 0.5])
 		if not wheels.is_empty():
 			out["wheels"] = wheels
+			var steer := []
+			for wheel in wheels:
+				if wheel[0].name in [&"Wheel0L",&"Wheel0R",&"WheelFL",&"WheelFR",&"WheelF",&"Wheel0",&"Wheel1"] and wheel[0].position.z>0.0:
+					steer.append(wheel[0])
+			if not steer.is_empty():
+				out["steer"] = steer
 		# Animierte Modelle (Soldaten): AnimationPlayer mitliefern, Schleifen setzen
 		var aps = inst.find_children("*", "AnimationPlayer", true, false)
 		if not aps.is_empty():
 			var ap: AnimationPlayer = aps[0]
-			for an in ["Idle", "Walk"]:
+			for an in ["Idle", "Walk", "Crouch", "LowWalk"]:
 				if ap.has_animation(an):
 					ap.get_animation(an).loop_mode = Animation.LOOP_LINEAR
 			out["anim"] = ap
@@ -459,12 +465,26 @@ static func _imported_finish(material: BaseMaterial3D, mesh_name: StringName, co
 		return _architecture_finish(material)
 	if _fac == "":
 		return null
+	if surface.begins_with("LightWhite"):
+		if not _painted_materials.has(material):
+			var light := material.duplicate() as BaseMaterial3D
+			light.emission_energy_multiplier = minf(light.emission_energy_multiplier,0.76)
+			_painted_materials[material] = light
+		return _painted_materials[material]
+	if surface.begins_with("Glass"):
+		if not _painted_materials.has(material):
+			var pane := material.duplicate() as BaseMaterial3D
+			pane.metallic = 0.34
+			pane.roughness = 0.18
+			pane.albedo_color = Color(0.49,0.65,0.78)
+			_painted_materials[material] = pane
+		return _painted_materials[material]
 	if surface.begins_with("FalkeArmor"):
 		var treatment := "ceramic" if mesh_name == "FalkeHull" else "turret_ceramic"
 		return hard(treatment, material.albedo_color)
 	if surface.begins_with("Hull") or surface.begins_with("TruckRust") or surface.begins_with("RustBlue") or surface.begins_with("TruckRedPaint"):
 		return _painted_finish(material, Color.WHITE, false)
-	if surface.begins_with("Steel") or surface.begins_with("FalkeSteel") or surface.begins_with("Olive") or surface.begins_with("DarkMetal"):
+	if surface.begins_with("Steel") or surface.begins_with("FalkeSteel") or surface.begins_with("Olive") or surface.begins_with("Dark") or surface.begins_with("Transport") or surface.begins_with("DozerYellow"):
 		return _detail_finish(material, "metal")
 	if surface.begins_with("Wood") or surface.begins_with("Board"):
 		return _detail_finish(material, "timber")
@@ -486,7 +506,7 @@ static func _detail_finish(source: BaseMaterial3D, kind: String) -> BaseMaterial
 		_painted_materials[key] = material
 	return _painted_materials[key]
 
-static func _painted_finish(source: BaseMaterial3D, col: Color, livery := true) -> BaseMaterial3D:
+static func _painted_finish(source: BaseMaterial3D, col: Color, livery := true) -> Material:
 	# Gebackene Karten bleiben erhalten. Die Detailtextur liegt auf einer eigenen Projektion.
 	var key := "%d/%s/%s/%s/%s" % [source.get_instance_id(), _fac, col.to_html(), _bld, livery]
 	if not _painted_materials.has(key):
@@ -500,8 +520,19 @@ static func _painted_finish(source: BaseMaterial3D, col: Color, livery := true) 
 			painted.albedo_color = source.albedo_color * fallback.lerp(col, 0.13)
 		painted.metallic = minf(source.metallic, 0.22)
 		painted.roughness = maxf(source.roughness, 0.52)
-		ART_SURFACES.apply_standard(painted, "metal")
-		_painted_materials[key] = painted
+		if not _bld and ART_SURFACES.active() and source.albedo_texture!=null and source.normal_texture!=null:
+			var coating := ShaderMaterial.new()
+			coating.shader = preload("res://shaders/vehicle_paint.gdshader")
+			coating.set_shader_parameter("paint",source.albedo_texture)
+			coating.set_shader_parameter("relief",source.normal_texture)
+			coating.set_shader_parameter("finish",source.roughness_texture)
+			coating.set_shader_parameter("tint",painted.albedo_color)
+			coating.set_shader_parameter("gloss",painted.roughness)
+			ART_SURFACES.apply_shader(coating,"metal")
+			_painted_materials[key] = coating
+		else:
+			ART_SURFACES.apply_standard(painted, "metal")
+			_painted_materials[key] = painted
 	return _painted_materials[key]
 
 static func _architecture_finish(source: BaseMaterial3D) -> BaseMaterial3D:
@@ -548,6 +579,10 @@ const TRACKED := ["tank", "heavy_tank", "aa", "artillery", "dozer", "laser_tank"
 static func build_unit(model: String, col: Color, faction: String) -> Dictionary:
 	set_style(faction, col, false)
 	var out = _build_unit(model, col, faction)
+	if model in ["technical","technical_aa","rocketlauncher","scud","toxin_truck","bombtruck"]:
+		load("res://scripts/bodywork.gd").new().utility(out.root,faction,model)
+	elif model=="dozer":
+		load("res://scripts/bodywork.gd").new().tractor(out.root)
 	if model in ["inf","inf_at","hero"] and out.has("anim") and faction in ["west","red","shadow"]:
 		load("res://scripts/uniform_detail.gd").new().fit(out.root, faction, model)
 	if model in ["tank", "scorpion", "heavy_tank", "flame_tank", "laser_tank", "truck"]:

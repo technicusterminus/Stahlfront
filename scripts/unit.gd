@@ -152,6 +152,7 @@ var _suspension_velocity := 0.0
 var _previous_visual_heading := 0.0
 var _lean := 0.0              # Motorrad: Schräglage, Buggy: Wanken (rad)
 var _steer_heading := 0.0     # Kurs im letzten Bild (Kurvenlage am Boden)
+var _wheel_angle := 0.0
 var _idle_turret_t := 0.0
 var salvage = 0           # Schattenfront: Schrottbergung (0..3)
 var aura = false          # Rote Allianz: Propaganda in Reichweite
@@ -1677,9 +1678,11 @@ func _animate(delta: float) -> void:
 			target_h = lerpf(target_h, float(def["ground_h"]), smoothstep(0.0, 1.0, land_t / Transport.LAND_TIME))
 		_fly_cur = lerp(_fly_cur, target_h, min(1.0, (4.0 if land_t > 0.0 else 1.5) * delta))
 		body.position.y = _fly_cur
-		body.rotation.x = clamp(speed_now / def["speed"], 0.0, 1.0) * (0.0 if fixed_wing else 0.18)
+		var cruise := clampf(speed_now/maxf(1.0,def.speed),0.0,1.0)
+		var pitch_goal: float = -0.054*absf(_bank)*cruise if fixed_wing else 0.17*cruise
+		body.rotation.x = lerpf(body.rotation.x,pitch_goal,1.0-exp(-4.6*delta))
 		if fixed_wing:
-			body.rotation.z = lerpf(body.rotation.z, -_bank * 0.7, minf(1.0, 5.0 * delta))
+			body.rotation.z = lerpf(body.rotation.z, -_bank * 0.7*cruise,1.0-exp(-5.0*delta))
 			var prop = model.get("prop")
 			if prop:
 				prop.rotation.z += 45.0 * delta
@@ -1701,24 +1704,26 @@ func _animate(delta: float) -> void:
 			tr.rotation.x += 30.0 * delta
 
 func _animate_foot(delta: float) -> void:
-	# Niedergehalten: Soldat duckt sich sichtbar (nur Darstellung)
-	var scale_now := body.scale
-	var crouch: float = scale_now.x * (0.72 if pinned else 1.0)
-	if absf(scale_now.y - crouch) > 0.005:
-		body.scale.y = lerpf(scale_now.y, crouch, minf(1.0, 8.0 * delta))
 	var ap := _foot_player
 	if ap != null:
 		# Animierter Soldat: Gehen, Schießen oder Stehen
 		var want_anim: StringName = &"Idle"
-		if speed_now > 0.4:
+		if pinned and ap.has_animation(&"Crouch"):
+			want_anim = &"LowWalk" if speed_now > 0.4 else &"Crouch"
+		elif speed_now > 0.4:
 			want_anim = &"Walk"
 		elif Game.time - _last_fire_t < 0.5 and _has_shoot:
 			want_anim = &"Shoot"
 		if ap.current_animation != want_anim:
-			ap.play(want_anim, 0.15)
+			var walking := ap.current_animation in [&"Walk",&"LowWalk"] and want_anim in [&"Walk",&"LowWalk"]
+			var phase := ap.current_animation_position/maxf(ap.current_animation_length,0.001) if walking else 0.0
+			ap.play(want_anim, 0.19)
 			if want_anim != &"Shoot":
-				ap.seek(fposmod(_anim_t, maxf(ap.current_animation_length, 0.001)))
-		var pace := clampf(speed_now / 4.0, 0.6, 1.6) if want_anim == &"Walk" else 1.0
+				ap.seek(phase*ap.current_animation_length if walking else fposmod(_anim_t, maxf(ap.current_animation_length, 0.001)))
+		var pace := 1.0
+		if want_anim in [&"Walk",&"LowWalk"]:
+			var stride := 0.888 if want_anim==&"LowWalk" else (1.136 if def.model=="worker" else (1.204 if def.model=="inf_at" else 1.292))
+			pace = clampf(speed_now/maxf(0.1,stride*body.scale.x*1.3),0.55,2.2)
 		if ap.speed_scale != pace:
 			ap.speed_scale = pace
 		if want_anim == &"Shoot" and _last_animated_shot != _last_fire_t:
@@ -1727,10 +1732,8 @@ func _animate_foot(delta: float) -> void:
 				ap.get_meta("formation").restart_shot()
 			else:
 				ap.seek(0.0, true)
-	elif speed_now > 0.4:
-		body.position.y = abs(sin(_anim_t * 9.0)) * 0.1
 	else:
-		body.position.y = 0.0
+		body.position.y = abs(sin(_anim_t * 9.0)) * 0.1 if speed_now > 0.4 else 0.0
 
 ## Abwind unter Helis und Wirbelfäden an den Flügelspitzen hart kurvender Flugzeuge (nur Optik).
 var _wash_t := 0.0
@@ -1829,12 +1832,17 @@ func _animate_chassis(delta: float) -> void:
 	_suspension_pitch = clampf(_suspension_pitch + _suspension_velocity * delta, -0.065, 0.065)
 	var chassis: Node3D = model.get("chassis", body)
 	chassis.rotation.x = _suspension_pitch
-	if def["bike"] or def["offroad"]:
+	if def["bike"] or def["offroad"] or model.has("steer"):
 		var turn_rate := angle_difference(_steer_heading, heading) / maxf(delta, 0.001)
 		_steer_heading = heading
 		if absf(turn_rate) > 20.0:
 			turn_rate = 0.0   # erstes Bild oder Sprung (Aufstellung)
 		var pace := clampf(speed_now / maxf(float(def["speed"]), 1.0), 0.0, 1.0)
+		if model.has("steer"):
+			var steer := clampf(atan2(turn_rate*2.3,maxf(speed_now,2.0)),-0.45,0.45)
+			_wheel_angle = lerpf(_wheel_angle,steer,1.0-exp(-10.0*delta))
+			for wheel in model.steer:
+				wheel.rotation.y = _wheel_angle
 		var want_lean: float
 		if def["bike"]:
 			# legt sich in die Kurve: je schneller und enger, desto tiefer
@@ -1844,15 +1852,16 @@ func _animate_chassis(delta: float) -> void:
 			want_lean = clampf(turn_rate * pace * 0.05, -0.09, 0.09)
 		_lean = lerpf(_lean, want_lean, minf(1.0, 5.0 * delta))
 		chassis.rotation.z = _lean
-		if true:   # immer, auch im Nebel: der Turm sitzt darauf, die Mündung zählt für die Spiellogik
+		if def["offroad"] or def["bike"]:
 			# Bodenwellen: leichtes Wippen bei Fahrt
 			var amp := 0.035 if def["offroad"] else 0.018
-			chassis.position.y = (sin(_anim_t * 11.0) * 0.6 + sin(_anim_t * 17.3 + 1.7) * 0.4) * amp * pace
+			chassis.position.y = (sin(_anim_t * 9.0) * 0.52 + sin(_anim_t * 14.3 + 1.7) * 0.28) * amp * pace
 	var wheels: Array = model.get("wheels", [])
 	if visible and not wheels.is_empty():
 		var sc: float = body.scale.x
 		for w in wheels:
-			(w[0] as Node3D).rotation.x += speed_now * delta / maxf(float(w[1]) * sc, 0.05)
+			var pivot: Node3D = w[0]
+			pivot.rotation.x = wrapf(pivot.rotation.x + speed_now*delta/maxf(float(w[1])*sc,0.05),-PI,PI)
 	var tracks = model.get("track_visual")
 	if tracks != null:
 		var camera: Camera3D = Game.cam.cam

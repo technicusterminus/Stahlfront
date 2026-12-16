@@ -119,10 +119,14 @@ void fragment() {
 	float relief = 0.0;
 	if (cloth) {
 		// Querfalten an Knien und Taille laufen mit zunehmender Entfernung weich aus.
-		float fold_zone = min(abs(opos.y-0.51),abs(opos.y-0.99));
+		float fold_zone = min(min(abs(opos.y-0.51),abs(opos.y-0.99)),abs(opos.y-1.18)+0.04);
 		float fade = (1.0-smoothstep(0.035,0.20,fold_zone))*(1.0-smoothstep(0.009,0.04,fwidth(opos.y)));
 		relief = sin(opos.y*111.0+opos.x*13.0+g2*4.0)*fade;
-		col *= 1.0+0.17*relief;
+		float weave = sin(400.0*(opos.x+opos.z))*sin(380.0*opos.y);
+		float close = 1.0-smoothstep(0.003,0.012,length(fwidth(opos)));
+		col *= 1.0+0.21*relief+close*(0.095*weave+art_signal.r*1.8);
+		float scuff = smoothstep(0.46,0.73,g2+0.27*art_signal.g)*smoothstep(0.15,0.7,abs(n.z));
+		col = mix(col,vec3(0.21,0.165,0.105),0.25*scuff*(1.0-smoothstep(0.32,0.72,opos.y)));
 		col = mix(col,vec3(0.17,0.125,0.082),0.34*(1.0-smoothstep(0.09,0.39,opos.y+0.10*g2)));
 	} else {
 		float lip = near_line*(1.0-line)*smoothstep(0.34,0.72,g2);
