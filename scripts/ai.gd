@@ -756,13 +756,29 @@ var _next_outpost_check := 0.0
 func _try_shadow_outpost(builder) -> bool:
 	if not free_match or faction != "shadow" or not Game.faction_openings or first_bike_raid or shadow_midgame or Game.time < _next_outpost_check:
 		return false
-	if not _multiple_fronts() or _credits() < 3500.0 or _count_role("supply") != 1:
+	var open_duel := _shadow_open_front()
+	if (not open_duel and not _multiple_fronts()) or _credits() < 3500.0 or _count_role("supply") != 1:
 		return false
 	_next_outpost_check = Game.time + 12.0
 	var store = _first_building("supply")
 	var cost: Dictionary = Defs.buildings.shadow_supply
 	if store == null or not Game.afford_why(pid,cost).is_empty() or Game.missing_prereq(cost,pid) != "":
 		return false
+	if open_duel:
+		# Die Heimatversorgung auf offenem Gelände vor der ersten Welle
+		# entlasten. Nur ein erreichbares Depot auf der eigenen Hälfte nutzen.
+		if _base_alarm(Game.players[pid]):
+			return false
+		var cell = _shadow_expansion_site()
+		if cell == null:
+			return false
+		var road := Game.find_path(builder.position,Game.cell_center(cell))
+		if road.is_empty() or Game.world_to_cell(road.back()) != cell:
+			return false
+		_next_outpost_check = INF
+		Game.pay(pid,cost)
+		builder.cmd_build(Game.spawn_building("shadow_supply",pid,cell,false))
+		return true
 	var candidates := Game.depots.filter(func(d):
 		return (d.kind == "supply" and d.supply >= 12*Defs.units.shadow_harv.cargo and Game.flat_dist(store.position,d.position) >= 55.0
 			and not Game.players.any(func(p): return p.alive and Game.flat_dist(p.start,d.position) < 70.0)
@@ -1416,8 +1432,10 @@ func _defend_base(army: Array, player: Dictionary) -> bool:
 		return false
 	var alarm: Vector3 = player.attacked_pos
 	var pressure := 0
-	if Game.faction_openings and faction == "shadow" and not first_bike_raid and _multiple_fronts():
+	if Game.faction_openings and faction == "shadow" and not first_bike_raid and (shadow_facing_west or _multiple_fronts()):
 		for enemy in _spotted_units(true):
+			if shadow_facing_west and enemy.naval:
+				continue
 			if Game.flat_dist(enemy.position, alarm) <= 42.0:
 				pressure += 1
 	var siege := pressure >= 4
@@ -1460,6 +1478,9 @@ func _shadow_reserve(size: int, minimum: int) -> int:
 	var keep := ceili(size*0.5) if _multiple_fronts() else clampi(ceili(size*0.2),3,12)
 	return mini(maxi(0,size-minimum),keep)
 
+func _shadow_open_front() -> bool:
+	return shadow_facing_west and float(Game.map_spec.get("causeway",0.0)) <= 0.0
+
 func _shadow_duel() -> bool:
 	# Im Küstenduell konkurriert der zusätzliche Ausbau mit der frühen Werft.
 	return free_match and faction == "shadow" and Game.faction_openings and Game.players.size() == 2 and not shore_duel
@@ -1467,6 +1488,10 @@ func _shadow_duel() -> bool:
 ## Eine schnelle Vorhut bindet die gegnerische Versorgung. Langsame Einheiten
 ## und Artillerie bleiben für den Gegenstoß zusammen, bis die erste Gefahr vorbei ist.
 func _shadow_vanguard(available: Array, minimum: int) -> Array:
+	# Auf offenem Gelände gegen den Westbund geschlossen ausrücken.
+	# Die Lagerwache ist bereits abgezogen.
+	if _shadow_open_front():
+		return []
 	if available.size() < 3 * minimum:
 		return []
 	var mobile := available.filter(func(u):
@@ -1553,7 +1578,7 @@ func _military() -> void:
 	# Wachposten bleiben für den späteren Marsch in der Heimatgruppe.
 	if (free_match and Game.faction_openings and faction == "shadow" and not first_bike_raid
 			and wave == 0 and Game.time < next_attack and home.size() >= 12
-			and not _base_alarm(p) and _multiple_fronts()):
+			and not _base_alarm(p) and (_multiple_fronts() or (_shadow_open_front() and not shore_duel))):
 		var depot = _first_building("supply")
 		if depot != null:
 			var center: Vector3 = depot.position.lerp(hq_pos,0.5)
@@ -1848,6 +1873,25 @@ func _shadow_fire_control() -> void:
 			var damage: float = u.weapon.dmg * u.weapon.burst * Defs.DMG_MOD[u.weapon.type][best.def.armor]
 			assigned[best] = assigned.get(best, 0.0) + damage
 
+## Den Weg zur eigenen Werft sichern. Nur die übrigen Schiffe laufen
+## zum Angriff aus, solange der Gegner noch Schiffe nachbauen kann.
+func _screen_harbor(ships: Array, enemy_pid: int) -> void:
+	var dock = _first_building("dock")
+	if ships.size() < 2 or dock == null or not Game.buildings.any(func(b): return b.alive and b.owner_id == enemy_pid and b.def.role == "dock"):
+		return
+	# Korvetten vor der Bucht abfangen, bevor sie die Sammler erreichen.
+	var center: Vector3 = dock.position.move_toward(Game.players[enemy_pid].start, 16.0)
+	var post := Game.nearest_free(Game.world_to_cell(center), 12, true)
+	if not Game.is_free(post, true):
+		return
+	var point := Game.cell_center(post)
+	var subs := ships.filter(func(u): return u.def.id == "shadow_minisub")
+	subs.sort_custom(func(a,b): return a.position.distance_squared_to(point) < b.position.distance_squared_to(point))
+	for u in subs.slice(0, mini(2, ships.size()-1)):
+		ships.erase(u)
+		if u.order != "guard" or Game.flat_dist(u.guard_pos,point) > 6.0:
+			u.cmd_guard(point)
+
 func _naval() -> void:
 	var ships = _fleet()
 	if free_match and faction == "west" and Game.faction_openings and not ships.is_empty():
@@ -1879,6 +1923,8 @@ func _naval() -> void:
 		return
 	next_fleet = Game.time + [140.0, 100.0, 70.0][Game.difficulty]
 	var tp = t.owner_id
+	if shadow_facing_west and shore_duel:
+		_screen_harbor(ships,tp)
 	var goal: Vector3 = t.position
 	if shore_duel:
 		var best := INF

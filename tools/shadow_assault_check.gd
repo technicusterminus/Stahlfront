@@ -24,6 +24,11 @@ func _run() -> void:
 	var force: Array = []
 	for i in 40:
 		force.append(game.spawn_unit("shadow_tech" if i<14 else "shadow_tank",0,base+Vector3(i%8,0,i/8)*3))
+	check(ai._shadow_vanguard(force,7).is_empty(),"Offene Front gegen Westbund aufgeteilt")
+	# Auf einer Brücke bleibt der gestaffelte Angriff erhalten.
+	var original_map: Dictionary = game.map_spec
+	game.map_spec = original_map.duplicate()
+	game.map_spec["causeway"] = 12.0
 	check(ai._shadow_vanguard(force.slice(0,15),7).is_empty(),"Kleine Truppe geteilt")
 	check(ai._shadow_vanguard(force.slice(10),7).is_empty(),"Zu wenige schnelle Fahrzeuge")
 	game.time = 301
@@ -39,6 +44,7 @@ func _run() -> void:
 	game.players[0].attacked_at = game.time
 	ai._military()
 	check(ai.attackers.size()>first+10,"Dauerhafter Stillstand")
+	game.map_spec = original_map
 	_check_training(ai,base)
 	print("VORHUT ",first," MIT HAUPTGRUPPE ",ai.attackers.size()," FEHLER ",errors)
 	quit(errors)

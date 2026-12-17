@@ -1,5 +1,7 @@
 # Schattenfront gegen Westbund
 
+Die [Folgereihe zu Startseiten und Hafenwache](schattenfront-startseiten.md) enthält die neueren Ergebnisse für 26 Duelle einschließlich Seed 101.
+
 ## Verhalten
 
 Im freien Duell gegen den Westbund schätzt die Schattenfront für jede verfügbare Raketen- oder Torpedosalve den Schaden am Ziel ab. Bereits zugeteilter Schaden zählt bei der nächsten Zielentscheidung mit. Damit können mehrere Trupps ein angeschlagenes Fahrzeug ausschalten und danach weitere Ziele berücksichtigen. Die Rechnung verwendet Grundschaden, Salvenlänge, Rüstungsklasse, Lebenspunkte und Schild. Sie kann durch Fehlschüsse, Bewegung, Gelände oder Nachladen vom tatsächlichen Schaden abweichen.
