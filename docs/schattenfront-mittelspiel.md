@@ -1,5 +1,7 @@
 # Schattenfront zwischen Minute fünf und fünfzehn
 
+Die neuere [Messung zur Offensive](schattenfront-offensive.md) vergleicht die Angriffswellen und den Ausbau der Ausbildung in 24 Duellen je Variante.
+
 ## Versorgung unter Dauerbeschuss im Dreiergefecht
 
 Auf der Standardkarte griffen in einem Diagnoseversuch bei Seed 41 der Westbund mit 99 und die Rote Allianz mit 85 Einheiten in derselben Sekunde die Schattenfront an. Die Schattenfront hatte gerade 45 Einheiten losgeschickt. Die bisherige Reserve war auf ihr Mittelspiel beschränkt. Außerdem entfiel der Schutz der Wiederaufbaurücklage, sobald einer der beiden Gegner ausschied.

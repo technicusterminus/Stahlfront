@@ -39,6 +39,7 @@ var raiders: Array = []      # Plänkler auf Beutezug (Kradräuber, Sandviper)
 var returning_bikes: Array = []
 var first_bike_raid := false
 var shadow_midgame := false
+var _counter_deadline := 0.0
 var _rebuild_fund := false
 var expansion_site = null
 var maintain_extra_pickup := false
@@ -468,8 +469,25 @@ func _defer_shadow_expansion() -> bool:
 	var supply = _first_building("supply")
 	return supply != null and Game.flat_dist(supply.position, Game.cell_center(expansion_site)) > LOGISTICS_RESPONSE_RADIUS
 
+## Infanterie benötigt keinen Stahl. Nur bei voller Auslastung und genügend
+## Geld ausbauen. Ein drittes Lager setzt zwei fertige Umschlagplätze voraus.
+func _can_expand_training(p: Dictionary) -> bool:
+	if first_bike_raid or _base_alarm(p) or _credits() < 5000.0:
+		return false
+	var camps := _count_role("barracks")
+	if camps < 1 or camps >= 3 or _count_role("factory", false) == 0:
+		return false
+	if camps == 2 and (_credits() < 9000.0 or _count_role("supply", false) < 2):
+		return false
+	for b in _mine_buildings():
+		if b.def.id == "shadow_barracks" and (not b.complete or b.queue.size() < 2):
+			return false
+	return Game.afford_why(pid, Defs.buildings.shadow_barracks).is_empty()
+
 func _next_role() -> String:
 	var p: Dictionary = Game.players[pid]
+	if _shadow_duel() and _can_expand_training(p):
+		return "barracks"
 	if shadow_midgame and _first_building("barracks") != null and _count_role("factory", false) > 0:
 		var safe: bool = Game.time - float(p.get("logistics_hit_at", -99.0)) > RECENT_HIT_WINDOW
 		if safe and expansion_site != null and _count_role("supply") == 1 and not _defer_shadow_expansion():
@@ -1066,6 +1084,15 @@ func _production() -> void:
 				if _mine_units().filter(func(u): return u.def["raider"]).size() >= 6:
 					continue
 				wgt = 2.0
+			# Nach der Krad-Eröffnung auch Fahrzeuge für befestigte Ziele
+			# einplanen. Voraussetzungen, Stahl und Rücklagen gelten weiterhin.
+			if _shadow_duel() and not first_bike_raid:
+				if uid == "shadow_at":
+					wgt = 5.0
+				elif uid == "shadow_bomb":
+					wgt = 4.5
+				elif uid == "shadow_arty":
+					wgt = 3.0
 			options.append([uid, wgt])
 		if options.is_empty():
 			continue
@@ -1403,6 +1430,35 @@ func _shadow_reserve(size: int, minimum: int) -> int:
 	var keep := ceili(size*0.5) if _multiple_fronts() else clampi(ceili(size*0.2),3,12)
 	return mini(maxi(0,size-minimum),keep)
 
+func _shadow_duel() -> bool:
+	# Im Küstenduell konkurriert der zusätzliche Ausbau mit der frühen Werft.
+	return free_match and faction == "shadow" and Game.faction_openings and Game.players.size() == 2 and not shore_duel
+
+## Eine schnelle Vorhut bindet die gegnerische Versorgung. Langsame Einheiten
+## und Artillerie bleiben für den Gegenstoß zusammen, bis die erste Gefahr vorbei ist.
+func _shadow_vanguard(available: Array, minimum: int) -> Array:
+	if available.size() < 3 * minimum:
+		return []
+	var mobile := available.filter(func(u):
+		return u.def.speed >= 9.0 and u.weapon != null and u.weapon.ground and not u.def.hero and u.hp >= u.max_hp * 0.65)
+	if mobile.size() < minimum:
+		return []
+	return mobile.slice(0,clampi(ceili(available.size()*0.22),minimum,20))
+
+func _shadow_objective(nearest):
+	if not nearest.is_building:
+		return nearest
+	var best = nearest
+	var limit := Game.flat_dist(hq_pos,nearest.position) + 45.0
+	for b in Game.buildings:
+		if not b.alive or not b.complete or b.owner_id != nearest.owner_id or b.def.role != "supply":
+			continue
+		var distance := Game.flat_dist(hq_pos,b.position)
+		if distance < limit:
+			best = b
+			limit = distance
+	return best
+
 func _military() -> void:
 	var p: Dictionary = Game.players[pid]
 	var army = _army()
@@ -1481,7 +1537,9 @@ func _military() -> void:
 	var rebuilding := shadow_midgame and _rebuild_fund and wave > 0 and (
 		_base_alarm(p) or Game.time - float(p.get("logistics_hit_at",-99.0)) < RECENT_HIT_WINDOW
 		or _count_role("supply",false) == 0 or (_credits() < 3500.0 and home.size() < 3*need))
-	if not siege and not rebuilding and Game.time >= next_attack and home.size() >= need:
+	# Ein einzelner Störangriff darf den Gegenstoß nicht dauerhaft verhindern.
+	var holding := Game.time < _counter_deadline and (_base_alarm(p) or Game.time - float(p.get("logistics_hit_at",-99.0)) < 8.0)
+	if not siege and not rebuilding and not holding and Game.time >= next_attack and home.size() >= need:
 		_repick_target()
 		var t = _enemy_target()
 		if t != null:
@@ -1510,10 +1568,21 @@ func _military() -> void:
 							if reserve > 3:
 								post = _shadow_post(guard, supply.position.lerp(hq_pos,0.5))
 							guard.cmd_guard(post)
+			var split := false
+			if shadow_midgame and _shadow_duel():
+				t = _shadow_objective(t)
+				if wave == 0:
+					var vanguard := _shadow_vanguard(home,need)
+					if not vanguard.is_empty():
+						home = vanguard
+						split = true
 			wave += 1
 			if _log_economy:
 				print("WELLE t=",int(Game.time)," ",faction," auf P",t.owner_id," Stärke=",home.size())
 			next_attack = Game.time + [150.0, 110.0, 80.0][Game.difficulty]
+			if split:
+				next_attack = Game.time + 60.0
+				_counter_deadline = next_attack + 25.0
 			for u in home:
 				attackers.append(u)
 				u.cmd_move(t.position, true)

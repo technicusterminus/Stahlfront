@@ -3,6 +3,7 @@ extends SceneTree
 ## Spielt 15 Minuten oder bis zum Sieg. --duration=1200 setzt das Limit in Spielsekunden.
 ## --swap-starts tauscht ausschließlich die Startpositionen.
 ## --cover-report zählt Treffer und Deckungsziele. --no-cover deaktiviert nur die Felddeckung.
+## --endgame zeigt bei höchstens fünf verbleibenden Objekten die letzten Ziele.
 ## --verlauf gibt Armee, Einkommen, Produktion und die protokollierten Verluste beider Seiten aus.
 ## --nachhut prüft den letzten Sichtkontakt einer Angriffswelle bei erhaltener eigener Basis.
 ## --schwarzmarkt misst den ersten fertigen Markt und nachfolgende Pickup-Zuweisungen.
@@ -74,8 +75,18 @@ func _run() -> void:
 	var convoy_observation := {}
 	var next_convoy_sample := 0.0
 	var duration := float(args.get("duration",900))
+	var next_endgame := 600.0
 	while game.time < duration and not game.game_over:
 		await physics_frame
+		if args.has("endgame") and game.time >= next_endgame:
+			next_endgame += 60.0
+			for side in game.players:
+				if game.player_strength(side.id) <= 5:
+					var remaining := []
+					for obj in game.buildings + game.units:
+						if obj.owner_id == side.id and obj.alive:
+							remaining.append([obj.def.id,game.world_to_cell(obj.position)])
+					print("ENDGAME ",int(game.time)," ",side.faction," ",remaining)
 		if args.has("eskortenlage") and game.time >= next_convoy_sample:
 			next_convoy_sample = game.time + 0.5
 			for id in convoy_observation.keys():
