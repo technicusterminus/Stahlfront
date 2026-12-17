@@ -7,6 +7,7 @@ uniform vec3 orbit;
 instance uniform vec4 lid_tone : source_color = vec4(0.5,0.36,0.27,1.0);
 instance uniform float look_phase = 0.0;
 instance uniform float pose_time = -1.0;
+instance uniform vec4 expression : instance_index(3) = vec4(0.0);
 varying vec2 eye;
 varying vec3 glance;
 
@@ -22,7 +23,10 @@ void vertex() {
 	float close = 1.0-smoothstep(0.018,0.108,blink);
 	float gaze = smoothstep(0.62,0.71,cycle)-smoothstep(1.76,1.86,cycle)
 		-0.78*(smoothstep(4.1,4.2,cycle)-smoothstep(5.49,5.6,cycle));
-	glance = vec3(gaze*0.003,0.00065+0.0006*sin(t*2.19),close);
+	float focus = expression.y;
+	float wince = expression.z;
+	glance = vec3(gaze*0.003*(1.0-focus),0.00065+0.0006*sin(t*2.19),
+		max(close,clamp(0.18*focus+0.89*wince,0.0,1.0)));
 }
 
 void fragment() {

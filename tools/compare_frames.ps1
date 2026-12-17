@@ -9,6 +9,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $labels = @{
+    west_react_step0='Westbund · Mimik'; red_react_step0='Rote Allianz · Mimik'; shadow_react_step0='Schattenfront · Mimik'
+    west_stride_step0='Westbund · Haltung'; red_stride_step0='Rote Allianz · Haltung'; shadow_stride_step0='Schattenfront · Haltung'
     west_blink_step0='Westbund · Blickwechsel'; red_blink_step0='Rote Allianz · Blickwechsel'; shadow_blink_step0='Schattenfront · Blickwechsel'
     west_close='Westbund · Gesicht'; red_close='Rote Allianz · Gesicht'; shadow_close='Schattenfront · Gesicht'
     west_squat='Westbund · Haltung'; red_squat='Rote Allianz · Haltung'; shadow_squat='Schattenfront · Haltung'
@@ -94,6 +96,10 @@ function render(){
   const pair=frames[Number(phase.value)];
   get('old').src=pair.images[0];
   get('new').src=pair.images[1];
+  if(pair.group.endsWith('_react_step')){
+    const states=['Ruhe','Anstrengung','Anstrengung','Konzentration','Konzentration','Treffer','Erholung','Erholung'];
+    get('note').textContent=states[Number(phase.value)]+' · '+(Number(phase.value)+1)+' / 8 · Verlangsamte Einzelphasen';
+  }
 }
 function animate(on){
   clearInterval(timer);
@@ -102,7 +108,7 @@ function animate(on){
   if(on) timer=setInterval(()=>{
     phase.value=(Number(phase.value)+1)%frames.length;
     render();
-  },1000/(frames[0].group.endsWith('_walk_step')?frames.length:12));
+  },1000/(frames[0].group.endsWith('_react_step')?2:/_(walk|stride)_step$/.test(frames[0].group)?frames.length:12));
 }
 function show(){
   frames=groups.get(menu.value);

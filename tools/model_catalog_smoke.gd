@@ -55,6 +55,28 @@ func _run() -> void:
 			check_mesh(unit.body.find_child("Cabin",true,false),d.id+" Fahrerhaus",true)
 		if d.model in ["inf","inf_at"] and unit.model.has("anim"):
 			var size: Vector3 = unit.body.scale
+			var ap: AnimationPlayer = unit.model.anim
+			var head := unit.body.find_child("Equipment_head",true,false) as MeshInstance3D
+			var detail = ap.get_meta("formation")
+			check(unit._infantry_detail==detail,d.id+" Nahansicht")
+			var style := ap.get_animation_library(&"")
+			for clip in ["Idle","Walk","Crouch","LowWalk"]:
+				var motion := style.get_animation(clip)
+				for t in motion.get_track_count():
+					if motion.track_get_type(t)!=Animation.TYPE_ROTATION_3D:
+						continue
+					var initial := motion.rotation_track_interpolate(t,0)
+					var end := motion.rotation_track_interpolate(t,motion.length)
+					check(absf(initial.dot(end))>0.99998,d.id+" Schleife "+clip)
+			unit.show()
+			unit.last_hit_t = game.time
+			unit._animate_foot(0.1)
+			var mood: Vector4 = head.get_instance_shader_parameter("expression")
+			check(mood.z>0.9,d.id+" Trefferreaktion")
+			unit.last_hit_t = -99.0
+			unit._animate_foot(0.4)
+			mood = head.get_instance_shader_parameter("expression")
+			check(mood.z<0.1,d.id+" Entspannung")
 			unit.pinned = true
 			unit._animate_foot(0.04)
 			check(unit.model.anim.current_animation=="Crouch",d.id+" Ducken")

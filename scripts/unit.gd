@@ -103,6 +103,7 @@ var ring: MeshInstance3D
 var muzzle_local = Vector3.ZERO
 var _anim_t := 0.0
 var _foot_player: AnimationPlayer
+var _infantry_detail
 var _has_shoot := false
 var _fly_cur = 0.0
 
@@ -187,6 +188,8 @@ func setup(d: Dictionary, pid: int, story_tag := "") -> void:
 	model = Models.build_unit("hero" if not character_id.is_empty() else d.model, col, d.faction)
 	body = model["root"]
 	_foot_player = model.get("anim")
+	if _foot_player != null and _foot_player.has_meta("formation"):
+		_infantry_detail = _foot_player.get_meta("formation")
 	_has_shoot = _foot_player != null and _foot_player.has_animation(&"Shoot")
 	body.scale = Vector3.ONE * float(d["scale"])
 	add_child(body)
@@ -1705,6 +1708,9 @@ func _animate(delta: float) -> void:
 
 func _animate_foot(delta: float) -> void:
 	var ap := _foot_player
+	if _infantry_detail != null and visible and not _infantry_detail.visible:
+		_infantry_detail.react(delta,clampf(speed_now/maxf(0.1,def.speed),0,1),
+			pinned or Game.time-_last_fire_t<0.65,Game.time-last_hit_t<0.13)
 	if ap != null:
 		# Animierter Soldat: Gehen, Schießen oder Stehen
 		var want_anim: StringName = &"Idle"
