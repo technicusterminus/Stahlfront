@@ -39,6 +39,7 @@ func _run() -> void:
 	check(gun.order=="move" and gun.target==null,"Marschbefehl")
 	_check_harbor(ai)
 	_check_alarm(ai,at)
+	_check_supply_guards(ai,at)
 	print("KÜSTENABWEHR Fehler ",errors)
 	quit(errors)
 
@@ -81,3 +82,31 @@ func _check_alarm(ai,at: Vector3) -> void:
 		game.spawn_unit("west_tank",1,at+Vector3.FORWARD*(i+5))
 	game.refresh_unit_index(0.04)
 	check(ai._defend_base(ai._army(),p) and ai.base_guards.size()>3,"Basisverteidigung")
+
+func _check_supply_guards(ai,at: Vector3) -> void:
+	var site = game.suggest_supply_site("shadow_supply",0,game.nearest_supply_depot(at))
+	if site == null:
+		check(false,"Kein Lagerstandort")
+		return
+	var supply = game.spawn_building("shadow_supply",0,site,true)
+	var home := []
+	for i in 30:
+		home.append(game.spawn_unit("shadow_inf",0,at+Vector3(i%8,0,i/8)*2))
+	var guards := home.duplicate()
+	check(ai._shadow_supply_guards(home,guards,supply,7)==6 and home.size()==30,"Ein Lager")
+	var outer = game.spawn_building("shadow_supply",0,site+Vector2i(12,0),false)
+	check(ai._shadow_supply_guards(home,guards,supply,7)==6 and home.size()==30,"Lager noch im Bau")
+	outer.complete = true
+	ai.shore_duel = false
+	check(ai._shadow_supply_guards(home,guards,supply,7)==6 and home.size()==30,"Landkarte")
+	ai.shore_duel = true
+	var all_units := home.duplicate()
+	var reserve: int = ai._shadow_supply_guards(home,guards,supply,7)
+	check(reserve==4 and home.size()==26 and guards.size()==26,"Wache auf beide Lager verteilt")
+	for u in all_units:
+		if not home.has(u):
+			check(not guards.has(u) and u.order=="guard" and u.guard_pos.distance_to(outer.position)<10.0,"Außenwache")
+	var small := home.slice(0,8)
+	check(ai._shadow_supply_guards(small,small.duplicate(),supply,7)==1 and small.size()==8,"Mindeststärke")
+	var few := home.slice(0,3)
+	check(ai._shadow_supply_guards(home,few,supply,7)==2 and few.size()==2,"Zu wenige Bodenwachen")

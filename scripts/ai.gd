@@ -1478,6 +1478,27 @@ func _shadow_reserve(size: int, minimum: int) -> int:
 	var keep := ceili(size*0.5) if _multiple_fronts() else clampi(ceili(size*0.2),3,12)
 	return mini(maxi(0,size-minimum),keep)
 
+## Bei einem zweiten Küstenlager die Wache aufteilen. Gibt die Zahl
+## der noch für das erste Lager benötigten Verteidiger zurück.
+func _shadow_supply_guards(home: Array, guards: Array, supply, need: int) -> int:
+	var reserve := _shadow_reserve(home.size(),need)
+	if shadow_facing_west and shore_duel:
+		for outer in _mine_buildings():
+			if outer == supply or not outer.complete or outer.def.role != "supply" or outer.def.faction != faction:
+				continue
+			var available := mini(guards.size(),maxi(0,home.size()-need))
+			reserve = mini(available,ceili(home.size()/4.0))
+			guards.sort_custom(func(a,b): return a.position.distance_squared_to(outer.position) < b.position.distance_squared_to(outer.position))
+			var sent := guards.slice(0,reserve/2)
+			for guard in sent:
+				home.erase(guard)
+				guards.erase(guard)
+				guard.cmd_guard(outer.position.lerp(supply.position,0.15))
+			reserve -= sent.size()
+			break
+	guards.sort_custom(func(a,b): return a.position.distance_squared_to(supply.position) < b.position.distance_squared_to(supply.position))
+	return reserve
+
 func _shadow_open_front() -> bool:
 	return shadow_facing_west and float(Game.map_spec.get("causeway",0.0)) <= 0.0
 
@@ -1613,8 +1634,7 @@ func _military() -> void:
 				var supply = _first_building("supply")
 				if supply != null:
 					var guards := home.filter(func(u): return not u.flying and not u.def["bike"] and u.weapon != null and u.weapon["ground"])
-					guards.sort_custom(func(a, b): return a.position.distance_squared_to(supply.position) < b.position.distance_squared_to(supply.position))
-					var reserve := _shadow_reserve(home.size(), need)
+					var reserve := _shadow_supply_guards(home,guards,supply,need)
 					for i in mini(reserve, guards.size()):
 						var guard = guards[i]
 						home.erase(guard)

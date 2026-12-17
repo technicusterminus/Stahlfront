@@ -1,5 +1,7 @@
 # Schattenfront gegen Westbund auf beiden Startseiten
 
+Die [Folgereihe zur Goldbucht](schattenfront-goldbucht.md) dokumentiert die geteilte Lagerwache und die neueren Ergebnisse für beide Startseiten.
+
 ## Goldbucht mit Seed 101
 
 | Start | Bisher | Mit Wache direkt an der Werft | Mit Wache vor der Bucht |
