@@ -179,18 +179,34 @@ func check_rig(id: String) -> void:
 				check(bones[i+j]<body.skin.get_bind_count(),id+" Knochenindex")
 			check(absf(1.0-total)<0.001,id+" Gewichtssumme")
 	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	if id.ends_with("_inf"):
+	if id.ends_with("_inf") or id.ends_with("_inf_at"):
 		var left := rig.find_bone("hand.L")
 		var right := rig.find_bone("hand.R")
-		for motion in ["Idle","Walk","Crouch","LowWalk","Shoot"]:
+		for motion in ["Idle","Walk","Crouch","LowWalk","Shoot","CoverShot"]:
+			check(ap.has_animation(motion),id+" "+motion)
+			if not ap.has_animation(motion):
+				continue
 			ap.play(motion,0)
 			ap.advance(0.0)
+			var start := rig.get_bone_global_pose(right)
+			var grip := start.inverse()*rig.get_bone_global_pose(left)
+			var recoil := 0.0
 			for frame in 24:
 				ap.seek(frame/24.0*ap.current_animation_length,true)
 				var a := rig.get_bone_global_pose(left).origin
-				var b := rig.get_bone_global_pose(right).origin
+				var wrist := rig.get_bone_global_pose(right)
+				var b := wrist.origin
 				var span := a.distance_to(b)
 				check(absf(span-0.3432)<0.006,id+" "+motion+" Handabstand %.4f" % span)
+				check((wrist*grip.origin).distance_to(a)<0.006,id+" "+motion+" Griffkontakt")
+				if motion in ["Shoot","CoverShot"]:
+					recoil = maxf(recoil,start.origin.z-b.z)
+					for side in ["L","R"]:
+						var ankle := rig.get_bone_global_pose(rig.find_bone("foot."+side)).origin
+						check(absf(ankle.y-0.1)<0.005,id+" "+motion+" Stand "+side)
+			if motion in ["Shoot","CoverShot"]:
+				check(recoil>0.015 and recoil<0.12,id+" "+motion+" Rückstoß %.4f" % recoil)
+				check(start.origin.distance_to(rig.get_bone_global_pose(right).origin)<0.002,id+" "+motion+" Rückkehr")
 	for name in ["Idle","Walk","Shoot","Die","Crouch","LowWalk"]:
 		check(ap.has_animation(name),id+" "+name)
 		if name not in ["Idle","Walk","Crouch","LowWalk"] or not ap.has_animation(name):

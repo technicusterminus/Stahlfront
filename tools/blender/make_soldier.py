@@ -8,7 +8,7 @@ Ergebnis: models/units/<fraktion>_<variante>.glb. Optional: --preview für Vorsc
 
 Konventionen: vorne = Blender -Y, Z oben, Ursprung zwischen den Füßen.
 Materialname "TeamUniform" wird im Spiel durch das Tarnmuster der Fraktion ersetzt.
-Animationen: Idle, Walk, Crouch, LowWalk, Shoot, Die.
+Animationen: Idle, Walk, Crouch, LowWalk, Shoot, CoverShot (Infanterie), Die.
 """
 import bpy, bmesh, math, os, sys
 from mathutils import Vector, Euler
@@ -304,8 +304,8 @@ def hand_parts(side, M, objs, variant):
     x = Vector((0,0,1)).cross(d).normalized()
     up = d.cross(x)
     sign = 1 if side=="R" else -1
-    if variant=="inf":
-        d = Vector((-.97,-.23,.08) if side=="L" else (.39,-.9,.19)).normalized()
+    if variant in ("inf","inf_at"):
+        d = Vector((-.97,-.23,.08) if side=="L" else (.58,-.81,.075)).normalized()
         normal = Vector((.08,-.12,-1) if side=="L" else (-1,-.25,.1))
         x = normal.cross(d).normalized()
         up = d.cross(x)
@@ -336,7 +336,8 @@ def hand_parts(side, M, objs, variant):
     for i,scale in enumerate((1.0,1.07,.99,.83)):
         offset = (1.5-i)*.022*sign
         base = wr+d*(.096-.003*abs(i-1))+x*offset-up*.009
-        digit(base,d,x,scale,(1.04 if variant=="inf" else .72)+i*.11)
+        curl = (1.17 if variant in ("inf","inf_at") else .72)+i*.11
+        digit(base,d,x,scale,.55 if side=="R" and i==0 and variant in ("inf","inf_at") else curl)
         objs.append((prim("sphere","Knuckle",base+up*.019-d*.009,
                           (.019,.028,.012),M["boot"],rot=d.to_track_quat("Y","Z").to_euler()),bone))
     digit(wr+d*.046+x*sign*.032-up*.004,d*.8+x*sign*.6,x*.8-d*sign*.6,1.15,.86)
@@ -1051,6 +1052,76 @@ def hero_gear(faction, M):
         piece("hand.R", "cube", "AshaSidearm", (-0.069, -0.245, 1.076), (0.047, 0.215, 0.058), M["gun"], bevel=0.01)
     return parts
 
+def field_prop(faction, heavy, M, objs):
+    """Decorative shapes in the same rest space as both gloves."""
+    west, red = faction=="west", faction=="red"
+    shell = "armor" if west else ("launcher" if red else "wood")
+    def panel(name, y, z, dims, mat, x=0, tilt=0, bevel=.005):
+        ob = prim("cube", name, (-.066+x,y,z), dims, M[mat], rot=(tilt,0,0), bevel=bevel)
+        objs.append((ob,"hand.R"))
+    def round_part(name, y, z, length, diameter, mat, x=0):
+        ob = prim("cyl",name,(-.066+x,y,z),(diameter,diameter,length),M[mat],
+                  rot=(math.pi/2,0,0),v=16)
+        objs.append((ob,"hand.R"))
+
+    panel("Grip",-.211,1.033,(.041,.055,.108),"boot",tilt=.19,bevel=.012)
+    panel("PalmRest",-.399,1.082,(.057,.177,.037),"gear",bevel=.013)
+    if heavy:
+        z = 1.181
+        round_part("Casing",-.202,z,1.106,.126,shell)
+        round_part("ShoulderPad",.021,z,.283,.138,"boot")
+        round_part("RearCollar",.327,z,.082,.178,"gun")
+        round_part("RearInset",.37,z,.012,.126,"sole")
+        for y in (-.618,-.331,-.16,.179):
+            round_part("Binding",y,z,.032,.146,"gun")
+        panel("Control",-.277,1.102,(.069,.207,.087),"gun",bevel=.014)
+        panel("Padding",-.437,1.113,(.073,.163,.058),"boot",bevel=.015)
+        panel("Display",-.257,1.205,(.097,.115,.081),"gun",x=.076,bevel=.012)
+        panel("Screen",-.196,1.21,(.061,.011,.042),"visor",x=.076,bevel=.004)
+        if west:
+            panel("Shroud",-.589,z,(.151,.322,.151),shell,bevel=.033)
+            for i in range(5):
+                panel("Inset",-.53-i*.036,z,(.154,.016,.055),"gun",tilt=-.33)
+        elif red:
+            for i in range(6):
+                round_part("Rib",-.507-i*.036,z,.014,.145,"gear")
+        else:
+            for i in range(9):
+                round_part("Wrap",-.44-i*.022,z,.024,.135+.005*math.cos(i),"scarf")
+        round_part("Cap",-.757,z,.069,.175,"gun")
+        round_part("Lip",-.795,z,.012,.143,"metal")
+        round_part("Recess",-.802,z,.006,.116,"sole")
+        round_part("Band",-.684,z,.033,.163,"mark")
+        return
+
+    panel("Frame",-.252,1.109,(.063,.313,.081),"gun",bevel=.013)
+    panel("SidePlate",-.242,1.117,(.069,.196,.047),shell,bevel=.008)
+    panel("Pad",-.015,1.102,(.062,.029,.104),"boot",tilt=-.12)
+    panel("Stock",-.077,1.116,(.055,.134,.055 if west else .074),shell,bevel=.014)
+    panel("Magazine",-.31,1.014,(.038,.066,.141),"gun",tilt=-.18 if red else -.07)
+    panel("Base",-.321,.952,(.044,.071,.015),"boot",bevel=.003)
+    end = -.662 if west else (-.708 if red else -.622)
+    panel("Forearm",(-.366+end)*.5,1.107,(.067,-end-.366,.064),shell,bevel=.014)
+    for i in range(5 if west else 3):
+        panel("Vent",-.49-i*.031,1.117,(.071,.016,.022),"sole",tilt=-.29)
+    if west:
+        panel("VisorFrame",-.24,1.173,(.049,.094,.061),"gun",bevel=.009)
+        panel("Lens",-.29,1.176,(.034,.012,.036),"visor")
+        panel("Badge",-.187,1.115,(.072,.021,.025),"mark")
+    elif red:
+        round_part("Sight",-.237,1.175,.156,.05,"gun")
+        round_part("Glass",-.317,1.175,.01,.038,"visor")
+        panel("Band",-.61,1.107,(.074,.031,.071),"mark")
+    else:
+        panel("IronSight",-.231,1.155,(.034,.045,.025),"gun")
+        for i in range(4):
+            panel("Wrap",-.444+i*.023,1.104,(.075,.025,.071),"scarf",tilt=.14,bevel=.008)
+    round_part("Barrel",end-.077,1.109,.17,.026,"gun")
+    round_part("Tip",end-.144,1.109,.065,.042,"gear")
+    round_part("End",end-.179,1.109,.007,.024,"sole")
+    panel("Front",end+.028,1.15,(.024,.025,.056),"gun")
+
+
 def gear(faction, variant, rig, M):
     global profile
     profile = PORTRAITS[faction]
@@ -1178,17 +1249,8 @@ def gear(faction, variant, rig, M):
         objs.append((prim("cube", "WorkVestBack", (0, 0.115, 1.33), (0.32, 0.091, 0.239), M["hiviz"], bevel=0.027), "chest"))
         objs.append((prim("cube", "BackMark", (0, 0.164, 1.39), (0.106, 0.01, 0.043), M["mark"], bevel=0.004), "chest"))
     # Waffe in den Händen
-    if variant == "inf":
-        g = prim("cube", "Rifle", (-0.05, -0.38, 1.1), (0.05, 0.62, 0.08), M["gun"], bevel=0.01)
-        objs.append((g, "hand.R"))
-        objs.append((prim("cube", "Mag", (-0.05, -0.36, 1.02), (0.035, 0.06, 0.12), M["gun"]), "hand.R"))
-        objs.append((prim("cube", "Stock", (-0.08, -0.03, 1.12), (0.05, 0.16, 0.1), M["gun"]), "hand.R"))
-        objs.append((prim("cyl", "Barrel", (-0.05, -0.75, 1.12), (0.022, 0.022, 0.22), M["metal"], rot=(math.pi / 2, 0, 0), v=8), "hand.R"))
-    elif variant == "inf_at":
-        t = prim("cyl", "Launcher", (-0.16, -0.15, 1.5), (0.1, 0.1, 1.15), M["launcher"], rot=(math.pi / 2, 0, 0), v=14)
-        objs.append((t, "chest"))
-        objs.append((prim("cyl", "Warhead", (-0.16, -0.78, 1.5), (0.12, 0.12, 0.22), M["metal"], rot=(math.pi / 2, 0, 0), v=12), "chest"))
-        objs.append((prim("cube", "Grip", (-0.16, -0.25, 1.4), (0.04, 0.06, 0.12), M["gun"]), "chest"))
+    if variant in ("inf","inf_at"):
+        field_prop(faction,variant=="inf_at",M,objs)
     elif variant == "worker":
         objs.append((prim("cube", "Toolbox", (-0.15, -0.2, 0.95), (0.28, 0.12, 0.18), M["tool"], bevel=0.01), "hand.R"))
     # Schuhe und Hände mit allen Einzelheiten
@@ -1223,21 +1285,53 @@ def _q(rig, bname, deg):
     q = Euler([math.radians(a) for a in deg], "XYZ").to_quaternion()
     return rest.inverted() @ q @ rest
 
-def carry_pose(pose, action, frame):
+def recoil(frame, heavy):
+    # Fast rise, delayed shoulder recovery and a small settling motion.
+    curve = (0,.76,1,.84,.57,.29,.1,-.03,-.05,-.04,-.02,0,0) if heavy else (
+        0,1,.79,.43,.18,.02,-.08,-.06,-.02,0,0,0,0)
+    return curve[frame-1]
+
+
+def shot_pose(rig, heavy, low):
+    act = new_action(rig,"CoverShot" if low else "Shoot")
+    drop = .382 if low else .064
+    for frame in range(1,14):
+        kick = recoil(frame,heavy)
+        lean = 19 if low else 7
+        brace = 4 if heavy else 2.6
+        pose = {"spine":(lean-brace*kick,0,3),"chest":(3-1.1*kick,0,-3),
+                "neck":(-lean*.55,-6,0),"head":(-lean*.45+kick*2+4,-7,0)}
+        for side,step in (("L",.04),("R",.46)):
+            thigh,shin,foot = _leg(step,drop,.326 if low else .176)
+            pose["thigh."+side] = (thigh,0,0)
+            pose["shin."+side] = (shin,0,0)
+            pose["foot."+side] = (foot,0,0)
+        key_pose(rig,frame,pose,(0,.036 if low else 0,-drop))
+    return act
+
+
+def carry_pose(pose, action, frame, heavy):
     """Solve each arm in chest space. The two wrists share one moving reference."""
     if action=="Die":
         return
     t = math.tau*(frame-1)/24
-    low = action in ("LowWalk","Crouch")
+    low = action in ("LowWalk","Crouch","CoverShot")
     moving = action in ("Walk","LowWalk")
-    lift = .008*math.cos(t*(2 if moving else 1))
-    offset = Vector((.008*math.sin(t),-.012 if low else 0,.060 if low else .025))
-    pitch = -18 if low else -6
-    if action=="Shoot":
-        pitch = -12
-        offset = Vector((-.04,-.019,.24))
-    turn = Euler((math.radians(pitch),0,.028*math.sin(t))).to_quaternion()
-    pivot = Vector((-.106,-.17,1.11+lift))+offset
+    lift = .006*math.cos(t*(2 if moving else 1))
+    pivot = Vector((-.331 if heavy else -.192,-.102 if heavy else -.164,
+                    (1.39 if heavy else 1.19)+lift))
+    pitch = -21 if low else 1
+    yaw = .021*math.sin(t)
+    if low:
+        pivot.z += .018 if heavy else .073
+    if action in ("Shoot","CoverShot"):
+        kick = recoil(frame,heavy)
+        pivot = Vector((-.335 if heavy else -.213,-.114 if heavy else -.154,1.434 if heavy else 1.455))
+        pivot.y += kick*(.029 if heavy else .022)
+        pivot.z -= .023 if low else 0
+        yaw = 0
+        pitch = (-22 if low else -10)-kick*(1.9 if heavy else 3.8)
+    turn = Euler((math.radians(pitch),0,yaw)).to_quaternion()
     for side,sign in (("L",1),("R",-1)):
         shoulder, elbow, wrist = [Vector(J[k+"."+side][0]) for k in ("shoulder","elbow","wrist")]
         target = pivot+turn@Vector((.227,-.255,.035) if side=="L" else (0,0,0))
@@ -1257,7 +1351,7 @@ def carry_pose(pose, action, frame):
 def key_pose(rig, frame, pose, root_loc=(0, 0, 0)):
     if rig.get("carry",False):
         pose = pose.copy()
-        carry_pose(pose,rig.animation_data.action.name,frame)
+        carry_pose(pose,rig.animation_data.action.name,frame,rig["heavy"])
     for b in ALL_BONES:
         pb = rig.pose.bones[b]
         pb.rotation_mode = "QUATERNION"
@@ -1304,7 +1398,8 @@ def _leg(phase, drop, reach):
     return tuple(math.degrees(v) for v in (a,b-a,pitch-b))
 
 def make_anims(rig, variant):
-    rig["carry"] = variant=="inf"
+    rig["carry"] = variant in ("inf","inf_at")
+    rig["heavy"] = variant=="inf_at"
     worker = variant == "worker"
     acts = []
 
@@ -1361,11 +1456,13 @@ def make_anims(rig, variant):
             t = phase*math.tau
             sway = math.sin(t)
             drop = .196+.034*math.cos(2*t) if moving else .256+.006*sway
+            if rig["carry"]:
+                drop += .052 if moving else .126
             pose = {"spine":(21+2*sway,0,0),"chest":(6,1.5*sway,3*math.cos(t)),
                     "neck":(-14,0,0),"head":(-11,0,-3*math.cos(t))}
             for side,sign in (("L",1),("R",-1)):
-                step = phase+(0 if sign==1 else .5) if moving else (.06 if sign==1 else .43)
-                thigh,shin,foot = _leg(step,drop,.222 if moving else .18)
+                step = phase+(0 if sign==1 else .5) if moving else ((.04 if sign==1 else .46) if rig["carry"] else (.06 if sign==1 else .43))
+                thigh,shin,foot = _leg(step,drop,.222 if moving else (.326 if rig["carry"] else .18))
                 pose["thigh."+side] = (thigh,0,0)
                 pose["shin."+side] = (shin,0,0)
                 pose["foot."+side] = (foot,0,0)
@@ -1375,26 +1472,25 @@ def make_anims(rig, variant):
         acts.append(a)
 
     # ---------- Shoot: Gewehr an die Schulter, Rückstoß (0,5 s)
-    a = new_action(rig, "Shoot")
-    stance = {"thigh.L": (-14, 0, 0), "shin.L": (14, 0, 0), "foot.L": (0, 0, 0),
-              "thigh.R": (10, 0, 0), "shin.R": (12, 0, 0), "foot.R": (-22, 0, 0),
-              "root": (0, 0, -12), "spine": (6, 0, 6), "chest": (2, 0, 8)}
-    if variant == "inf_at":
-        aim = {"upperarm.R": (-70, 0, 15), "forearm.R": (-60, 0, 0), "upperarm.L": (-80, 0, -15), "forearm.L": (-30, 0, 0), "head": (6, 8, 4)}
-        kick = 9
+    if rig["carry"]:
+        acts.extend(shot_pose(rig,rig["heavy"],low) for low in (False,True))
     else:
+        a = new_action(rig, "Shoot")
+        stance = {"thigh.L": (-14, 0, 0), "shin.L": (14, 0, 0), "foot.L": (0, 0, 0),
+                  "thigh.R": (10, 0, 0), "shin.R": (12, 0, 0), "foot.R": (-22, 0, 0),
+                  "root": (0, 0, -12), "spine": (6, 0, 6), "chest": (2, 0, 8)}
         aim = {"upperarm.R": (-40, 0, 18), "forearm.R": (-38, 0, 0), "hand.R": (78, 0, 0),
-               "upperarm.L": (-58, 0, -22), "forearm.L": (-22, 0, 0), "head": (8, 6, 4)}
+                   "upperarm.L": (-58, 0, -22), "forearm.L": (-22, 0, 0), "head": (8, 6, 4)}
         kick = 5
-    base = {**stance, **aim}
-    key_pose(rig, 1, base, (0, 0, -0.04))
-    recoil = dict(base)
-    recoil["chest"] = (2 + kick, 0, 8)
-    recoil["upperarm.R"] = (aim["upperarm.R"][0] + kick * 0.6, aim["upperarm.R"][1], aim["upperarm.R"][2])
-    key_pose(rig, 3, recoil, (0, 0.02, -0.04))
-    key_pose(rig, 7, base, (0, 0, -0.04))
-    key_pose(rig, 13, base, (0, 0, -0.04))
-    acts.append(a)
+        base = {**stance, **aim}
+        key_pose(rig, 1, base, (0, 0, -0.04))
+        recoil = dict(base)
+        recoil["chest"] = (2 + kick, 0, 8)
+        recoil["upperarm.R"] = (aim["upperarm.R"][0] + kick * 0.6, aim["upperarm.R"][1], aim["upperarm.R"][2])
+        key_pose(rig, 3, recoil, (0, 0.02, -0.04))
+        key_pose(rig, 7, base, (0, 0, -0.04))
+        key_pose(rig, 13, base, (0, 0, -0.04))
+        acts.append(a)
 
     # ---------- Die: Knie knicken ein, Fall nach hinten (1 s)
     a = new_action(rig, "Die")

@@ -40,10 +40,24 @@ $labels = @{
     wald18='Wald · Nahansicht'; wald54='Wald · Übersicht'; boden='Wiese'
     aufmarsch='Aufmarsch'; schlacht='Gefecht'; front='Front'; abend='Abendlicht'; nah='Nahansicht'
 }
+foreach ($side in 'west','red','shadow') {
+    $party = @{west='Westbund';red='Rote Allianz';shadow='Schattenfront'}[$side]
+    foreach ($role in 'inf','at') {
+        $unit = if ($role -eq 'inf') {'Schütze'} else {'Panzerjäger'}
+        $id = "$($side)_$($role)"
+        $labels[$id+'_carry'] = "$party · $unit · Tragehaltung"
+        $labels[$id+'_cover'] = "$party · $unit · Deckung"
+        $labels[$id+'_return'] = "$party · $unit · Feuer aus Deckung"
+        $labels[$id+'_fire_step0'] = "$party · $unit · Rückstoß"
+    }
+}
 $pairs = foreach ($scene in $Scenes) {
     $size = $null
     $images = foreach ($prefix in $Before,$After) {
         $file = Join-Path $root ".godot/$prefix$scene.png"
+        if ($prefix -eq $Before -and $scene -match '^([a-z]+_(?:inf|at))_return$' -and !(Test-Path -LiteralPath $file)) {
+            $file = Join-Path $root ".godot/$prefix$($Matches[1])_cover.png"
+        }
         if ($prefix -eq $Before -and $scene -match '^([a-z]+)_blink_step\d+$' -and !(Test-Path -LiteralPath $file)) {
             $file = Join-Path $root ".godot/$prefix$($Matches[1])_close.png"
         }
@@ -119,6 +133,8 @@ function show(){
   get('note').textContent=menu.value.startsWith('p_')?'Stumme Mimikprobe mit vorgegebenem Sprachpegel. Im Spiel folgt der Mund der Aufnahme.':'Ziehe die Trennlinie oder wähle eine ganze Ansicht.';
   if(menu.value.endsWith('_speech_step')) get('note').textContent='Stumme 3D-Probe mit festen Mundformen und Lidschluss. Im Spiel steuert die Stimme die Lippen.';
   if(menu.value.endsWith('_blink_step')) get('note').textContent='Acht ausgewählte Phasen mit Blickwechsel und Blinzeln. Vorher bleibt die alte Nahaufnahme stehen.';
+  if(menu.value.endsWith('_fire_step')) get('note').textContent='Acht Einzelbilder aus einer halben Sekunde. Mit Pause lässt sich jede Phase einzeln prüfen.';
+  if(menu.value.endsWith('_return')) get('note').textContent='Vorher blieb der Soldat beim Feuern in der normalen Hocke. Nachher siehst du den Rückstoß aus der Deckung.';
   render();
   animate(frames.length>1);
 }

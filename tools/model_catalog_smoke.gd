@@ -80,12 +80,22 @@ func _run() -> void:
 			unit.pinned = true
 			unit._animate_foot(0.04)
 			check(unit.model.anim.current_animation=="Crouch",d.id+" Ducken")
+			unit._last_fire_t = game.time
+			unit._animate_foot(0.04)
+			check(ap.current_animation=="CoverShot",d.id+" Feuer in Deckung")
+			unit._last_fire_t = game.time-0.55
+			unit._animate_foot(0.04)
+			check(ap.current_animation=="Crouch",d.id+" Zurück in Deckung")
 			unit.speed_now = 1.0
 			unit._animate_foot(0.04)
 			check(unit.model.anim.current_animation=="LowWalk",d.id+" Geduckter Gang")
 			unit.pinned = false
 			unit._animate_foot(0.04)
 			check(unit.model.anim.current_animation=="Walk" and size==unit.body.scale,d.id+" Aufrichten")
+			unit.speed_now = 0.0
+			unit._last_fire_t = game.time-0.04
+			unit._animate_foot(0.04)
+			check(ap.current_animation=="Shoot",d.id+" Feuer im Stand")
 			var chest = unit.body.find_child("Equipment_chest",true,false)
 			check(chest != null,d.id + " Brustgelenk")
 			if chest != null:

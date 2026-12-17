@@ -1714,25 +1714,31 @@ func _animate_foot(delta: float) -> void:
 	if ap != null:
 		# Animierter Soldat: Gehen, Schießen oder Stehen
 		var want_anim: StringName = &"Idle"
+		var firing := Game.time - _last_fire_t < 0.5 and _has_shoot
 		if pinned and ap.has_animation(&"Crouch"):
 			want_anim = &"LowWalk" if speed_now > 0.4 else &"Crouch"
+			if firing and speed_now <= 0.4 and ap.has_animation(&"CoverShot"):
+				want_anim = &"CoverShot"
 		elif speed_now > 0.4:
 			want_anim = &"Walk"
-		elif Game.time - _last_fire_t < 0.5 and _has_shoot:
+		elif firing:
 			want_anim = &"Shoot"
+		var shot := want_anim in [&"Shoot",&"CoverShot"]
 		if ap.current_animation != want_anim:
 			var walking := ap.current_animation in [&"Walk",&"LowWalk"] and want_anim in [&"Walk",&"LowWalk"]
 			var phase := ap.current_animation_position/maxf(ap.current_animation_length,0.001) if walking else 0.0
-			ap.play(want_anim, 0.19)
-			if want_anim != &"Shoot":
+			ap.play(want_anim,0.06 if shot else 0.19)
+			if not shot:
 				ap.seek(phase*ap.current_animation_length if walking else fposmod(_anim_t, maxf(ap.current_animation_length, 0.001)))
+			elif _last_animated_shot == _last_fire_t:
+				ap.seek(Game.time-_last_fire_t,true)
 		var pace := 1.0
 		if want_anim in [&"Walk",&"LowWalk"]:
 			var stride := 0.888 if want_anim==&"LowWalk" else (1.136 if def.model=="worker" else (1.204 if def.model=="inf_at" else 1.292))
 			pace = clampf(speed_now/maxf(0.1,stride*body.scale.x*1.3),0.55,2.2)
 		if ap.speed_scale != pace:
 			ap.speed_scale = pace
-		if want_anim == &"Shoot" and _last_animated_shot != _last_fire_t:
+		if shot and _last_animated_shot != _last_fire_t:
 			_last_animated_shot = _last_fire_t
 			if ap.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL and ap.has_meta("formation"):
 				ap.get_meta("formation").restart_shot()
