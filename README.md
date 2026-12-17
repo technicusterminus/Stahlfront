@@ -305,7 +305,9 @@ Gebäude: Versteck, Umschlagplatz, Ausbildungslager, Schrottwerkstatt, Schotterp
 
 Jede Waffe hat gegen jede Panzerungsklasse (Infanterie, leicht, schwer, Luft, Gebäude) einen eigenen Schadensfaktor (siehe `scripts/defs.gd`, Tabelle `DMG_MOD`). MG sind stark gegen Infanterie, Kanonen gegen Fahrzeuge, Flak gegen Luft, Artillerie und Bomben gegen Gebäude, Flammen und Gift gegen Infanterie.
 
-**Gelände und Stellung** (`scripts/tactics.gd`):
+**Gelände und Stellung** (`scripts/tactics.gd`, `scripts/field_cover.gd`)
+
+- **Deckung im Freien** – Schützen und Panzerjäger suchen unter Beschuss in der Nähe Schutz an Gebäuden und frischen Fahrzeugwracks. Liegt das Hindernis zwischen Schütze und Ziel, sinkt der Schaden durch Gewehr- und MG-Feuer von Bodeneinheiten um 28 %. Ein Wrack schützt zehn Spielsekunden. Ein Marschbefehl hat Vorrang. Die kurze Pause beim Ausweichen verlängert sich durch weitere geschützte Treffer nicht. Das hilft besonders der Roten Allianz mit ihren kürzeren Gewehrreichweiten. [Messung und Testbefehle](docs/deckung-balance.md)
 
 - **Flanke:** Fahrzeuge sind vorn am stärksten gepanzert. Direktes Feuer von der Seite macht 15 % mehr Schaden, von hinten 35 % mehr. Artillerie, Bomben, Gift und Sprengladungen treffen überall gleich.
 - **Höhe:** Wer mindestens 2,5 m höher steht als sein Ziel, trifft 15 % härter. Von unten bergauf sind es 10 % weniger. Flieger sind ausgenommen.

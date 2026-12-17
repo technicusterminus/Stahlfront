@@ -1,6 +1,8 @@
 extends SceneTree
 ## godot --headless --fixed-fps 30 --script res://tools/faction_match.gd -- --arena=bridge --faction=red --opponent=west --aiseed=41 --speed=8
-## Spielt 15 Minuten oder bis zum Sieg. --swap-starts tauscht ausschließlich die Startpositionen.
+## Spielt 15 Minuten oder bis zum Sieg. --duration=1200 setzt das Limit in Spielsekunden.
+## --swap-starts tauscht ausschließlich die Startpositionen.
+## --cover-report zählt Treffer und Deckungsziele. --no-cover deaktiviert nur die Felddeckung.
 ## --verlauf gibt Armee, Einkommen, Produktion und die protokollierten Verluste beider Seiten aus.
 ## --nachhut prüft den letzten Sichtkontakt einer Angriffswelle bei erhaltener eigener Basis.
 ## --schwarzmarkt misst den ersten fertigen Markt und nachfolgende Pickup-Zuweisungen.
@@ -44,6 +46,10 @@ func _run() -> void:
 	var ai_seed := int(args.get("aiseed", 41))
 	current_scene.start_match({"map": map, "faction": first, "enemy_factions": [second],
 		"enemies": 1, "difficulty": 1, "spectate": true, "ai_seed": ai_seed, "swap_starts": swapped})
+	game.field_cover.enabled = not args.has("no-cover")
+	if args.has("cover-report"):
+		for p in game.players:
+			game.field_cover.report[p.id] = {"faction":p.faction,"hits":0,"protected":0,"saved":0.0,"searches":0,"goals":0}
 	if args.has("convoy-three"):
 		current_scene.get_node("AI_0").convoy_minimum_threats = 3
 	if args.has("nachhut"):
@@ -67,7 +73,8 @@ func _run() -> void:
 	var next_shield_sample := 0.0
 	var convoy_observation := {}
 	var next_convoy_sample := 0.0
-	while game.time < 900.0 and not game.game_over:
+	var duration := float(args.get("duration",900))
+	while game.time < duration and not game.game_over:
 		await physics_frame
 		if args.has("eskortenlage") and game.time >= next_convoy_sample:
 			next_convoy_sample = game.time + 0.5
@@ -121,6 +128,8 @@ func _run() -> void:
 			if assigned > 0 and first_assignment < 0:
 				first_assignment = roundi(game.time)
 	var winner := "offen"
+	if args.has("cover-report"):
+		print("COVER ",JSON.stringify(game.field_cover.report.values()))
 	if game.game_over:
 		for p in game.players:
 			if p.alive:

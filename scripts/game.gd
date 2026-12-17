@@ -1238,12 +1238,18 @@ func apply_damage(t, dmg: float, wtype: String, attacker_pid: int, attacker = nu
 		if not Tactics.off and t.garrison<0 and t.def.get("model","") in ["inf","inf_at"] and not t.def.hero \
 				and wtype in ["bullet","gatling"] and is_instance_valid(attacker) and attacker.is_unit \
 				and attacker.alive and not attacker.flying and enemies(attacker_pid,t.owner_id):
-			if field_cover.protected_from(t.position,attacker.position):
+			if field_cover.report.has(t.owner_id):
+				field_cover.report[t.owner_id].hits += 1
+			if field_cover.enabled and field_cover.protected_from(t.position,attacker.position):
+				if field_cover.report.has(t.owner_id):
+					field_cover.report[t.owner_id].protected += 1
+					field_cover.report[t.owner_id].saved += dmg*mod*(1.0-FieldCover.FACTOR)
+				# Der Schutz bleibt, aber Dauerfeuer darf die kurze Pause vor
+				# dem Aufschließen zum Gegner nicht bei jedem Treffer erneuern.
 				t.cover_goal = Vector3.INF
-				t.cover_until = time+2.2
 				mod *= FieldCover.FACTOR
 			else:
-				seek = true
+				seek = field_cover.enabled
 		Tactics.press(t, dmg * mod, wtype)
 		if seek and dmg*mod<t.hp:
 			field_cover.on_hit(t,attacker.position)

@@ -2,6 +2,8 @@ extends RefCounted
 ## Simulationsdaten bleiben unabhängig von Sichtbarkeit, Kamera und Effektdauer.
 const FACTOR := 0.72
 const WRECK_LIFE := 10.0
+var enabled := true
+var report := {}
 var walls := {}
 var houses := {}
 var wrecks := {}
@@ -87,4 +89,9 @@ func on_hit(unit, source: Vector3) -> void:
 		unit.cover_retry = Game.time+0.85
 		unit.cover_source = source
 		unit.cover_goal = choose(unit,source)
-		unit.cover_until = Game.time+2.2
+		if report.has(unit.owner_id):
+			report[unit.owner_id].searches += 1
+			if unit.cover_goal.is_finite():
+				report[unit.owner_id].goals += 1
+		if unit.cover_goal.is_finite():
+			unit.cover_until = Game.time+2.2
