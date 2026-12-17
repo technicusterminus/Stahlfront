@@ -1,5 +1,7 @@
 extends Node
 const Strongholds = preload("res://scripts/strongholds.gd")
+const FieldCover = preload("res://scripts/field_cover.gd")
+var field_cover := FieldCover.new()
 ## Globaler Spielzustand: Spieler, Objekte, Raster, Wegfindung, Schaden, Nebel des Krieges.
 
 signal message(text: String, col: Color)
@@ -302,6 +304,7 @@ func resource_material(tex_id: String, tint: Color, rough: float, tex_scale: flo
 # ---------------------------------------------------------------- Raster
 
 func init_grid() -> void:
+	field_cover.index_houses()
 	group_result.clear()
 	motion_cells = terrain.blocked.duplicate()
 	heavy_cells = terrain.blocked.duplicate()
@@ -582,6 +585,7 @@ func can_place(def_id: String, center: Vector2i, pid: int) -> String:
 # ---------------------------------------------------------------- Spieler
 
 func reset_match() -> void:
+	field_cover = FieldCover.new()
 	for u in units.duplicate():
 		if is_instance_valid(u):
 			u.queue_free()
@@ -808,6 +812,8 @@ func spawn_building(def_id: String, pid: int, center: Vector2i, complete: bool):
 	b.position = footprint_center(center, d["size"])
 	b.position.y = terrain.height_at(b.position.x, b.position.z)
 	buildings.append(b)
+	for c in b.cells:
+		field_cover.walls[c] = b
 	if d["role"] == "dock":
 		var sd = sea_dir(center, d["size"])
 		if sd != null:
@@ -859,6 +865,10 @@ func spawn_depot(pos: Vector3, amount: float, kind := "supply"):
 	return dp
 
 func remove_object(o) -> void:
+	if o.is_building:
+		for c in o.cells:
+			if field_cover.walls.get(c)==o:
+				field_cover.walls.erase(c)
 	units.erase(o)
 	buildings.erase(o)
 
@@ -868,6 +878,7 @@ func _physics_process(delta: float) -> void:
 	if not running:
 		return
 	time += delta
+	field_cover.expire(time)
 	if daynight != null and daynight.has_method("sight_at"):
 		sight_mult = daynight.sight_at(time)   # je Takt aus der Spielzeit, nicht je Bild (Lockstep)
 	var begin := Time.get_ticks_usec() if profile_steps else 0
@@ -1223,7 +1234,19 @@ func apply_damage(t, dmg: float, wtype: String, attacker_pid: int, attacker = nu
 		t.last_position_mod = position_mod
 		t.last_position_hit = time
 		t.last_hit_type = wtype   # nur für die Todesdarstellung (verbrannt, vergiftet)
+		var seek := false
+		if not Tactics.off and t.garrison<0 and t.def.get("model","") in ["inf","inf_at"] and not t.def.hero \
+				and wtype in ["bullet","gatling"] and is_instance_valid(attacker) and attacker.is_unit \
+				and attacker.alive and not attacker.flying and enemies(attacker_pid,t.owner_id):
+			if field_cover.protected_from(t.position,attacker.position):
+				t.cover_goal = Vector3.INF
+				t.cover_until = time+2.2
+				mod *= FieldCover.FACTOR
+			else:
+				seek = true
 		Tactics.press(t, dmg * mod, wtype)
+		if seek and dmg*mod<t.hp:
+			field_cover.on_hit(t,attacker.position)
 	t.take_damage(dmg * mod, attacker_pid, attacker)
 
 func damage_area(pos: Vector3, r: float, dmg: float, wtype: String, attacker_pid: int, attacker = null, hit_air := false) -> void:

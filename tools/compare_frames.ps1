@@ -42,6 +42,10 @@ $labels = @{
 }
 foreach ($side in 'west','red','shadow') {
     $party = @{west='Westbund';red='Rote Allianz';shadow='Schattenfront'}[$side]
+    $labels[$side+'_impact2'] = "$party · Treffer"
+    $labels[$side+'_impact6'] = "$party · Staub"
+    $labels[$side+'_impact12'] = "$party · Ausweichen"
+    $labels[$side+'_dash_step0'] = "$party · Deckungssuche"
     foreach ($role in 'inf','at') {
         $unit = if ($role -eq 'inf') {'Schütze'} else {'Panzerjäger'}
         $id = "$($side)_$($role)"
@@ -122,7 +126,7 @@ function animate(on){
   if(on) timer=setInterval(()=>{
     phase.value=(Number(phase.value)+1)%frames.length;
     render();
-  },1000/(frames[0].group.endsWith('_react_step')?2:/_(walk|stride)_step$/.test(frames[0].group)?frames.length:12));
+  },1000/(frames[0].group.endsWith('_dash_step')?30/7:frames[0].group.endsWith('_react_step')?2:/_(walk|stride)_step$/.test(frames[0].group)?frames.length:12));
 }
 function show(){
   frames=groups.get(menu.value);

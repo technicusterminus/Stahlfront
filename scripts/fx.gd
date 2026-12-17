@@ -883,6 +883,39 @@ static func fire_patch(pos: Vector3, radius: float, dur: float) -> void:
 	tw.tween_interval(1.6)
 	tw.tween_callback(n.queue_free)
 
+## Erdstoß mit rasch fallenden Körnern und einer langsam verwehenden Wolke.
+static func ground_hit(pos: Vector3, away: Vector3, fraction: float) -> void:
+	if not _seen(pos) or Game.cam==null:
+		return
+	var p := pos-away*0.47
+	p.y = Game.terrain.ground_y(p.x,p.z)+0.08
+	if p.y<Game.terrain.WATER_Y:
+		return
+	var wet: bool = Game.rain>0.4
+	var heavy := fraction>=0.12
+	var size := (1.24 if heavy else 0.78)*(0.67 if wet else 1.0)
+	var tint := Color("#706050") if wet else Color("#b89e77")
+	if _batched(p):
+		_volley.put(Volley.DUST,p,tint,size)
+		return
+	if Game.fx_root.get_tree().get_node_count_in_group("ground_cloud")>=24:
+		return
+	var angle := roundi(atan2(away.x,away.z)*4/PI)
+	var drift := Vector3(sin(angle*PI/4),0,cos(angle*PI/4))
+	var key := "ground_%d_%d_%d" % [angle,int(wet),int(heavy)]
+	var pm := _pm(key,{"dir":(Vector3.UP+drift*0.72).normalized(),"spread":58.0,
+		"vmin":0.8,"vmax":2.9*size,"smin":0.48*size,"smax":1.22*size,"erad":0.18,
+		"grav":Vector3(0.65,0.12,0.24),"damp":1.8,"turb":0.45,
+		"ramp":[Color(tint.darkened(0.3),0.42),Color(tint,0.28),Color(tint.lightened(0.11),0)],
+		"curve":[Vector2(0,0.24),Vector2(0.28,1.15),Vector2(1,2.2)]})
+	var puff := _emit(p,pm,_quad(false,true),9 if heavy else 5,0.62 if wet else 1.08,true,0.94,5.0)
+	if puff!=null:
+		puff.add_to_group("ground_cloud")
+		var grit := _pm("grit_%d" % angle,{"dir":(Vector3.UP+drift*0.45).normalized(),"spread":55.0,
+			"vmin":1.8,"vmax":4.6,"smin":0.03,"smax":0.077,"grav":Vector3.DOWN*12.0,
+			"ramp":[Color("#493727"),Color("#77553a"),Color(0.25,0.2,0.13,0)]})
+		_emit(p,grit,_quad(false),8 if heavy else 4,0.51,true,1.0,4.0)
+
 static func dust(pos: Vector3, size := 1.0) -> void:
 	if not _seen(pos):
 		return

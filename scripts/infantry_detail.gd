@@ -13,6 +13,15 @@ var _clip := -1
 var _elapsed := 0.0
 var _length := 1.0
 var _face: MeshInstance3D
+var _flinch
+
+func flinch(direction: Vector3, fraction: float) -> void:
+	if visible or not _face.is_visible_in_tree():
+		return
+	if _flinch==null:
+		_flinch = preload("res://scripts/hit_reaction.gd").new()
+		_flinch.bind(_face.get_parent().get_parent())
+	_flinch.hit(direction,fraction)
 var _mood := Vector4.ZERO
 var _breath := 0.0
 var _tempo := 1.0

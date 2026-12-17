@@ -70,6 +70,10 @@ var ability_t := 0.0
 var rank = 0
 var last_hit_t := -99.0
 var suppress := 0.0      # Druck durch Beschuss (scripts/tactics.gd)
+var cover_goal := Vector3.INF
+var cover_source := Vector3.ZERO
+var cover_retry := 0.0
+var cover_until := 0.0
 var pinned := false      # niedergehalten: langsamer, längere Feuerpause
 var last_position_mod := 1.0
 var last_hit_type := ""   # Waffenart des letzten Treffers, nur für die Todesdarstellung
@@ -390,6 +394,7 @@ func march_to(p: Vector3, attack: bool, append: bool, pace: float, wait := 0) ->
 			_formation_slot = path.back()
 
 func _start_leg(p: Vector3, attack: bool, pace: float, wait := 0) -> void:
+	cover_goal = Vector3.INF
 	slot_tries = -1
 	_leave_house()
 	march_speed = pace
@@ -614,6 +619,7 @@ func _leave_house() -> void:
 	order = "idle"
 
 func cmd_attack(t) -> void:
+	cover_goal = Vector3.INF
 	if garrison >= 0 and weapon != null and can_target(t) and Game.flat_dist(Game.strongholds[garrison]["pos"], t.position) - t.radius <= float(weapon["range"]) + Strongholds.RANGE_BONUS:
 		target = t
 		return
@@ -641,6 +647,7 @@ func cmd_face(point: Vector3) -> void:
 	order = "face"
 
 func cmd_stop() -> void:
+	cover_goal = Vector3.INF
 	if garrison >= 0:
 		target = null
 		return
@@ -846,6 +853,8 @@ func _physics_process(delta: float) -> void:
 		"build":
 			_do_build(delta)
 	var ordered := Time.get_ticks_usec() if profile else 0
+	if cover_goal.is_finite():
+		_seek_cover()
 	_integrate(delta)
 	var moved := Time.get_ticks_usec() if profile else 0
 	_animate(delta)
@@ -854,6 +863,22 @@ func _physics_process(delta: float) -> void:
 		Game.step_us[3] += ordered-ready_at
 		Game.step_us[4] += moved-ordered
 		Game.step_us[5] += Time.get_ticks_usec()-moved
+
+## Lokaler Seitenschritt ohne Änderung der Befehls- oder Wegpunktliste.
+func _seek_cover() -> void:
+	if Game.time>=cover_until or Game.Tactics.off or order not in ["idle","guard","attackmove","attack"] \
+			or not path.is_empty() or not want.is_zero_approx() or garrison>=0 or carrier!=null:
+		cover_goal = Vector3.INF
+		return
+	var gap := Vector3(cover_goal.x-position.x,0,cover_goal.z-position.z)
+	if gap.length_squared()<0.09 or not Game.is_free(Game.world_to_cell(cover_goal)) \
+			or not Game.field_cover.protected_from(cover_goal,cover_source):
+		cover_goal = Vector3.INF
+		return
+	var pace: float = def.speed*speed_mult*Game.ground_speed_mult(position)
+	if pinned:
+		pace *= Game.Tactics.PIN_SLOW
+	want = gap.normalized()*minf(maxf(0.8,gap.length()*3.0),pace)
 
 func _regen(delta: float) -> void:
 	if def["id"] == "west_harv" and Game.time >= _shield_link_check:
@@ -1093,6 +1118,12 @@ func _engage(t, delta: float) -> void:
 	var here := position
 	var d: float = Vector2(here.x-goal.x, here.z-goal.z).length() - t.radius
 	if d > weapon["range"]:
+		# Am Rand der Reichweite würde das automatische Verfolgen den
+		# Seitenschritt überschreiben oder sofort wieder aus der Deckung führen.
+		if order in ["idle","guard"] and not Game.Tactics.off and (cover_goal.is_finite() or
+				(pinned and Game.time<cover_until and Game.field_cover.protected_from(position,goal))):
+			_aim(goal,delta)
+			return
 		if path_wait == 0 and (repath_t <= 0.0 or path.is_empty()):
 			repath_t = 1.0
 			_set_path(goal)
@@ -1903,6 +1934,16 @@ func take_damage(amount: float, attacker_pid: int, attacker) -> void:
 	hp -= amount
 	last_hit_t = Game.time
 	if amount > 0.0:
+		if _infantry_detail!=null and visible and Game.time>=_hit_flash_t and Game.is_visible_cell(position):
+			var away := Vector3.ZERO
+			if is_instance_valid(attacker) and attacker is Node3D:
+				away = position-attacker.position
+				away.y = 0
+				away = away.normalized()
+			if hp>0:
+				_infantry_detail.flinch(global_basis.inverse()*away,amount/max_hp)
+			if garrison<0 and carrier==null and last_hit_type in ["bullet","gatling","shell","artillery"]:
+				FX.ground_hit(position,away,amount/max_hp)
 		_hit_flash(amount / max_hp)
 	if is_vehicle and not flying:
 		_update_damage_fx()
@@ -2030,6 +2071,8 @@ func die(killer_pid: int, killer) -> void:
 			_shed_panel(model.panels[side], side * 2 - 1, float(def.scale))
 		_throw_chunks(ap)
 		_throw_turret()
+		if not flying and not naval and not def.bike and carrier==null:
+			Game.field_cover.register_wreck(position)
 		_make_wreck()
 	else:
 		FX.impact(ap, Color(0.8, 0.2, 0.15))
