@@ -1,5 +1,7 @@
 # Die Offensive der Schattenfront im freien Duell
 
+Die spätere [Abstimmung gegen den Westbund](schattenfront-westbund.md) ergänzt die Panzerabwehr und ändert die Küstenstrategie für dieses Duell.
+
 ## Was sich ändert
 
 Nach dem ersten Kradüberfall setzt die Schattenfront im Landduell häufiger auf RPG-Kämpfer, Sprengwagen und Artillerie. Die Ausbildung von Infanterie benötigt keinen Stahl. Wenn alle Ausbildungslager mindestens zwei Aufträge haben, die Werkstatt fertig ist und kein Basisalarm anliegt, ist ab 5.000 Credits ein zweites Lager möglich. Das dritte erfordert zwei fertige Umschlagplätze und 9.000 Credits. Laufende Bauaufträge zählen mit. Kosten, Lebenspunkte, Waffen und Einkommen bleiben unverändert.

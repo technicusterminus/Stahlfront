@@ -53,6 +53,7 @@ var free_match := true
 var opening_training := {}
 var opening_rally = null
 var west_facing_red := false
+var shadow_facing_west := false
 var west_land_skirmish := false
 var logistics_guards: Array = []
 var loading_guards: Array = []
@@ -99,6 +100,11 @@ func setup(p: int, test_seed = null, skirmish := true) -> void:
 	hq_pos = Game.players[p]["start"]
 	if Game.faction_openings:
 		opening_rally = _find_opening_rally()
+		shadow_facing_west = (free_match and faction == "shadow" and Game.players.size() == 2
+			and Game.coastal_control == null
+			and Game.players.any(func(other): return other.faction == "west" and Game.enemies(pid, other.id)))
+		if shadow_facing_west and shore_duel:
+			next_fleet = 180.0
 		west_facing_red = faction == "west" and Game.players.any(func(other): return other["faction"] == "red")
 		if faction == "shadow":
 			first_bike_raid = true
@@ -135,6 +141,8 @@ func _physics_process(delta: float) -> void:
 			Heroes.ai_use(u)
 	_raids()
 	_naval()
+	if shadow_facing_west:
+		_shadow_fire_control()
 	_transports()
 	_powers()
 	_superweapon()
@@ -486,7 +494,7 @@ func _can_expand_training(p: Dictionary) -> bool:
 
 func _next_role() -> String:
 	var p: Dictionary = Game.players[pid]
-	if _shadow_duel() and _can_expand_training(p):
+	if (_shadow_duel() or (shadow_facing_west and _first_building("dock") != null)) and _can_expand_training(p):
 		return "barracks"
 	if shadow_midgame and _first_building("barracks") != null and _count_role("factory", false) > 0:
 		var safe: bool = Game.time - float(p.get("logistics_hit_at", -99.0)) > RECENT_HIT_WINDOW
@@ -949,8 +957,18 @@ func _coastal_patrol_dock():
 		return dock
 	return null
 
+func _patrol_unit(dock) -> String:
+	if shadow_facing_west and dock.def.id == "shadow_dock":
+		var subs: int = dock.queue.count("shadow_minisub")
+		for ship in _fleet():
+			if ship.def.id == "shadow_minisub":
+				subs += 1
+		if subs < 2:
+			return "shadow_minisub"
+	return dock.def.produces[0]
+
 func _patrol_steel(dock) -> float:
-	return float(Defs.units[dock.def["produces"][0]]["res"].get("steel", 0.0))
+	return float(Defs.units[_patrol_unit(dock)]["res"].get("steel", 0.0))
 
 func _queue_opening_unit(b, naval_steel: float) -> bool:
 	if not Game.faction_openings or not b.queue.is_empty():
@@ -998,6 +1016,7 @@ func _reinforce_base() -> bool:
 	return true
 
 func _production() -> void:
+	var narrow_front := shadow_facing_west and (shore_duel or float(Game.map_spec.get("causeway", 0.0)) > 0.0)
 	var reinforce := _reinforce_base()
 	var next = _next_role()
 	var reserve = 0.0
@@ -1016,7 +1035,7 @@ func _production() -> void:
 		naval_steel = float(Defs.buildings[faction + "_dock"]["res"].get("steel", 0.0))
 	elif patrol_dock != null:
 		if patrol_dock.queue.size() < 2:
-			patrol_dock.queue_unit(patrol_dock.def["produces"][0])
+			patrol_dock.queue_unit(_patrol_unit(patrol_dock))
 		if _fleet().size() + patrol_dock.queue.size() < COASTAL_PATROL_SIZE:
 			naval_steel = _patrol_steel(patrol_dock)
 	var enemy_air = false
@@ -1093,6 +1112,17 @@ func _production() -> void:
 					wgt = 4.5
 				elif uid == "shadow_arty":
 					wgt = 3.0
+			# An Meerengen und Dämmen können Raketenfahrzeuge aus der zweiten
+			# Reihe schießen. Im offenen Gelände bleibt der bisherige Truppenmix.
+			if narrow_front:
+				if uid == "shadow_at" and not first_bike_raid:
+					wgt = 7.0
+				elif uid == "shadow_buggy":
+					wgt = 5.0
+				elif shore_duel and uid == "shadow_minisub":
+					wgt = 3.0
+				elif shore_duel and uid == "shadow_frigate":
+					wgt = 5.0
 			options.append([uid, wgt])
 		if options.is_empty():
 			continue
@@ -1781,6 +1811,42 @@ func _drop_site(t) -> Dictionary:
 var next_fleet = 240.0
 var next_coastal_patrol := 100.0
 var dock_fail = 0
+
+## Raketen und Torpedos auf gesichtete Fahrzeuge verteilen. Nur das Ziel
+## im laufenden Gefecht wechselt. Marschwege und explizite Aufträge bleiben erhalten.
+func _shadow_fire_control() -> void:
+	var assigned := {}
+	for u in _mine_units():
+		if u.def.id not in ["shadow_at","shadow_buggy","shadow_minisub","shadow_frigate"]:
+			continue
+		if u.order not in ["idle","attackmove","guard"] or u.garrison >= 0 or u.carrier != null or u.burst_left > 0:
+			continue
+		var reach := minf(u.def.sight * Game.sight_mult, u.weapon.range)
+		var best = null
+		var best_score := INF
+		if reach <= 0.0:
+			continue
+		for enemy in Game.units_near(u.position, reach):
+			if not enemy.is_vehicle or enemy.flying or enemy.weapon == null or enemy.has_meta("truce"):
+				continue
+			if u.naval and not enemy.naval:
+				continue
+			if not u.can_target(enemy) or not enemy.detectable_from(u.position):
+				continue
+			var left: float = enemy.hp + enemy.shield - assigned.get(enemy, 0.0)
+			if left <= 0.0:
+				continue
+			# Bereits beschädigte Fahrzeuge, schwere Panzer und Schiffe bevorzugen.
+			var score := left / float(enemy.max_hp) + Game.flat_dist(u.position, enemy.position) / reach * 0.25
+			if enemy.def.armor == "heavy" or enemy.naval:
+				score -= 0.45
+			if score < best_score:
+				best = enemy
+				best_score = score
+		if best != null:
+			u.target = best
+			var damage: float = u.weapon.dmg * u.weapon.burst * Defs.DMG_MOD[u.weapon.type][best.def.armor]
+			assigned[best] = assigned.get(best, 0.0) + damage
 
 func _naval() -> void:
 	var ships = _fleet()

@@ -4,6 +4,8 @@ extends SceneTree
 ## --swap-starts tauscht ausschließlich die Startpositionen.
 ## --cover-report zählt Treffer und Deckungsziele. --no-cover deaktiviert nur die Felddeckung.
 ## --endgame zeigt bei höchstens fünf verbleibenden Objekten die letzten Ziele.
+## --combat-report zählt gegnerische Abschüsse und verbleibende Kampfeinheiten je Typ.
+## --no-west-counter schaltet die neue Schattenfront-Strategie für den Vergleich ab.
 ## --verlauf gibt Armee, Einkommen, Produktion und die protokollierten Verluste beider Seiten aus.
 ## --nachhut prüft den letzten Sichtkontakt einer Angriffswelle bei erhaltener eigener Basis.
 ## --schwarzmarkt misst den ersten fertigen Markt und nachfolgende Pickup-Zuweisungen.
@@ -48,6 +50,13 @@ func _run() -> void:
 	current_scene.start_match({"map": map, "faction": first, "enemy_factions": [second],
 		"enemies": 1, "difficulty": 1, "spectate": true, "ai_seed": ai_seed, "swap_starts": swapped})
 	game.field_cover.enabled = not args.has("no-cover")
+	game.battle_review.count_combat = args.has("combat-report")
+	if args.has("no-west-counter"):
+		for side in game.players:
+			var ai = current_scene.get_node("AI_%d" % side.id)
+			if ai.shadow_facing_west:
+				ai.shadow_facing_west = false
+				ai.next_fleet = 240.0
 	if args.has("cover-report"):
 		for p in game.players:
 			game.field_cover.report[p.id] = {"faction":p.faction,"hits":0,"protected":0,"saved":0.0,"searches":0,"goals":0}
@@ -139,6 +148,12 @@ func _run() -> void:
 			if assigned > 0 and first_assignment < 0:
 				first_assignment = roundi(game.time)
 	var winner := "offen"
+	if game.battle_review.count_combat:
+		var remaining := {}
+		for u in game.units:
+			if u.alive and u.def.role == "combat":
+				remaining[u.def.id] = remaining.get(u.def.id,0) + 1
+		print("COMBAT ",JSON.stringify({"lost":game.battle_review.combat_losses,"alive":remaining}))
 	if args.has("cover-report"):
 		print("COVER ",JSON.stringify(game.field_cover.report.values()))
 	if game.game_over:

@@ -1307,6 +1307,8 @@ func on_killed(victim, killer_pid: int, killer) -> void:
 	if mission == null and not game_over:
 		battle_review.record_loss(time, victim.owner_id, victim.def["name"], victim.def["role"], victim.is_building, killer_pid, killer)
 	if killer_pid >= 0 and killer_pid != victim.owner_id:
+		if battle_review.count_combat and enemies(victim.owner_id, killer_pid):
+			battle_review.count_loss(victim)
 		players[killer_pid]["kills"] += 1
 		add_xp(killer_pid, cost * (1.5 if victim.is_building else 1.0))
 		if killer != null and is_instance_valid(killer) and killer.is_unit and killer.alive:

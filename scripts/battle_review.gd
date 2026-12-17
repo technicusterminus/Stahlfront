@@ -5,7 +5,14 @@ const KEY_BUILDINGS := ["hq", "supply", "barracks", "factory", "airfield", "dock
 
 var snapshots: Array[Dictionary] = []
 var events: Array[Dictionary] = []
+var count_combat := false
+var combat_losses := {}
 var _next_sample := 0.0
+
+func count_loss(victim) -> void:
+	if victim.is_unit and victim.def.role == "combat":
+		var id: String = victim.def.id
+		combat_losses[id] = combat_losses.get(id,0) + 1
 
 func sample(time: float, players: Array, units: Array, buildings: Array, scores: Array, force := false) -> void:
 	if time < _next_sample and not force:
