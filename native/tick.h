@@ -27,7 +27,7 @@ struct Key {
     X(cd) X(scan_t) X(repath_t) X(suppress) X(pinned) X(last_hit_t) X(hp) X(max_hp) X(shield) X(max_shield) X(shield_link) \
     X(_shield_link_check) X(_aura_t) X(aura) X(field_aid) X(regen) X(rank) X(_last_fire_t) X(_still_t) X(stealthed) \
     X(speed_now) X(want) X(target) X(path) X(heading) X(radius) X(owner_id) X(alive) X(is_depot) X(is_unit) X(flying) \
-    X(_formation_slot) X(slot_tries) X(guard_pos) X(_resume) X(horde) X(_horde_t) X(cover_until) X(speed_mult) X(march_speed) \
+    X(_formation_slot) X(slot_tries) X(guard_pos) X(_resume) X(dest) X(horde) X(_horde_t) X(cover_until) X(speed_mult) X(march_speed) \
     X(_progress_point) X(_best_distance) X(stuck_t) X(group_goal) X(group_speed) X(group_slot) X(_close_pass_until) X(_anim_t) \
     X(_anim_rest) X(_pose_heading) X(_anim_frame) X(_foot_state) X(_foot_speed) X(_foot_stride) X(_last_animated_shot) X(_has_shoot) \
     X(_infantry_detail) X(_foot_player) X(_shown_upgrades) X(upgrades) X(speed_scale)
@@ -209,7 +209,7 @@ bool unit_tick(void *self, int64_t frame, const MapView &map) {
     double suppress = suppress0;
     bool pinned = pinned0;
     if (suppress > 0) {
-        if (T[T_PAIR]) return false;
+        if (T[T_PAIR] && order == GUARD) return false;
         if (t-last_hit > 1.5) suppress = std::max(0.0, suppress-0.35*dt);
         if (pinned && suppress < 0.4) pinned = false;
     }
@@ -367,8 +367,12 @@ bool unit_tick(void *self, int64_t frame, const MapView &map) {
         }
         if (T[T_BREAK] && !S.tactics_off && !pinned && !resume && steps != 0 && !target_flying) {
             if (t > r.num(K->_horde_t)) return false;
-            if (r.flag(K->horde) && flat(here, goal)-target_radius > T[T_RANGE]*0.65) {
-                if (cd <= 0 || !follow()) return false;
+            const Vec3 dest = r.vec(K->dest);
+            const float ahead = float(double(dest.x)-here.x)*float(double(goal.x)-here.x)+
+                float(double(dest.z)-here.z)*float(double(goal.z)-here.z);
+            const double gap = flat(here, goal)-target_radius;
+            if (r.flag(K->horde) && ahead > 0 && gap > T[T_RANGE]*0.65) {
+                if ((cd <= 0 && gap <= T[T_RANGE]) || !follow()) return false;
                 break;
             }
         }

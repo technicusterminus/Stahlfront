@@ -731,6 +731,7 @@ func _set_path(p: Vector3) -> void:
 	else:
 		path = Game.find_path(position, p, naval, crusher())
 
+# Regel steht auch in native/tick.h (siehe _physics_process).
 func can_target(t) -> bool:
 	if weapon == null or t == null or not is_instance_valid(t) or not t.alive or t.is_depot:
 		return false
@@ -813,6 +814,8 @@ func _physics_process(delta: float) -> void:
 	if not alive or not Game.running:
 		return
 	# Der Normalfall einer Fußeinheit läuft ganz in C++. Bei false hat sich nichts verändert.
+	# Wer eine der markierten Regeln ändert, zieht native/tick.h nach, zählt den Namen stahlfront_tick_v1
+	# hoch (ältere DLLs fallen dann auf GDScript zurück) und prüft mit tools/tick_compare.gd.
 	if Game.tick_ready and Game.close_valid and not is_vehicle and not flying and not naval \
 			and Game.native_tick.call(self,Engine.get_process_frames(),Game.terrain.heights,Game.motion_cells):
 		Game.unit_ticks += 1
@@ -937,6 +940,7 @@ func _seek_cover() -> void:
 		pace *= Game.Tactics.PIN_SLOW
 	want = gap.normalized()*minf(maxf(0.8,gap.length()*3.0),pace)
 
+# Regel steht auch in native/tick.h (siehe _physics_process).
 func _regen(delta: float) -> void:
 	if def["id"] == "west_harv" and Game.time >= _shield_link_check:
 		_shield_link_check = Game.time + 0.5
@@ -1009,6 +1013,7 @@ func _set_stealth(v: bool) -> void:
 	for mi in body.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).transparency = tr
 
+# Regel steht auch in native/tick.h (siehe _physics_process).
 func _follow(delta: float) -> bool:
 	if fixed_wing:
 		return _fixed_follow(delta)
@@ -1093,6 +1098,7 @@ func _valid_target() -> bool:
 		Game.step_us[9] += Time.get_ticks_usec()-start
 	return valid
 
+# Regel steht auch in native/tick.h (siehe _physics_process).
 func _do_idle(delta: float) -> void:
 	if _formation_slot.is_finite() and target == null and path.is_empty() and repath_t <= 0.0:
 		# Lose Plätze mit etwas Spielraum und begrenzt oft, sonst schieben sich Nachbarn endlos hin und her.
@@ -1210,6 +1216,7 @@ func _raid_pass(delta: float) -> bool:
 		_finish_leg()
 	return true
 
+# Regel steht auch in native/tick.h (siehe _physics_process).
 func _do_attackmove(delta: float) -> void:
 	if path_wait > 0 and not Game.Tactics.off and (_raiding_unit() or _breakthrough_unit()):
 		return
@@ -1245,6 +1252,7 @@ func _do_attackmove(delta: float) -> void:
 	if _follow(delta):
 		_finish_leg()
 
+# Regel steht auch in native/tick.h (siehe _physics_process).
 func _do_guard(delta: float) -> void:
 	var reach := _scan_range()
 	var distance := Game.flat_dist(position, guard_pos)
@@ -1267,6 +1275,7 @@ func _do_guard(delta: float) -> void:
 		_set_path(guard_pos)
 	_follow(delta)
 
+# Regel steht auch in native/tick.h (siehe _physics_process).
 func _do_attack(delta: float) -> void:
 	if not _valid_target():
 		target = null
@@ -1276,6 +1285,7 @@ func _do_attack(delta: float) -> void:
 		return
 	_engage(target, delta)
 
+# Regel steht auch in native/tick.h (siehe _physics_process).
 func _engage(t, delta: float) -> void:
 	if fixed_wing:
 		var dd = Game.flat_dist(position, t.position)
@@ -1552,6 +1562,7 @@ func _fly_fixed(delta: float) -> void:
 	speed_now = float(def["speed"])
 	position = np
 
+# Regel steht auch in native/tick.h (siehe _physics_process).
 func _integrate(delta: float) -> void:
 	if fixed_wing:
 		_fly_fixed(delta)
@@ -1817,6 +1828,7 @@ func _apply_position(np: Vector3) -> void:
 	elif position != np:
 		position = np
 
+# Regel steht auch in native/tick.h (siehe _physics_process).
 func _animate(delta: float) -> void:
 	_anim_t += delta
 	if _shown_upgrades != upgrades.size() and visible:

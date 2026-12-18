@@ -92,24 +92,56 @@ func _troops(count: int, origin: Vector3) -> void:
 			u.hp = u.max_hp*0.6
 		if i%7 == 0:
 			u.regen = 0.015
+		if i%6 == 0:
+			u.suppress = 0.9
+			u.pinned = true
+		if i%8 == 0 and not u.is_vehicle:
+			u.max_shield = 60.0
+			u.shield = 10.0
 
 func _shuffle_orders() -> void:
 	for u in game.units:
 		if orders.randf() > 0.3:
 			continue
 		var p: Vector3 = u.position+Vector3(orders.randf_range(-16,16),0,orders.randf_range(-16,16))
-		match orders.randi()%7:
-			0: u.cmd_move(p)
+		match orders.randi()%9:
+			0:
+				u.cmd_move(p)
+				u.march_speed = u.def.speed*0.6
+				u._close_pass_until = game.time+1.0
+				if not u.path.is_empty():
+					# Gilt fast schon als festgefahren.
+					u._progress_point = u.path[0]
+					u._best_distance = 0.0
+					u.stuck_t = 1.2
 			1, 2: u.cmd_move(p,true)
 			3: u.cmd_guard(p)
-			4: u.cmd_stop()
+			4:
+				# Knapp um die Entfernung, ab der eine stehende Einheit umkehrt.
+				u.cmd_stop()
+				u.guard_pos = u.position+Vector3(u.def.sight*orders.randf_range(1.4,1.8),0,0)
 			5:
 				var t = game.units[orders.randi()%game.units.size()]
 				if game.enemies(u.owner_id,t.owner_id):
 					u.cmd_attack(t)
 			6:
-				u._formation_slot = p
+				# Knapp um die Grenze, ab der die Einheit auf ihren Platz zurückkehrt.
+				u._formation_slot = u.position+Vector3(orders.randf_range(1.2,3.6),0,0)
+				u.target = null
+				u.path.clear()
 				u.slot_tries = orders.randi_range(-1,2)
+			_:
+				# Angriffsmarsch mit schon erfasstem Gegner, mal auf ihn zu, mal von ihm weg.
+				if u.weapon != null:
+					var t = null
+					for other in game.units:
+						if u.can_target(other) and game.flat_dist(u.position,other.position) < u.weapon.range+4.0:
+							t = other
+							break
+					if t != null:
+						var away: Vector3 = (u.position-t.position)*orders.randf_range(-2.0,2.0)
+						u.cmd_move(u.position+Vector3(away.x,0,away.z),true)
+						u.target = t
 
 func _plain(v):
 	if typeof(v) == TYPE_OBJECT:
