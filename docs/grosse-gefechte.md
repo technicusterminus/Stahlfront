@@ -72,6 +72,31 @@ godot --headless --audio-driver Dummy --fixed-fps 60 --script res://tools/group_
 godot --headless --audio-driver Dummy --script res://tools/path_smooth_check.gd -- --autostart --map=41 --noevents --seed=41
 ```
 
+## Weniger Arbeit je Bild (18.12.2026)
+
+Gefecht mit 400 Einheiten, Seed 41, 150 Takte, mit Grafik, Stand `69f46bc` gegen `6a0d98d` im Wechsel. Alle vier Läufe endeten mit Prüfsumme 2694010228. Andere Prozesse belegten die CPU vor jedem Lauf zu 87 bis 96 %, die Grafikkarte zu 13 bis 83 %. Die Werte zeigen deshalb das Verhältnis, nicht die Bildrate auf einem freien Rechner.
+
+| | vorher (2 Läufe) | nachher (2 Läufe) |
+| --- | ---: | ---: |
+| Dauer für 150 Takte | 9,71 / 11,37 s | 8,62 / 7,49 s |
+| Bilder je Sekunde | 7,7 / 6,6 | 8,7 / 10,0 |
+| Bildzeit im Median | 125 / 139 ms | 105 / 96 ms |
+
+- **Wildtiere** kosteten rund 4,5 ms je Takt, auch ohne Einheiten. Gruppen außerhalb des Bildes rechnen jetzt gesammelt alle 0,3 s, im Nebel entfällt die Haltung.
+- **Ausgeblendete Skelette** hinter dem Fernmodell liefen weiter, bei 400 Figuren rund 2,5 ms je Bild.
+- **Fußanimation** läuft einmal je Bild statt je Takt und geht aus der Ferne nur bei Änderungen an den AnimationPlayer.
+- **Fernmodell** mit gröberen Stufen (`ImporterMesh.generate_lods`): in der Übersicht 4,8 statt 8,0 Mio. Dreiecke, im Bildvergleich kein sichtbarer Unterschied.
+- **Erste Explosion** hielt das Spiel ohne Grafik 156 ms an, nach dem Vorwärmen beim Laden 3 ms.
+- **Viele Effekte:** Ab 70 Partikelsystemen entfallen jenseits von 55 m Funken, Glut und Erdklumpen. Höchstens zehn Blitzlichter zugleich.
+
+Das Ziel von 16 ms je Takt ist nicht erreicht. Den größten Rest bilden Befehle und Bewegung je Einheit in GDScript. Weitere Kleinarbeit dort brachte kaum etwas, der nächste große Schritt wäre die Übertragung dieser Schleife nach C++.
+
+`tools/battle_cost_probe.gd` schaltet Anteile im selben Lauf reihum ab. `--kampf` zeigt zusätzlich jedes Bild eines laufenden Gefechts.
+
+```powershell
+./tools/godot_still.ps1 -Skript res://tools/battle_cost_probe.gd -Argumente "--seed=41"
+```
+
 ## Spieltempo bei Überlast
 
 Im Einzelspiel mit normalem Tempo holt Godot höchstens zwei Takte je Bild nach (`scripts/lockstep.gd`). Braucht die Simulation länger, läuft die Spielzeit langsamer, statt dass die Bildrate auf wenige Bilder einbricht. Netzwerkpartien, Wiederholungen und `--speed` holen weiter bis zu acht Takte auf. Im Gefecht mit 400 Einheiten stieg die Bildrate im Median aus drei Läufen von 4,8 auf 8,9 Bilder pro Sekunde. Die Läufe schwankten stark (3,2 bis 12,8), weil nebenher Testpartien liefen. Die Spielzeit lief dabei auf etwa 30 bis 45 Prozent. 30 Bilder pro Sekunde sind damit nicht erreicht.
