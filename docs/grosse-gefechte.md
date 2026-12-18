@@ -97,7 +97,7 @@ Die Regeln stehen doppelt, in `scripts/unit.gd` und in `native/tick.h`. Betroffe
 godot --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tools/tick_compare.gd -- --seed=41 --takte=300 --jeder
 ```
 
-Der Vergleich prüft in jedem Takt die Skriptvariablen jeder Einheit, ausgenommen reine Darstellung und Zwischenspeicher. Gemischte Gefechte, eine KI-Partie und die Missionen `c3` und `s3` liefen ohne Abweichung. Zur Gegenprobe wurden zwölf Regeln absichtlich verfälscht, alle zwölf fielen auf. Die bisherige Prüfsumme des Großgefechts allein genügt dafür nicht: Sie blieb auch bei zwei echten Fehlern gleich.
+Der Vergleich prüft in jedem Takt die Skriptvariablen jeder Einheit, ausgenommen reine Darstellung und Zwischenspeicher. Gemischte Gefechte, eine KI-Partie und die Missionen `c3` und `s3` liefen ohne Abweichung. Zur Gegenprobe wurden zwölf Regeln absichtlich verfälscht (Saaten 41, 43 und 44). Jede fiel in mindestens einem der drei Läufe auf, deshalb immer mehrere Saaten prüfen. Die bisherige Prüfsumme des Großgefechts allein genügt dafür nicht: Sie blieb auch bei zwei echten Fehlern gleich.
 
 ## Weniger Arbeit je Bild (18.12.2026)
 

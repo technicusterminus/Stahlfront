@@ -120,6 +120,8 @@ func _shuffle_orders() -> void:
 				# Knapp um die Entfernung, ab der eine stehende Einheit umkehrt.
 				u.cmd_stop()
 				u.guard_pos = u.position+Vector3(u.def.sight*orders.randf_range(1.4,1.8),0,0)
+				if u.def.stealth:
+					u._last_fire_t = game.time-2.6   # kurz bevor die Tarnung wieder anläuft
 			5:
 				var t = game.units[orders.randi()%game.units.size()]
 				if game.enemies(u.owner_id,t.owner_id):
