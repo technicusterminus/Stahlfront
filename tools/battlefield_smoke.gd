@@ -70,6 +70,7 @@ func _land() -> void:
 		for frame in 8:
 			await process_frame
 		await shot("wald" + str(int(distance)))
+		print("WALD ",distance," Dreiecke ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)," Aufrufe ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	view(origin+Vector3.UP*0.45, 11.0,0.4,-26)
 	await process_frame
 	await shot("boden")

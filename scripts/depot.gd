@@ -174,7 +174,7 @@ func _build_wood() -> void:
 	var vegetation = load("res://scripts/vegetation.gd")
 	if _spruce.is_empty():
 		_spruce = vegetation._tree_meshes("spruce")
-	var leaf = vegetation._foliage(Color("#28402a"), Color("#698754"), 0.16, 5.7, false, 0.25)
+	var leaf = vegetation.TreeBuilder.leaf_material()
 	var dust = Game.fog_material(Color(0.72, 0.58, 0.36), 0.97)
 	var rows = [5, 4, 3]
 	for r in 3:
@@ -205,7 +205,7 @@ func _build_wood() -> void:
 		var base = Vector3(cos(a2) * 3.9, 0.0, sin(a2) * 3.9 - 1.2)
 		var sc = 0.9 + randf() * 0.4
 		var scale_tree := Vector3(0.64,0.59,0.64) * float(sc)
-		_mi(_spruce[0], bark, base, Vector3(0,a2,0), scale_tree)
+		_mi(_spruce[0], vegetation.TreeBuilder.bark_material("spruce"), base, Vector3(0,a2,0), scale_tree)
 		_mi(_spruce[1], leaf, base, Vector3(0,a2,0), scale_tree)
 
 # ---------------------------------------------------------------- Eisen: Erzfelsen mit Rostadern, Lore auf Schienen

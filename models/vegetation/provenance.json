@@ -1,0 +1,4 @@
+{
+  "zweige_albedo.png": "Eigene Modelle, gerendert mit tools/blender/make_foliage.py (Blender 5.1, Cycles)",
+  "zweige_normal.png": "wie zweige_albedo.png"
+}

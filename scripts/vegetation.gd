@@ -5,6 +5,7 @@ extends RefCounted
 const CHUNK := 30.0
 const Maps = preload("res://scripts/maps.gd")
 const FX = preload("res://scripts/fx.gd")
+const TreeBuilder = preload("res://scripts/tree_builder.gd")
 
 ## Bäume je Rasterzelle: [MultiMesh, Index, Grundstellung] für Stamm und Krone (zum Umknicken)
 static var tree_slots := {}
@@ -31,12 +32,18 @@ static func build(t, seed_val: int) -> void:
 	var tall_mesh = _clump(rng, 13, 1.0, 0.03, 0.32)
 	var reed_mesh = _clump(rng, 7, 1.7, 0.035, 0.2)
 	var flower_mesh = _flowers(rng)
-	var bush_mesh = _shrub(rng, 5, 0.55, 0.35)
+	# Früher würfelte hier der Strauch. Die Zahl der Würfe bleibt, damit Bäume und Felsen
+	# in bestehenden Spielständen exakt an ihren Standorten stehen.
+	for i in 5:
+		rng.randf_range(0.7, 1.1)
+		for k in 4:
+			rng.randf()
+	var bush_mesh = TreeBuilder.shrub()
 
 	var grass_m = _foliage(Color(0.42, 0.52, 0.28), Color(0.95, 1.0, 0.75), 0.13, 0.6, true, 0.45)
 	var reed_m = _foliage(Color(0.35, 0.4, 0.22), Color(0.75, 0.7, 0.45), 0.2, 1.7, true, 0.3)
 	var flower_m = _foliage(Color(0.9, 0.9, 0.9), Color(1, 1, 1), 0.1, 0.5, true, 0.5)
-	var bush_m = _foliage(Color(0.38, 0.45, 0.3), Color(0.75, 0.8, 0.6), 0.05, 1.2, true, 0.2)
+	var bush_m = TreeBuilder.leaf_material(true)
 	for material in [grass_m, reed_m, flower_m, bush_m]:
 		material.set_shader_parameter("disturbance", t.battle.texture)
 	flower_m.set_shader_parameter("flowers", true)
@@ -104,8 +111,9 @@ static func build(t, seed_val: int) -> void:
 					fc = [Color(1, 0.85, 0.25), Color(0.95, 0.6, 0.2)][rng.randi() % 2]
 				_add(flowers, Vector3(px, h, pz), rng.randf_range(0.8, 1.2), rng, fc)
 			if rng.randf() < 0.012 + zr.g * 0.02 + zr.b * 0.014 + zr.a * 0.004 and not _in_flat(px, pz, flats):
-				var bc = Color(0.3, 0.45, 0.2).lerp(Color(0.45, 0.42, 0.22), dr * 0.6 + rng.randf() * 0.2)
-				bc = bc.lerp(Color(0.4, 0.3, 0.3), zr.g * 0.7)
+				# Verhältnis zur Farbe im Zweigatlas: trocken gelblich, Heide rötlich
+				var bc = Color(1.0, 1.0, 1.0).lerp(Color(1.45, 1.05, 0.85), dr * 0.6 + rng.randf() * 0.2)
+				bc = bc.lerp(Color(1.4, 0.8, 1.25), zr.g * 0.7)
 				_add(bushes, Vector3(px, h - 0.1, pz), rng.randf_range(0.7, 1.6), rng, bc)
 		x += 0.64
 
@@ -239,31 +247,6 @@ static func _flowers(rng) -> ArrayMesh:
 	st.index()
 	return st.commit()
 
-## Verzweigte Stauden. Zufallsfolge bleibt gleich, damit Bäume und Felsen
-## in bestehenden Spielständen exakt an ihren Standorten bleiben.
-static func _shrub(rng, blobs: int, r: float, spread: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in blobs:
-		var rr = r * rng.randf_range(0.7, 1.1)
-		var a = rng.randf() * TAU
-		var off = Vector3(cos(a) * spread * rng.randf(), rr * 0.75 + rng.randf() * spread * 0.6, sin(a) * spread * rng.randf())
-		for k in 9:
-			var yaw: float = a + k*2.39996
-			var radial := Vector3(cos(yaw),0,sin(yaw))
-			var tip: Vector3 = off + (radial * (k%3)*0.41 + Vector3.UP * (0.96-0.14*(k%4))) * rr
-			var side := radial.cross(Vector3.UP)
-			st.set_color(Color("#725947"))
-			st.set_normal(Vector3.UP)
-			for v in [-side*0.036, side*0.036, tip]:
-				st.add_vertex(v)
-			for j in 6:
-				var dir := (radial * 0.58 + side * (1 if j%2 else -1) + Vector3.UP*(0.1+j*0.13)).normalized()
-				var tint := Color("#807b52").lerp(Color("#fff9af"),j*0.18)
-				_leaf_blade(st,tip*(0.32+j*0.13),dir,rr*0.59,rr*0.19,tint)
-	st.index()
-	return st.commit()
-
 static func _rock_mesh(rng) -> ArrayMesh:
 	var sm = SphereMesh.new()
 	sm.radius = 1.0
@@ -292,16 +275,18 @@ static func _rock_mesh(rng) -> ArrayMesh:
 # ---------------------------------------------------------------- Bäume
 
 ## Mischwald je nach Bodenzone, Höhenlage und Biom. Jedes Modell wird pro Kachel instanziert.
+## Grundton der Krone, Bezug für die Laubfarbe des Bioms.
 const TREE_COLORS := {
-	"spruce": [Color(0.17, 0.30, 0.18), Color(0.22, 0.16, 0.11)],
-	"pine": [Color(0.29, 0.39, 0.18), Color(0.35, 0.22, 0.14)],
-	"oak": [Color(0.40, 0.48, 0.22), Color(0.27, 0.19, 0.13)],
-	"willow": [Color(0.37, 0.56, 0.26), Color(0.26, 0.21, 0.16)],
-	"birch": [Color(0.51, 0.61, 0.30), Color(0.52, 0.50, 0.44)],
-	"snag": [Color(0.0, 0.0, 0.0), Color(0.32, 0.28, 0.23)],
-	"mangrove": [Color(0.21, 0.52, 0.25), Color(0.27, 0.22, 0.17)],
-	"palm": [Color(0.30, 0.63, 0.28), Color(0.40, 0.32, 0.22)],
+	"spruce": Color(0.17, 0.30, 0.18),
+	"pine": Color(0.29, 0.39, 0.18),
+	"oak": Color(0.40, 0.48, 0.22),
+	"willow": Color(0.37, 0.56, 0.26),
+	"birch": Color(0.51, 0.61, 0.30),
+	"snag": Color(0.3, 0.3, 0.3),
+	"mangrove": Color(0.21, 0.52, 0.25),
+	"palm": Color(0.30, 0.63, 0.28),
 }
+const VARIANTS := 2
 
 static func _trees(t, rng, kind) -> void:
 	var bio: Dictionary = load("res://scripts/biome.gd").of(t)
@@ -318,25 +303,27 @@ static func _trees(t, rng, kind) -> void:
 			var y: float = t.height_at(x, z)
 			var zone: Color = t.zone_at(x, z)
 			var family := _tree_family(bio, zone, y, kind.get_noise_2d(x, z), rng.randf())
-			if not families.has(family):
-				families[family] = [[], []]
 			var width: float = rng.randf_range(0.74, 1.26)
 			var height: float = rng.randf_range(0.74, 1.34) * (0.86 if zone.a > 0.4 else 1.0)
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(width, height, width))
 			var pose := Transform3D(basis, Vector3(x, y, z))
-			var leaf: Color = TREE_COLORS[family][0].lerp(bio.get("leaf", TREE_COLORS[family][0]), 0.28)
-			leaf *= rng.randf_range(0.83, 1.18)
-			families[family][0].append([pose, Color.WHITE])
-			families[family][1].append([pose, leaf])
-	var leaf_material := _foliage(Color(0.55, 0.63, 0.43), Color(0.98, 1.0, 0.85), 0.15, 5.5, false, 0.36)
+			var own: Color = TREE_COLORS[family]
+			var hue: Color = own.lerp(bio.get("leaf", own), 0.35)
+			var light: float = rng.randf_range(0.83, 1.18)
+			# Wuchsform aus dem Standort, ohne den gemeinsamen Zufall weiterzudrehen
+			var variant := int(absf(x * 7.3 + z * 3.1)) % VARIANTS
+			var key := [family, variant]
+			if not families.has(key):
+				families[key] = [[], []]
+			families[key][0].append([pose, Color.WHITE])
+			families[key][1].append([pose, Color(hue.r / own.r, hue.g / own.g, hue.b / own.b) * light])
+	var leaf_material := TreeBuilder.leaf_material()
 	var shadows := not OS.get_cmdline_user_args().has("--notreeshadow")
-	for family in families:
-		var meshes := _tree_meshes(family)
-		var bark: Color = TREE_COLORS[family][1] * 2.55
-		bark.a = 1.0
-		_emit_list(t, families[family][0], meshes[0], Game.resource_material("bio_bark", bark, 0.96, 0.39, 0.0, 0.0, false), false, true)
+	for key in families:
+		var meshes := _tree_meshes(key[0], key[1])
+		_emit_list(t, families[key][0], meshes[0], TreeBuilder.bark_material(key[0]), shadows, true)
 		if meshes[1] != null:
-			_emit_list(t, families[family][1], meshes[1], leaf_material, shadows, true)
+			_emit_list(t, families[key][1], meshes[1], leaf_material, shadows, true)
 
 static func _tree_family(bio: Dictionary, zone: Color, height: float, patch: float, choice: float) -> String:
 	if bio.get("mangrove", false):
@@ -353,158 +340,10 @@ static func _tree_family(bio: Dictionary, zone: Color, height: float, patch: flo
 		return "pine" if zone.a + zone.r > 0.38 or patch < -0.23 else "spruce"
 	return "birch" if zone.b > 0.32 or patch < -0.16 else "oak"
 
-static func _tree_meshes(family: String) -> Array:
-	var wood := SurfaceTool.new()
-	wood.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var crown := SurfaceTool.new()
-	crown.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stem := CylinderMesh.new()
-	stem.radial_segments = 8
-	stem.rings = 1
-	var clump := _tree_leaf_pad(family) if family not in ["snag", "palm"] else null
-	var bases := {"spruce": 6.4, "pine": 5.7, "oak": 3.5, "willow": 3.7,
-		"birch": 5.5, "snag": 4.9, "mangrove": 2.45, "palm": 5.7}
-	var h: float = bases[family]
-	var bend := Vector3(0.24, h * 0.58, -0.15)
-	var tip := Vector3(-0.13, h, 0.18)
-	var thick := 0.42 if family == "oak" else (0.19 if family == "birch" else 0.28)
-	_tree_branch(wood, stem, Vector3(0, -0.45, 0), bend, thick, thick * 0.63)
-	if family not in ["mangrove", "palm"]:
-		for k in 5:
-			var a := k*2.39996
-			var base := Vector3(cos(a), -0.38, sin(a)) * thick * (2.1 + 0.45*(k%3))
-			_tree_branch(wood, stem, Vector3(0,thick*2.4,0), base, thick*0.7, 0.036)
-	_tree_branch(wood, stem, bend, tip, thick * 0.64, 0.038)
+static func _tree_meshes(family: String, variant := 0) -> Array:
+	return TreeBuilder.tree(family, variant)
 
-	if family == "spruce":
-		for layer in 5:
-			var y := 1.55 + layer * 0.94
-			var width := 1.82 - layer * 0.28
-			for j in 5:
-				var yaw := layer * 0.71 + j * TAU / 5.0
-				var p := Vector3(cos(yaw) * width * 0.57, y + sin(yaw * 2.0) * 0.20, sin(yaw) * width * 0.57)
-				_tree_pad(crown, clump, p, Vector3(width * 1.04, 1.08, width * 0.93), yaw)
-		_tree_pad(crown, clump, tip - Vector3(0, 0.28, 0), Vector3(0.68, 1.22, 0.68), 0.0)
-	elif family == "palm":
-		for j in 8:
-			var yaw := 0.3 + j * TAU / 8.0
-			_palm_frond(crown, tip, yaw, 2.25 + float(j % 3) * 0.30)
-	else:
-		var branches: int = {"oak": 6, "willow": 7, "birch": 5, "pine": 6, "snag": 5, "mangrove": 7}[family]
-		var spread: float = {"oak": 1.8, "willow": 1.68, "birch": 0.95, "pine": 1.5, "snag": 1.2, "mangrove": 1.74}[family]
-		var thickness: float = {"oak": 0.97, "willow": 1.24, "birch": 0.75, "pine": 0.47, "snag": 0.0, "mangrove": 0.53}[family]
-		for j in branches:
-			var yaw := 0.45 + j * 2.39996
-			var reach := spread * (0.68 + 0.34 * sin(j * 1.91 + 1.8))
-			var v := Vector3(cos(yaw), 0.0, sin(yaw))
-			var joint := bend.lerp(tip, 0.08 + 0.12 * j)
-			var fork := joint + v * reach * 0.52 + Vector3(0.0, 0.30, 0.0)
-			var end := joint + v * reach + Vector3(0.0, 0.47 + 0.2 * sin(j), 0.0)
-			_tree_branch(wood, stem, joint, fork, thick * 0.45, thick * 0.24)
-			_tree_branch(wood, stem, fork, end, thick * 0.25, 0.026)
-			if family == "snag":
-				_tree_branch(wood, stem, fork, end + v.cross(Vector3.UP) * 0.4 + Vector3.UP * 0.38, 0.046, 0.014)
-				continue
-			var pad_height := thickness * (0.85 + 0.18 * cos(j))
-			var pad_width := (0.75 + 0.17 * (j % 3)) * (0.96 if family == "birch" else 1.59)
-			_tree_pad(crown, clump, end + Vector3.UP * 0.26, Vector3(pad_width, pad_height, pad_width * 0.91), yaw)
-			if family in ["willow", "oak", "mangrove"]:
-				var droop := -0.62 if family == "willow" else 0.06
-				_tree_pad(crown, clump, end + v * 0.45 + Vector3.UP * droop, Vector3(pad_width * 0.66, pad_height * 0.78, pad_width * 0.54), yaw + 0.6)
-			if family == "willow":
-				var cross := v.cross(Vector3.UP)
-				for stripe in [-0.75, 0.75]:
-					var hanging := end + v * 0.43 + cross * float(stripe) * 0.32
-					hanging.y -= 0.72 + 0.22 * absf(stripe)
-					_tree_pad(crown, clump, hanging, Vector3(0.31, 1.8 + 0.22 * sin(j), 0.40), yaw)
-		if family in ["pine","birch","willow"]:
-			_tree_pad(crown,clump,tip-Vector3.UP*0.14,Vector3(1.42,1.15,1.26),0.72)
-		if family == "oak" or family == "mangrove":
-			var broad := 2.4 if family == "oak" else 2.1
-			_tree_pad(crown, clump, tip + Vector3(-0.1, 0.44, 0.28), Vector3(broad, 1.06, broad * 0.88), 0.37)
-	if family == "mangrove":
-		for j in 6:
-			var yaw := TAU * j / 6.0
-			var v := Vector3(cos(yaw), 0.0, sin(yaw))
-			var root := v * (1.10 + float(j % 3) * 0.19)
-			var knee := v * 0.65 + Vector3.UP * (0.39 + 0.06 * j)
-			_tree_branch(wood, stem, Vector3(0.0, 1.28, 0.0), knee, 0.13, 0.08)
-			_tree_branch(wood, stem, knee, root - Vector3.UP * 0.16, 0.082, 0.040)
-	if family=="snag":
-		return [wood.commit(),null]
-	if family=="palm":
-		return [wood.commit(),crown.commit()]
-	# Jedes Blatt besteht aus zwei Dreiecken. Im Fernbild ganze Blätter
-	# auslassen und dabei beide Seiten jedes Zweigs beibehalten.
-	var arrays := crown.commit_to_arrays()
-	var full: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	var reduced := PackedInt32Array()
-	var far := PackedInt32Array()
-	for i in range(0,full.size(),6):
-		var leaf := i/6
-		if leaf%3!=1:
-			reduced.append_array(full.slice(i,i+6))
-		if leaf%5 in [0,3]:
-			far.append_array(full.slice(i,i+6))
-	var canopy := ArrayMesh.new()
-	canopy.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{0.039:reduced,0.081:far})
-	return [wood.commit(),canopy]
-
-static func _tree_branch(st: SurfaceTool, mesh: CylinderMesh, a: Vector3, b: Vector3, base: float, tip: float) -> void:
-	var span := b - a
-	mesh.height = span.length()
-	mesh.top_radius = tip
-	mesh.bottom_radius = base
-	var turn := Basis(Quaternion(Vector3.UP, span.normalized()))
-	st.append_from(mesh, 0, Transform3D(turn, (a + b) * 0.5))
-
-## Lockere, räumlich verteilte Zweige mit einzeln modellierten Blättern oder Nadelbüscheln.
-static func _tree_leaf_pad(family: String) -> ArrayMesh:
-	var needles: bool = family in ["spruce", "pine"]
-	var length: float = {"spruce": 0.24, "pine": 0.27, "oak": 0.31, "willow": 0.30, "birch": 0.25, "mangrove": 0.28}[family]
-	var half_width: float = {"spruce": 0.073, "pine": 0.056, "oak": 0.099, "willow": 0.057, "birch": 0.083, "mangrove": 0.099}[family]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = family.hash()
-	for shoot in (6 if needles else 8):
-		var angle := float(shoot) * 2.39996 + rng.randf_range(-0.24, 0.24)
-		var height := -0.70 + float(shoot % 4) * 0.46
-		var axis := Vector3(cos(angle), height, sin(angle)).normalized()
-		var side := axis.cross(Vector3.UP).normalized()
-		for pair in (4 if needles else 5):
-			var t := 0.09 + (0.126 if needles else 0.077)*pair
-			var stem := axis * t + Vector3.UP * (0.055 * sin(float(shoot + pair)))
-			for s in [-1.0, 1.0]:
-				var width := half_width * rng.randf_range(0.72, 1.22)
-				var tilt := -0.25 if family == "willow" else rng.randf_range(-0.24, 0.29)
-				var dir := (axis * (0.66 if needles else 0.42) + side * float(s) * 0.76 + Vector3.UP * tilt).normalized()
-				var tint := Color("#a9c6a2").lerp(Color("#fff5bd"),pair*0.18) * rng.randf_range(0.77, 1.3)
-				if needles:
-					dir = (dir + Vector3.UP*(0.52*sin(shoot*2.4)-0.18)).normalized()
-					width *= 1.18
-				_leaf_blade(st, stem + side * float(s) * 0.012, dir, length * rng.randf_range(0.72, 1.22), width, tint, true)
-	st.index()
-	return st.commit()
-
-static func _tree_pad(st: SurfaceTool, clump: Mesh, center: Vector3, size: Vector3, yaw: float) -> void:
-	st.append_from(clump, 0, Transform3D(Basis(Vector3.UP, yaw).scaled(size), center))
-
-static func _palm_frond(st: SurfaceTool, root: Vector3, yaw: float, length: float) -> void:
-	var out := Vector3(cos(yaw), 0.0, sin(yaw))
-	var left := out.cross(Vector3.UP)
-	var prev := root
-	for segment in range(1, 13):
-		var t := float(segment) / 12.0
-		var point := root + out * length * t + Vector3.UP * (sin(t * PI) * 0.57 - t * t * 0.85)
-		_leaf_blade(st, prev, (point - prev).normalized(), (point - prev).length() + 0.03, 0.047 * (1.04 - t), Color(0.76, 0.83, 0.65))
-		var leaflet := 0.20 + 0.65 * sin(PI * t)
-		for s in [-1.0, 1.0]:
-			var dir := (out * 0.43 + left * float(s) * 0.83 - Vector3.UP * (0.52 * t)).normalized()
-			_leaf_blade(st, point - out * (0.05 if s < 0.0 else 0.0), dir, leaflet, 0.105 * (1.08 - t), Color.WHITE)
-		prev = point
-
-static func _leaf_blade(st: SurfaceTool, root: Vector3, dir: Vector3, length: float, width: float, tint: Color, canopy := false) -> void:
+static func _leaf_blade(st: SurfaceTool, root: Vector3, dir: Vector3, length: float, width: float, tint: Color) -> void:
 	var edge := dir.cross(Vector3.UP).normalized()
 	var normal := edge.cross(dir)
 	var tip := root + dir * length - normal * (length * 0.09)
@@ -512,8 +351,6 @@ static func _leaf_blade(st: SurfaceTool, root: Vector3, dir: Vector3, length: fl
 	var lhs := center + edge * width
 	var rhs := center - edge * width
 	for p in [root, lhs, tip, root, tip, rhs]:
-		if canopy:
-			st.set_uv(Vector2(0.5+0.5*(p-root).dot(edge)/width,(p-root).dot(dir)/length))
 		st.set_normal((normal+(p-center)*1.95).normalized())
 		st.set_color(tint.darkened(0.27) if p==root else tint)
 		st.add_vertex(p)
