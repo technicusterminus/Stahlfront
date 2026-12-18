@@ -72,6 +72,33 @@ godot --headless --audio-driver Dummy --fixed-fps 60 --script res://tools/group_
 godot --headless --audio-driver Dummy --script res://tools/path_smooth_check.gd -- --autostart --map=41 --noevents --seed=41
 ```
 
+## Einheitentakt in C++ (18.12.2026)
+
+Status, Befehl, Bewegung und Lage einer Fußeinheit rechnet `native/tick.h` in einem Aufruf statt in mehreren GDScript-Funktionen. C++ liest und rechnet zuerst und schreibt erst am Ende. Seltene Fälle wie Schuss, Zielsuche, neuer Weg oder Sonderfähigkeit gehen vorher unverändert an GDScript. Fahrzeuge, Flugzeuge und Schiffe laufen weiter in GDScript, ebenso Partien mit weniger als 80 Einheiten.
+
+Gefecht mit 400 Fußeinheiten, Seed 41, 150 Takte, ohne Grafik, Stand `546ff6a`, viermal im Wechsel. Andere Prozesse, darunter mehrere Godot-Läufe, belegten die CPU zu 76 bis 100 %. Alle Läufe endeten mit Prüfsumme 2694010228.
+
+| Dauer für 150 Takte in ms | Läufe | Median | je Takt |
+| --- | --- | ---: | ---: |
+| GDScript (`--script-tick`) | 6860 / 5753 / 5628 / 4204 | 5690 | 37,9 |
+| C++ | 4621 / 4622 / 3933 / 3737 | 4277 | 28,5 |
+
+Das sind rund 25 % weniger. **Das Ziel von 16 ms je Takt ist damit nicht erreicht.** Auf einem freien Rechner wurde dieser Stand nicht gemessen. 47.489 Einheitentakte liefen in C++. Der Rest verteilt sich auf viele Posten: der C++-Takt selbst, die verbleibenden GDScript-Takte, Raster und Gruppenrechnung sowie die Arbeit außerhalb der Physik.
+
+### Wenn sich eine Regel ändert
+
+Die Regeln stehen doppelt, in `scripts/unit.gd` und in `native/tick.h`. Betroffene Funktionen tragen den Hinweis „Regel steht auch in native/tick.h“. Bei einer Änderung:
+
+1. `native/tick.h` nachziehen und mit `native/build.cmd` neu bauen.
+2. Den Namen `stahlfront_tick_v1` in `native/search.cpp` und `scripts/game.gd` hochzählen. Ältere DLLs fallen dann auf GDScript zurück, statt nach alten Regeln zu rechnen.
+3. `tools/tick_compare.gd` zweimal starten, einmal davon mit `--script-tick`. Die Zeilen `TAKT` müssen gleich sein.
+
+```powershell
+godot --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tools/tick_compare.gd -- --seed=41 --takte=300 --jeder
+```
+
+Der Vergleich prüft in jedem Takt die Skriptvariablen jeder Einheit, ausgenommen reine Darstellung und Zwischenspeicher. Gemischte Gefechte, eine KI-Partie und die Missionen `c3` und `s3` liefen ohne Abweichung. Zur Gegenprobe wurden zwölf Regeln absichtlich verfälscht, alle zwölf fielen auf. Die bisherige Prüfsumme des Großgefechts allein genügt dafür nicht: Sie blieb auch bei zwei echten Fehlern gleich.
+
 ## Weniger Arbeit je Bild (18.12.2026)
 
 Gefecht mit 400 Einheiten, Seed 41, 150 Takte, mit Grafik, Stand `69f46bc` gegen `6a0d98d` im Wechsel. Alle vier Läufe endeten mit Prüfsumme 2694010228. Andere Prozesse belegten die CPU vor jedem Lauf zu 87 bis 96 %, die Grafikkarte zu 13 bis 83 %. Die Werte zeigen deshalb das Verhältnis, nicht die Bildrate auf einem freien Rechner.
@@ -89,7 +116,7 @@ Gefecht mit 400 Einheiten, Seed 41, 150 Takte, mit Grafik, Stand `69f46bc` gegen
 - **Erste Explosion** hielt das Spiel ohne Grafik 156 ms an, nach dem Vorwärmen beim Laden 3 ms.
 - **Viele Effekte:** Ab 70 Partikelsystemen entfallen jenseits von 55 m Funken, Glut und Erdklumpen. Höchstens zehn Blitzlichter zugleich.
 
-Das Ziel von 16 ms je Takt ist nicht erreicht. Den größten Rest bilden Befehle und Bewegung je Einheit in GDScript. Weitere Kleinarbeit dort brachte kaum etwas, der nächste große Schritt wäre die Übertragung dieser Schleife nach C++.
+Das Ziel von 16 ms je Takt war damit nicht erreicht. Den größten Rest bildeten Befehle und Bewegung je Einheit in GDScript. Sie laufen inzwischen für Fußeinheiten in C++ (Abschnitt oben).
 
 `tools/battle_cost_probe.gd` schaltet Anteile im selben Lauf reihum ab. `--kampf` zeigt zusätzlich jedes Bild eines laufenden Gefechts.
 
