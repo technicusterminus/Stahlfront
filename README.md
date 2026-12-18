@@ -96,6 +96,8 @@ oder das Projekt im Godot-Editor öffnen und F5 drücken. Das Startmenü bietet:
 
 ## Spielprinzip
 
+**Wachposten (V)** – Bewaffnete Einheiten wählen, V drücken und den Posten anklicken. Wachen suchen bei Beschuss ohne aktuelles Ziel und nach Zielverlust sofort beim nächsten Wachschritt nach einem Gegner. Sie kehren nach der Verfolgung zurück. Wer am Posten stehen bleibt, nutzt die [Stärken der eigenen Partei](docs/wachposten.md).
+
 Im freien Gefecht haben die drei Fraktionen unterschiedliche Eröffnungen. Der Westbund kann sofort eine Spähdrohne in der Kommandozentrale ausbilden und nach Nachschubzentrum und Reaktor direkt in die Waffenfabrik investieren. Die Sandviper trägt dabei einen Schild von 150 Punkten für frühe Gefechte gegen Infanterie. Die Rote Allianz kann mit einer Kaserne vor dem Kraftwerk beginnen und früh drei Trupps für den Hordenbonus zusammenziehen. Die Schattenfront kann nach dem Umschlagplatz eine Schrottwerkstatt für Kradräuber errichten. Für deren übrige Fahrzeuge braucht sie zusätzlich ein Ausbildungslager.
 
 - **Westbund-Schildnetz:** Eine eigene Spähdrohne unterstützt abgeschirmte Bodenfahrzeuge in 24 m Umkreis. Ihre Schilde beginnen nach 2,5 statt 4 Sekunden ohne Treffer zu laden und laden mit 20 statt 12 Prozent der Kapazität pro Sekunde. Mehrere Drohnen addieren den Bonus nicht. Der sichtbare Ring an ausgewählten Drohnen zeigt die Reichweite.

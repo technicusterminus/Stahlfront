@@ -125,8 +125,8 @@ var _indexed_units := []
 var _renew_close := false
 var _largest_radius := 0.0
 
-var fog_vis = PackedByteArray()
-var fog_exp = PackedByteArray()
+var fog_vis := PackedByteArray()
+var fog_exp := PackedByteArray()
 var fog_img: Image
 var fog_tex: ImageTexture
 var _cinematic_view := false
@@ -1456,7 +1456,19 @@ func _mark(pos: Vector3, sight: float) -> void:
 		if width*width + dz*dz > r2:
 			width -= 1
 		var offset := z*GRID
-		for i in range(offset+maxi(0,c.x-width),offset+mini(GRID,c.x+width+1)):
+		var first := offset+maxi(0,c.x-width)
+		var end := offset+mini(GRID,c.x+width+1)
+		# Acht Zellen pro Schreibvorgang. Der letzte Block darf sich mit
+		# dem vorherigen überlappen, aber nie über den Kreis hinausragen.
+		const EIGHT_VISIBLE := 0x0101010101010101
+		if end-first >= 8:
+			for i in range(first,end-8,8):
+				fog_vis.encode_u64(i,EIGHT_VISIBLE)
+				fog_exp.encode_u64(i,EIGHT_VISIBLE)
+			fog_vis.encode_u64(end-8,EIGHT_VISIBLE)
+			fog_exp.encode_u64(end-8,EIGHT_VISIBLE)
+			continue
+		for i in range(first,end):
 			fog_vis[i] = 1
 			fog_exp[i] = 1
 

@@ -74,9 +74,17 @@ func _check_foot_animation() -> void:
 		u.pinned = true
 		u.speed_now = 3.0
 		u._animate(1.0/60)
-		check(ap.current_animation == "Walk" and is_equal_approx(ap.speed_scale,0.75),"Lauftempo der Infanterie")
-		check(u.body.scale.y < height,"Infanterie duckt sich")
+		check(ap.current_animation == "LowWalk" and ap.speed_scale > 0.0,"Geduckter Gang")
+		var fast: float = ap.speed_scale
+		u.speed_now = 0.6
+		u._animate(1.0/60)
+		check(ap.speed_scale > 0.0 and ap.speed_scale < fast,"Lauftempo der Infanterie")
 		u.speed_now = 0.0
+		u._animate(1.0/60)
+		check(ap.current_animation == "Crouch" and u.body.scale.y == height,"Ducken ohne Stauchung")
+		u._last_fire_t = game.time
+		u._animate(1.0/60)
+		check(ap.current_animation == "CoverShot","Schuss aus der Deckung")
 		u.pinned = false
 		u._last_fire_t = game.time
 		u._animate(1.0/60)

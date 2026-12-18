@@ -337,6 +337,13 @@ func marked_for(pid: int) -> bool:
 ## Kurzbeschreibung der aktiven Fraktionseffekte (fuer die Infoleiste).
 func trait_text() -> String:
 	var parts: Array = []
+	if _holding_post():
+		if _post_shield():
+			parts.append("Schildwache · 1 s früher laden")
+		elif def.pair:
+			parts.append("Frontwache · schneller erholen")
+		elif _post_ambush():
+			parts.append("Hinterhalt · Tarnung nach 1 s Stillstand")
 	for up_id in upgrades:
 		parts.append(Upgrades.LIST[up_id]["name"])
 	if max_shield > 0.0:
@@ -424,6 +431,17 @@ func _finish_leg() -> void:
 		return
 	var next: Dictionary = waypoints.pop_front()
 	_start_leg(next.goal, next.attack, next.pace)
+
+func _holding_post() -> bool:
+	if order != "guard" or speed_now > 0.3 or Game.Tactics.off:
+		return false
+	return Game.flat_dist(position,guard_pos) <= 3.0
+
+func _post_shield() -> bool:
+	return def.faction == "west" and max_shield > 0.0 and not flying and not naval
+
+func _post_ambush() -> bool:
+	return def.faction == "shadow" and def.stealth and not def.submerged
 
 func cmd_guard(p: Vector3) -> void:
 	cmd_move(p)
@@ -795,7 +813,8 @@ func _physics_process(delta: float) -> void:
 		land_t = clampf(land_t + (delta if Game.time < land_until and speed_now < 1.5 else -delta), 0.0, Transport.LAND_TIME)
 	cd -= delta
 	if suppress > 0.0:
-		Game.Tactics.relax(self, delta, Game.time)
+		var recovery := 1.4 if def.pair and _holding_post() else 1.0
+		Game.Tactics.relax(self, delta * recovery, Game.time)
 	scan_t -= delta
 	repath_t -= delta
 	want = Vector3.ZERO
@@ -894,6 +913,8 @@ func _regen(delta: float) -> void:
 			if not shield_link:
 				shield_link = Game.has_field_support(owner_id, "relay", position)
 		var recovery_delay := 2.5 if shield_link else 4.0
+		if shield < max_shield and _holding_post() and _post_shield():
+			recovery_delay -= 1.0
 		var recovery_rate := 0.2 if shield_link else 0.12
 		if shield < max_shield and Game.time - last_hit_t > recovery_delay:
 			shield = minf(max_shield, shield + max_shield * recovery_rate * delta)
@@ -906,7 +927,7 @@ func _regen(delta: float) -> void:
 			_still_t = 0.0
 		else:
 			_still_t += delta
-		_set_stealth(_still_t > 2.0)
+		_set_stealth(_still_t > (1.0 if _holding_post() and _post_ambush() else 2.0))
 	# Westbund-Träger: Hangar baut selbstständig Kampfdrohnen (bis zu vier, je 250 Credits)
 	if def["carrier"] and Game.time > _hangar_t:
 		_hangar_t = Game.time + 10.0
@@ -1079,8 +1100,11 @@ func _do_attackmove(delta: float) -> void:
 
 func _do_guard(delta: float) -> void:
 	var reach := _scan_range()
-	var near_post := Game.flat_dist(position, guard_pos) <= reach
+	var distance := Game.flat_dist(position, guard_pos)
+	var near_post := distance <= reach
 	if not _valid_target() or Game.flat_dist(guard_pos, target.position) > reach + target.radius:
+		if target != null:
+			scan_t = 0.0
 		target = null
 	if near_post and target == null and scan_t <= 0.0:
 		scan_t = 0.45
@@ -1090,7 +1114,7 @@ func _do_guard(delta: float) -> void:
 		_engage(target, delta)
 		return
 	target = null
-	if _resume or (path.is_empty() and Game.flat_dist(position, guard_pos) > 2.5 and repath_t <= 0.0):
+	if _resume or (path.is_empty() and distance > 2.5 and repath_t <= 0.0):
 		_resume = false
 		repath_t = 1.0
 		_set_path(guard_pos)
@@ -1948,6 +1972,10 @@ func take_damage(amount: float, attacker_pid: int, attacker) -> void:
 	if is_vehicle and not flying:
 		_update_damage_fx()
 	Game.on_damaged(self, attacker_pid)
+	# Bei Beschuss sofort neu suchen. Reichweite, Tarnung und Zielwahl
+	# bleiben bei der regulären Wachlogik, laufende Befehle haben Vorrang.
+	if order == "guard" and target == null and Game.enemies(owner_id,attacker_pid):
+		scan_t = 0.0
 	if weapon != null and (order == "idle" or (order == "attackmove" and target == null)) and attacker != null and is_instance_valid(attacker) and can_target(attacker):
 		target = attacker
 	if hp <= 0.0:

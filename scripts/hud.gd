@@ -1653,7 +1653,15 @@ func _rebuild_grid() -> void:
 		_add_cmd("Gleicher Typ", "same", "").tooltip_text = "Alle sichtbaren eigenen Einheiten dieses Typs auswählen."
 		var troops: Array = c.selected_units()
 		if troops.any(func(u): return u.weapon != null):
-			_add_cmd("Bewachen", "guard", "").tooltip_text = "V und Ziel wählen. Die Einheit verteidigt den Posten und kehrt dorthin zurück."
+			var tip := "V und Ziel wählen. Wachen reagieren bei Beschuss sofort und kehren zum Posten zurück."
+			if not Game.Tactics.off:
+				if troops.any(func(u): return u.weapon != null and u._post_shield()):
+					tip += "\nSchildwache · Im Stand am Posten lädt der Schild 1 s früher."
+				if troops.any(func(u): return u.weapon != null and u.def.pair):
+					tip += "\nFrontwache · Im Stand am Posten lässt Niederhaltung 40 % schneller nach."
+				if troops.any(func(u): return u.weapon != null and u._post_ambush()):
+					tip += "\nHinterhalt · Am Posten genügt 1 s Stillstand für Tarnung. Nach Schüssen gilt zusätzlich die übliche Wartezeit."
+			_add_cmd("Bewachen", "guard", "").tooltip_text = tip
 		if Game.mission == null and not c.selected_troopers().is_empty():
 			_add_cmd("Einnehmen", "capture", "")
 		if troops.any(func(u): return u.can_face()):
