@@ -337,6 +337,13 @@ func marked_for(pid: int) -> bool:
 ## Kurzbeschreibung der aktiven Fraktionseffekte (fuer die Infoleiste).
 func trait_text() -> String:
 	var parts: Array = []
+	if order == "attackmove" and not Game.Tactics.off:
+		if _precision_unit():
+			parts.append("Präzisionsangriff")
+		elif _breakthrough_unit():
+			parts.append("Durchbruchswelle")
+		elif _raiding_unit():
+			parts.append("Mobiler Hinterhalt")
 	if _holding_post():
 		if _post_shield():
 			parts.append("Schildwache · 1 s früher laden")
@@ -1081,14 +1088,108 @@ func _do_idle(delta: float) -> void:
 	if target == null and not path.is_empty():
 		_follow(delta)
 
-func _do_attackmove(delta: float) -> void:
-	if _valid_target():
-		_engage(target, delta)
-		_resume = true
-		return
-	target = null
-	_scan()
+func _precision_unit() -> bool:
+	return def.faction == "west" and weapon != null and not flying and not naval and weapon.min_range == 0
+
+func _breakthrough_unit() -> bool:
+	return def.horde or def.id in ["red_tank","red_heavy","red_flame"]
+
+func _raiding_unit() -> bool:
+	return def.id in ["shadow_bike","shadow_tech"]
+
+func _in_fire_range(t) -> bool:
+	if not can_target(t) or t.has_meta("truce") or (t.is_unit and not t.detectable_from(position)):
+		return false
+	var d: float = Game.flat_dist(position,t.position)-t.radius
+	return d <= weapon.range and d >= weapon.min_range
+
+## Erst bei der Zielaufnahme abstimmen. Ein direkter Angriff im eigenen
+## Trupp hat Vorrang, sonst das angeschlagene gemeinsame Ziel wählen.
+func _precision_target(fallback):
+	if fallback.is_unit and fallback.marked_for(owner_id):
+		return fallback
+	var best = fallback
+	var health := 1.0
+	for ally in Game.units_near(position,10.0):
+		if ally == self or ally.owner_id != owner_id or ally.carrier != null or ally.garrison >= 0:
+			continue
+		if ally.order not in ["attack","attackmove"] or not _in_fire_range(ally.target):
+			continue
+		var focus = ally.target
+		if ally.order == "attack":
+			return focus
+		if not focus.is_unit or not focus.is_vehicle or focus.hp >= focus.max_hp * health:
+			continue
+		# Nur Ziele übernehmen, auf die der Kamerad selbst feuern kann.
+		# Reicht seine Salve bereits aus, bleibt der eigene Schuss frei.
+		if ally.weapon == null or not ally._in_fire_range(focus):
+			continue
+		var salvo: float = ally.weapon.dmg * ally.weapon.burst * Defs.DMG_MOD[ally.weapon.type].get(focus.def.armor,1.0)
+		if salvo >= focus.hp + focus.shield:
+			continue
+		health = float(focus.hp)/focus.max_hp
+		best = focus
+	return best
+
+## Der Schütze kann unabhängig vom Fahrer feuern. Die Route bleibt
+## erhalten, auch wenn ein Ziel hinter dem Fahrzeug zurückbleibt.
+func _raid_pass(delta: float) -> bool:
+	if not _in_fire_range(target):
+		target = null
+	if scan_t <= 0.0:
+		_scan()
+		# Ohne Ausfahrt kein Durchfahren einer bewaffneten Front,
+		# nur weil hinter ihr ein Sammler in Reichweite steht.
+		if waypoints.is_empty() and target != null and target.def.weapon != null and _in_fire_range(target):
+			return false
+		var prey = null
+		var nearest := INF
+		for u in Game.units_near(position,weapon.range+2.0):
+			if u.def.role != "harvester" or not _in_fire_range(u):
+				continue
+			var d := position.distance_squared_to(u.position)
+			if d < nearest:
+				nearest = d
+				prey = u
+		if prey != null:
+			target = prey
+	# Ohne geplante Ausfahrt an der Front anhalten, sofern kein
+	# Sammler im Schussfeld ist. So bleibt die Eskorte beim Haupttrupp.
+	if waypoints.is_empty() and (target == null or not target.is_unit or target.def.role != "harvester"):
+		return false
+	if not _in_fire_range(target):
+		target = null
 	if target != null:
+		var aligned := turret == null or _aim(target.position,delta)
+		if aligned and cd <= 0.0 and burst_left == 0:
+			_fire(target)
+	if _follow(delta):
+		_finish_leg()
+	return true
+
+func _do_attackmove(delta: float) -> void:
+	if path_wait > 0 and not Game.Tactics.off and (_raiding_unit() or _breakthrough_unit()):
+		return
+	if not Game.Tactics.off and _raiding_unit() and not path.is_empty() and not _resume and _raid_pass(delta):
+		return
+	if not _valid_target():
+		target = null
+		_scan()
+		if target != null and not Game.Tactics.off and _precision_unit():
+			target = _precision_target(target)
+	if target != null:
+		if not Game.Tactics.off and _breakthrough_unit() and not pinned and not _resume and not path.is_empty() and not target.flying:
+			if Game.time > _horde_t:
+				_horde_t = Game.time+1.0
+				horde = Game.has_horde_support(self)
+			if horde and Game.flat_dist(position,target.position)-target.radius > weapon.range*0.65:
+				if _in_fire_range(target) and cd <= 0.0 and burst_left == 0:
+					if _aim(target.position,delta):
+						_fire(target)
+					return
+				if _follow(delta):
+					_finish_leg()
+				return
 		_resume = true
 		_engage(target, delta)
 		return

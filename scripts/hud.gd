@@ -1649,9 +1649,17 @@ func _rebuild_grid() -> void:
 			_add_cmd("Verkaufen", "sell", "")
 	elif not c.selected_units().is_empty():
 		_add_cmd("Stopp", "stop", "")
-		_add_cmd("Angriffsmarsch", "attackmove", "")
-		_add_cmd("Gleicher Typ", "same", "").tooltip_text = "Alle sichtbaren eigenen Einheiten dieses Typs auswählen."
 		var troops: Array = c.selected_units()
+		var assault := "A und Ziel wählen. Unterwegs Gegner angreifen."
+		if not Game.Tactics.off:
+			if troops.any(func(u): return u._precision_unit()):
+				assault += "\nPräzisionsangriff · Westbund-Trupps übernehmen erreichbare Angriffsziele naher Kameraden. Ein direkter Angriff gibt das Ziel vor."
+			if troops.any(func(u): return u._breakthrough_unit()):
+				assault += "\nDurchbruchswelle · Mit vier Grenadieren oder Panzerfaust-Trupps in 7 m Nähe beim Nachladen weiter vorrücken."
+			if troops.any(func(u): return u._raiding_unit()):
+				assault += "\nMobiler Hinterhalt · Kräder und Technicals feuern auf der Fahrt bevorzugt auf Sammler. Mit Umschalt eine Rückfahrt anhängen."
+		_add_cmd("Angriffsmarsch", "attackmove", "").tooltip_text = assault
+		_add_cmd("Gleicher Typ", "same", "").tooltip_text = "Alle sichtbaren eigenen Einheiten dieses Typs auswählen."
 		if troops.any(func(u): return u.weapon != null):
 			var tip := "V und Ziel wählen. Wachen reagieren bei Beschuss sofort und kehren zum Posten zurück."
 			if not Game.Tactics.off:

@@ -96,6 +96,8 @@ oder das Projekt im Godot-Editor öffnen und F5 drücken. Das Startmenü bietet:
 
 ## Spielprinzip
 
+**Angriffsmarsch (A)** – Der Westbund bündelt Feuer, die Rote Allianz rückt in geschlossenen Gruppen beim Nachladen vor und die Schattenfront überfällt mit schnellen Fahrzeugen den Nachschub. [Manöver und Befehle für alle drei Parteien](docs/angriffsmarsch.md)
+
 **Wachposten (V)** – Bewaffnete Einheiten wählen, V drücken und den Posten anklicken. Wachen suchen bei Beschuss ohne aktuelles Ziel und nach Zielverlust sofort beim nächsten Wachschritt nach einem Gegner. Sie kehren nach der Verfolgung zurück. Wer am Posten stehen bleibt, nutzt die [Stärken der eigenen Partei](docs/wachposten.md).
 
 Im freien Gefecht haben die drei Fraktionen unterschiedliche Eröffnungen. Der Westbund kann sofort eine Spähdrohne in der Kommandozentrale ausbilden und nach Nachschubzentrum und Reaktor direkt in die Waffenfabrik investieren. Die Sandviper trägt dabei einen Schild von 150 Punkten für frühe Gefechte gegen Infanterie. Die Rote Allianz kann mit einer Kaserne vor dem Kraftwerk beginnen und früh drei Trupps für den Hordenbonus zusammenziehen. Die Schattenfront kann nach dem Umschlagplatz eine Schrottwerkstatt für Kradräuber errichten. Für deren übrige Fahrzeuge braucht sie zusätzlich ein Ausbildungslager.
