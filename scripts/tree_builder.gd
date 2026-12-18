@@ -20,6 +20,12 @@ const BARK := {
 	"palm": [Color(2.2, 2.0, 1.7), 0.0, 0.1, 0.8],
 }
 
+## Endmaß (Breite, Höhe): Kronen dürfen nicht mehr Einheiten verdecken als nötig.
+const FIT := {
+	"spruce": Vector2(0.97, 0.92), "pine": Vector2(0.87, 0.81), "oak": Vector2(0.79, 0.74), "willow": Vector2(0.87, 0.88),
+	"birch": Vector2(0.70, 0.88), "snag": Vector2(1.0, 0.96), "mangrove": Vector2(0.84, 0.69), "palm": Vector2(1.0, 0.91),
+}
+
 static var _bark := {}
 
 var rng := RandomNumberGenerator.new()
@@ -79,6 +85,11 @@ static func tree(family: String, variant := 0) -> Array:
 	b.rng.seed = family.hash() + variant * 7919
 	b.cell = CELLS.get(family, 0)
 	b.call("_grow_" + family)
+	var fit := Vector3(FIT[family].x, FIT[family].y, FIT[family].x)
+	for i in b.w_pos.size():
+		b.w_pos[i] *= fit
+	for i in b.l_pos.size():
+		b.l_pos[i] *= fit
 	return [b._wood_mesh(), b._leaf_mesh()]
 
 static func shrub(variant := 0) -> ArrayMesh:
