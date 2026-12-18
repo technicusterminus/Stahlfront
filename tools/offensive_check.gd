@@ -37,6 +37,26 @@ func _run() -> void:
 	armor.set_meta("truce",true)
 	check(wing._precision_target(close)==close,"Kein Feuer auf geschützte Ziele")
 	armor.remove_meta("truce")
+	var support = game.spawn_unit("west_tank",0,at+Vector3.FORWARD*3)
+	support.order = "attackmove"
+	support.target = armor
+	armor.hp = 100.0
+	game.refresh_unit_index(0.03)
+	check(wing._precision_target(close)==close,"Zwei bereite Salven reichen gemeinsam")
+	support.cd = 1.5
+	check(wing._precision_target(close)==armor,"Nachladender Kamerad bindet keine Salve")
+	support.burst_target = armor
+	support.burst_left = 1
+	check(wing._precision_target(close)==close,"Schuss aus laufender Salve mitzählen")
+	support.burst_target = far
+	check(wing._precision_target(close)==armor,"Laufende Salve auf anderes Ziel nicht mitzählen")
+	support.burst_left = 0
+	support.burst_target = null
+	armor.hp = 50.0
+	armor.shield = 40.0
+	check(wing._precision_target(close)==armor,"Schild beim Bündeln berücksichtigen")
+	armor.shield = 0.0
+	armor.hp = armor.max_hp*0.5
 	wing.cmd_attack(close)
 	wing._do_attack(0.1)
 	check(wing.target==close,"Direktbefehl bleibt erhalten")
@@ -65,6 +85,13 @@ func _run() -> void:
 	tank.want = Vector3.ZERO
 	tank._do_attackmove(0.1)
 	check(tank.want==Vector3.ZERO,"Kein Durchbruch bei Niederhaltung")
+	tank.pinned = false
+	tank.cd = 1.0
+	tank.burst_left = 0
+	tank.cmd_move(tank.position+Vector3.RIGHT*8,true)
+	tank.target = lead
+	tank._do_attackmove(0.1)
+	check(tank.want==Vector3.ZERO,"Welle dreht einem nahen Gegner nicht den Rücken zu")
 
 	var truck = game.spawn_unit("west_harv",0,at+Vector3.LEFT*10)
 	for id in ["shadow_bike","shadow_tech"]:
@@ -103,6 +130,34 @@ func _run() -> void:
 		raider.cmd_move(at+Vector3.BACK*12,true)
 		raider._do_attackmove(0.03)
 		check(raider.target==truck and raider.want.length()>0,id+" Überfall auf unbewachten Transport")
+		var delivery = game.spawn_unit("west_harv",0,at+Vector3.LEFT*13)
+		delivery.cargo = 100.0
+		game.refresh_unit_index(0.03)
+		raider.cmd_move(at+Vector3.BACK*12,true)
+		raider.want = Vector3.ZERO
+		raider._do_attackmove(0.03)
+		check(raider.target==truck,id+" bleibt ohne Ausfahrt beim nahen Sammler")
+		raider.cmd_move(at+Vector3.BACK*12,true)
+		raider.march_to(at,false,true,0.0)
+		raider._do_attackmove(0.03)
+		check(raider.target==delivery and raider.want.length()>0,id+" fängt die laufende Lieferung ab")
+		truck.cargo = 50.0
+		raider.cmd_move(at+Vector3.BACK*12,true)
+		raider.march_to(at,false,true,0.0)
+		raider._do_attackmove(0.03)
+		check(raider.target==truck,id+" wählt den näheren beladenen Sammler")
+		truck.cargo = 0.0
+		lead.remove_meta("truce")
+		raider.cmd_move(at+Vector3.BACK*12,true)
+		raider.march_to(at,false,true,0.0)
+		raider._do_attackmove(0.03)
+		check(raider.target==delivery and raider.want.length()>0,id+" Ausfahrt hat Vorrang")
+		delivery.set_meta("truce",true)
+		raider.cmd_move(at+Vector3.BACK*12,true)
+		raider.march_to(at,false,true,0.0)
+		raider._do_attackmove(0.03)
+		check(raider.target==truck,id+" geschützte Lieferung bleibt verschont")
+		delivery.position = at+Vector3.LEFT*50
 		for u in defenders:
 			u.remove_meta("truce")
 	game.running = false

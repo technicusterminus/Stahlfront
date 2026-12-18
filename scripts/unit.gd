@@ -1123,6 +1123,7 @@ func _precision_target(fallback):
 		return fallback
 	var best = fallback
 	var health := 1.0
+	var committed := {}
 	for ally in Game.comrades_near(position,10.0,owner_id):
 		if ally == self or ally.carrier != null or ally.garrison >= 0:
 			continue
@@ -1131,14 +1132,19 @@ func _precision_target(fallback):
 		var focus = ally.target
 		if ally.order == "attack":
 			return focus
-		if not focus.is_unit or not focus.is_vehicle or focus.hp >= focus.max_hp * health:
+		if not focus.is_unit or not focus.is_vehicle or focus.hp >= focus.max_hp:
 			continue
-		# Nur Ziele übernehmen, auf die der Kamerad selbst feuern kann.
-		# Reicht seine Salve bereits aus, bleibt der eigene Schuss frei.
+		# Erst alle verfügbaren Salven je Ziel zählen. Nachladende
+		# Kameraden liefern nur die noch ausstehenden Schüsse einer Serie.
 		if ally.weapon == null or not ally._in_fire_range(focus):
 			continue
-		var salvo: float = ally.weapon.dmg * ally.weapon.burst * Defs.DMG_MOD[ally.weapon.type].get(focus.def.armor,1.0)
-		if salvo >= focus.hp + focus.shield:
+		var shots: int = ally.weapon.burst if ally.cd <= 0.0 else 0
+		if ally.burst_left > 0:
+			shots = ally.burst_left if ally.burst_target == focus else 0
+		var damage: float = ally.weapon.dmg * ally.dmg_mult() * Defs.DMG_MOD[ally.weapon.type].get(focus.def.armor,1.0)
+		committed[focus] = committed.get(focus,0.0) + damage * shots
+	for focus in committed:
+		if committed[focus] >= focus.hp + focus.shield or focus.hp >= focus.max_hp * health:
 			continue
 		health = float(focus.hp)/focus.max_hp
 		best = focus
@@ -1157,11 +1163,17 @@ func _raid_pass(delta: float) -> bool:
 			return false
 		var prey = null
 		var nearest := INF
+		var loaded := false
+		var intercept := not waypoints.is_empty()
 		for u in Game.units_near(position,weapon.range+2.0):
 			if u.def.role != "harvester" or not _in_fire_range(u):
 				continue
+			# Auf der Durchfahrt zuerst die aktuelle Lieferung abfangen.
+			# Bei gleicher Beladungsklasse entscheidet die Entfernung.
+			var carries: bool = intercept and u.cargo > 0.0
 			var d := position.distance_squared_to(u.position)
-			if d < nearest:
+			if (carries and not loaded) or (carries == loaded and d < nearest):
+				loaded = carries
 				nearest = d
 				prey = u
 		if prey != null:
@@ -1195,7 +1207,10 @@ func _do_attackmove(delta: float) -> void:
 			if Game.time > _horde_t:
 				_horde_t = Game.time+1.0
 				horde = Game.has_horde_support(self)
-			if horde and Game.flat_dist(position,target.position)-target.radius > weapon.range*0.65:
+			# Nicht beim Nachladen dem Gegner die schwache Rückseite zeigen.
+			var advance := Vector2(dest.x-position.x,dest.z-position.z)
+			var contact := Vector2(target.position.x-position.x,target.position.z-position.z)
+			if horde and advance.dot(contact) > 0.0 and contact.length()-target.radius > weapon.range*0.65:
 				if _in_fire_range(target) and cd <= 0.0 and burst_left == 0:
 					if _aim(target.position,delta):
 						_fire(target)
