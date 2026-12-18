@@ -199,10 +199,14 @@ var group_calls := 0
 var motion_cells := PackedByteArray()
 var heavy_cells := PackedByteArray()   # wie motion_cells für das Netz der schweren Fahrzeuge (Bäume frei)
 var native_smooth := Callable()
+var native_tick := Callable()         # ganzer Takt einer Fußeinheit (native/tick.h)
+var native_tick_begin := Callable()
+var tick_ready := false               # in diesem Takt für die indizierten Einheiten vorbereitet
+var unit_ticks := 0
 const GROUP_PATHS := 8     # Wege je Takt bei Marschbefehlen an große Gruppen
 var motion_steps := 0
 var profile_steps := false
-var step_us := PackedInt64Array([0,0,0,0,0,0,0,0,0,0])
+var step_us := PackedInt64Array([0,0,0,0,0,0,0,0,0,0,0])
 var verify_motion := false
 var motion_errors := 0
 var _search_data := PackedFloat64Array()
@@ -227,6 +231,9 @@ func _ready() -> void:
 			native_search = Engine.get_meta("stahlfront_search_v1")
 		if Engine.has_meta("stahlfront_smooth_v1") and not args.has("--script-smooth"):
 			native_smooth = Engine.get_meta("stahlfront_smooth_v1")
+		if Engine.has_meta("stahlfront_tick_v1") and native_group.is_valid() and not args.has("--script-tick") and not verify_motion:
+			native_tick = Engine.get_meta("stahlfront_tick_v1")
+			native_tick_begin = Engine.get_meta("stahlfront_tick_begin_v1")
 		if args.has("--verbose"):
 			print("NATIVE Suche=",native_search.is_valid()," Bewegung=",native_motion.is_valid())
 	UnitScript = load("res://scripts/unit.gd")
@@ -905,6 +912,7 @@ func sample_battle_review(force := false) -> void:
 
 func refresh_unit_index(delta := 0.0) -> void:
 	group_result.clear()
+	tick_ready = false
 	buckets.clear()
 	_bucket_owners.clear()
 	# Nur das Feinraster darf über mehrere Schritte bestehen bleiben.
@@ -971,6 +979,16 @@ func refresh_unit_index(delta := 0.0) -> void:
 	if batch:
 		group_result = native_group.call(rows,terrain.heights,motion_cells)
 		group_calls += 1
+		if native_tick.is_valid() and group_contacts and players.size() <= 50:
+			var settings := PackedFloat64Array([time,delta,rain,int(faction_openings),int(Tactics.off)])
+			for a in players.size():
+				var mask := 0
+				for b in players.size():
+					if enemies(a,b):
+						mask |= 1 << b
+				settings.append(mask)
+			native_tick_begin.call(_indexed_units,group_result,settings)
+			tick_ready = true
 
 func contacts(unit) -> Array:
 	# Beide Einheiten können je Achse um CLOSE_PAD vom Rasterpunkt abweichen.

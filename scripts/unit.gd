@@ -812,6 +812,13 @@ func _physics_process(delta: float) -> void:
 	group_speed = -1.0
 	if not alive or not Game.running:
 		return
+	# Der Normalfall einer Fußeinheit läuft ganz in C++. Bei false hat sich nichts verändert.
+	if Game.tick_ready and Game.close_valid and not is_vehicle and not flying and not naval \
+			and Game.native_tick.call(self,Engine.get_process_frames(),Game.terrain.heights,Game.motion_cells):
+		Game.unit_ticks += 1
+		if profile:
+			Game.step_us[10] += Time.get_ticks_usec()-begin
+		return
 	if carrier != null:
 		Transport.ride(self)
 		return
@@ -902,6 +909,17 @@ func _physics_process(delta: float) -> void:
 		Game.step_us[3] += ordered-ready_at
 		Game.step_us[4] += moved-ordered
 		Game.step_us[5] += Time.get_ticks_usec()-moved
+
+## Feste Werte für native/tick.h, Reihenfolge wie dort. Einmal je Kombination aus def und weapon gelesen.
+func _tick_traits() -> PackedFloat64Array:
+	var special: bool = def.hero or def.carrier or def.submerged or def.id == "west_harv"
+	var traits := PackedFloat64Array([def.speed,def.sight,int(def.stealth),int(special),int(def.horde),int(def.pair),
+		int(_breakthrough_unit()),int(_raiding_unit())])
+	if weapon == null:
+		traits.append_array([0,0,0,0,0,0])
+	else:
+		traits.append_array([1,weapon.range,weapon.min_range,int(weapon.air),int(weapon.ground),int(weapon.type == "demolition")])
+	return traits
 
 ## Lokaler Seitenschritt ohne Änderung der Befehls- oder Wegpunktliste.
 func _seek_cover() -> void:

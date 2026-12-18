@@ -1,0 +1,149 @@
+extends SceneTree
+## Beweist, dass der Einheitentakt in C++ (native/tick.h) dasselbe rechnet wie GDScript.
+## Zweimal starten, einmal mit --script-tick, dann die Ausgaben vergleichen:
+##   godot --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tools/tick_compare.gd -- --seed=41 --takte=1500
+## Geprüft wird jede Skriptvariable jeder Einheit, nicht nur Ort und Lebenspunkte.
+## --autostart --map=41 --aiseed=41 (oder --mission=c3 --missionauto): ganze Partie gegen die KI statt gemischtem Gefecht.
+## Mit --truppen=180 kommen dort Zusatztruppen dazu, denn C++ rechnet erst ab 80 Einheiten.
+## --zeige=312: gibt in diesem Takt alle Werte aus, um die erste Abweichung zu finden.
+
+# Reine Darstellung oder Zwischenspeicher des jeweiligen Rechenwegs.
+const SKIP := ["_anim_frame","_anim_rest","_foot_state","_foot_speed","_foot_stride","_pose_heading",
+	"_infantry_detail","_last_animated_shot","_previous_visual_speed","_previous_visual_heading","_suspension_pitch",
+	"_suspension_velocity","_lean","_steer_heading","_wheel_angle","_idle_turret_t","_fly_cur","_bank","_flash_t",
+	"_dust_t","_wash_t","_exhaust_t","_parked_t","_spark_t","_shield_fx_t","_weld_t","close_candidates","_damage_stage",
+	"_ground_sample","_surface_normal","tilt_n","group_speed","group_goal"]
+var game
+var defs
+var names: Array = []
+var orders := RandomNumberGenerator.new()
+
+func _initialize() -> void:
+	_run()
+
+func _run() -> void:
+	seed(41)   # Missionen würfeln ihre Aufstellung beim Laden
+	change_scene_to_file("res://scenes/main.tscn")
+	await scene_changed
+	game = root.get_node("Game")
+	defs = root.get_node_or_null("Defs")
+	if defs == null:
+		defs = load("res://scripts/defs.gd")
+	var args: Dictionary = current_scene.args
+	var ticks := int(args.get("takte","1500"))
+	var show := int(args.get("zeige","-1"))
+	var battle := not args.has("autostart") and not args.has("mission")
+	if battle:
+		_battle(int(args.get("seed","41")))
+	else:
+		while not game.running:
+			await process_frame
+		seed(41)
+		orders.seed = 41
+		_troops(int(args.get("truppen","0")),game.units[0].position if not game.units.is_empty() else Vector3.ZERO)
+	var mixed := battle or args.has("truppen")
+	var total := 0
+	for tick in ticks:
+		await physics_frame
+		# physics_frame kommt vor dem Takt: Hier steht der Stand nach dem vorigen.
+		var state := _state(tick == show)
+		total = hash([total,state])
+		if tick%25 == 0 or tick == show or args.has("jeder"):
+			print("TAKT ",tick," ",state," Einheiten ",game.units.size())
+		if mixed and tick%45 == 20:
+			_shuffle_orders()
+	print("ENDE ",total," C++ ",game.unit_ticks," Mission ",game.mission != null)
+	quit(0)
+
+func _battle(number: int) -> void:
+	seed(number)
+	orders.seed = number
+	var start: Vector2 = current_scene.starts_all.front()
+	var origin: Vector3 = game.cell_center(game.world_to_cell(Vector3(start.x,0,start.y)))
+	for faction in ["west","red","shadow"]:
+		game.add_player(faction,false,origin)
+	game.rng.seed = number
+	game.faction_openings = number%2 == 1
+	if number%3 == 0:
+		game.players[0].team = 1
+		game.players[2].team = 1
+	game.hud.hide()
+	game.spectator = true
+	_troops(240,origin)
+	game.running = true
+
+func _troops(count: int, origin: Vector3) -> void:
+	var kinds := {}
+	for id in defs.units:
+		var d: Dictionary = defs.units[id]
+		if not d.get("naval",false):
+			kinds.get_or_add(d.faction,[]).append(id)
+	var sides: int = mini(game.players.size(),3)
+	for i in count:
+		var pid := i%sides
+		var list: Array = kinds[game.players[pid].faction]
+		var foot: Array = list.filter(func(id): return not defs.units[id].get("vehicle",false) and defs.units[id].armor == "inf")
+		var id: String = list[(i/3)%list.size()] if i%4 == 0 else foot[(i/3)%foot.size()]
+		var angle := TAU*pid/sides
+		var at := origin+Vector3(cos(angle),0,sin(angle))*(9.0+(i/3%8)*1.7)+Vector3((i/24-5)*1.6,0,(i%5)*1.3)
+		var u = game.spawn_unit(id,pid,at)
+		u.rank = orders.randi()%4
+		if i%5 == 0:
+			u.hp = u.max_hp*0.6
+		if i%7 == 0:
+			u.regen = 0.015
+
+func _shuffle_orders() -> void:
+	for u in game.units:
+		if orders.randf() > 0.3:
+			continue
+		var p: Vector3 = u.position+Vector3(orders.randf_range(-16,16),0,orders.randf_range(-16,16))
+		match orders.randi()%7:
+			0: u.cmd_move(p)
+			1, 2: u.cmd_move(p,true)
+			3: u.cmd_guard(p)
+			4: u.cmd_stop()
+			5:
+				var t = game.units[orders.randi()%game.units.size()]
+				if game.enemies(u.owner_id,t.owner_id):
+					u.cmd_attack(t)
+			6:
+				u._formation_slot = p
+				u.slot_tries = orders.randi_range(-1,2)
+
+func _plain(v):
+	if typeof(v) == TYPE_OBJECT:
+		return "#%d" % game.nid(v) if is_instance_valid(v) and v.has_meta("nid") else "-"
+	if v is Array:
+		return v.map(_plain)
+	if v is Dictionary:
+		return v.size()
+	return v
+
+func _state(show: bool) -> int:
+	var all := []
+	var lines := PackedStringArray()
+	for u in game.units:
+		if names.is_empty():
+			for p in u.get_property_list():
+				if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not SKIP.has(p.name):
+					names.append(p.name)
+		var values := [game.nid(u),u.transform]
+		for n in names:
+			values.append(_plain(u.get(n)))
+		if show:
+			for i in names.size():
+				lines.append("WERT %d %s %s %s %x" % [values[0],u.def.id,names[i],str(values[i+2]),hash(var_to_bytes(values[i+2]))])
+			lines.append("WERT %d %s transform %s" % [values[0],u.def.id,u.transform])
+		# Bytes statt hash(): Auch der kleinste Unterschied in einer Kommazahl zählt.
+		all.append(hash(var_to_bytes(values)))
+	for b in game.buildings:
+		all.append(hash([b.position,b.hp]))
+	if show:
+		lines.append("ZUFALL %d" % game.rng.state)
+		for b in game.buildings:
+			lines.append("HAUS %s %s %s" % [b.def.get("id"),b.position,b.hp])
+		var file := FileAccess.open(current_scene.args.get("datei","user://takt.txt"),FileAccess.WRITE)
+		file.store_string("\n".join(lines))
+		file.close()
+	return hash([game.rng.state,all])

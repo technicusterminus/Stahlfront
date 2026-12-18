@@ -3,6 +3,10 @@
 #include <cmath>
 #include <cstdint>
 #include <algorithm>
+#include <cstring>
+#include <map>
+#include <memory>
+#include <unordered_map>
 #include <vector>
 
 namespace {
@@ -22,6 +26,18 @@ API(PackedFloat64ArrayOperatorIndexConst);
 API(PackedFloat32ArrayOperatorIndexConst);
 API(PackedByteArrayOperatorIndexConst);
 API(PackedVector2ArrayOperatorIndexConst);
+API(VariantGetNamed);
+API(VariantSetNamed);
+API(VariantGetObjectInstanceId);
+API(ObjectGetInstanceFromId);
+API(ObjectMethodBindPtrcall);
+API(ClassdbGetMethodBind);
+API(VariantGetPtrUtilityFunction);
+API(VariantGetPtrConstructor);
+API(VariantGetPtrBuiltinMethod);
+API(GetVariantGetInternalPtrFunc);
+API(ArrayOperatorIndexConst);
+API(StringToLatin1Chars);
 #undef API
 
 constexpr auto packed = GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY;
@@ -118,6 +134,7 @@ void shortlist(void *, const void *const *args, GDExtensionInt count, void *out,
 
 #include "motion.h"
 #include "smooth.h"
+#include "tick.h"
 
 void expose(void *token, const char *name, GDExtensionCallableCustomCall callback) {
     Name engine("Engine"), key(name);
@@ -140,6 +157,10 @@ void install(void *token, GDExtensionInitializationLevel level) {
     expose(token, "stahlfront_motion_v1", motion);
     expose(token, "stahlfront_group_v3", group_motion);
     expose(token, "stahlfront_smooth_v1", smooth);
+    if (tick_setup()) {
+        expose(token, "stahlfront_tick_begin_v1", tick_begin);
+        expose(token, "stahlfront_tick_v1", tick_unit);
+    }
 }
 }
 
@@ -161,10 +182,24 @@ extern "C" __declspec(dllexport) GDExtensionBool stahlfront_search_init(
     LOAD(PackedFloat32ArrayOperatorIndexConst, "packed_float32_array_operator_index_const");
     LOAD(PackedByteArrayOperatorIndexConst, "packed_byte_array_operator_index_const");
     LOAD(PackedVector2ArrayOperatorIndexConst, "packed_vector2_array_operator_index_const");
+    LOAD(VariantGetNamed, "variant_get_named");
+    LOAD(VariantSetNamed, "variant_set_named");
+    LOAD(VariantGetObjectInstanceId, "variant_get_object_instance_id");
+    LOAD(ObjectGetInstanceFromId, "object_get_instance_from_id");
+    LOAD(ObjectMethodBindPtrcall, "object_method_bind_ptrcall");
+    LOAD(ClassdbGetMethodBind, "classdb_get_method_bind");
+    LOAD(VariantGetPtrUtilityFunction, "variant_get_ptr_utility_function");
+    LOAD(VariantGetPtrConstructor, "variant_get_ptr_constructor");
+    LOAD(VariantGetPtrBuiltinMethod, "variant_get_ptr_builtin_method");
+    LOAD(GetVariantGetInternalPtrFunc, "variant_get_ptr_internal_getter");
+    LOAD(ArrayOperatorIndexConst, "array_operator_index_const");
+    LOAD(StringToLatin1Chars, "string_to_latin1_chars");
 #undef LOAD
     init->minimum_initialization_level = GDEXTENSION_INITIALIZATION_SCENE;
     init->userdata = library;
     init->initialize = install;
-    init->deinitialize = [](void *, GDExtensionInitializationLevel) {};
+    init->deinitialize = [](void *, GDExtensionInitializationLevel level) {
+        if (level == GDEXTENSION_INITIALIZATION_SCENE) S.traits.clear();
+    };
     return true;
 }

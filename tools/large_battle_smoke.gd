@@ -95,7 +95,7 @@ func _check_foot_animation() -> void:
 	check(tested.size() == 3,"Infanterieanimation aller drei Parteien")
 
 func _check_motion() -> void:
-	print("GRUPPE Aufrufe ",game.group_calls," Schritte ",game.group_steps," Fahrzeuge ",game.vehicle_steps," Nachbarlisten ",game.dense_steps," Kontakte ",game.contact_steps)
+	print("GRUPPE Takte in C++ ",game.unit_ticks," Aufrufe ",game.group_calls," Schritte ",game.group_steps," Fahrzeuge ",game.vehicle_steps," Nachbarlisten ",game.dense_steps," Kontakte ",game.contact_steps)
 	if current_scene.args.has("require-contacts"):
 		check(game.contact_steps > 0 and game.motion_errors == 0,"Kontakte in der Gruppe berechnet")
 	if current_scene.args.has("mixed") and current_scene.args.has("require-group"):
@@ -143,13 +143,13 @@ func _contact() -> void:
 	var duration := Time.get_ticks_usec()-started
 	if game.profile_steps:
 		game.profile_steps = false
-		var labels := ["Raster + Gruppe","Welt","Status","Befehle","Bewegung","Animation","davon Einzelbewegung","Flugobjekte","davon Zielsuche (_scan)","davon Zielprüfung"]
+		var labels := ["Raster + Gruppe","Welt","Status","Befehle","Bewegung","Animation","davon Einzelbewegung","Flugobjekte","davon Zielsuche (_scan)","davon Zielprüfung","Takt in C++"]
 		if _tick_started != 0:
 			_physics_us += Time.get_ticks_usec()-_tick_started
 		var rest := _physics_us
 		for i in labels.size():
 			print("PROFIL ",labels[i]," ms ",game.step_us[i]/1000.0)
-			if i < 6 or i == 7:
+			if i < 6 or i == 7 or i == 10:
 				rest -= game.step_us[i]
 		print("PROFIL Rest Physik ms ",rest/1000.0," außerhalb Physik ms ",(duration-_physics_us)/1000.0)
 	var state := hash([game.rng.state,game.units.size()])
