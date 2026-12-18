@@ -125,75 +125,76 @@ func _make_duck() -> Dictionary:
 	n.scale = Vector3.ONE * 1.4
 	return {"node": n}
 
-func _update_water(delta: float) -> void:
+func _update_school(sc: Dictionary, delta: float) -> void:
 	var wy: float = Game.terrain.WATER_Y
-	for sc in schools:
-		sc["angle"] += delta * sc["speed"]
-		var a: float = sc["angle"]
-		var center: Vector3 = sc["anchor"] + Vector3(cos(a), 0, sin(a)) * sc["r"]
-		var tgt := Vector3(-sin(a), 0, cos(a))
-		var vis_any := false
-		for f in sc["fish"]:
-			var n: Node3D = f["node"]
-			var pos: Vector3 = center + f["off"]
-			pos.y = wy + f["off"].y
-			n.position = pos + Vector3(sin(Game.time * 0.7 + f["phase"]) * 0.3, 0, cos(Game.time * 0.6 + f["phase"]) * 0.3)
-			n.rotation.y = atan2(tgt.x, tgt.z) + sin(Game.time * 3.0 + f["phase"]) * 0.12
-			f["tail"].rotation.y = sin(Game.time * 9.0 + f["phase"]) * 0.5
-			n.visible = Game.is_visible_cell(n.position)
-		# gelegentlicher Sprung eines Fisches
-		sc["jump_t"] -= delta
-		if sc["jump_t"] <= 0.0 and sc["jump"] == null:
-			sc["jump"] = {"f": sc["fish"][rng.randi() % sc["fish"].size()], "t": 0.0}
-			sc["jump_t"] = rng.randf_range(7.0, 16.0)
-		if sc["jump"] != null:
-			var j: Dictionary = sc["jump"]
-			j["t"] += delta / 0.9
-			var nn: Node3D = j["f"]["node"]
-			var k: float = j["t"]
-			if k >= 1.0:
-				sc["jump"] = null
-			else:
-				nn.position.y = wy + sin(k * PI) * 1.1 - 0.1
-				nn.rotation.x = cos(k * PI) * 0.9
-	for g in swimmers:
-		g["check"] -= delta
-		if g["check"] <= 0.0:
-			g["check"] = 0.6
-			var dp = _danger(g["center"], 18.0)
-			if dp != Vector3.INF:
-				var away: Vector3 = g["center"] - dp
-				away.y = 0
-				var tgt2: Vector3 = g["center"] + away.normalized() * 24.0
-				if Game.terrain.height_at(tgt2.x, tgt2.z) < wy - 0.3:
-					g["target"] = tgt2
-					g["flee"] = 3.0
-		g["flee"] -= delta
-		g["wait"] -= delta
-		if g["wait"] <= 0.0 and g["flee"] <= 0.0:
-			g["wait"] = rng.randf_range(5, 12)
-			var t2: Vector3 = g["center"] + Vector3(rng.randf_range(-10, 10), 0, rng.randf_range(-10, 10))
-			if Game.terrain.height_at(t2.x, t2.z) < wy - 0.3:
-				g["target"] = t2
-		var to: Vector3 = g["target"] - g["center"]
-		to.y = 0
-		var sp: float = 2.6 if g["flee"] > 0.0 else 0.5
-		if to.length() > 0.6:
-			var np: Vector3 = g["center"] + to.normalized() * sp * delta
-			if Game.terrain.height_at(np.x, np.z) < wy - 0.25:
-				g["center"] = np
-		for d in g["birds"]:
-			var goal: Vector3 = g["center"] + d["off"]
-			var dv: Vector3 = goal - d["pos"]
-			dv.y = 0
-			if dv.length() > 0.5:
-				d["pos"] += dv.normalized() * minf(sp * 1.2 * delta, dv.length())
-				d["heading"] = lerp_angle(d["heading"], atan2(dv.x, dv.z), minf(1.0, 4.0 * delta))
-			var n2: Node3D = d["node"]
-			n2.position = Vector3(d["pos"].x, wy + sin(Game.time * 1.6 + d["pos"].x) * 0.04 - 0.02, d["pos"].z)
-			n2.rotation.y = d["heading"]
-			n2.rotation.z = sin(Game.time * 1.3 + d["pos"].z) * 0.04
-			n2.visible = Game.is_visible_cell(n2.position)
+	sc["angle"] += delta * sc["speed"]
+	var a: float = sc["angle"]
+	var center: Vector3 = sc["anchor"] + Vector3(cos(a), 0, sin(a)) * sc["r"]
+	var tgt := Vector3(-sin(a), 0, cos(a))
+	var vis_any := false
+	for f in sc["fish"]:
+		var n: Node3D = f["node"]
+		var pos: Vector3 = center + f["off"]
+		pos.y = wy + f["off"].y
+		n.position = pos + Vector3(sin(Game.time * 0.7 + f["phase"]) * 0.3, 0, cos(Game.time * 0.6 + f["phase"]) * 0.3)
+		n.rotation.y = atan2(tgt.x, tgt.z) + sin(Game.time * 3.0 + f["phase"]) * 0.12
+		f["tail"].rotation.y = sin(Game.time * 9.0 + f["phase"]) * 0.5
+		n.visible = Game.is_visible_cell(n.position)
+	# gelegentlicher Sprung eines Fisches
+	sc["jump_t"] -= delta
+	if sc["jump_t"] <= 0.0 and sc["jump"] == null:
+		sc["jump"] = {"f": sc["fish"][rng.randi() % sc["fish"].size()], "t": 0.0}
+		sc["jump_t"] = rng.randf_range(7.0, 16.0)
+	if sc["jump"] != null:
+		var j: Dictionary = sc["jump"]
+		j["t"] += delta / 0.9
+		var nn: Node3D = j["f"]["node"]
+		var k: float = j["t"]
+		if k >= 1.0:
+			sc["jump"] = null
+		else:
+			nn.position.y = wy + sin(k * PI) * 1.1 - 0.1
+			nn.rotation.x = cos(k * PI) * 0.9
+
+func _update_swimmers(g: Dictionary, delta: float) -> void:
+	var wy: float = Game.terrain.WATER_Y
+	g["check"] -= delta
+	if g["check"] <= 0.0:
+		g["check"] = 0.6
+		var dp = _danger(g["center"], 18.0)
+		if dp != Vector3.INF:
+			var away: Vector3 = g["center"] - dp
+			away.y = 0
+			var tgt2: Vector3 = g["center"] + away.normalized() * 24.0
+			if Game.terrain.height_at(tgt2.x, tgt2.z) < wy - 0.3:
+				g["target"] = tgt2
+				g["flee"] = 3.0
+	g["flee"] -= delta
+	g["wait"] -= delta
+	if g["wait"] <= 0.0 and g["flee"] <= 0.0:
+		g["wait"] = rng.randf_range(5, 12)
+		var t2: Vector3 = g["center"] + Vector3(rng.randf_range(-10, 10), 0, rng.randf_range(-10, 10))
+		if Game.terrain.height_at(t2.x, t2.z) < wy - 0.3:
+			g["target"] = t2
+	var to: Vector3 = g["target"] - g["center"]
+	to.y = 0
+	var sp: float = 2.6 if g["flee"] > 0.0 else 0.5
+	if to.length() > 0.6:
+		var np: Vector3 = g["center"] + to.normalized() * sp * delta
+		if Game.terrain.height_at(np.x, np.z) < wy - 0.25:
+			g["center"] = np
+	for d in g["birds"]:
+		var goal: Vector3 = g["center"] + d["off"]
+		var dv: Vector3 = goal - d["pos"]
+		dv.y = 0
+		if dv.length() > 0.5:
+			d["pos"] += dv.normalized() * minf(sp * 1.2 * delta, dv.length())
+			d["heading"] = lerp_angle(d["heading"], atan2(dv.x, dv.z), minf(1.0, 4.0 * delta))
+		var n2: Node3D = d["node"]
+		n2.position = Vector3(d["pos"].x, wy + sin(Game.time * 1.6 + d["pos"].x) * 0.04 - 0.02, d["pos"].z)
+		n2.rotation.y = d["heading"]
+		n2.rotation.z = sin(Game.time * 1.3 + d["pos"].z) * 0.04
+		n2.visible = Game.is_visible_cell(n2.position)
 
 # ---------------------------------------------------------------- Modelle
 
@@ -277,14 +278,51 @@ func _make_bird(kind := "crow") -> Dictionary:
 
 # ---------------------------------------------------------------- Verhalten
 
+var _frame := -1
+var _rest := 0.0
+
 func _physics_process(delta: float) -> void:
 	if Game.terrain == null:
 		return
+	# Reine Zierde: je Bild einmal, auch wenn mehrere Takte nachgeholt werden.
+	_rest += delta
+	if Engine.get_process_frames() == _frame:
+		return
+	_frame = Engine.get_process_frames()
+	delta = _rest
+	_rest = 0.0
+	var cam := get_viewport().get_camera_3d()
+	_view = cam.get_frustum() if cam != null else []
 	for h in herds:
-		_update_herd(h, delta)
+		var dt := _due(h, h["center"], 14.0, delta)
+		if dt > 0.0:
+			_update_herd(h, dt)
 	for fl in flocks:
-		_update_flock(fl, delta)
-	_update_water(delta)
+		var dt := _due(fl, fl["anchor"] + Vector3(0, fl["h"], 0), fl["r"] + 34.0, delta)
+		if dt > 0.0:
+			_update_flock(fl, dt)
+	for sc in schools:
+		var dt := _due(sc, sc["anchor"], sc["r"] + 8.0, delta)
+		if dt > 0.0:
+			_update_school(sc, dt)
+	for g in swimmers:
+		var dt := _due(g, g["center"], 12.0, delta)
+		if dt > 0.0:
+			_update_swimmers(g, dt)
+
+const AWAY_STEP := 0.3   # Sekunden zwischen zwei Schritten außerhalb des Bildes
+var _view: Array[Plane] = []
+
+## Fällige Zeit einer Gruppe. Im Bild bewegt sie sich in jedem Bild, außerhalb gesammelt alle 0,3 s.
+func _due(group: Dictionary, center: Vector3, reach: float, delta: float) -> float:
+	var waited: float = group.get("waited", rng.randf()*AWAY_STEP) + delta
+	if waited < AWAY_STEP:
+		for plane in _view:
+			if plane.distance_to(center) > reach:
+				group["waited"] = waited
+				return 0.0
+	group["waited"] = 0.0
+	return waited
 
 func startle(origin: Vector3) -> void:
 	for fl in flocks:
@@ -340,7 +378,7 @@ func _update_herd(h: Dictionary, delta: float) -> void:
 	to.y = 0
 	if to.length() > 1.0:
 		var step = to.normalized() * h["speed"] * delta
-		if _ok(c + step * 4.0):
+		if _ok(c + to.normalized() * maxf(h["speed"] / 15.0, step.length())):
 			h["center"] = c + step
 		else:
 			h["target"] = c
@@ -351,22 +389,26 @@ func _update_herd(h: Dictionary, delta: float) -> void:
 		dv.y = 0
 		var moving = dv.length() > 0.6
 		var spd = h["speed"] * 1.15 if moving else 0.0
-		if moving and _ok(d["pos"] + dv.normalized() * 1.0):
+		if moving and _ok(d["pos"] + dv.normalized() * maxf(1.0, spd * delta)):
 			d["pos"] += dv.normalized() * min(spd * delta, dv.length())
 			d["heading"] = lerp_angle(d["heading"], atan2(dv.x, dv.z), min(1.0, 6.0 * delta))
 		var p: Vector3 = d["pos"]
-		p.y = Game.terrain.ground_y(p.x, p.z)
 		var n: Node3D = d["node"]
+		d["walk"] += delta * (spd * 2.2 if moving else 0.0)
+		# Im Nebel zählt nur der Aufenthaltsort, nicht die Haltung.
+		n.visible = Game.is_visible_cell(p)
+		if not n.visible:
+			d["graze"] += delta
+			continue
+		p.y = Game.terrain.ground_y(p.x, p.z)
 		n.position = p
 		n.rotation.y = d["heading"]
-		d["walk"] += delta * (spd * 2.2 if moving else 0.0)
 		var amp = clamp(spd / 6.0, 0.25, 0.6) if moving else 0.0
 		for i in 4:
 			d["legs"][i].rotation.x = sin(d["walk"] + (PI if i % 2 == 0 else 0.0) + (PI * 0.5 if i >= 2 else 0.0)) * amp
 		d["graze"] += delta
 		var head_down = not moving and sin(d["graze"] * 0.5) > 0.2
 		d["neck"].rotation.x = lerp(d["neck"].rotation.x, 1.0 if head_down else 0.0, min(1.0, 3.0 * delta))
-		n.visible = Game.is_visible_cell(p)
 
 func _update_flock(fl: Dictionary, delta: float) -> void:
 	fl["check"] -= delta
@@ -392,6 +434,9 @@ func _update_flock(fl: Dictionary, delta: float) -> void:
 		var n: Node3D = b["node"]
 		var tgt = center + b["off"] * (1.0 + climb) + Vector3(0, gy + fl["h"] + climb * 10 + sin(Game.time + b["phase"]) * 0.8, 0)
 		n.position = n.position.lerp(tgt, min(1.0, 1.5 * delta)) if n.position != Vector3.ZERO else tgt
+		n.visible = Game.is_visible_cell(n.position)
+		if not n.visible:
+			continue
 		n.rotation.y = atan2(tangent.x, tangent.z)
 		var eagle: bool = fl.kind == "eagle"
 		var phase: float = b.phase
@@ -403,4 +448,3 @@ func _update_flock(fl: Dictionary, delta: float) -> void:
 		n.rotation.x = -0.12*climb + 0.04*power*cos(Game.time*rate + phase)
 		b["wl"].rotation.z = flap
 		b["wr"].rotation.z = -flap
-		n.visible = Game.is_visible_cell(n.position)

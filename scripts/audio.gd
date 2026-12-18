@@ -54,6 +54,10 @@ func _stream(path: String):
 	_cache[path] = s
 	return s
 
+## Klang schon vor dem ersten Abspielen laden.
+func prepare(name: String) -> void:
+	_stream("res://audio/sfx/%s.wav" % name)
+
 func _play(stream, db: float, pitch := 1.0) -> void:
 	if stream == null or not enabled:
 		return

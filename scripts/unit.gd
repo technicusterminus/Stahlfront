@@ -107,6 +107,12 @@ var ring: MeshInstance3D
 var muzzle_local = Vector3.ZERO
 var _anim_t := 0.0
 var _foot_player: AnimationPlayer
+var _foot_state := -1       # zuletzt gezeigte Haltung des Fernmodells
+var _foot_speed := 0.0
+var _foot_stride := 1.0     # Tempo, bei dem der gezeigte Gang natürlich abläuft
+var _anim_frame := -1       # Bild, in dem die Figur zuletzt bewegt wurde
+var _anim_rest := 0.0       # seither vergangene Simulationszeit
+var _pose_heading := INF    # Blickrichtung der zuletzt gesetzten Lage
 var _infantry_detail
 var _has_shoot := false
 var _fly_cur = 0.0
@@ -883,7 +889,14 @@ func _physics_process(delta: float) -> void:
 		_seek_cover()
 	_integrate(delta)
 	var moved := Time.get_ticks_usec() if profile else 0
-	_animate(delta)
+	# Die Figur ist reine Darstellung: einmal je Bild genügt, auch wenn mehrere Takte nachgeholt werden.
+	var frame := Engine.get_process_frames()
+	if _foot_player != null and frame == _anim_frame and not is_vehicle and not flying and not naval:
+		_anim_t += delta
+		_anim_rest += delta
+	else:
+		_anim_frame = frame
+		_animate(delta)
 	if profile:
 		Game.step_us[2] += ready_at-begin
 		Game.step_us[3] += ordered-ready_at
@@ -1110,8 +1123,8 @@ func _precision_target(fallback):
 		return fallback
 	var best = fallback
 	var health := 1.0
-	for ally in Game.units_near(position,10.0):
-		if ally == self or ally.owner_id != owner_id or ally.carrier != null or ally.garrison >= 0:
+	for ally in Game.comrades_near(position,10.0,owner_id):
+		if ally == self or ally.carrier != null or ally.garrison >= 0:
 			continue
 		if ally.order not in ["attack","attackmove"] or not _in_fire_range(ally.target):
 			continue
@@ -1170,7 +1183,7 @@ func _raid_pass(delta: float) -> bool:
 func _do_attackmove(delta: float) -> void:
 	if path_wait > 0 and not Game.Tactics.off and (_raiding_unit() or _breakthrough_unit()):
 		return
-	if not Game.Tactics.off and _raiding_unit() and not path.is_empty() and not _resume and _raid_pass(delta):
+	if not _resume and not path.is_empty() and not Game.Tactics.off and _raiding_unit() and _raid_pass(delta):
 		return
 	if not _valid_target():
 		target = null
@@ -1178,7 +1191,7 @@ func _do_attackmove(delta: float) -> void:
 		if target != null and not Game.Tactics.off and _precision_unit():
 			target = _precision_target(target)
 	if target != null:
-		if not Game.Tactics.off and _breakthrough_unit() and not pinned and not _resume and not path.is_empty() and not target.flying:
+		if not _resume and not path.is_empty() and not pinned and not Game.Tactics.off and _breakthrough_unit() and not target.flying:
 			if Game.time > _horde_t:
 				_horde_t = Game.time+1.0
 				horde = Game.has_horde_support(self)
@@ -1568,6 +1581,16 @@ func _integrate(delta: float) -> void:
 			Game.group_steps += 1
 			if rows[i+29] != 0:
 				Game.contact_steps += 1
+			elif (not is_vehicle and original_want == Vector3.ZERO and heading == _pose_heading and here == _ground_sample
+					and rows[i+9] == here.x and rows[i+12] == here.y and rows[i+10] == here.z
+					and rows[i+7] == 0.0 and rows[i+8] == 0.0 and not Game.verify_motion):
+				# Steht, unverändert ausgerichtet und ohne Kontakt: die Lage ist schon gesetzt.
+				Game.motion_steps += 1
+				if rows[i+19] > 0:
+					Game.dense_steps += 1
+				speed_now = rows[i+11]
+				want = Vector3.ZERO
+				return
 		else:
 			var before_single := Time.get_ticks_usec() if Game.profile_steps else 0
 			result = _motion_step(delta,rows,i if prepared else -1)
@@ -1754,6 +1777,7 @@ func _apply_position(np: Vector3) -> void:
 	if not is_vehicle and not flying and not naval:
 		# Einmal statt zweimal alle untergeordneten Körperteile aktualisieren.
 		_ground_sample = np
+		_pose_heading = heading
 		var pose := Transform3D(Basis(Vector3.UP, heading), np)
 		if transform != pose:
 			transform = pose
@@ -1766,7 +1790,8 @@ func _animate(delta: float) -> void:
 		_shown_upgrades = upgrades.size()
 		UpgradeVisuals.show_on(self)
 	if not is_vehicle and not flying and not naval:
-		_animate_foot(delta)
+		_animate_foot(delta+_anim_rest)
+		_anim_rest = 0.0
 		return
 	# Staubfahne hinter fahrenden Bodenfahrzeugen
 	if naval and visible:
@@ -1869,8 +1894,21 @@ func _animate_foot(delta: float) -> void:
 			pinned or Game.time-_last_fire_t<0.65,Game.time-last_hit_t<0.13)
 	if ap != null:
 		# Animierter Soldat: Gehen, Schießen oder Stehen
-		var want_anim: StringName = &"Idle"
 		var firing := Game.time - _last_fire_t < 0.5 and _has_shoot
+		if _infantry_detail != null and _infantry_detail.visible:
+			# Aus der Ferne nur bei einer Änderung an den AnimationPlayer gehen.
+			var state := int(pinned)+(2 if speed_now > 0.4 else 0)+(4 if firing else 0)
+			# Im Gehen zeigt die Figur den Gang, ein neuer Schuss zählt dann nicht.
+			if state == _foot_state and (state & 6 != 4 or _last_animated_shot == _last_fire_t):
+				if state & 2 and speed_now != _foot_speed:
+					_foot_speed = speed_now
+					ap.speed_scale = clampf(speed_now/_foot_stride,0.55,2.2)
+				return
+			_foot_state = state
+			_foot_speed = speed_now
+		else:
+			_foot_state = -1
+		var want_anim: StringName = &"Idle"
 		if pinned and ap.has_animation(&"Crouch"):
 			want_anim = &"LowWalk" if speed_now > 0.4 else &"Crouch"
 			if firing and speed_now <= 0.4 and ap.has_animation(&"CoverShot"):
@@ -1891,7 +1929,8 @@ func _animate_foot(delta: float) -> void:
 		var pace := 1.0
 		if want_anim in [&"Walk",&"LowWalk"]:
 			var stride := 0.888 if want_anim==&"LowWalk" else (1.136 if def.model=="worker" else (1.204 if def.model=="inf_at" else 1.292))
-			pace = clampf(speed_now/maxf(0.1,stride*body.scale.x*1.3),0.55,2.2)
+			_foot_stride = maxf(0.1,stride*body.scale.x*1.3)
+			pace = clampf(speed_now/_foot_stride,0.55,2.2)
 		if ap.speed_scale != pace:
 			ap.speed_scale = pace
 		if shot and _last_animated_shot != _last_fire_t:

@@ -1073,6 +1073,27 @@ func has_horde_support(unit) -> bool:
 						return true
 	return false
 
+## Wie units_near, aber nur Einheiten eines Spielers. Gleiche Reihenfolge, fremde Zellen entfallen.
+func comrades_near(pos: Vector3, r: float, pid: int) -> Array:
+	var out: Array = []
+	if pid < 0:
+		return out
+	var r2 := r*r
+	for z in range(floori((pos.z-r)/BUCKET),floori((pos.z+r)/BUCKET)+1):
+		for x in range(floori((pos.x-r)/BUCKET),floori((pos.x+r)/BUCKET)+1):
+			var cell := Vector2i(x,z)
+			if (int(_bucket_owners.get(cell,0)) & (1 << pid)) == 0:
+				continue
+			for u in buckets[cell]:
+				if not is_instance_valid(u) or u.owner_id != pid or not u.alive:
+					continue
+				var p: Vector3 = u.position
+				var dx := p.x-pos.x
+				var dz := p.z-pos.z
+				if dx*dx+dz*dz <= r2:
+					out.append(u)
+	return out
+
 func units_near(pos: Vector3, r: float, separation_radius := -1.0) -> Array:
 	var out: Array = []
 	var k0 := Vector2i(floori((pos.x - r) / BUCKET), floori((pos.z - r) / BUCKET))

@@ -299,6 +299,8 @@ static func _emit(pos: Vector3, pm: ParticleProcessMaterial, quad: QuadMesh, amo
 			if k != "" and String(pm.get_meta("key", "")).begins_with(k):
 				return null
 	var p = GPUParticles3D.new()
+	_emitters += 1
+	p.tree_exited.connect(_emitter_gone)
 	p.process_material = pm
 	p.draw_pass_1 = quad
 	p.amount = max(amount, 1)
@@ -308,6 +310,13 @@ static func _emit(pos: Vector3, pm: ParticleProcessMaterial, quad: QuadMesh, amo
 	p.local_coords = false
 	p.visibility_aabb = AABB(Vector3(-extent, -extent, -extent), Vector3(extent, extent, extent) * 2.0)
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _warming:
+		# Erst am Emitter übersetzt die Engine das Material.
+		p.emitting = false
+		p.hide()
+		Game.fx_root.add_child(p)
+		p.queue_free()
+		return null
 	Game.fx_root.add_child(p)
 	p.global_position = pos
 	p.emitting = true
@@ -316,6 +325,34 @@ static func _emit(pos: Vector3, pm: ParticleProcessMaterial, quad: QuadMesh, amo
 		tw.tween_interval(life + 0.3)
 		tw.tween_callback(p.queue_free)
 	return p
+
+# Große Gefechte: Anzahl lebender Partikelsysteme und Blitzlichter.
+const CROWD := 70
+const FLASH_LIGHTS := 10
+static var _emitters := 0
+static var _lights := 0
+static var _warming := false
+
+static func _emitter_gone() -> void:
+	_emitters -= 1
+
+static func _light_gone() -> void:
+	_lights -= 1
+
+## Bei vielen Effekten zugleich fallen in der Ferne die Teilchen weg, die dort nur wenige Bildpunkte groß sind.
+static func _crowded(pos: Vector3) -> bool:
+	return _emitters > CROWD and Game.cam != null and Game.cam.cam.global_position.distance_squared_to(pos) > 55.0*55.0
+
+## Beim Laden der Partie: Bilder, Materialien und Klänge der Explosionen bereitlegen.
+## Sonst steht das Spiel bei der ersten Explosion mitten im Gefecht spürbar still.
+static func warm_up() -> void:
+	_warming = true
+	for size in [0.5, 1.0, 1.5, 2.0]:
+		explosion(Vector3(0, 500, 0), size)
+	_scorch_tex()
+	_warming = false
+	for sound in ["hit_big", "hit_small"]:
+		Audio.prepare(sound)
 
 static func _bucket(size: float) -> int:
 	return clampi(int(round(size * 2.0)), 1, 20)
@@ -359,15 +396,17 @@ static func _arcs(pos: Vector3, s: float, faction: String) -> void:
 	tw.tween_callback(trails.queue_free)
 
 static func explosion(pos: Vector3, size := 1.0, toxic := false, faction := "") -> void:
-	if not _seen(pos) and size < 3.0:
+	if not _warming and not _seen(pos) and size < 3.0:
 		return
 	if not toxic and pos.y < Game.terrain.WATER_Y + 0.8 and Game.terrain.height_at(pos.x, pos.z) < Game.terrain.WATER_Y - 0.15:
 		water_splash(Vector3(pos.x, Game.terrain.WATER_Y, pos.z), size)
 		return
-	Audio.at("hit_big" if size >= 1.6 else "hit_small", pos, size)
+	if not _warming:
+		Audio.at("hit_big" if size >= 1.6 else "hit_small", pos, size)
+	var sparse := _crowded(pos)
 	var b = _bucket(size)
 	var s = b / 2.0
-	if size >= 1.2 and not toxic and _seen(pos):
+	if size >= 1.2 and not toxic and not _warming and _seen(pos):
 		if Game.terrain.battle != null:
 			Game.terrain.battle.blast(pos, size)
 		_arcs(pos, s, faction)
@@ -404,19 +443,21 @@ static func explosion(pos: Vector3, size := 1.0, toxic := false, faction := "") 
 	var sparks = _pm("sparks6_%d%s" % [b, toxic], {"dir": Vector3.UP, "spread": 75.0, "vmin": 5.0 * s, "vmax": 12.0 * s, "smin": 0.07, "smax": 0.13,
 		"grav": Vector3(0, -13, 0), "damp": 0.6, "erad": 0.2 * s,
 		"ramp": [Color(0.9, 0.7, 0.4, 0.55), Color(0.85, 0.45, 0.12, 0.45), Color(0.6, 0.2, 0.04, 0)] if not toxic else [Color(0.6, 0.9, 0.4, 0.55), Color(0.4, 0.8, 0.2, 0.45), Color(0.2, 0.5, 0.1, 0)]})
-	_emit(pos + Vector3(0, 0.4 * s, 0), sparks, _quad(true), int(10 + 6 * s), 0.8, true, 1.0, 12.0 * s + 4.0)
+	if not sparse:
+		_emit(pos + Vector3(0, 0.4 * s, 0), sparks, _quad(true), int(10 + 6 * s), 0.8, true, 1.0, 12.0 * s + 4.0)
 	# Glutreste: glimmen am Boden nach und steigen langsam auf
 	var embers = _pm("embers7_%d" % b, {"dir": Vector3.UP, "spread": 50.0, "vmin": 0.2, "vmax": 1.0 * s, "smin": 0.06, "smax": 0.11, "erad": 1.0 * s,
 		"grav": Vector3(0.25, 0.5, 0), "turb": 0.8, "turb_scale": 1.0, "turb_speed": 0.4,
 		"ramp": [Color(0.8, 0.4, 0.1, 0), Color(0.75, 0.35, 0.08, 0.4), Color(0.6, 0.18, 0.04, 0.25), Color(0.4, 0.08, 0.02, 0)]})
-	_emit(pos + Vector3(0, 0.2, 0), embers, _quad(true), int(6 + 5 * s), 2.2 + 0.3 * s, true, 0.4, 6.0 * s + 4.0)
+	if not sparse:
+		_emit(pos + Vector3(0, 0.2, 0), embers, _quad(true), int(6 + 5 * s), 2.2 + 0.3 * s, true, 0.4, 6.0 * s + 4.0)
 	# Erdklumpen: größere, dunkle Brocken mit kräftigem Wurf
-	if not toxic:
+	if not toxic and not sparse:
 		var clods = _pm("clods5_%d" % b, {"dir": Vector3.UP, "spread": 45.0, "vmin": 4.0 * s, "vmax": 8.5 * s, "smin": 0.18, "smax": 0.34, "grav": Vector3(0, -16, 0),
 			"ramp": [Color(0.16, 0.12, 0.08, 1), Color(0.12, 0.09, 0.06, 1), Color(0.1, 0.08, 0.05, 0)]})
 		_emit(pos + Vector3(0, 0.3, 0), clods, _quad(false), int(5 + 3 * s), 1.3, true, 1.0, 10.0 * s + 4.0)
 	# Druckwelle: heller Ring, der sich flach über den Boden ausbreitet
-	if size >= 0.8:
+	if size >= 0.8 and not _warming:
 		shockwave(pos, Color(1.0, 0.88, 0.7) if not toxic else Color(0.7, 1.0, 0.5), 2.0 + 2.4 * s, 0.38 + 0.05 * s)
 	# Nachrauch: bleibt stehen und zieht mit dem Wind ab, bei großen Explosionen deutlich länger
 	if size >= 1.5:
@@ -426,6 +467,8 @@ static func explosion(pos: Vector3, size := 1.0, toxic := false, faction := "") 
 				else [Color(0.2, 0.4, 0.1, 0), Color(0.25, 0.5, 0.15, 0.45), Color(0.3, 0.5, 0.2, 0)],
 			"curve": [Vector2(0, 0.6), Vector2(1, 1.8)]})
 		_emit(pos + Vector3(0, 1.2 * s, 0), after, _puffquad(false, true), int(5 + 2 * s), 7.0 + 1.2 * s, true, 0.15, 16.0 * s + 8.0)
+	if _warming:
+		return
 	_flash(pos + Vector3(0, 1.0 + s * 0.5, 0), Color(0.6, 1.0, 0.3) if toxic else Color(1.0, 0.56, 0.21), 3.5 + 4.5 * s, 5.0 + 2.2 * s, 0.28 + 0.1 * s)
 	if size >= 0.7:
 		scorch(pos, 1.6 * s + 1.0)
@@ -471,7 +514,11 @@ static func muzzle(pos: Vector3, col := Color(1, 0.75, 0.35), size := 1.0) -> vo
 		dust(Vector3(pos.x, Game.terrain.height_at(pos.x, pos.z) if Game.terrain != null else pos.y - 2.0, pos.z), 0.8 * size)
 
 static func _flash(pos: Vector3, col: Color, energy: float, rng: float, dur: float) -> void:
+	if _lights >= FLASH_LIGHTS:
+		return
 	var l = OmniLight3D.new()
+	_lights += 1
+	l.tree_exited.connect(_light_gone)
 	l.light_color = col
 	l.light_energy = energy
 	l.omni_range = rng

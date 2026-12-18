@@ -10,6 +10,9 @@ const Palette = preload("res://scripts/march_palette.gd")
 var _original: Node3D
 var _rest: Transform3D
 var _clip := -1
+var _playing := &""
+var _loops := false
+var _rig: Skeleton3D
 var _elapsed := 0.0
 var _length := 1.0
 var _face: MeshInstance3D
@@ -61,6 +64,7 @@ func setup(root: Node3D, faction: String, model: String, team: Color) -> void:
 	if make:
 		kit.mesh = _merge(rig)
 		_kits[key] = kit
+	_rig = rig
 	name = "Formation"
 	mesh = kit.mesh
 	transform = M._rel(rig,root)
@@ -178,17 +182,20 @@ func _process(delta: float) -> void:
 				_switch(far)
 	if not visible:
 		return
-	var clip := Palette.CLIPS.find(_player.current_animation)
-	if clip == -1:
-		_switch(false)
-		return
-	if _clip != clip:
-		_clip = clip
+	# Länge und Wiederholung nur beim Wechsel der Bewegung abfragen.
+	var playing := StringName(_player.current_animation)
+	if _clip == -1 or playing != _playing:
+		_playing = playing
+		_clip = Palette.CLIPS.find(playing)
+		if _clip == -1:
+			_switch(false)
+			return
 		_length = maxf(0.001,_player.current_animation_length)
 		_elapsed = _player.current_animation_position
+		_loops = _player.get_animation(playing).loop_mode != Animation.LOOP_NONE
 	_elapsed += delta*_player.speed_scale
-	_elapsed = fposmod(_elapsed,_length) if _player.get_animation(_player.current_animation).loop_mode != Animation.LOOP_NONE else minf(_elapsed,_length)
-	set_instance_shader_parameter("row",clip*(Palette.STEPS+1)+Palette.STEPS*_elapsed/_length)
+	_elapsed = fposmod(_elapsed,_length) if _loops else minf(_elapsed,_length)
+	set_instance_shader_parameter(&"row",_clip*(Palette.STEPS+1)+Palette.STEPS*_elapsed/_length)
 
 func _switch(far: bool) -> void:
 	if far:
@@ -196,9 +203,12 @@ func _switch(far: bool) -> void:
 		_original.hide()
 		# Die ausgeblendeten Knochenteile brauchen keine Positionsupdates.
 		_original.top_level = true
+		# Auch das ausgeblendete Skelett rechnet sonst in jedem Bild weiter.
+		_rig.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 		_clip = -1
 	else:
 		_original.top_level = false
+		_rig.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
 		_original.transform = _rest
 		_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 		if _clip >= 0 and _player.current_animation == Palette.CLIPS[_clip]:
@@ -279,8 +289,11 @@ func _merge(rig: Skeleton3D) -> ArrayMesh:
 	arrays[Mesh.ARRAY_TEX_UV2] = weights
 	arrays[Mesh.ARRAY_INDEX] = indices
 	Palette.append_body(rig,rig.get_node("Body"),arrays)
-	var result := ArrayMesh.new()
-	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	# Gröbere Stufen für die Übersicht. Godot wählt sie nach Größe im Bild, auch für den Schatten.
+	var levels := ImporterMesh.new()
+	levels.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	levels.generate_lods(60.0, 60.0, [])
+	var result := levels.get_mesh()
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/formation.gdshader")
 	mat.set_shader_parameter("poses",Palette.bake(rig,_player))

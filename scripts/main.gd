@@ -226,6 +226,7 @@ func _build_world(sp: Dictionary) -> void:
 	Game.fx_root = Node3D.new()
 	Game.fx_root.name = "FX"
 	world.add_child(Game.fx_root)
+	FX.warm_up()
 	for rs in lay["depots"]:
 		Game.spawn_depot(Vector3(rs[0].x, 0, rs[0].y), rs[2], rs[1])
 	var animals = load("res://scripts/animals.gd").new()
