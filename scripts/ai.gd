@@ -413,7 +413,7 @@ func _harvest_kind(i: int) -> String:
 		return "supply"
 	# Ein gemeinsamer Vorratsgrenzwert darf nicht alle Fahrer gleichzeitig
 	# zum selben Rohstoff schicken. Die Eröffnung bleibt bis zur ersten Rotte gleich.
-	if free_match and Game.faction_openings and faction == "shadow" and not first_bike_raid and _credits() >= 9000.0:
+	if free_match and Game.faction_openings and not first_bike_raid and _credits() >= 9000.0:
 		var stock: Dictionary = Game.players[pid].res
 		match i:
 			1:
@@ -427,6 +427,9 @@ func _harvest_kind(i: int) -> String:
 					return "wood"
 				if stock.gold < 200.0:
 					return "gold"
+			5:
+				if faction != "shadow" and stock.iron < 180.0:
+					return "iron"
 		return "supply"
 	var cycle := ["supply", "iron", "supply", "wood", "supply", "oil", "supply", "supply", "gold"]
 	if free_match:
@@ -485,16 +488,27 @@ func _can_expand_training(p: Dictionary) -> bool:
 	var camps := _count_role("barracks")
 	if camps < 1 or camps >= 3 or _count_role("factory", false) == 0:
 		return false
+	if faction == "red" and (camps != 1 or _count_role("supply",false) < 2 or p.power_prod <= p.power_use):
+		return false
 	if camps == 2 and (_credits() < 9000.0 or _count_role("supply", false) < 2):
 		return false
+	var camp_id: String = faction + "_barracks"
 	for b in _mine_buildings():
-		if b.def.id == "shadow_barracks" and (not b.complete or b.queue.size() < 2):
+		if b.def.id == camp_id and (not b.complete or b.queue.size() < 2):
 			return false
-	return Game.afford_why(pid, Defs.buildings.shadow_barracks).is_empty()
+	return Game.afford_why(pid, Defs.buildings[camp_id]).is_empty()
+
+func _red_crossing() -> bool:
+	return free_match and Game.faction_openings and faction == "red" and not shore_duel and float(Game.map_spec.get("causeway",0.0)) > 0.0
 
 func _next_role() -> String:
 	var p: Dictionary = Game.players[pid]
 	if (_shadow_duel() or (shadow_facing_west and _first_building("dock") != null)) and _can_expand_training(p):
+		return "barracks"
+	# Nach dem ersten Ausmarsch auch gegen die zweite westliche Kaserne
+	# Ersatz bereitstellen, bevor beide Lager unter Beschuss geraten.
+	if (_red_crossing() and wave > 0 and Game.players.size() == 2
+			and Game.players[1-pid].faction == "west" and _can_expand_training(p)):
 		return "barracks"
 	if shadow_midgame and _first_building("barracks") != null and _count_role("factory", false) > 0:
 		var safe: bool = Game.time - float(p.get("logistics_hit_at", -99.0)) > RECENT_HIT_WINDOW
@@ -518,6 +532,16 @@ func _next_role() -> String:
 		if (Game.time - float(p.get("logistics_hit_at", -99.0)) > RECENT_HIT_WINDOW and Game.afford_why(pid, depot).is_empty()
 				and _credits() >= depot["cost"] + Defs.units[faction + "_harv"]["cost"] + Defs.units[faction + "_tank"]["cost"]):
 			return "supply"
+	# An Engstellen rechtzeitig Feuerunterstützung aus der zweiten Reihe
+	# ermöglichen. Erst nach dem Ausbau und mit laufender Fahrzeugproduktion.
+	if (_red_crossing() and _count_role("tech") == 0 and _count_role("supply",false) >= 2
+			and _first_building("factory") != null and not _base_alarm(p)
+			and _credits() >= Defs.buildings.red_tech.cost + Defs.units.red_arty.cost
+			and p.res.gold >= Defs.buildings.red_tech.res.gold and p.res.wood >= Defs.buildings.red_tech.res.wood):
+		if p.power_prod - p.power_use + Defs.buildings.red_tech.power >= 0:
+			return "tech"
+		if _count_role("power") == _count_role("power",false):
+			return "power"
 	if west_land_skirmish:
 		var barracks = _first_building("barracks")
 		var factory = _first_building("factory")
@@ -1054,6 +1078,17 @@ func _production() -> void:
 			patrol_dock.queue_unit(_patrol_unit(patrol_dock))
 		if _fleet().size() + patrol_dock.queue.size() < COASTAL_PATROL_SIZE:
 			naval_steel = _patrol_steel(patrol_dock)
+	# Sonst verbrauchen Panzer jeden neuen Stahl, bevor das Zentrum
+	# oder die erste Haubitze bezahlt werden kann.
+	var crossing_steel := 0.0
+	if _red_crossing() and not _base_alarm(Game.players[pid]):
+		if next == "tech":
+			crossing_steel = Defs.buildings.red_tech.res.steel
+		elif (_first_building("tech") != null and _first_building("factory") != null
+				and _credits() >= reserve + Defs.units.red_arty.cost
+				and not _mine_units().any(func(u): return u.def.id == "red_arty")
+				and not _mine_buildings().any(func(b): return b.queue.has("red_arty"))):
+			crossing_steel = Defs.units.red_arty.res.steel
 	var enemy_air = false
 	for u in Game.units:
 		if u.flying and Game.enemies(pid, u.owner_id) and (not Game.faction_openings or u.weapon != null):
@@ -1073,10 +1108,14 @@ func _production() -> void:
 			var ud: Dictionary = Defs.units[uid]
 			if Game.missing_prereq(ud, pid) != "":
 				continue
-			if (shore_duel or shadow_midgame or (Game.faction_openings and faction == "west")) and not Game.afford_why(pid, ud).is_empty():
+			if (free_match or shore_duel or shadow_midgame or (Game.faction_openings and faction == "west")) and not Game.afford_why(pid, ud).is_empty():
 				continue
-			if (shadow_midgame or (Game.faction_openings and faction == "west")) and _credits() - float(ud["cost"]) < reserve:
+			if (free_match or shadow_midgame or (Game.faction_openings and faction == "west")) and _credits() - float(ud["cost"]) < reserve:
 				continue
+			if crossing_steel > 0.0 and uid != "red_arty":
+				var required := float(ud.get("res",{}).get("steel",0.0))
+				if required > 0.0 and Game.players[pid].res.steel - required < crossing_steel:
+					continue
 			if shore_duel and not ud["naval"]:
 				var steel := float(ud["res"].get("steel", 0.0))
 				if steel > 0.0 and Game.players[pid]["res"]["steel"] - steel < naval_steel:
@@ -1509,9 +1548,10 @@ func _shadow_duel() -> bool:
 ## Eine schnelle Vorhut bindet die gegnerische Versorgung. Langsame Einheiten
 ## und Artillerie bleiben für den Gegenstoß zusammen, bis die erste Gefahr vorbei ist.
 func _shadow_vanguard(available: Array, minimum: int) -> Array:
-	# Auf offenem Gelände gegen den Westbund geschlossen ausrücken.
-	# Die Lagerwache ist bereits abgezogen.
-	if _shadow_open_front():
+	# An einer Engstelle kann der Westbund die schnelle Vorhut einzeln
+	# abfangen. Große Verbände rücken dort mit der Feuerunterstützung
+	# aus. Die Lagerwache ist bereits abgezogen.
+	if _shadow_open_front() or (shadow_facing_west and available.size() >= 6 * minimum):
 		return []
 	if available.size() < 3 * minimum:
 		return []
@@ -1912,22 +1952,32 @@ func _screen_harbor(ships: Array, enemy_pid: int) -> void:
 		if u.order != "guard" or Game.flat_dist(u.guard_pos,point) > 6.0:
 			u.cmd_guard(point)
 
+## Zuerst jedem gesichteten Angreifer ein Schiff zuweisen, dann
+## höchstens einen zweiten Abfänger. Übrige Schiffe bleiben einsatzbereit.
+func _intercept_ships(ships: Array, threats: Array) -> void:
+	for _round in 2:
+		for enemy in threats:
+			var best = null
+			var nearest := 60.0
+			for ship in ships:
+				if not ship.can_target(enemy):
+					continue
+				var distance := Game.flat_dist(ship.position,enemy.position)
+				if distance < nearest:
+					best = ship
+					nearest = distance
+			if best != null:
+				ships.erase(best)
+				if best.target != enemy or best.order != "attack":
+					best.cmd_attack(enemy)
+
 func _naval() -> void:
 	var ships = _fleet()
 	if free_match and faction == "west" and Game.faction_openings and not ships.is_empty():
 		var attackers_at_sea := _spotted_units().filter(func(enemy):
 			return (enemy.naval and is_instance_valid(enemy.target) and enemy.target.owner_id == pid
 				and (enemy.target.def.role == "harvester" or enemy.target.is_building)))
-		var intercepting := false
-		for ship in ships:
-			for enemy in attackers_at_sea:
-				if ship.can_target(enemy) and Game.flat_dist(ship.position, enemy.position) < 60.0:
-					if ship.target != enemy:
-						ship.cmd_attack(enemy)
-					intercepting = true
-					break
-		if intercepting:
-			return
+		_intercept_ships(ships,attackers_at_sea)
 	if Game.coastal_control != null:
 		if ships.size() >= 2 and Game.time >= next_coastal_patrol:
 			next_coastal_patrol = Game.time + 15.0

@@ -49,6 +49,10 @@ func _run() -> void:
 	var ai_seed := int(args.get("aiseed", 41))
 	current_scene.start_match({"map": map, "faction": first, "enemy_factions": [second],
 		"enemies": 1, "difficulty": 1, "spectate": true, "ai_seed": ai_seed, "swap_starts": swapped})
+	if not game.running or not current_scene.has_node("AI_0") or not current_scene.has_node("AI_1"):
+		push_error("KI-Duell konnte nicht mit beiden Gegnern starten.")
+		quit(2)
+		return
 	game.field_cover.enabled = not args.has("no-cover")
 	game.battle_review.count_combat = args.has("combat-report")
 	if args.has("no-west-counter"):

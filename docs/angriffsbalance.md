@@ -1,5 +1,7 @@
 # Balance der Angriffsstile
 
+Die [Folgeserie mit fünf weiteren Seeds](kartenbalance.md) untersucht die Versorgung, den Flotteneinsatz und die Angriffsplanung auf beiden Startseiten.
+
 In 36 KI-Partien gewinnt die Schattenfront zwölfmal, der Westbund elfmal und die Rote Allianz zehnmal. Drei Spiele bleiben offen. Die Gesamtzahlen liegen eng beieinander, doch die Karten und die beiden KI-Seeds zeigen deutliche Unterschiede.
 
 ## Duelle nach Karte

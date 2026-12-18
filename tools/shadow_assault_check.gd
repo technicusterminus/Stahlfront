@@ -29,6 +29,14 @@ func _run() -> void:
 	var original_map: Dictionary = game.map_spec
 	game.map_spec = original_map.duplicate()
 	game.map_spec["causeway"] = 12.0
+	check(not ai._shadow_vanguard(force,7).is_empty(),"Kleine mobile Vorhut fehlt")
+	var reinforced := force.duplicate()
+	for i in 2:
+		reinforced.append(game.spawn_unit("shadow_tank",0,base+Vector3.BACK*(18+i*3)))
+	check(ai._shadow_vanguard(reinforced,7).is_empty(),"Große Angriffswelle an der Engstelle geteilt")
+	for u in reinforced.slice(force.size()):
+		game.remove_object(u)
+		u.queue_free()
 	check(ai._shadow_vanguard(force.slice(0,15),7).is_empty(),"Kleine Truppe geteilt")
 	check(ai._shadow_vanguard(force.slice(10),7).is_empty(),"Zu wenige schnelle Fahrzeuge")
 	game.time = 301
