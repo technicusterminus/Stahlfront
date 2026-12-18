@@ -819,7 +819,7 @@ func _loading_panel(fid: String) -> Control:
 
 func _map_summary(sp = null) -> String:
 	var s: Dictionary = Maps.clean(sp if sp != null else _cfg["map"])
-	return "%s · %s" % [s.name, Maps.LAYOUT_NAMES[s.layout]]
+	return "%s · %s" % [s.name, s.get("kind", Maps.LAYOUT_NAMES[s.layout])]
 
 func _map_slider_text(key: String, value: float) -> String:
 	if key == "size":
