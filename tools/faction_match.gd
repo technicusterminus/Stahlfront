@@ -13,7 +13,7 @@ extends SceneTree
 ## --verladeposten zählt beschleunigte rote Ladevorgänge; --no-loading-posts liefert die Vergleichspartie.
 ## --nachschubschild zählt geschützte Westbund-Lkw; --no-convoy-shields liefert die Vergleichspartie.
 ## --fixed-relay-placement und --no-truck-shield schalten jeweils nur einen Teil der neuen Relaismechanik ab.
-## --eskortenlage protokolliert Verteidiger in der Nähe jedes Westbund-Lkw vor einem Verlust.
+## --eskortenlage protokolliert Verteidiger beim Verlust eines Sammlers der ersten Partei.
 ## --convoy-three stellt für die Gegenprobe die frühere Schwelle wieder her.
 
 func _initialize() -> void:
@@ -41,8 +41,17 @@ func _run() -> void:
 		"land": map = load("res://scripts/maps.gd").preset(30)
 		"bridge": map = load("res://scripts/missions.gd").by_id("c4").map
 		"coast": map = load("res://scripts/maps.gd").preset(41)
+		"hohlweg", "zweifurten", "kreuzpass":
+			for hand in load("res://scripts/handmaps.gd").maps():
+				if hand.name.to_lower().replace(" ", "") == arena:
+					map = hand
+					break
+			if map.is_empty():
+				push_error("Handkarte fehlt: " + arena)
+				quit(2)
+				return
 		_:
-			push_error("--arena=land|bridge|coast angeben.")
+			push_error("--arena=land|bridge|coast|hohlweg|zweifurten|kreuzpass angeben.")
 			quit(2)
 			return
 	var swapped := args.has("swap-starts")
@@ -109,7 +118,7 @@ func _run() -> void:
 					print("ESKORTENLAGE ", JSON.stringify(previous.report))
 					convoy_observation.erase(id)
 			for truck in game.units:
-				if truck.owner_id != 0 or truck.def.id != "west_harv" or not truck.alive:
+				if truck.owner_id != 0 or truck.def.role != "harvester" or not truck.alive:
 					continue
 				var nearby := []
 				for guard in game.units:
@@ -120,6 +129,7 @@ func _run() -> void:
 						nearby.append({"typ": guard.def.id, "abstand": snappedf(distance, 0.1),
 							"befehl": guard.order, "ziel": guard.target.def.id if is_instance_valid(guard.target) else ""})
 				convoy_observation[game.nid(truck)] = {"truck": truck, "report": {"zeit": snappedf(game.time, 0.1),
+					"art":truck.h_kind,"fahrt":truck.h_state,"ladung":truck.cargo,
 					"ort": [snappedf(truck.position.x, 0.1), snappedf(truck.position.z, 0.1)], "verteidiger": nearby}}
 		if shield_report and game.time >= next_shield_sample:
 			next_shield_sample = game.time + 1.0

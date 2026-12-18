@@ -104,8 +104,22 @@ func _check_ai_post(game, depot, truck) -> void:
 	var offset: Vector3 = truck.h_home.position - depot.position
 	var left: bool = guards.any(func(u): return offset.cross(u.guard_pos - depot.position).y < 0.0)
 	var right: bool = guards.any(func(u): return offset.cross(u.guard_pos - depot.position).y > 0.0)
+	var bike = game.spawn_unit("shadow_bike",1,depot.position + Vector3.RIGHT*12)
+	bike.cmd_attack(truck)
+	var player: Dictionary = game.players[0]
+	game.on_damaged(truck,1)
+	for guard in guards:
+		guard.target = bike
+	game.refresh_unit_index()
+	ai._staff_red_loading_post()
+	ai._defend_logistics(ai._army(),player)
+	var held: bool = assigned and guards.all(func(u): return ai.loading_guards.has(u) and u.order=="guard" and u.target==bike and not ai.logistics_guards.has(u))
+	var fast: bool = is_equal_approx(truck._loading_seconds(),1.2)
+	player.logistics_hit_at = game.time - 30.0
+	for guard in guards:
+		guard.target = null
 	game.players[0].attacked_at = game.time
 	ai._staff_red_loading_post()
 	var released: bool = ai.loading_guards.is_empty() and guards.all(func(u): return u.order == "idle")
-	print("VERLADE-KI besetzt=", assigned, " seitlich=", left and right, " bei Angriff freigegeben=", released)
-	quit(0 if assigned and left and right and released else 1)
+	print("VERLADE-KI besetzt=", assigned, " seitlich=", left and right, " bei Überfall gehalten=", held, " Eilverladung=",fast," bei anderem Alarm freigegeben=", released)
+	quit(0 if assigned and left and right and held and fast and released else 1)

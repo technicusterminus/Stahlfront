@@ -2,6 +2,7 @@
 param(
     [string]$Godot = "Godot_v4.7.2-stable_win64_console.exe",
     [int[]]$Seeds = @(1009, 2027),
+    [switch]$HandMaps,
     [ValidateRange(1,12)][int]$Parallel = 3
 )
 $ErrorActionPreference = "Stop"
@@ -10,8 +11,9 @@ $root = Split-Path -Parent $PSScriptRoot
 $folder = Join-Path $root (".godot/offensive-" + (Get-Date -Format "yyyyMMdd-HHmmss-fff"))
 New-Item -ItemType Directory -Path $folder | Out-Null
 $runs = @()
+$arenas = if ($HandMaps) { "hohlweg","zweifurten","kreuzpass" } else { "coast","land","bridge" }
 foreach ($seed in ($Seeds | Select-Object -Unique)) {
-    foreach ($arena in "coast","land","bridge") {
+    foreach ($arena in $arenas) {
         foreach ($pair in "shadow west","red shadow","west red") {
             $first,$second = $pair.Split(" ")
             foreach ($swap in 0,1) {

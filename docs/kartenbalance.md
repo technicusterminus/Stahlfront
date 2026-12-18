@@ -1,5 +1,7 @@
 # Kartenbalance und KI im freien Gefecht
 
+Die Folgeserie zur [Überfallabwehr auf Hohlweg, Zwei Furten und Kreuzpass](handkarten-balance.md) untersucht drei weitere Karten mit denselben fünf Seeds.
+
 Die [90 Einzelpartien](kartenbalance.csv) umfassen drei Karten, jede der drei Paarungen, fünf neue KI-Seeds und beide Startseiten. Die Schattenfront gewinnt 33 Spiele, die Rote Allianz 26 und der Westbund 24. Sieben Partien erreichen das Zeitlimit. Auf Goldbucht teilen sich Westbund und Schattenfront die Siege. Die größte Differenz über alle Karten bleibt zwischen Rot und der Schattenfront.
 
 ## Paarungen

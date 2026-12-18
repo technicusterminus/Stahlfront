@@ -57,6 +57,7 @@ var shadow_facing_west := false
 var west_land_skirmish := false
 var logistics_guards: Array = []
 var loading_guards: Array = []
+var _red_interceptors: Array = []
 var use_loading_posts := true
 var _logistics_response_at := -99.0
 var _next_field_attempt := 0.0
@@ -277,16 +278,31 @@ func _staff_red_loading_post() -> void:
 		return not attackers.has(u) and not raiders.has(u) and not logistics_guards.has(u) and not event_squad.has(u))
 	var need: int = [5, 7, 9][Game.difficulty] + mini(wave * 2, 14)
 	var in_danger: bool = Game.time - float(Game.players[pid].get("attacked_at", -99.0)) < 8.0
+	# Ein Treffer am eigenen Verladeposten ist kein Rückruf. Beide
+	# Wachen behalten auch eine bereits begonnene Zielaufnahme.
+	var player: Dictionary = Game.players[pid]
+	if (in_danger and Game.time - float(player.get("logistics_hit_at",-99.0)) < 8.0
+			and loading_guards.size() >= 2 and loading_guards.all(func(u):
+				return (is_instance_valid(u) and u.alive and u.order == "guard" and not u.pinned
+					and Game.flat_dist(u.guard_pos,player.logistics_hit_pos) <= 24.0))):
+		return
 	var depot = null
 	var warehouse = null
+	var forward_post := false
 	if reserves.size() >= 4 and not in_danger and (Game.time + 12.0 < next_attack or reserves.size() >= need + 2):
 		for truck in _mine_units():
 			if truck.def.id != "red_harv" or truck.order != "harvest" or truck.h_kind != "supply" or not is_instance_valid(truck.h_depot) or truck.h_depot.supply <= 0.0:
 				continue
 			var home = truck.h_home if truck.can_unload_at(truck.h_home) else truck.nearest_supply_center()
-			if home != null and Game.flat_dist(home.position, truck.h_depot.position) < 24.0:
+			if home == null or Game.flat_dist(home.position, truck.h_depot.position) >= 24.0:
+				continue
+			if depot == null:
 				depot = truck.h_depot
 				warehouse = home
+			if reserves.size() >= need + 2 and Game.flat_dist(truck.h_depot.position,hq_pos) > 55.0:
+				depot = truck.h_depot
+				warehouse = home
+				forward_post = true
 				break
 	var slots: Array[Vector3] = []
 	if depot != null:
@@ -297,22 +313,46 @@ func _staff_red_loading_post() -> void:
 			var cell := Game.world_to_cell(depot.position + side * sign_ * 6.0)
 			if Game.is_free(cell):
 				slots.append(Game.cell_center(cell))
+		# Abseits der Basis braucht die Verladung eine vorgeschobene
+		# Sicherung. Erst die beiden Ladeplätze, dann die Anfahrt decken.
+		if forward_post and slots.size() == 2 and reserves.size() >= need + 5:
+			var ahead: Vector3 = depot.position - hq_pos
+			ahead.y = 0.0
+			ahead = ahead.normalized()
+			var flank := ahead.cross(Vector3.UP)
+			for offset in [-5.0,0.0,5.0]:
+				var cell := Game.world_to_cell(depot.position + ahead * 10.0 + flank * offset)
+				if Game.is_free(cell):
+					slots.append(Game.cell_center(cell))
 	var previous := loading_guards
 	loading_guards = []
-	if slots.size() == 2:
-		for slot in slots:
+	if slots.size() >= 2:
+		for index in slots.size():
+			var slot := slots[index]
 			var candidates := reserves.filter(func(u):
+				if (forward_post and previous.has(u) and not loading_guards.has(u) and u.order=="guard"
+						and not u.pinned and Game.flat_dist(u.guard_pos,slot) <= 1.0):
+					return true
 				return (u.def.horde and not u.pinned and not loading_guards.has(u)
 					and (u.order == "idle" or previous.has(u)) and not is_instance_valid(u.target)
-					and Game.flat_dist(u.position, slot) < 24.0))
-			candidates.sort_custom(func(a, b): return a.position.distance_squared_to(slot) < b.position.distance_squared_to(slot))
+					and (forward_post or Game.flat_dist(u.position, slot) < 24.0)))
+			candidates.sort_custom(func(a, b):
+				# Am Stammlager eine Panzerfaust, außen bevorzugt Panzerabwehr.
+				if (loading_guards.is_empty() or slots.size()>2) and (a.def.id=="red_at") != (b.def.id=="red_at"):
+					return a.def.id=="red_at"
+				return a.position.distance_squared_to(slot) < b.position.distance_squared_to(slot))
 			for guard in candidates:
+				if forward_post and previous.has(guard) and guard.order=="guard" and Game.flat_dist(guard.guard_pos,slot) <= 1.0:
+					loading_guards.append(guard)
+					break
 				var path := Game.find_path(guard.position, slot)
 				if not path.is_empty() and Game.flat_dist(path.back(), slot) < 2.0:
 					loading_guards.append(guard)
 					break
-		if loading_guards.size() == 2:
-			for i in slots.size():
+			if loading_guards.size() < index+1:
+				break
+		if loading_guards.size() >= 2:
+			for i in loading_guards.size():
 				if loading_guards[i].order != "guard" or Game.flat_dist(loading_guards[i].guard_pos, slots[i]) > 1.0:
 					loading_guards[i].cmd_guard(slots[i])
 		else:
@@ -499,15 +539,20 @@ func _can_expand_training(p: Dictionary) -> bool:
 	return Game.afford_why(pid, Defs.buildings[camp_id]).is_empty()
 
 func _red_crossing() -> bool:
-	return free_match and Game.faction_openings and faction == "red" and not shore_duel and float(Game.map_spec.get("causeway",0.0)) > 0.0
+	if not free_match or not Game.faction_openings or faction != "red" or shore_duel:
+		return false
+	var rivers: Array = Game.map_spec.get("hand",{}).get("waters",[])
+	return float(Game.map_spec.get("causeway",0.0)) > 0.0 or rivers.size() >= 2
 
 func _next_role() -> String:
 	var p: Dictionary = Game.players[pid]
 	if (_shadow_duel() or (shadow_facing_west and _first_building("dock") != null)) and _can_expand_training(p):
 		return "barracks"
-	# Nach dem ersten Ausmarsch auch gegen die zweite westliche Kaserne
-	# Ersatz bereitstellen, bevor beide Lager unter Beschuss geraten.
-	if (_red_crossing() and wave > 0 and Game.players.size() == 2
+	# Auf großen Duellkarten früh Ersatz für die langen Flankenwege
+	# ausbilden, an Übergängen erst nach dem ersten Ausmarsch.
+	var flank_training := (free_match and Game.faction_openings
+		and faction == "red" and int(Game.map_spec.get("hand",{}).get("players",0)) > Game.players.size())
+	if (((_red_crossing() and wave > 0) or flank_training) and Game.players.size() == 2
 			and Game.players[1-pid].faction == "west" and _can_expand_training(p)):
 		return "barracks"
 	if shadow_midgame and _first_building("barracks") != null and _count_role("factory", false) > 0:
@@ -922,6 +967,35 @@ func _relay_route(supply) -> Array[Vector3]:
 		break
 	return route
 
+## Im Duell auf einer größeren Karte sind die unbesetzten Startplätze
+## mögliche Ausweichrouten, wenn beide Seiten dasselbe Zentrum ansteuern.
+func _flank_supply(center, distance: float):
+	if int(Game.map_spec.get("hand",{}).get("players",0)) <= Game.players.size():
+		return null
+	var clearance := _supply_clearance(center)
+	if clearance > distance + 8.0:
+		return null
+	var alternatives := []
+	for dp in Game.depots:
+		if dp.kind != "supply" or dp.supply < Defs.units.red_harv.cargo or dp == center:
+			continue
+		var travel := Game.flat_dist(hq_pos,dp.position)
+		var margin := _supply_clearance(dp)
+		if travel > distance * 1.5 or margin < clearance + 32.0 or margin + 8.0 < travel:
+			continue
+		if _mine_buildings().any(func(b): return b.def.role=="supply" and Game.flat_dist(b.position,dp.position)<24.0):
+			continue
+		alternatives.append(dp)
+	alternatives.sort_custom(_safer_supply)
+	for dp in alternatives:
+		var site = Game.suggest_supply_site("red_supply",pid,dp)
+		if site == null:
+			continue
+		var path := Game.find_path(hq_pos,Game.cell_center(site))
+		if not path.is_empty() and Game.world_to_cell(path.back()) == site:
+			return site
+	return null
+
 func _find_site(id: String, role: String):
 	var d: Dictionary = Defs.buildings[id]
 	var center = hq_pos
@@ -959,6 +1033,10 @@ func _find_site(id: String, role: String):
 					bd = dd
 					best = dp
 		if best != null:
+			if free_match and faction == "red" and not first_supply:
+				var flank = _flank_supply(best,bd)
+				if flank != null:
+					return flank
 			if free_match and first_supply:
 				var site = Game.suggest_supply_site(id, pid, best)
 				if site != null:
@@ -1346,8 +1424,27 @@ func _enemy_target():
 					best = u
 	return best
 
+func _release_interceptors(keep: Array) -> void:
+	for u in _red_interceptors:
+		if is_instance_valid(u) and u.alive and u.order=="guard" and not keep.has(u):
+			u.cmd_stop()
+	_red_interceptors = _red_interceptors.filter(func(u): return keep.has(u))
+
+func _red_raid_contact(threatened: Vector3):
+	for enemy in _spotted_units(true):
+		if not enemy.def.raider and enemy.def.id != "shadow_tech":
+			continue
+		var victim = enemy.target
+		if (is_instance_valid(victim) and victim.alive and victim.owner_id == pid
+				and victim.def.role in ["harvester","supply"] and Game.flat_dist(victim.position,threatened) <= 24.0
+				and Game.flat_dist(enemy.position,victim.position) <= enemy.weapon.range + victim.radius + 3.0):
+			return enemy
+	return null
+
 func _defend_logistics(army: Array, player: Dictionary) -> void:
 	if not Game.faction_openings or Game.time - float(player.get("logistics_hit_at", -99.0)) > RECENT_HIT_WINDOW:
+		if not _red_interceptors.is_empty():
+			_release_interceptors([])
 		logistics_guards.clear()
 		return
 	logistics_guards = logistics_guards.filter(func(u): return is_instance_valid(u) and u.alive)
@@ -1373,16 +1470,41 @@ func _defend_logistics(army: Array, player: Dictionary) -> void:
 							break
 			return
 	# Die Eskorte kommt aus der Reserve. Gebundene Trupps behalten ihre Ziele.
+	var raid = _red_raid_contact(threatened) if free_match and faction=="red" else null
+	if raid != null:
+		for guard in loading_guards:
+			if (is_instance_valid(guard) and guard.alive and guard.order=="guard"
+					and (not is_instance_valid(guard.target) or guard.target.def.role=="harvester")
+					and guard._in_fire_range(raid)
+					and Game.flat_dist(guard.guard_pos,raid.position) <= guard._scan_range()+raid.radius):
+				guard.target = raid
 	var candidates := army.filter(func(u):
 		return (u.weapon != null and u.weapon["ground"] and not u.flying and not u.def["hero"]
+			and not loading_guards.has(u) and (raid == null or (u.garrison < 0 and u.carrier == null and not u.pinned and u.weapon.min_range == 0))
 			and not attackers.has(u) and not raiders.has(u) and not event_squad.has(u)
 			and (u.target == null or logistics_guards.has(u)) and Game.flat_dist(u.position, threatened) < 58.0))
 	candidates.sort_custom(func(a, b):
+		if raid != null:
+			# Entscheidend ist die Zeit bis zum ersten Schuss, nicht bis zum Lkw.
+			var fire_a := maxf(0.0,Game.flat_dist(a.position,raid.position)-a.weapon.range-raid.radius) / maxf(1.0,a.def.speed)
+			var fire_b := maxf(0.0,Game.flat_dist(b.position,raid.position)-b.weapon.range-raid.radius) / maxf(1.0,b.def.speed)
+			if fire_a != fire_b:
+				return fire_a < fire_b
+			if (a.def.id=="red_at") != (b.def.id=="red_at"):
+				return a.def.id=="red_at"
 		var a_eta := Game.flat_dist(a.position, threatened) / maxf(1.0, float(a.def["speed"]))
 		var b_eta := Game.flat_dist(b.position, threatened) / maxf(1.0, float(b.def["speed"]))
 		return a_eta < b_eta)
 	logistics_guards = candidates.slice(0, 3)
+	if not _red_interceptors.is_empty():
+		_release_interceptors(logistics_guards)
 	for guard in logistics_guards:
+		if raid != null and guard.target == null and guard._in_fire_range(raid):
+			guard.cmd_guard(guard.position)
+			if not _red_interceptors.has(guard):
+				_red_interceptors.append(guard)
+			guard.target = raid
+			continue
 		if (guard.target == null and Game.flat_dist(guard.position, threatened) > 5.0
 				and (guard.order == "idle" or Game.flat_dist(guard.dest, threatened) > 8.0)):
 			guard.cmd_move(threatened, true)
