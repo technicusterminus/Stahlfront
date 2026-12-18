@@ -95,6 +95,8 @@ static func presets() -> Array:
 	for r in REGIONS:
 		_presets.append(clean({"name":r[0], "layout":r[1], "biome":r[2], "size":r[3],
 			"water":r[4], "hills":r[5], "forest":r[6], "resources":r[7], "seed":r[8], "islands":0.0}))
+	for hand in load("res://scripts/handmaps.gd").maps():
+		_presets.append(clean(hand))
 	return _presets
 
 static func preset(i: int) -> Dictionary:
@@ -158,6 +160,10 @@ static func _seg_d(p: Vector2, a: Vector2, b: Vector2) -> float:
 ## Vorberechnete Gewässerform (Mittelsee, Kanäle, Buchten) für schnelle Abstandsabfragen.
 static func sea_ctx(sp: Dictionary, starts: Array) -> Dictionary:
 	var k = float(sp["size"]) / 240.0
+	if sp.has("hand"):
+		# Handkarte: kein Meer, Buchten oder Kanäle aus dem Zufallsbaukasten; Wasser kommt aus der Karte selbst.
+		return {"R": -2000.0, "chw": 0.0, "bayr": 0.0, "layout": 0, "segs": [], "bays": [], "dry": 1.0, "cw": 0.0,
+			"axis": Vector2.RIGHT, "scale": k}
 	var water: float = sp["water"]
 	var ctx = {"R": sea_radius(sp), "chw": lerp(3.2, 6.5, water) * (0.8 + 0.2 * k), "bayr": lerp(6.0, 9.0, water) * (0.5 + 0.5 * k),
 		"layout": int(sp.get("layout", 0)), "segs": [], "bays": [],
@@ -234,6 +240,9 @@ static func resource_factor(sp: Dictionary) -> float:
 
 ## Lage aller Startpunkte und Vorkommen: {starts, depots: [[Vector2, Art, Menge]]}
 static func layout(sp: Dictionary) -> Dictionary:
+	if sp.has("hand"):
+		var sh: Dictionary = load("res://scripts/handmaps.gd").shape(sp)
+		return {"starts": sh["starts"], "depots": sh["depots"]}
 	var size: float = float(sp["size"])
 	var H = size * 0.5
 	var k = size / 240.0

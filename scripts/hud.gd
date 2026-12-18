@@ -846,20 +846,28 @@ func _open_map_dialog(summary: Label) -> void:
 	pre.focus_mode = Control.FOCUS_NONE
 	pre.add_item("Eigene Karte (Regler)")
 	var all = Maps.presets()
+	var hand_count: int = load("res://scripts/handmaps.gd").maps().size()
 	for i in all.size():
 		var a: Dictionary = all[i]
-		pre.add_item("%s  ·  %s" % [a.name, Maps.LAYOUT_NAMES[a.layout]])
+		pre.add_item("%s  ·  %s" % [a.name, a.get("kind", Maps.LAYOUT_NAMES[a.layout])])
 		if a.name == _cfg.map.name:
 			pre.select(i + 1)
 	pre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(pre)
 	var explore := _button("Neue Karten  ›", func():
-		var first := all.size() - Maps.REGIONS.size() + 1
-		var next: int = pre.selected + 1 if pre.selected >= first and pre.selected < all.size() else first
+		var first := all.size() - hand_count - Maps.REGIONS.size() + 1
+		var next: int = pre.selected + 1 if pre.selected >= first and pre.selected < all.size() - hand_count else first
 		pre.select(next)
 		pre.item_selected.emit(next), Vector2(160, 40))
 	explore.tooltip_text = "Durch die zwölf neuen Karten blättern"
 	top.add_child(explore)
+	var hand_first := all.size() - hand_count + 1
+	var by_hand := _button("Handkarten  ›", func():
+		var next: int = pre.selected + 1 if pre.selected >= hand_first and pre.selected < all.size() else hand_first
+		pre.select(next)
+		pre.item_selected.emit(next), Vector2(160, 40))
+	by_hand.tooltip_text = "Von Hand entworfene Karten: feste Basen, Pässe und Furten"
+	top.add_child(by_hand)
 	var body = HBoxContainer.new()
 	body.add_theme_constant_override("separation", 22)
 	v.add_child(body)
@@ -887,7 +895,7 @@ func _open_map_dialog(summary: Label) -> void:
 	layer.add_child(timer)
 	var terr = load("res://scripts/terrain.gd").new()
 	var refresh = func():
-		route.text = Maps.ROUTES[_cfg.map.layout]
+		route.text = String(_cfg.map["info"]) if _cfg.map.has("hand") else Maps.ROUTES[_cfg.map.layout]
 		var img: Image = terr.preview_image(Maps.clean(_cfg["map"]), 150)
 		prev.texture = ImageTexture.create_from_image(img)
 	timer.timeout.connect(refresh)
@@ -896,6 +904,7 @@ func _open_map_dialog(summary: Label) -> void:
 			return
 		_cfg["map"]["name"] = "Eigene Karte"
 		_cfg["map"].erase("shore_duel")
+		_cfg["map"].erase("hand")   # Regler ändern: aus der Handkarte wird eine Zufallskarte
 		pre.select(0)
 		timer.start()
 	var add_slider = func(key: String, text: String, lo: float, hi: float, step: float):

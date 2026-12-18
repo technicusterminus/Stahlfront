@@ -4,7 +4,7 @@ Ziel ist, in jedem Vergleich mindestens gleichauf zu sein. Diese Tabelle hält f
 
 | Vergleich | Stand | Beleg oder Lücke | Nächster Nachweis |
 |---|---|---|---|
-| Karten, Schiffe, Wetter | vorn | 43+ Gefechtskarten gegen 23 Mehrspielerkarten, steuerbare Flotten | Qualität der erzeugten Karten durch Spieler |
+| Karten, Schiffe, Wetter | vorn (Menge), offen (Qualität) | 43+ erzeugte Gefechtskarten und 3 Handkarten (`handmaps.gd`, punktsymmetrisch, Wegstrecken beider Seiten bis 4 % verschieden, `hand_map_fairness.gd`) gegen 23 Mehrspielerkarten, steuerbare Flotten | Handkarten von Spielern bewerten lassen |
 | Fraktionen und Fähigkeiten | etwa gleich | je 3 Fraktionen, Generalsfähigkeiten und Upgrades | Spielerurteil, ob sie sich verschieden anfühlen |
 | Bildrate in Großschlachten | hinten | 9 bis 10 Bilder/s bei 400 kämpfenden Einheiten auf stark ausgelastetem Rechner (vorher dort 7 bis 8), Spielzeit gedehnt | Rechenschritt unter 16 ms |
 | Befehlsreaktion | etwa gleich (nicht gegen das Original gemessen) | Marschbefehl an 200 Einheiten 10 ms (`command_latency_check.gd`) | Gefühl im Spiel |

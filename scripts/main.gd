@@ -609,6 +609,11 @@ func start_match(cfg: Dictionary, saved := {}) -> void:
 		cfg["ai_seed"] = randi()
 	var n_enemies: int = clampi(cfg["enemies"], 1, 3 if cfg.has("mission") else 7)
 	var requested_map: Dictionary = Maps.clean(cfg.get("map", map_spec))
+	var hand_players: int = load("res://scripts/handmaps.gd").players(requested_map)
+	if hand_players > 0 and n_enemies + 1 > hand_players and not cfg.has("mission"):
+		n_enemies = hand_players - 1
+		cfg["enemies"] = n_enemies
+		Game.notify("Diese Handkarte ist für %d Parteien gebaut. Es spielen %d." % [hand_players, hand_players], Color(1, 0.85, 0.4))
 	if not cfg.has("mission"):
 		requested_map = Maps.for_players(requested_map, n_enemies + 1)
 	if requested_map != map_spec:

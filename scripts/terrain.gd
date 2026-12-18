@@ -1,5 +1,6 @@
 extends Node3D
 const Maps = preload("res://scripts/maps.gd")
+const HandMaps = preload("res://scripts/handmaps.gd")
 ## Prozedurales Gelände: Höhenfeld, Mesh, Wasser, Bäume und Felsen, Begehbarkeitsraster.
 
 var SIZE := 240
@@ -217,11 +218,20 @@ func _try_generate(seed_val: int, starts: Array, depots: Array) -> bool:
 			islands.append([ip, ir])
 
 	heights.resize(N * N)
+	var hand: bool = spec.has("hand")
 	for iz in N:
 		for ix in N:
 			var x = float(ix) - half
 			var z = float(iz) - half
 			var h = (n1.get_noise_2d(x, z) * 7.5 + n2.get_noise_2d(x, z) * 1.6) * hm + 2.2
+			var e: float = min(half - abs(x), half - abs(z))
+			if hand:
+				# Handkarte: ruhiges Grundland, darauf die festen Formen (scripts/handmaps.gd)
+				h = HandMaps.ground(spec, n1, n2, Vector2(x, z))
+				if e < 16.0:
+					h += (16.0 - e) * (16.0 - e) * 0.085
+				heights[iz * N + ix] = HandMaps.height(spec, Vector2(x, z), h)
+				continue
 			var r = ridge.get_noise_2d(x, z)
 			if r > ridge_thr:
 				h += (r - ridge_thr) * 26.0 * lerp(0.7, 1.3, hills)
@@ -230,7 +240,6 @@ func _try_generate(seed_val: int, starts: Array, depots: Array) -> bool:
 			var l = lake.get_noise_2d((lx * wca + lz * wsa) * 0.72, (-lx * wsa + lz * wca) * 1.3)
 			if l > lake_thr:
 				h -= (l - lake_thr) * 11.0 + pow(l - lake_thr, 2.0) * 90.0
-			var e: float = min(half - abs(x), half - abs(z))
 			if e < 16.0:
 				h += (16.0 - e) * (16.0 - e) * 0.085
 			if _layout == 9:
@@ -392,6 +401,11 @@ func _try_generate(seed_val: int, starts: Array, depots: Array) -> bool:
 				var ax: Vector2 = _ctx["axis"]
 				if absf(wp.x * ax.y - wp.y * ax.x) < float(_ctx["cw"]) + 10.0 and absf(wp.dot(ax)) < float(_ctx["R"]) + 24.0:
 					continue
+			if spec.has("hand"):
+				if HandMaps.tree_roll(spec, cx, cz, G) < HandMaps.forest(spec, wp) and height_at(wp.x, wp.y) > WATER_Y + 0.8:
+					blocked[cz * G + cx] = 1
+					tree_cells.append(Vector2i(cx, cz))
+				continue
 			var fv: float = forest.get_noise_2d(wp.x, wp.y)
 			# im Wald dichter zur Mitte hin, am Waldrand lichter
 			var dens: float = clampf(0.35 + (fv - fthr) * 2.2, 0.35, 0.85)
@@ -515,6 +529,17 @@ func preview_image(sp: Dictionary, res: int) -> Image:
 			if l > lake_thr:
 				h -= (l - lake_thr) * 11.0 + pow(l - lake_thr, 2.0) * 90.0
 			var e: float = min(half - abs(wx), half - abs(wz))
+			if sp.has("hand"):
+				h = HandMaps.ground(sp, n1, n2, Vector2(wx, wz))
+				if e < 16.0:
+					h += (16.0 - e) * (16.0 - e) * 0.085
+				h = HandMaps.height(sp, Vector2(wx, wz), h)
+				for f in flats:
+					var dh = Vector2(wx, wz).distance_to(Vector2(f.x, f.y))
+					if dh < f.z:
+						h = lerp(h, 3.0, smoothstep(f.z, f.z * 0.6, dh))
+				img.set_pixel(x, y, Color(0.05, 0.14, 0.22).lerp(Color(0.1, 0.25, 0.35), clamp((h + 3.0) / 3.0, 0.0, 1.0)) if h < WATER_Y else Color(0.22, 0.32, 0.12).lerp(Color(0.55, 0.52, 0.45), clamp((h - 2.0) / 9.0, 0.0, 1.0)))
+				continue
 			if e < 16.0:
 				h += (16.0 - e) * (16.0 - e) * 0.085
 			var p = Vector2(wx, wz)
