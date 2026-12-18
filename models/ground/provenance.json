@@ -1,0 +1,5 @@
+{
+  "boden_gras": "Eigene Modelle, gerendert mit tools/blender/make_ground.py (Blender 5.1, Cycles)",
+  "boden_wald": "wie boden_gras",
+  "boden_erde": "wie boden_gras"
+}

@@ -700,6 +700,9 @@ func _build_mesh() -> void:
 	mat.set_shader_parameter("noise_tex", nt)
 	mat.set_shader_parameter("stone_tex", preload("res://models/resources/bio_stone_albedo.png"))
 	mat.set_shader_parameter("soil_tex", preload("res://models/resources/bio_rubble_albedo.png"))
+	for pair in [["turf","gras"],["litter","wald"],["earth","erde"]]:
+		mat.set_shader_parameter(pair[0]+"_tex", load("res://models/ground/boden_%s_albedo.png" % pair[1]))
+		mat.set_shader_parameter(pair[0]+"_n", load("res://models/ground/boden_%s_normal.png" % pair[1]))
 	mat.set_shader_parameter("disturbance", battle.texture)
 
 	mat.set_shader_parameter("fog_tex", Game.fog_tex)

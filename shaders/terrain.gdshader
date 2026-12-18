@@ -5,6 +5,13 @@ global uniform float wetness;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D stone_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D soil_tex : repeat_enable, filter_linear_mipmap;
+// Von oben gerenderte Bodendecke, Kacheln zu 2,4 m (tools/blender/make_ground.py)
+uniform sampler2D turf_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D turf_n : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D litter_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D litter_n : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D earth_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D earth_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D disturbance : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2D fog_tex : filter_linear, repeat_disable;
 uniform float map_size = 240.0;
@@ -26,6 +33,16 @@ float fog_at(vec2 uv) {
 	return mix(mix(0.0, 0.38, a.g), 1.0, smoothstep(0.15, 0.85, a.r));
 }
 varying vec3 wnrm;
+
+// Struktur einer Bodentextur als Verhältnis zu ihrem Mittelwert: Der Farbton bleibt beim Biom.
+// Zweite, gedrehte und größere Lage gegen sichtbare Wiederholung und für die Spielhöhe.
+const mat2 TURN = mat2(vec2(0.819, 0.574), vec2(-0.574, 0.819));
+vec3 cover(sampler2D tex, vec2 xz) {
+	vec3 mean = textureLod(tex, vec2(0.5), 10.0).rgb;
+	vec3 near = texture(tex, xz * 0.4167).rgb / mean;
+	vec3 wide = texture(tex, TURN * xz * 0.121).rgb / mean;
+	return near * mix(vec3(1.0), wide, 0.62);
+}
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -65,7 +82,16 @@ void fragment() {
 	float grit = texture(soil_tex,wpos.xz*0.32 + n2*0.075).g;
 	float exposed = smoothstep(0.43,0.77,n1*0.48+meadow*0.36+n2*0.16+(grit-0.4)*0.10+zn.r*0.08-zn.b*0.09);
 	float cliff = smoothstep(0.055, 0.22, slope + zn.a * 0.12 + (granite-0.5)*0.18);
-	vec3 col = mix(grass * (0.77 + 0.29*n3), dirt * (0.73 + 0.68*grit), exposed);
+	vec3 turf = cover(turf_tex, wpos.xz);
+	vec3 earth = cover(earth_tex, wpos.xz);
+	// Halme stehen über der Erde: der Übergang franst entlang der Struktur aus.
+	exposed = smoothstep(0.22, 0.78, exposed + (0.9 - turf.g) * 0.30 * (1.0 - abs(exposed * 2.0 - 1.0)));
+	grass *= mix(vec3(turf.g), turf, 0.65);
+	// Laub und Nadeln im Waldboden
+	float woods = smoothstep(0.42, 0.95, zn.b * 0.75 + (n2 - 0.5) * 1.1 + (n1 - 0.5) * 0.7) * 0.8;
+	vec3 litter = texture(litter_tex, TURN * wpos.xz * 0.33).rgb;
+	grass = mix(grass, litter * mix(vec3(1.0), grass * 8.0, 0.35), woods);
+	vec3 col = mix(grass * (0.84 + 0.22*n3), dirt * mix(vec3(earth.g), earth, 0.6) * 1.07, exposed);
 	col = mix(col, rock, cliff);
 	col = mix(col, rock * 1.12, zn.a * 0.5);
 	float beach = smoothstep(-0.28,1.62 + (n2-0.5)*1.25,wpos.y);
@@ -166,4 +192,10 @@ void fragment() {
 	float det = dot(dx,r);
 	vec3 gradient = r*dFdx(relief) + s*dFdy(relief);
 	NORMAL = normalize(NORMAL - gradient * sign(det) / max(abs(det),0.00001));
+	// Feinrelief der Bodendecke, von oben projiziert (Bildachse v zeigt nach +z).
+	float open = soil * beach * (1.0 - pit) * (1.0 - puddle);
+	vec2 bump = mix(texture(turf_n, wpos.xz * 0.4167).rg, texture(earth_n, wpos.xz * 0.4167).rg, exposed) * 2.0 - 1.0;
+	vec2 under = (texture(litter_n, TURN * wpos.xz * 0.33).rg * 2.0 - 1.0) * vec2(1.0, -1.0) * TURN;
+	bump = mix(bump * vec2(1.0, -1.0), under, woods * (1.0 - exposed)) * open * (1.0 - max(max(mw, mr), ms));
+	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(bump.x, 0.0, bump.y) * 0.75);
 }

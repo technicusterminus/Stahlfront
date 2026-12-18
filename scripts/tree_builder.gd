@@ -175,16 +175,16 @@ func _grow_mangrove() -> void:
 func _grow_willow() -> void:
 	center = Vector3(0, 3.5, 0)
 	extent = Vector3(2.05, 1.25, 2.0)
-	var ends := _broadleaf(1.55, 0.33, 6, 26, 2, 0.95, -0.2)
+	var ends := _broadleaf(1.55, 0.33, 6, 34, 4, 0.66, -0.9)
 	# Herabhängende Ruten rings um die Krone
 	for e in ends:
 		var out := Vector3(e.x, 0, e.z)
 		if out.length() < 0.55:
 			continue
-		for k in 3:
+		for k in 4:
 			var length: float = minf(rng.randf_range(1.5, 2.5), e.y - 0.45)
 			var dir := (out.normalized().rotated(Vector3.UP, rng.randf_range(-0.7, 0.7)) * 0.16 + Vector3.DOWN).normalized()
-			_card(e + Vector3(rng.randf_range(-0.2, 0.2), 0.12, rng.randf_range(-0.2, 0.2)), dir, length, 0.80, rng.randf() * PI, 0.05, k == 0, 1.4)
+			_card(e + Vector3(rng.randf_range(-0.2, 0.2), 0.12, rng.randf_range(-0.2, 0.2)), dir, length, 0.46, rng.randf() * PI, 0.05, k < 2, 1.35)
 
 func _grow_palm() -> void:
 	var trunk := _path(Vector3(0, -0.4, 0), Vector3(0.12, 1, 0.05).normalized(), 6.0, 9, 0.03, 0.10)
@@ -196,7 +196,7 @@ func _grow_palm() -> void:
 		var yaw := j * 2.39996
 		var lift := lerpf(-0.35, 1.5, float(j) / 16.0)
 		var dir := (Vector3(cos(yaw), lift, sin(yaw))).normalized()
-		_card(top, dir, rng.randf_range(2.1, 2.7), 1.15, rng.randf_range(-0.2, 0.2), -0.30, true, 1.0, 6)
+		_card(top, dir, rng.randf_range(2.1, 2.7), 0.88, rng.randf_range(-0.2, 0.2), -0.30, true, 1.0, 6)
 
 func _grow_snag() -> void:
 	var trunk := _path(Vector3(0, -0.45, 0), Vector3(0.06, 1, 0.04).normalized(), 5.3, 6, 0.12, 0.0)

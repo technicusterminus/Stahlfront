@@ -251,19 +251,29 @@ static func _rock_mesh(rng) -> ArrayMesh:
 	var sm = SphereMesh.new()
 	sm.radius = 1.0
 	sm.height = 1.5
-	sm.radial_segments = 12
-	sm.rings = 7
+	sm.radial_segments = 22
+	sm.rings = 12
 	var arr = sm.get_mesh_arrays()
 	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var nz = FastNoiseLite.new()
 	nz.seed = rng.randi()
 	nz.frequency = 0.9
+	# Bruchflächen aus eigenem Zufall: Findlinge brechen, sie sind keine Eier.
+	var cut := RandomNumberGenerator.new()
+	cut.seed = nz.seed
+	var planes: Array[Plane] = []
+	for i in 9:
+		var yaw := i * 2.39996 + cut.randf_range(-0.4, 0.4)
+		planes.append(Plane(Vector3(cos(yaw), cut.randf_range(-0.2, 1.1), sin(yaw)).normalized(), cut.randf_range(0.62, 0.86)))
 	for i in verts.size():
 		var v = verts[i]
 		var k = 1.0 + nz.get_noise_3dv(v) * 0.35
 		v *= k
+		for plane in planes:
+			v -= plane.normal * maxf(0.0, plane.distance_to(v)) * 0.88
+		v *= 1.12
 		v.y = max(v.y, -0.67) # an Böschungen bis in den Hang reichen
-		verts[i] = Vector3(round(v.x * 6.0) / 6.0, v.y, round(v.z * 6.0) / 6.0).lerp(v, 0.6)
+		verts[i] = v
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
@@ -316,7 +326,7 @@ static func _trees(t, rng, kind) -> void:
 			if not families.has(key):
 				families[key] = [[], []]
 			families[key][0].append([pose, Color.WHITE])
-			families[key][1].append([pose, Color(hue.r / own.r, hue.g / own.g, hue.b / own.b) * light])
+			families[key][1].append([pose, Color(hue.r / own.r, hue.g / own.g, hue.b / own.b) * light * (0.66 if family == "palm" else 1.0)])
 	var leaf_material := TreeBuilder.leaf_material()
 	var shadows := not OS.get_cmdline_user_args().has("--notreeshadow")
 	for key in families:
@@ -460,16 +470,8 @@ static func _rocks(t, rng) -> void:
 	fn.frequency = 0.03
 	fn.fractal_octaves = 5
 	nt.noise = fn
-	var nn = NoiseTexture2D.new()
-	nn.seamless = true
-	nn.as_normal_map = true
-	nn.bump_strength = 12.0
-	var fn2 = FastNoiseLite.new()
-	fn2.frequency = 0.05
-	fn2.fractal_octaves = 4
-	nn.noise = fn2
 	m.set_shader_parameter("noise_tex", nt)
-	m.set_shader_parameter("noise_n", nn)
+	m.set_shader_parameter("stone_tex", load("res://models/resources/bio_stone_albedo.png"))
 	var meshes = [_rock_mesh(rng), _rock_mesh(rng), _rock_mesh(rng)]
 	var lists = [[], [], []]
 	var rbio: Dictionary = load("res://scripts/biome.gd").of(t)
