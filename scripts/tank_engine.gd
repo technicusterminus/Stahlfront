@@ -4,12 +4,17 @@ const M = preload("res://scripts/models.gd")
 
 func fit(out: Dictionary,f: String,model: String) -> void:
 	var key := "engine/"+f+"/"+model
+	var heavy := model=="heavy_tank"
+	var small := model=="scorpion"
+	var z := -2.40 if model=="tank" else (-2.32 if heavy else (-1.815 if small else -2.15))
+	var y := 1.77 if heavy else (1.135 if model=="tank" else 1.235)
+	var w := 1.94 if heavy else (1.359 if small else 1.72)
+	out.field_drive.outlet = Vector3(0.624,1.823,z+0.083) if small else Vector3(w*0.235,y-0.195,z-0.26)
 	if not meshes.has(key):
+		# UV2 trägt nur bei beweglichen Teilen die lokale Drehachse. Dadurch
+		# bleiben Gitter und Schrauben fest und der Motor ein einziges Netz.
+		st.set_uv2(Vector2.ZERO)
 		var color: Color = PAINT[f]
-		var heavy := model=="heavy_tank"
-		var small := model=="scorpion"
-		var z := -2.40 if model=="tank" else (-2.32 if heavy else (-1.815 if small else -2.15))
-		var y := 1.77 if heavy else (1.135 if model=="tank" else 1.235)
 		if f=="west":
 			_west(z,model=="laser_tank")
 		elif small:
@@ -21,32 +26,38 @@ func fit(out: Dictionary,f: String,model: String) -> void:
 			_vents(Vector3(0,1.323,-1.91),1.52,0.496,6,color)
 			for s in [-1,1]:
 				_vents(Vector3(s*1.225,1.208,-1.926),0.445,0.385,5,color)
-		_rear(z,y,color,f,heavy)
+		_rear(z,y,color,w)
 	var parent: Node3D = out.get("chassis",out.root)
-	_attach(parent,key,"PowerPack",M._rel(parent,out.root).affine_inverse())
+	var pack := _attach(parent,key,"PowerPack",M._rel(parent,out.root).affine_inverse())
+	pack.extra_cull_margin = 0.12
+	out.field_drive.engine = pack
 
 func _vents(p: Vector3,w: float,depth: float,count: int,color: Color) -> void:
 	_solid(p,Vector3(w,0.092,depth),color,0.041)
 	_solid(p+Vector3.UP*0.046,Vector3(w-0.053,0.018,depth-0.051),SOOT,0.023)
 	for j in count:
 		var z := (j-(count-1)*0.5)*(depth-0.084)/count
+		st.set_uv2(Vector2(p.y+0.071,-p.z-z))
 		_solid(p+Vector3(0,0.071,z),Vector3(w-0.078,0.019,(depth-0.082)/count*0.92),STEEL,0,
 			1,Vector3.ZERO,Vector3(0.52,0,0))
+	st.set_uv2(Vector2.ZERO)
 	for s in [-1,1]:
 		_solid(p+Vector3(s*w*0.24,0.087,0),Vector3(0.021,0.029,depth-0.053),color)
 
 func _fan(p: Vector3,r: float,c: Color) -> void:
 	_turn(p-Vector3.UP*0.065,p+Vector3.UP*0.019,r,TRIM,r,0,24)
 	_turn(p+Vector3.UP*0.01,p+Vector3.UP*0.059,r,c,r*0.957,r*0.867,32)
-	for i in 10:
-		var a := i*TAU/10
+	st.set_uv2(Vector2(p.x,p.z))
+	for i in 7:
+		var a := i*TAU/7
 		var point := p+Vector3(sin(a)*r*0.51,0.031,cos(a)*r*0.51)
-		_solid(point,Vector3(0.31*r,0.017,0.65*r),STEEL,0.008,1,Vector3.ZERO,Vector3(0,a+0.29,0.31))
+		_solid(point,Vector3(0.384*r,0.015,0.65*r),Color("#929b9b"),0.008,1,Vector3.ZERO,Vector3(0,a+0.29,0.224))
+	st.set_uv2(Vector2.ZERO)
 	_turn(p,p+Vector3.UP*0.079,r*0.245,STEEL,r*0.201,0,14)
 	_bolt(p+Vector3.UP*0.079,Vector3.UP,r*0.11)
 	# Die Schutzgitter stehen über den Flügeln.
-	for i in range(-4,5):
-		var z := r*0.192*i
+	for i in range(-3,4):
+		var z := r*0.236*i
 		var w := sqrt(r*r*0.88-z*z)
 		_solid(p+Vector3(0,0.069,z),Vector3(w*2,0.014,0.012),DARK)
 	for i in 8:
@@ -100,6 +111,7 @@ func _open_engine(z: float) -> void:
 	var deck := Vector3(0,1.36,z+0.32)
 	_solid(deck,Vector3(1.568,0.148,0.767),DARK,0.093)
 	for s in [-1,1]:
+		st.set_uv2(Vector2(3.0,0))
 		var p := deck+Vector3(s*0.284,0.128,0)
 		var roll: float = -s*0.32
 		_solid(p,Vector3(0.368,0.211,0.663),STEEL,0.049,0.89,Vector3.ZERO,Vector3(0,0,roll))
@@ -115,23 +127,36 @@ func _open_engine(z: float) -> void:
 		for h in [0.066,0.249]:
 			_turn(stack+Vector3.UP*h,stack+Vector3.UP*(h+0.037),0.127,TRIM)
 		_pipe([stack,stack+Vector3.BACK*0.47,stack+Vector3(0,0.056,0.53)],0.055,STEEL)
+		st.set_uv2(Vector2.ZERO)
 		_vents(deck+Vector3(s*0.966,-0.282,0.103),0.353,0.655,7,PAINT.shadow)
+	st.set_uv2(Vector2(3.0,0))
 	_pipe([deck+Vector3(0,0.061,-0.325),deck+Vector3(0,0.277,-0.207),
 		deck+Vector3(0,0.281,0.224),deck+Vector3(0,0.069,0.355)],0.062,RUBBER)
+	# Sichtbare Riemenscheibe am hinteren Ende der Zylinderbänke.
+	var pulley := deck+Vector3(0,0.151,-0.406)
+	_turn(pulley+Vector3.BACK*0.115,pulley,0.145,RUBBER,0.148,0,24)
+	st.set_uv2(Vector2(-3.0,pulley.y))
+	_turn(pulley,pulley+Vector3.FORWARD*0.036,0.126,STEEL,0.116,0,18)
+	for i in 3:
+		var axis := Vector3.RIGHT.rotated(Vector3.BACK,i*TAU/3)
+		_beam(pulley+Vector3.FORWARD*0.045,pulley+Vector3.FORWARD*0.045+axis*0.105,0.026,EDGE)
+	_bolt(pulley+Vector3.FORWARD*0.049,Vector3.FORWARD,0.047)
+	st.set_uv2(Vector2.ZERO)
 	for x in [-0.71,0.71]:
 		var a := deck+Vector3(x,0,-0.364)
 		_pipe([a,a+Vector3.UP*0.212,a+Vector3(0,0.237,0.645),a+Vector3.BACK*0.726],0.024,STEEL)
 
-func _rear(z: float,y: float,color: Color,f: String,heavy: bool) -> void:
-	var w := 1.94 if heavy else (1.359 if f=="shadow" else 1.72)
+func _rear(z: float,y: float,color: Color,w: float) -> void:
 	var p := Vector3(0,y-0.23,z)
 	_solid(p,Vector3(w,0.464,0.24),color,0.083,0.958,Vector3(0,0,0.044))
 	for s in [-1,1]:
 		var exhaust := p+Vector3(w*s*0.235,0.035,-0.123)
 		_solid(exhaust,Vector3(w*0.385,0.24,0.084),SOOT,0.014)
 		for i in 4:
+			st.set_uv2(Vector2(-exhaust.y-i*0.055+0.081,-exhaust.z+0.078))
 			_solid(exhaust+Vector3(0,i*0.055-0.081,-0.078),Vector3(w*0.377,0.024,0.114),
 				STEEL.darkened(0.24),0.01,1,Vector3.ZERO,Vector3(-0.49,0,0))
+		st.set_uv2(Vector2.ZERO)
 		var edge := p+Vector3(s*w*0.445,-0.113,-0.113)
 		_solid(edge,Vector3(0.123,0.139,0.092),TRIM,0.016)
 		_solid(edge-Vector3.BACK*0.047,Vector3(0.098,0.071,0.027),Color("#b64229"))

@@ -291,7 +291,7 @@ func aim_point() -> Vector3:
 	return position + Vector3(0, body.position.y + float(model["height"]) * 0.45 * float(def["scale"]), 0)
 
 func muzzle_pos(second := false) -> Vector3:
-	var n: Node3D = turret if turret != null else body
+	var n: Node3D = model.get("gun_cradle",turret) if turret != null else body
 	if second and model.has("second_barrel"):
 		return n.global_transform * Vector3(-muzzle_local.x,muzzle_local.y,muzzle_local.z)
 	return n.global_transform * muzzle_local
@@ -1445,7 +1445,8 @@ func _do_burst(delta: float) -> void:
 		tp = burst_pos + Vector3(Game.rng.randf_range(-2, 2), 0, Game.rng.randf_range(-2, 2))
 	var second := model.has("second_barrel") and burst_left%2==0
 	var origin := muzzle_pos(second)
-	var range_origin: Vector3 = turret.global_transform * model.range_origin if model.has("range_origin") else origin
+	# Visuelle Höhenrichtung und Rückstoß verändern die Flugzeit nicht.
+	var range_origin: Vector3 = turret.global_transform*model.get("range_origin",muzzle_local) if model.has("gun_cradle") else origin
 	Weapons.fire(self, owner_id, weapon, origin, t, tp, dmg_mult(),range_origin)
 	_recoil(second)
 
@@ -1902,12 +1903,12 @@ func _animate(delta: float) -> void:
 				_dust_t = lerpf(0.68, 0.32, pace)
 				var stern: Vector3 = position - Vector3(sin(heading), 0, cos(heading)) * radius * 1.1
 				FX.ring(stern, Color(0.88, 0.94, 0.96, lerpf(0.14, 0.47, pace)), radius * lerpf(0.48, 0.92, pace), 1.23)
-	if is_vehicle and not flying and not naval and speed_now > 1.2 and visible:
+	if is_vehicle and not flying and not naval and speed_now > 1.2 and visible and not model.has("field_drive"):
 		_dust_t -= delta
 		if _dust_t <= 0.0:
 			_dust_t = 0.32
 			FX.dust(position - Vector3(sin(heading), 0, cos(heading)) * 1.8 + Vector3(0, 0.15, 0), 0.4)
-	if is_vehicle and not flying and not naval and not def["bike"] and visible:
+	if is_vehicle and not flying and not naval and not def["bike"] and visible and not model.has("field_drive"):
 		# Abgas: beim Anfahren ein dunkler Dieselstoß, während der Fahrt leichter Rauch (nur Optik)
 		var moving: bool = speed_now > 0.6
 		var pipe: Vector3 = position - Vector3(sin(heading), 0, cos(heading)) * radius * 0.9 + Vector3(0, body.position.y + float(model["height"]) * 0.38 * float(def["scale"]), 0)
@@ -1946,6 +1947,8 @@ func _animate(delta: float) -> void:
 		var f = (fwd - tilt_n * fwd.dot(tilt_n)).normalized()
 		transform.basis = Basis(tilt_n.cross(f).normalized(), tilt_n, f)
 		_animate_chassis(delta)
+		if visible and model.has("field_drive"):
+			model.field_drive.trails(self,delta)
 		_lay_marks(delta)
 		if turret != null and target == null and burst_left == 0:
 			_idle_turret_t += delta
@@ -2196,15 +2199,17 @@ func _animate_chassis(delta: float) -> void:
 			var pivot: Node3D = w[0]
 			pivot.rotation.x = wrapf(pivot.rotation.x + speed_now*delta/maxf(float(w[1])*sc,0.05),-PI,PI)
 	var tracks = model.get("track_visual")
-	if tracks != null:
-		var camera: Camera3D = Game.cam.cam
-		var near_camera := visible and camera.global_position.distance_squared_to(global_position) < 110.0 * 110.0
-		tracks.advance(delta, speed_now * delta / body.scale.x, near_camera)
 	var belt = model.get("track_belt")
+	if tracks == null and belt == null and not model.has("field_drive"):
+		return
+	var camera: Camera3D = Game.cam.cam
+	var near_camera := visible and camera.global_position.distance_squared_to(global_position) < 110.0 * 110.0
+	if model.has("field_drive"):
+		model.field_drive.step(self,delta,near_camera)
+	if tracks != null:
+		tracks.advance(delta, speed_now * delta / body.scale.x, near_camera)
 	if belt != null and visible:
-		var cam3: Camera3D = Game.cam.cam
-		var near_cam := cam3.global_position.distance_squared_to(global_position) < 110.0 * 110.0
-		belt.advance(speed_now * delta / body.scale.x, heading, delta, near_cam)
+		belt.advance(speed_now * delta / body.scale.x, heading, delta, near_camera)
 
 # ---------------------------------------------------------------- Schaden
 

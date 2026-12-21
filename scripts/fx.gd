@@ -982,6 +982,16 @@ static func ground_hit(pos: Vector3, away: Vector3, fraction: float) -> void:
 			"ramp":[Color("#493727"),Color("#77553a"),Color(0.25,0.2,0.13,0)]})
 		_emit(p,grit,_quad(false),8 if heavy else 4,0.51,true,1.0,4.0)
 
+static func track_spray(pos: Vector3,snow: bool,road: bool) -> void:
+	if not _seen(pos):
+		return
+	var c := Color(0.74,0.82,0.87) if snow else (Color(0.41,0.42,0.40) if road else Color(0.155,0.088,0.047))
+	var pm := _pm("track_spray_%s_%s" % [snow,road],{"dir":Vector3.UP,"spread":54.0,
+		"vmin":1.1,"vmax":2.96,"smin":0.042,"smax":0.235 if snow else 0.14,"erad":0.16,
+		"grav":Vector3(0,-6.8 if snow else -9.81,0),"damp":0.6,
+		"ramp":[Color(c,0.0),Color(c,0.62 if road else 0.94),Color(c,0.81),Color(c,0.0)]})
+	_emit(pos,pm,_quad(false,true),7,0.59,true,0.92,2.4)
+
 static func dust(pos: Vector3, size := 1.0) -> void:
 	if not _seen(pos):
 		return

@@ -507,6 +507,8 @@ An den Panzern aller drei Parteien lässt sich der Schaden jetzt auch am Laufwer
 
 Beim Koloss feuern beide Rohre nacheinander mit eigenem Rückstoß. [Zwölf Bildpaare der sechs Panzer](docs/panzertuerme.md) zeigen die Geschütze, die Aufbauten auf dem Turm und die Motorbereiche von Westbund, Roter Allianz und Schattenfront.
 
+Panzer sammeln je nach Fahrstrecke und Gelände Staub, Schlamm und Schnee. Regen spült losen Staub ab, angetrocknete Erde bleibt zurück. Lüfter und Kühllamellen reagieren auf die Fahrt, die Geschütze richten sich in der Höhe aus. [Drei bewegte Nahaufnahmen und 15 Bildpaare](docs/fahrspuren.md) zeigen die Unterschiede bei allen drei Parteien.
+
 Der [Vorher-nachher-Vergleich mit 96 Soldaten](docs/grafik-schlachtfeld.md) zeigt die Infanterie der drei Parteien, Waldboden und Bewuchs sowie dasselbe Gefecht bei Tag und in der Dämmerung. Dichte Gefechte wirbeln Staub auf, größere Einschläge drücken das Gras nieder und hinterlassen vorübergehend Brandspuren.
 
 Der [Belastungstest mit 200 und 400 Soldaten](docs/grosse-gefechte.md) trennt die Bildrate der Übersicht vom laufenden Gefecht. Bei vielen sichtbaren Figuren und niedriger Bildrate reduziert das Spiel vorübergehend die Grafikdetails der Übersicht. Beim Heranzoomen kehrt die vorherige Qualität zurück. Die Bedienoberfläche behält ihre volle Auflösung.

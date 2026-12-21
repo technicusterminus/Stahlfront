@@ -95,6 +95,8 @@ static func capture(main) -> Dictionary:
 			item.merge({"state": _fields(o, UNIT), "refs": _refs(o, LINKS), "wings": Game.nids(o._wings),
 				"riders": Game.nids(o.passengers),
 				"stealth": o.stealthed, "body": o.body.transform})
+			if o.model.has("field_drive"):
+				item["field_drive"] = o.model.field_drive.snapshot()
 			if not o.ability_state.is_empty() and not o.ability_option.is_empty():
 				item["ability_option"] = o.ability_option
 			if not o.target_marks.is_empty():
@@ -229,6 +231,8 @@ static func restore(main, state: Dictionary) -> void:
 			o.ability_option = item.get("ability_option", "")
 			o.target_marks = item.get("target_marks", {}).duplicate()
 			o.body.transform = item.body
+			if item.has("field_drive") and o.model.has("field_drive"):
+				o.model.field_drive.restore(item.field_drive,o.speed_now)
 			o.body.visible = o.garrison < 0
 			o._set_stealth(item.stealth)
 			for key in ["truce", "guard_weapon"]:

@@ -60,7 +60,7 @@ Neben dem kurzen Geschütz sitzen unterschiedlich geneigte Zusatzplatten. Die He
 
 Beim Koloss lag der alte Schusspunkt unten an der Wanne. Die Granaten starten jetzt an den beiden Mündungen, auch bei gedrehtem Turm. Für die Flugdauer gilt weiterhin der bisherige Bezugspunkt. Schaden, Reichweite, Salvenlänge und Feuerrate bleiben unverändert.
 
-Der Rückstoß variiert je nach Waffentyp. Am stärksten sieht man ihn bei den Kanonen. Die zusätzlichen Geräte auf dem Turm und die Details am Motordeck werden nur aus der Nähe gezeichnet. Die Lüfter und Motorbauteile sind statisch. Fahrzeuge desselben Typs teilen sich die Geometrie, die Bewegung der Rohre bleibt unabhängig.
+Der Rückstoß variiert je nach Waffentyp. Am stärksten sieht man ihn bei den Kanonen. Die zusätzlichen Geräte auf dem Turm und die Details am Motordeck werden nur aus der Nähe gezeichnet. Fahrzeuge desselben Typs teilen sich die Geometrie, die Bewegung der Rohre bleibt unabhängig. Die [neuen Nahaufnahmen](fahrspuren.md) zeigen die beweglichen Motorbauteile und die Höhenrichtung der Geschütze.
 
 ## Prüfung und Bildvergleich
 

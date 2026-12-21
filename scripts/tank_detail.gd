@@ -15,9 +15,13 @@ static func fit(out: Dictionary,f: String,model: String) -> void:
 		# der Salve bleibt der bisherige Bezugspunkt erhalten.
 		out.range_origin = out.muzzle
 		out.muzzle = Vector3(-0.35,0.40,4.84)
-	out.barrel = new().gun(out.turret,kind,f,model,out.muzzle)
+	out.field_drive = load("res://scripts/field_drive.gd").new(model,out.muzzle)
+	out.gun_cradle = Node3D.new()
+	out.gun_cradle.name = "GunCradle"
+	out.turret.add_child(out.gun_cradle)
+	out.barrel = new().gun(out.gun_cradle,kind,f,model,out.muzzle)
 	if twin:
-		out.second_barrel = new().gun(out.turret,kind,f,model,Vector3(0.35,0.40,4.84))
+		out.second_barrel = new().gun(out.gun_cradle,kind,f,model,Vector3(0.35,0.40,4.84))
 	new().turret(out,kind,f,model)
 	load("res://scripts/tank_engine.gd").new().fit(out,f,model)
 
@@ -113,8 +117,8 @@ func turret(out: Dictionary,kind: String,f: String,model: String) -> void:
 	if not meshes.has(key):
 		var color: Color = PAINT[f]
 		var heavy := model=="heavy_tank"
-		var pos: Vector3 = out.muzzle
-		pos.z = 1.53 if model=="tank" or heavy else (1.03 if f=="shadow" else 1.24)
+		var pos: Vector3 = out.field_drive.pivot
+		pos.x = out.muzzle.x
 		for i in (2 if heavy else 1):
 			var p := Vector3(-pos.x if i else pos.x,pos.y,pos.z)
 			var r := 0.266 if model=="laser_tank" else (0.227 if heavy else 0.204)

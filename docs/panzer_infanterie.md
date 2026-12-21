@@ -38,7 +38,7 @@ Der Skorpion hat eine abgesetzte Kommandantenluke, Sichtblöcke und eine seitlic
 - **Unter 25 %** hängt ein Stück der Kette herab. Die abgerissene Kette steht still, während die Räder und die gegenüberliegende Kette weiterlaufen. Rauch und Flammen treten am Motorraum aus.
 - **Bei der Reparatur** wechselt der Panzer ab 25 % zurück zur kleinen Beule. Ab 50 % sitzt die Kette wieder gerade. Die Gebrauchsspuren des Grundmaterials bleiben sichtbar.
 
-Der Schaden ist eine optische Rückmeldung. Fahrgeschwindigkeit, Steuerung und Kampfwerte bleiben gleich. Die Schmutzschicht ist Teil des Materials und verändert sich beim Fahren nicht. Die kleinen Schweißnähte und Halterungen sind für die Nahansicht gedacht.
+Der Schaden ist eine optische Rückmeldung. Fahrgeschwindigkeit, Steuerung und Kampfwerte bleiben gleich. Über den festen Gebrauchsspuren sammelt sich bei jedem Panzer [Schmutz je nach Fahrt und Wetter](fahrspuren.md). Die kleinen Schweißnähte und Halterungen sind für die Nahansicht gedacht.
 
 ## Figuren und Prüfung
 
