@@ -1,6 +1,6 @@
 # Stahlfront
 
-Im freien Gefecht stehen **55 Karten mit zehn Geländeformen** zur Auswahl. Unter „Karte und Tageszeit“ blättert „Neue Karten“ durch die Vorlagen 44 bis 55. Über „Kartentyp“ kannst du jede Form für eine eigene Karte verwenden. Dazu kommen vier **von Hand entworfene Karten** (Nr. 56 bis 59, „Handkarten ›“): **Hohlweg** (1 gegen 1, Felsgrat mit Hohlweg und zwei Pässen), **Zwei Furten** (1 gegen 1, ein Fluss mit zwei Übergängen) **Kreuzpass** (bis 4 Parteien, Felsring mit vier Toren) und **Binnensee** (1 gegen 1, großer See mit Buchten bis ans Lager, die KI baut Schiffe). Sie sind punktsymmetrisch gebaut, beide Seiten haben dasselbe Gelände. Die Formen stehen in `scripts/handmaps.gd`.
+Im freien Gefecht stehen **55 Karten mit zehn Geländeformen** zur Auswahl. Unter „Karte und Tageszeit“ blättert „Neue Karten“ durch die Vorlagen 44 bis 55. Über „Kartentyp“ kannst du jede Form für eine eigene Karte verwenden. Dazu kommen vier **von Hand entworfene Karten** (Nr. 56 bis 59, „Handkarten ›“): **Hohlweg** (1 gegen 1, Felsgrat mit Hohlweg und zwei Pässen), **Zwei Furten** (1 gegen 1, ein Fluss mit zwei Übergängen), **Kreuzpass** (bis 4 Parteien, Felsring mit vier Toren) und **Binnensee** (1 gegen 1, großer See mit Buchten bis ans Lager, die KI baut Schiffe). Sie sind punktsymmetrisch gebaut, beide Seiten haben dasselbe Gelände. Die Formen stehen in `scripts/handmaps.gd`.
 
 | Kartentyp | Vorlagen |
 |---|---|
