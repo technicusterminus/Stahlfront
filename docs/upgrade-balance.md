@@ -49,3 +49,16 @@ Vergleich von `e64ad3e` (vorher) mit `aa1538d` (nachher): Seeds 7, 31 und 55, je
 Alle 18 Partien liefen ohne Skriptfehler. Eine Verschiebung zwischen den Fraktionen ist bei neun Partien nicht erkennbar. Die Reihenfolge ist in beiden Ständen gleich: Westbund vorn, Schattenfront hinten. Das Einnehmen gegnerischer Gebäude ist in dieser Reihe nicht enthalten.
 
 In drei weiteren Partien mit Einnehmen (Seeds 11, 12 und 13, Westbund auf dem ersten Startplatz, 1100 s) überlebte jedes Mal nur der Westbund. Die KI erforschte das Einnehmen in zwei Partien und übernahm insgesamt ein Gebäude. Ein Vergleich ohne Einnehmen fehlt.
+
+## Gesamtpaket auf Stand `0323c61` nachgemessen
+
+Gleicher Aufbau wie die erste Messreihe: `tools/measure_balance.sh` mit `--map=2 --verbose`, Seeds 7, 31, 55, 77, 101, 123, 151, 173, 900 s, 24 Partien je Stand. Vorher ist `0323c61` unverändert, nachher dasselbe mit den drei Upgrade-Änderungen.
+
+| Überlebt | Westbund | Rote Allianz | Schattenfront |
+|---|---:|---:|---:|
+| vorher | 17 von 24 (71 %) | 18 (75 %) | 12 (50 %) |
+| nachher | 21 von 24 (88 %) | 17 (71 %) | 16 (67 %) |
+
+Ohne die Änderungen sind die drei Parteien auf Silberkreuz inzwischen deutlich näher beieinander als in der ersten Messreihe. Die Rote KI erforschte Wolframkern nachher in 19 von 24 Partien, vorher nie. Der Westbund überlebt mit den schwächeren Schutzwesten nicht seltener. Bei 24 Partien liegt das Rauschen bei etwa ±10 Prozentpunkten. Die Messung stützt die Übernahme also auch auf diesem Stand nicht, und das Paket bleibt draußen.
+
+Beide Reihen zeigten rund 1000 Skriptfehler, unabhängig von den Upgrades. Sie stammen aus den Animationen in `battle_motion.gd` (`duplicate` auf einer fehlenden Animation) und `march_palette.gd:22` (`get_track_count` auf einer fehlenden Animation).
