@@ -6,6 +6,7 @@ const UpgradeVisuals = preload("res://scripts/upgrade_visuals.gd")
 
 const Models = preload("res://scripts/models.gd")
 const FX = preload("res://scripts/fx.gd")
+const Debris = preload("res://scripts/battle_debris.gd")
 const Veg = preload("res://scripts/vegetation.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 const Transport = preload("res://scripts/transport.gd")
@@ -107,6 +108,7 @@ var ring: MeshInstance3D
 var muzzle_local = Vector3.ZERO
 var _anim_t := 0.0
 var _foot_player: AnimationPlayer
+var _dive_at := -99.0
 var _foot_state := -1       # zuletzt gezeigte Haltung des Fernmodells
 var _foot_speed := 0.0
 var _foot_stride := 1.0     # Tempo, bei dem der gezeigte Gang natürlich abläuft
@@ -1940,9 +1942,14 @@ func _animate_foot(delta: float) -> void:
 	if ap != null:
 		# Animierter Soldat: Gehen, Schießen oder Stehen
 		var firing := Game.time - _last_fire_t < 0.5 and _has_shoot
+		var hurt: bool = _infantry_detail != null and hp <= max_hp * 0.35
+		var diving: bool = Game.time - _dive_at < 1.6
+		if diving and (speed_now > 0.4 or firing or cover_goal.is_finite()):
+			_dive_at = -99.0
+			diving = false
 		if _infantry_detail != null and _infantry_detail.visible:
 			# Aus der Ferne nur bei einer Änderung an den AnimationPlayer gehen.
-			var state := int(pinned)+(2 if speed_now > 0.4 else 0)+(4 if firing else 0)
+			var state := int(pinned)+(2 if speed_now > 0.4 else 0)+(4 if firing else 0)+8*int(hurt)+16*int(diving)
 			# Im Gehen zeigt die Figur den Gang, ein neuer Schuss zählt dann nicht.
 			if state == _foot_state and (state & 6 != 4 or _last_animated_shot == _last_fire_t):
 				if state & 2 and speed_now != _foot_speed:
@@ -1954,7 +1961,11 @@ func _animate_foot(delta: float) -> void:
 		else:
 			_foot_state = -1
 		var want_anim: StringName = &"Idle"
-		if pinned and ap.has_animation(&"Crouch"):
+		if diving:
+			want_anim = &"field/Dive"
+		elif hurt and not firing and not pinned:
+			want_anim = &"field/Limp" if speed_now > 0.4 else &"field/Wounded"
+		elif pinned and ap.has_animation(&"Crouch"):
 			want_anim = &"LowWalk" if speed_now > 0.4 else &"Crouch"
 			if firing and speed_now <= 0.4 and ap.has_animation(&"CoverShot"):
 				want_anim = &"CoverShot"
@@ -1966,13 +1977,15 @@ func _animate_foot(delta: float) -> void:
 		if ap.current_animation != want_anim:
 			var walking := ap.current_animation in [&"Walk",&"LowWalk"] and want_anim in [&"Walk",&"LowWalk"]
 			var phase := ap.current_animation_position/maxf(ap.current_animation_length,0.001) if walking else 0.0
-			ap.play(want_anim,0.06 if shot else 0.19)
-			if not shot:
+			ap.play(want_anim,0.06 if shot or diving else 0.19)
+			if diving:
+				ap.seek(Game.time-_dive_at,true)
+			elif not shot:
 				ap.seek(phase*ap.current_animation_length if walking else fposmod(_anim_t, maxf(ap.current_animation_length, 0.001)))
 			elif _last_animated_shot == _last_fire_t:
 				ap.seek(Game.time-_last_fire_t,true)
 		var pace := 1.0
-		if want_anim in [&"Walk",&"LowWalk"]:
+		if want_anim in [&"Walk",&"LowWalk",&"field/Limp"]:
 			var stride := 0.888 if want_anim==&"LowWalk" else (1.136 if def.model=="worker" else (1.204 if def.model=="inf_at" else 1.292))
 			_foot_stride = maxf(0.1,stride*body.scale.x*1.3)
 			pace = clampf(speed_now/_foot_stride,0.55,2.2)
@@ -2141,6 +2154,10 @@ func take_damage(amount: float, attacker_pid: int, attacker) -> void:
 			_shield_fx_t = Game.time + 0.4
 			FX.sparkle(aim_point(), Color(0.4, 0.85, 1.0))
 	hp -= amount
+	if (_infantry_detail != null and hp > 0 and amount > 0 and garrison < 0 and carrier == null
+			and speed_now <= 0.4 and Game.time - _dive_at > 3.0 and Game.time - _last_fire_t >= 0.5
+			and (last_hit_type in ["shell","artillery","bomb"] or (pinned and amount >= max_hp*0.12))):
+		_dive_at = Game.time
 	last_hit_t = Game.time
 	if amount > 0.0:
 		if _infantry_detail!=null and visible and Game.time>=_hit_flash_t and Game.is_visible_cell(position):
@@ -2401,17 +2418,21 @@ func _throw_turret() -> void:
 
 func _make_wreck() -> void:
 	var b = body
+	var sustained: bool = visible and Game.is_visible_cell(position) and not naval and not def.bike \
+		and get_tree().get_node_count_in_group("hot_wreck") < Debris.MAX_FIRES
 	var gt = b.global_transform
 	remove_child(b)
 	Game.fx_root.add_child(b)
 	b.global_transform = gt
+	if sustained:
+		b.add_to_group("hot_wreck")
 	# Verkohlt statt schwarz: Form und Bemalung bleiben schwach erkennbar, einzelne Teile glühen nach
 	var ember := ShaderMaterial.new()
 	ember.shader = preload("res://shaders/cooling_metal.gdshader")
 	ember.set_shader_parameter("ash", preload("res://scripts/bld_wreck.gd")._soot_tex())
 	_char(b, ember)
 	var cool := b.create_tween()
-	cool.tween_method(func(t: float): ember.set_shader_parameter("heat", t), 1.0, 0.0, 11.0)
+	cool.tween_method(func(t: float): ember.set_shader_parameter("heat", t), 1.0, 0.0, Debris.BURN_TIME if sustained else 11.0)
 	if not flying and not def["bike"]:
 		# Wucht der Explosion: Wrack hüpft kurz und bleibt schief liegen
 		var jolt := b.create_tween()
@@ -2434,8 +2455,8 @@ func _make_wreck() -> void:
 		_crash_fall(tw, b, Vector3(sin(heading), 0.0, cos(heading)), maxf(speed_now, def["speed"] * 0.5),
 			fixed_wing, float(def["scale"]), rots)
 	elif Game.is_visible_cell(b.global_position):
-		FX.fire_burn(b, Vector3(0, 1.0, 0))
-	tw.tween_interval(10.0)
+		Debris.burn(b,1.0,sustained)
+	tw.tween_interval(Debris.BURN_TIME+Debris.COOL_TIME if sustained else 10.0)
 	tw.tween_property(b, "position:y", -2.5, 4.0).as_relative()
 	tw.tween_callback(b.queue_free)
 
@@ -2488,7 +2509,7 @@ static func _crash_fall(tw: Tween, b: Node3D, fwd: Vector3, spd: float, wing: bo
 		if lick != null and is_instance_valid(lick):
 			lick.emitting = false
 		if seen:
-			FX.fire_burn(b, Vector3(0, 0.8, 0))
+			Debris.burn(b,0.8,b.is_in_group("hot_wreck"))
 	tw.tween_callback(boom)
 	var rest := land + fwd * spd * (0.3 if wing else 0.06)
 	rest.y = Game.terrain.ground_y(rest.x, rest.z) + 0.1 * sc
@@ -2502,28 +2523,32 @@ func _make_corpse(blast := false, push := Vector3.ZERO) -> void:
 	remove_child(b)
 	Game.fx_root.add_child(b)
 	b.global_transform = gt
-	if blast and visible:
-		# Generals-Art: von der Explosion weggeschleudert, überschlägt sich und schlägt auf
+	if blast and visible and Game.is_visible_cell(b.global_position):
+		# Der Körper fällt mit einknickenden Knien. Die leichtere Ausrüstung fliegt weiter.
 		push.y = 0.0
 		var away := push.normalized() if push.length() > 0.1 else Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
 		var start: Vector3 = b.global_position
-		var land := start + away * randf_range(2.5, 4.5)
+		if _infantry_detail != null and garrison < 0 and carrier == null:
+			Debris.scatter(start,away,def.faction,int(get_meta("nid",0)))
+		var land := start + away * randf_range(1.4, 2.45)
 		land.y = Game.terrain.ground_y(land.x, land.z)
-		var peak := randf_range(2.0, 3.5)
-		var spin := randf_range(1.5, 2.5) * (1.0 if randf() < 0.5 else -1.0)
+		var peak := randf_range(0.35, 0.65)
+		var spin := randf_range(-0.65,0.65)
 		var rot0: Vector3 = b.rotation
-		var axis := away.cross(Vector3.UP)
+		var animated := _foot_player != null and _foot_player.has_animation("Die")
+		if animated:
+			_foot_player.speed_scale = 1.0
+			_foot_player.play("Die",0.08)
 		var fly := func(t: float):
 			if not is_instance_valid(b):
 				return
 			var p := start.lerp(land, t)
 			p.y += peak * 4.0 * t * (1.0 - t)
 			b.global_position = p
-			b.rotation = rot0 + Vector3(axis.x, 0, axis.z) * spin * PI * t
+			b.rotation = rot0 + Vector3(0.0 if animated else -1.49,spin,0.0)*t
 		var bt = b.create_tween()
-		bt.tween_method(fly, 0.0, 1.0, 0.75)
+		bt.tween_method(fly, 0.0, 1.0, 0.62)
 		bt.tween_callback(func(): FX.dust(land, 0.6))
-		bt.tween_property(b, "rotation:x", -PI / 2 * 0.95, 0.15)
 		bt.tween_interval(5.0)
 		bt.tween_property(b, "position:y", -1.5, 2.0).as_relative()
 		bt.tween_callback(b.queue_free)

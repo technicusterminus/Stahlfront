@@ -799,6 +799,11 @@ func _formation_move(us: Array, g: Vector3, attack: bool, append := false, guard
 	for u in us:
 		biggest = maxf(biggest, float(u.radius))
 	var spacing := maxf(2.6, biggest * 2.0 + 1.6)
+	# Trupps zu Fuß staffeln sich paarweise. Keine Zufallszahlen im
+	# Befehlsstrom, feste Plätze und gemischte Kolonnen bleiben erhalten.
+	var loose := not locked and n >= 4 and us.all(func(u): return not u.is_vehicle and u.weapon != null)
+	if loose:
+		spacing = maxf(spacing, 3.05)
 	# Sortieren: Einheiten links/rechts passend zu ihrem Platz
 	if not locked:
 		us.sort_custom(func(a, b):
@@ -813,6 +818,11 @@ func _formation_move(us: Array, g: Vector3, attack: bool, append := false, guard
 		var off = right * (col - (width - 1) * 0.5) * spacing - dir * row * spacing
 		if locked:
 			off = layout[Game.nid(us[i])] - layout_center
+		elif loose:
+			var stagger := 0.42 if row % 2 else -0.42
+			var pair := 0.34 if (col / 2 + row) % 2 else -0.34
+			off += right * (stagger + sin(i * 2.39) * 0.38)
+			off += dir * (pair + cos(i * 1.73 + row) * 0.46)
 		var goal: Vector3 = g + off
 		goal.x = clampf(goal.x, -Game.HALF + 8.0, Game.HALF - 8.0)
 		goal.z = clampf(goal.z, -Game.HALF + 8.0, Game.HALF - 8.0)

@@ -150,6 +150,10 @@ func _run() -> void:
 	check(not blocked_step, "Alle Einheiten passieren auf freien Zellen")
 	ctrl.toggle_formation()
 	check(not ctrl.formation_locked(troops), "Aufstellung gelöst")
+	if OS.get_cmdline_user_args().has("--loose-return"):
+		await _return_on_foot(center)
+		quit(1 if failures else 0)
+		return
 	if not bridge:
 		await _check_guard(anchor)
 	check(game.running, "Simulation aktiv")
@@ -160,6 +164,28 @@ func _run() -> void:
 		print("MOTION Schritte ",game.motion_steps," Abweichungen ",game.motion_errors)
 		check(game.motion_steps > 0 and game.motion_errors == 0,"Bewegungsvergleich")
 	quit(1 if failures else 0)
+
+func _return_on_foot(center: Vector2i) -> void:
+	var foot := troops.filter(func(u): return not u.is_vehicle)
+	var goal: Vector3 = game.cell_center(center)
+	game.ctrl._formation_move(foot,goal,false)
+	var cells := {}
+	var depths := {}
+	for u in foot:
+		cells[game.world_to_cell(u.dest)] = true
+		depths[snappedf(u.dest.x,0.1)] = true
+	check(cells.size()==4 and depths.size()>=3,"Vier eigene Plätze in gestaffelten Reihen")
+	var blocked := false
+	for tick in 3600:
+		await physics_frame
+		for u in foot:
+			if not game.is_free(game.world_to_cell(u.position)):
+				blocked = true
+		if foot.all(func(u): return u.order=="idle" and game.flat_dist(u.position,u.dest)<3.0):
+			break
+	check(not blocked,"Rückweg durch freie Zellen")
+	check(foot.all(func(u): return u.order=="idle" and game.flat_dist(u.position,u.dest)<3.0),
+		"Vier Infanteristen erreichen die lockere Aufstellung")
 
 func _fill_region(rect: Rect2i, solid: bool) -> void:
 	game.astar_heavy.fill_solid_region(rect,solid)

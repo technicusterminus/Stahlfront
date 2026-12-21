@@ -2,7 +2,8 @@ extends RefCounted
 ## Aus den Originalanimationen eine gemeinsame Tabelle für die Fernansicht erzeugen.
 ## Drei RGBA-Texel je Gelenk enthalten die drei Zeilen der affinen Transformation.
 const STEPS := 24
-const CLIPS := ["Idle", "Walk", "Shoot", "Die", "Crouch", "LowWalk", "CoverShot"]
+const CLIPS := ["Idle", "Walk", "Shoot", "Die", "Crouch", "LowWalk", "CoverShot",
+	"field/Dive", "field/Wounded", "field/Limp"]
 
 static func bake(rig: Skeleton3D, player: AnimationPlayer) -> ImageTexture:
 	var count := rig.get_bone_count()

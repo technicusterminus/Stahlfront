@@ -336,6 +336,7 @@ Jede Waffe hat gegen jede Panzerungsklasse (Infanterie, leicht, schwer, Luft, Ge
 | Wegpunkt anhängen | **Shift+Rechtsklick** ins Gelände oder auf die Minikarte. **A**, dann **Shift+Linksklick** hängt einen Angriffsmarsch an. Ein normaler Marschbefehl oder Stopp ersetzt die Route. |
 | Gebäude einnehmen | Infanterie auswählen, **C** und das gegnerische Gebäude anklicken, oder Strg+Rechtsklick darauf |
 | Stellung bewachen | **V**, dann Ziel anklicken. Bewaffnete Einheiten verteidigen ihren Posten und kehren nach dem Gefecht zurück. |
+| Lockere Aufstellung | Ab vier bewaffneten Infanteristen staffelt sich ein reiner Fußtrupp am Ziel in versetzten Reihen. Gemischte Verbände behalten ihre gewohnten Abstände. |
 | Feste Formation | Mindestens zwei Einheiten auswählen und **Strg+F** drücken. Sie beziehen am Ziel wieder ihre gespeicherte Aufstellung. Bodentruppen passen ihr Marschtempo an die langsamste Einheit an und dürfen in Engstellen einzeln passieren. Erneut **Strg+F** löst die Formation für weitere Marschbefehle. |
 | Fahrzeugwanne ausrichten | **Ausrichten** in der Befehlsleiste wählen und ins Gelände klicken. **F** richtet ausgewählte Bodenkampffahrzeuge direkt zum Mauszeiger aus. In einer festen Formation drehen sie parallel in die Richtung vom Gruppenmittelpunkt zum Ziel. |
 | Stopp | **S** |
@@ -496,6 +497,8 @@ Die drei Kampagnen sind spielbar. Die Missionsfiguren nutzen bestehende Einheite
 **Optionale C++-Erweiterung für Bewegung und Zielsuche unter Windows x64.** Im Projektordner mit installiertem Godot 4.7 und den Visual Studio Build Tools 2022 (Desktopentwicklung mit C++) einmal `native\build.cmd` ausführen. Bei anderem Dateinamen den vollständigen Pfad zur Godot-Konsolenversion als erstes Argument übergeben. Der Build erzeugt die Schnittstelle mit dem lokalen Godot und legt `native/search.dll` ab. Nach Änderungen in `native/` oder einem Wechsel der Godot-Version bei geschlossenem Spiel neu bauen. Die DLL ist ein lokales Build-Ergebnis. Ohne sie verwendet das Spiel die Skriptvarianten. Mit `--script-motion` und `--script-search` lassen sich Bewegung und Zielsuche unabhängig auf ihre Skriptvariante umstellen, mit `--script-tick` der Takt der Fußeinheiten.
 
 Im [Grafikvergleich der drei Parteien](docs/grafik-gefechte.md) zeigen animierte Aufnahmen aus dem Spiel, wie die Hauptquartiere einstürzen. Die Nahaufnahmen zeigen auch die neuen Fahrzeugseiten, Laufrollen und ausglühenden Wracks.
+
+Der [Bildvergleich zur Infanterie](docs/frontlinie.md) zeigt die lockere Aufstellung, Trefferreaktionen und Wrackbrände. Bei höchstens 35 % Lebenspunkten zeigen Soldaten eine Schonhaltung. Sie erholen sich sichtbar, sobald ihre Lebenspunkte wieder über der Schwelle liegen. Auch bei länger brennenden Fahrzeugen gilt die Deckung weiterhin zehn Sekunden.
 
 Der [Vorher-nachher-Vergleich mit 96 Soldaten](docs/grafik-schlachtfeld.md) zeigt die Infanterie der drei Parteien, Waldboden und Bewuchs sowie dasselbe Gefecht bei Tag und in der Dämmerung. Dichte Gefechte wirbeln Staub auf, größere Einschläge drücken das Gras nieder und hinterlassen vorübergehend Brandspuren.
 

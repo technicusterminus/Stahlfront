@@ -59,6 +59,9 @@ func setup(root: Node3D, faction: String, model: String, team: Color) -> void:
 		parts.append(part)
 	_player = root.find_children("*","AnimationPlayer",true,false).front()
 	_player.set_meta("formation",self)
+	if make:
+		kit.battle = preload("res://scripts/battle_motion.gd").build(rig,_player)
+	_player.add_animation_library("field",kit.battle)
 	_original = root.get_child(0)
 	_rest = _original.transform
 	if make:
@@ -68,7 +71,7 @@ func setup(root: Node3D, faction: String, model: String, team: Color) -> void:
 	name = "Formation"
 	mesh = kit.mesh
 	transform = M._rel(rig,root)
-	custom_aabb = AABB(Vector3(-1.2,-0.4,-1.3),Vector3(2.4,2.7,2.6))
+	custom_aabb = AABB(Vector3(-1.2,-0.4,-1.3),Vector3(2.4,2.7,3.8))
 	hide()
 	root.add_child(self)
 	_face = head
