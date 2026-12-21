@@ -15,12 +15,13 @@ static func coating(f: String, kind: String, tint: Color, baked: ShaderMaterial 
 		mat.set_shader_parameter("age",{"west":0.59,"red":0.81,"shadow":0.94}[f])
 		mat.set_shader_parameter("dirt_map",M._shared("grime"))
 		mat.set_shader_parameter("metal_data",Surfaces._texture_for("metal","data"))
-		mat.set_shader_parameter("colors",kind in ["deck","hub"])
+		mat.set_shader_parameter("colors",kind in ["deck","hub","hardware"])
 		mat.set_shader_parameter("tread",kind=="link")
 		mat.set_shader_parameter("wheel",kind in ["wheel","hub"])
 		mat.set_shader_parameter("skirt",kind in ["skirt","mark"])
 		mat.set_shader_parameter("markings",kind=="mark")
-		mat.set_shader_parameter("upper",kind=="turret")
+		mat.set_shader_parameter("upper",kind in ["turret","hardware"])
+		mat.set_shader_parameter("hardware",kind=="hardware")
 		if baked!=null:
 			mat.set_shader_parameter("baked",true)
 			mat.set_shader_parameter("paint",baked.get_shader_parameter("paint"))
@@ -35,7 +36,10 @@ static func fit(out: Dictionary, f: String) -> void:
 		var part := node as MeshInstance3D
 		if not part.visible or not part.mesh or part.name==&"Pennant":
 			continue
-		if part.name in [&"Bodywork",&"Welds",&"TurretFittings"]:
+		if part.name in [&"MainGun",&"SecondGun",&"TurretGear",&"PowerPack",&"TurretFittings"]:
+			part.material_override = coating(f,"hardware",Color.WHITE)
+			continue
+		if part.name in [&"Bodywork",&"Welds"]:
 			part.material_override = coating(f,"deck",Color.WHITE)
 			continue
 		var skirt := String(part.name).begins_with("SidePanel")
@@ -52,6 +56,12 @@ static func fit(out: Dictionary, f: String) -> void:
 			elif src is ShaderMaterial and src.shader==preload("res://shaders/vehicle_paint.gdshader"):
 				tint = src.get_shader_parameter("tint")
 				baked = src
+			elif src is BaseMaterial3D and src.resource_name.begins_with("ConcreteDark"):
+				tint = Color("#5e614e")
+			elif src is BaseMaterial3D and src.resource_name.begins_with("Olive") and f=="red":
+				tint = Color("#635e4a")
+			elif src is BaseMaterial3D and src.resource_name.begins_with("Optics"):
+				tint = Color("#3d626b")
 			elif skirt and src is BaseMaterial3D:
 				tint = src.albedo_color
 				if src.emission_enabled:

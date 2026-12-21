@@ -600,6 +600,7 @@ static func build_unit(model: String, col: Color, faction: String) -> Dictionary
 	if VEH.has(model) and not OS.get_cmdline_user_args().has("--nofit"):
 		load("res://scripts/faction_detail.gd").vehicle(out, faction, model, col)
 	if model in preload("res://scripts/squad_support.gd").TANKS and STYLE.has(faction):
+		load("res://scripts/tank_detail.gd").fit(out,faction,model)
 		load("res://scripts/armor_finish.gd").fit(out,faction)
 	clear_style()
 	return out
@@ -612,7 +613,6 @@ static func _build_unit(model: String, col: Color, faction: String) -> Dictionar
 			custom["root"].add_child(track_visual)
 			track_visual.setup(custom["root"])
 			custom["track_visual"] = track_visual
-			_add_bore_to_custom(custom["root"])
 			custom["chassis"] = custom["root"].find_child("Chassis", true, false)
 		if model in ["corvette", "cruiser", "gunboat", "battleship", "skiff", "frigate", "speedboat", "jetski", "submarine", "minisub", "carrier", "landingcraft"]:
 			load("res://scripts/ships.gd").dress_custom(custom, model, faction)
@@ -694,39 +694,6 @@ static func _inf(r: Node3D, col: Color, faction: String, model: String, out: Dic
 		out["muzzle"] = Vector3(0.22, 1.43, 0.95)
 	out["height"] = 2.2
 
-## Rohre sind hohl: dunkle Seelenbohrung, deren Vorderseite knapp vor der Mündung liegt (Lauf entlang +Z des Knotens).
-static func bore(parent: Node3D, radius: float, front_z: float, y := 0.0, x := 0.0) -> void:
-	var m := MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = radius
-	c.bottom_radius = radius
-	c.height = 0.5
-	c.radial_segments = 14
-	c.rings = 1
-	m.mesh = c
-	var bm := StandardMaterial3D.new()
-	bm.albedo_color = Color(0.01, 0.01, 0.01)
-	bm.roughness = 0.95
-	m.material_override = bm
-	m.rotation = Vector3(PI / 2, 0, 0)
-	m.position = Vector3(x, y, front_z + 0.006 - 0.25)
-	m.name = "Bore"
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(m)
-
-## Falke (eigenes GLB): Bohrung an das Rohrende setzen.
-static func _add_bore_to_custom(root: Node3D) -> void:
-	var br: Node3D = root.find_child("Barrel", true, false)
-	if br == null:
-		return
-	var zmax := -INF
-	var w := 0.0
-	for mi in br.find_children("*", "MeshInstance3D", true, false):
-		var a: AABB = (mi as MeshInstance3D).get_aabb()
-		zmax = max(zmax, a.end.z + (mi as Node3D).position.z)
-		w = max(w, a.size.x)
-	if zmax > -INF:
-		bore(br, w * 0.24, zmax)
 
 static func _tank(r: Node3D, pc: Material, model: String, out: Dictionary, faction: String) -> void:
 	var small = model == "scorpion"
@@ -743,28 +710,10 @@ static func _tank(r: Node3D, pc: Material, model: String, out: Dictionary, facti
 	profile.new().shell(t, Vector3(1.74 * k, 0.55, 1.97 * k), Vector3(0, 0.27, 0), pc, 0.32, 0.79)
 	box(t, Vector3(1.2 * k, 0.35, 0.5), Vector3(0, 0.25, 1.1 * k), pc, Vector3(-0.5, 0, 0))
 	cyl(t, 0.22, 0.25, 0.25, Vector3(0.35, 0.65, -0.3), pc)
-	var br = node(t, Vector3.ZERO)
-	match model:
-		"laser_tank":
-			cyl(br, 0.16, 0.2, 2.2, Vector3(0, 0.3, 1.9), steel(), Vector3(PI / 2, 0, 0))
-			cyl(t, 0.22, 0.22, 0.5, Vector3(0, 0.3, 0.9), glow(Color(0.2, 0.9, 1.0), 4.0), Vector3(PI / 2, 0, 0))
-			sph(br, 0.18, Vector3(0, 0.3, 3.0), glow(Color(0.4, 1.0, 1.0), 6.0))
-			out["muzzle"] = Vector3(0, 0.3, 3.1)
-		"flame_tank":
-			cyl(br, 0.14, 0.2, 1.2, Vector3(0, 0.3, 1.4), steel(), Vector3(PI / 2, 0, 0))
-			bore(br, 0.08, 2.0, 0.3)
-			for sx in [-0.5, 0.5]:
-				cyl(r, 0.32, 0.32, 1.4, Vector3(sx, 1.45, -1.4), mat(Color(0.5, 0.18, 0.1), 0.4, 0.5), Vector3(PI / 2, 0, 0))
-			out["muzzle"] = Vector3(0, 0.3, 2.1)
-		_:
-			cyl(br, 0.09, 0.11, 2.6 * k, Vector3(0, 0.3, 1.9 * k), steel(), Vector3(PI / 2, 0, 0), 10)
-			cyl(br, 0.14, 0.14, 0.35, Vector3(0, 0.3, 3.1 * k), dark(), Vector3(PI / 2, 0, 0), 10)
-			bore(br, 0.06, 3.1 * k + 0.175, 0.3)
-			out["muzzle"] = Vector3(0, 0.3, 3.3 * k)
+	out.muzzle = Vector3(0,0.3,{"laser_tank":3.1,"flame_tank":2.1}.get(model,3.3*k))
 	if small:
 		profile.new().shell(t,Vector3(0.4,0.35,0.9),Vector3(0.81,0.32,-0.2),olive(),0.085,0.9)
 	load("res://scripts/armor_joints.gd").new().cupola(t,faction,model)
-	out["barrel"] = br
 	out["turret"] = t
 	out["height"] = 2.2
 
@@ -778,11 +727,7 @@ static func _heavy(r: Node3D, pc: Material, out: Dictionary) -> void:
 	var t = node(r, Vector3(0, 1.58, -0.3))
 	box(t, Vector3(2.1, 0.75, 2.4), Vector3(0, 0.37, 0), pc)
 	box(t, Vector3(1.8, 0.4, 0.7), Vector3(0, 0.3, 1.4), pc, Vector3(-0.5, 0, 0))
-	var br = node(t, Vector3.ZERO)
-	for sx in [-0.35, 0.35]:
-		cyl(br, 0.11, 0.13, 3.0, Vector3(sx, 0.4, 2.3), steel(), Vector3(PI / 2, 0, 0), 10)
 	box(t, Vector3(0.6, 0.4, 0.6), Vector3(-0.6, 0.95, -0.4), dark())
-	out["barrel"] = br
 	out["turret"] = t
 	out["muzzle"] = Vector3(0, 0.4, 3.8)
 	out["height"] = 2.8
@@ -1299,7 +1244,8 @@ static func _fittings(r: Node3D, faction: String, model: String, out: Dictionary
 			var gm = glow(Color(0.4, 0.85, 1.0), 3.0)
 			for sx in [-1.0, 1.0]:
 				_bb(Vector3(0.04, 0.05, L * 0.62), Vector3(sx * (W * 0.5 + 0.03), top * 0.62, 0.0), gm)
-			_bs(0.17, Vector3(W * 0.5 - 0.5, top + 0.12, rear + 0.8), gm)
+			if not tank:
+				_bs(0.17, Vector3(W * 0.5 - 0.5, top + 0.12, rear + 0.8), gm)
 			_bb(Vector3(0.28, 0.14, 0.34), Vector3(-0.3, top + 0.1, L * 0.5 - 0.7), dark())
 			_bs(0.07, Vector3(-0.3, top + 0.12, L * 0.5 - 0.52), gm)
 		"red":
@@ -1319,10 +1265,10 @@ static func _fittings(r: Node3D, faction: String, model: String, out: Dictionary
 				_bb(Vector3(0.08, 0.5, 0.7 + k * 0.1), Vector3((W * 0.5 + 0.04) * (1.0 if k % 2 == 0 else -1.0), top * 0.6, -L * 0.2 + k * L * 0.18), rust if k != 1 else tin, Vector3(0.1 * k, 0, 0.12 * (k - 1)))
 			for k in 4:
 				_bc(0.0, 0.1, 0.4, Vector3(-0.45 + k * 0.3, top * 0.5, L * 0.5 + 0.12), steel(), Vector3(PI / 2, 0, 0), 6)
-			_bc(0.3, 0.3, 0.16, Vector3(0, top + 0.5, rear + 0.1), dark(), Vector3(PI / 2, 0, 0), 14)
-			_bc(0.26, 0.26, 0.55, Vector3(W * 0.5 - 0.4, top + 0.28, rear + 0.5), rust, Vector3.ZERO, 10)
-			_bb(Vector3(0.55, 0.32, 0.4), Vector3(-W * 0.5 + 0.55, top + 0.16, rear + 0.5), mat(Color(0.5, 0.45, 0.3), 0.0, 0.95), Vector3(0, 0.3, 0))
 			if not tank:
+				_bc(0.3, 0.3, 0.16, Vector3(0, top + 0.5, rear + 0.1), dark(), Vector3(PI / 2, 0, 0), 14)
+				_bc(0.26, 0.26, 0.55, Vector3(W * 0.5 - 0.4, top + 0.28, rear + 0.5), rust, Vector3.ZERO, 10)
+				_bb(Vector3(0.55, 0.32, 0.4), Vector3(-W * 0.5 + 0.55, top + 0.16, rear + 0.5), mat(Color(0.5, 0.45, 0.3), 0.0, 0.95), Vector3(0, 0.3, 0))
 				_bc(0.02, 0.02, 1.3, Vector3(W * 0.5 - 0.3, top + 0.65, 0.2), dark(), Vector3.ZERO, 6)
 				_bb(Vector3(0.02, 0.4, 0.6), Vector3(W * 0.5 - 0.3, top + 1.15, 0.5), cloth, Vector3(0, 0.3, 0))
 	# Scheinwerfer vorn

@@ -26,7 +26,7 @@ static var _rocket_mesh: Mesh
 static var _shell_mat: Material
 static var _rocket_mat: Material
 
-func launch(s, p: int, weapon: Dictionary, from: Vector3, tgt, to: Vector3, damage: float) -> void:
+func launch(s, p: int, weapon: Dictionary, from: Vector3, tgt, to: Vector3, damage: float, range_origin := Vector3.INF) -> void:
 	src = s
 	pid = p
 	w = weapon
@@ -37,7 +37,8 @@ func launch(s, p: int, weapon: Dictionary, from: Vector3, tgt, to: Vector3, dama
 	dmg = damage
 	global_position = from
 	toxic = s != null and is_instance_valid(s) and s.def.get("faction", "") == "shadow" and w["type"] == "artillery"
-	var dist = from.distance_to(to)
+	# Bei Doppelgeschützen behalten beide Schüsse dieselbe Flugzeit zum Ziel.
+	var dist := (range_origin if range_origin.is_finite() else from).distance_to(to)
 	var speed = 60.0
 	match w["type"]:
 		"rocket":

@@ -505,6 +505,8 @@ Bei schwerer Verwundung können Sanitäter oder freie Schützen Kameraden aus de
 
 An den Panzern aller drei Parteien lässt sich der Schaden jetzt auch am Laufwerk ablesen. Unter 50 % Lebenspunkten verzieht sich die Kette, unter 25 % hängt sie auf der getroffenen Seite herab. [Neun Vorher-Nachher-Vergleiche](docs/panzer_infanterie.md) zeigen die Panzer, ihre Gebrauchsspuren und die neuen Körperproportionen der Infanterie.
 
+Beim Koloss feuern beide Rohre nacheinander mit eigenem Rückstoß. [Zwölf Bildpaare der sechs Panzer](docs/panzertuerme.md) zeigen die Geschütze, die Aufbauten auf dem Turm und die Motorbereiche von Westbund, Roter Allianz und Schattenfront.
+
 Der [Vorher-nachher-Vergleich mit 96 Soldaten](docs/grafik-schlachtfeld.md) zeigt die Infanterie der drei Parteien, Waldboden und Bewuchs sowie dasselbe Gefecht bei Tag und in der Dämmerung. Dichte Gefechte wirbeln Staub auf, größere Einschläge drücken das Gras nieder und hinterlassen vorübergehend Brandspuren.
 
 Der [Belastungstest mit 200 und 400 Soldaten](docs/grosse-gefechte.md) trennt die Bildrate der Übersicht vom laufenden Gefecht. Bei vielen sichtbaren Figuren und niedriger Bildrate reduziert das Spiel vorübergehend die Grafikdetails der Übersicht. Beim Heranzoomen kehrt die vorherige Qualität zurück. Die Bedienoberfläche behält ihre volle Auflösung.

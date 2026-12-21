@@ -127,8 +127,6 @@ var _fly_cur = 0.0
 var _dust_t = 0.0
 var _exhaust_t = 0.0
 var _parked_t = 9.0   # wie lange das Fahrzeug schon steht (für den Anfahrstoß aus dem Auspuff)
-var _turret_rest = null
-var _recoil_tw: Tween
 var _damage_stage := 0          # 0 heil, 1 raucht (unter 50 %), 2 brennt (unter 25 %)
 var _track_side := 1
 var _damage_fx: Array = []
@@ -292,28 +290,37 @@ func set_selected(v: bool) -> void:
 func aim_point() -> Vector3:
 	return position + Vector3(0, body.position.y + float(model["height"]) * 0.45 * float(def["scale"]), 0)
 
-func muzzle_pos() -> Vector3:
+func muzzle_pos(second := false) -> Vector3:
 	var n: Node3D = turret if turret != null else body
+	if second and model.has("second_barrel"):
+		return n.global_transform * Vector3(-muzzle_local.x,muzzle_local.y,muzzle_local.z)
 	return n.global_transform * muzzle_local
 
 ## Geschützrückstoß: nur das Rohr (samt Mündungsbremse) fährt zurück und schiebt sich wieder vor.
-func _recoil() -> void:
-	var br = model.get("barrel")
+func _recoil(second := false) -> void:
+	var br: Node3D = model.get("second_barrel" if second else "barrel")
 	if br == null or not visible:
 		return
-	if _turret_rest == null:
-		_turret_rest = br.position
-	if _recoil_tw != null and _recoil_tw.is_valid():
-		_recoil_tw.kill()
-	br.position = _turret_rest
+	# Die zweite Granate des Koloss fällt in die Vorholbewegung des ersten Rohres.
+	# Jeder Lauf besitzt deshalb seinen eigenen Ausgangspunkt und Rückstoß.
+	if not br.has_meta("rest_pos"):
+		br.set_meta("rest_pos",br.position)
+	var rest: Vector3 = br.get_meta("rest_pos")
+	var tween: Tween = br.get_meta("recoil",null) if br.has_meta("recoil") else null
+	if tween != null and tween.is_valid():
+		tween.kill()
+	br.position = rest
 	var depth = 0.38 * float(def["scale"])
-	if weapon != null and weapon["type"] == "flak":
+	if def.model in Game.Squad.TANKS:
+		depth = 0.025 if def.model=="laser_tank" else (0.055 if def.model=="flame_tank" else 0.25)
+	elif weapon != null and weapon["type"] == "flak":
 		depth = 0.1
 	# Rückstoß drückt die ganze Wanne kurz nach hinten (wie die Federung beim Anfahren)
 	_suspension_velocity += clampf(depth * 0.9, 0.08, 0.5)
-	_recoil_tw = create_tween()
-	_recoil_tw.tween_property(br, "position", _turret_rest + Vector3(0, 0, -depth), 0.05)
-	_recoil_tw.tween_property(br, "position", _turret_rest, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tween = br.create_tween()
+	br.set_meta("recoil",tween)
+	tween.tween_property(br, "position", rest + Vector3(0, 0, -depth), 0.05)
+	tween.tween_property(br, "position", rest, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 
 ## Aufleuchtende Schildblase bei Treffern (Westbund).
 func _shield_flash() -> void:
@@ -1436,8 +1443,11 @@ func _do_burst(delta: float) -> void:
 		tp = t.aim_point() if not t.is_building else t.position + Vector3(0, 1.5, 0)
 	elif weapon["type"] == "artillery":
 		tp = burst_pos + Vector3(Game.rng.randf_range(-2, 2), 0, Game.rng.randf_range(-2, 2))
-	Weapons.fire(self, owner_id, weapon, muzzle_pos(), t, tp, dmg_mult())
-	_recoil()
+	var second := model.has("second_barrel") and burst_left%2==0
+	var origin := muzzle_pos(second)
+	var range_origin: Vector3 = turret.global_transform * model.range_origin if model.has("range_origin") else origin
+	Weapons.fire(self, owner_id, weapon, origin, t, tp, dmg_mult(),range_origin)
+	_recoil(second)
 
 # ---------------------------------------------------------------- Sammeln
 

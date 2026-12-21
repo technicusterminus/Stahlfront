@@ -5,7 +5,7 @@ const FX = preload("res://scripts/fx.gd")
 const Strongholds = preload("res://scripts/strongholds.gd")
 const Projectile = preload("res://scripts/projectile.gd")
 
-static func fire(src, pid: int, w: Dictionary, from: Vector3, target, tpos: Vector3, mult: float) -> void:
+static func fire(src, pid: int, w: Dictionary, from: Vector3, target, tpos: Vector3, mult: float, range_origin := Vector3.INF) -> void:
 	var dmg: float = w["dmg"] * mult
 	var tvalid: bool = target != null and is_instance_valid(target) and target.alive
 	var wt: String = w["type"]
@@ -42,4 +42,4 @@ static func fire(src, pid: int, w: Dictionary, from: Vector3, target, tpos: Vect
 		_:
 			var p = Projectile.new()
 			Game.fx_root.add_child(p)
-			p.launch(src, pid, w, from, target if tvalid else null, tpos, dmg)
+			p.launch(src, pid, w, from, target if tvalid else null, tpos, dmg, range_origin)

@@ -12,6 +12,7 @@ uniform bool colors = false;
 uniform float age = 0.6;
 uniform bool skirt = false;
 uniform bool upper = false;
+uniform bool hardware = false;
 uniform bool tread = false;
 uniform bool wheel = false;
 uniform bool markings = false;
@@ -72,6 +73,14 @@ void fragment() {
 	ALBEDO = mix(coat,vec3(0.23,0.21,0.17),polish*0.72);
 	METALLIC = clamp((tread ? 0.58 : 0.18)+0.43*abrasion+0.30*polish-mud*0.46,0.0,0.88);
 	ROUGHNESS = clamp(0.61+micro.b*0.33+mud*0.28-0.25*abrasion-0.29*polish+heat*0.19,0.32,0.97);
+	if (hardware) {
+		bool lens = UV.x>=1.0;
+		bool laser = COLOR.b>0.83 && COLOR.g>0.62;
+		METALLIC = lens ? 0.30 : clamp(METALLIC+0.21,0.0,0.89);
+		ROUGHNESS = lens ? 0.16 : max(0.32,ROUGHNESS-0.12);
+		if (lens) { ALBEDO = mix(vec3(0.008,0.03,0.042),vec3(0.075,0.29,0.35),UV.y); }
+		if (laser) { EMISSION = COLOR.rgb*1.72; }
+	}
 	// Ein Relief aus kleinen Lackausbrüchen und den Rändern der Schmutzkruste.
 	float bump = near*(0.0025*mud+0.0012*micro.r-0.0010*abrasion);
 	vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX);
