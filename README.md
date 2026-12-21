@@ -509,6 +509,8 @@ Beim Koloss feuern beide Rohre nacheinander mit eigenem Rückstoß. [Zwölf Bild
 
 Panzer sammeln je nach Fahrstrecke und Gelände Staub, Schlamm und Schnee. Regen spült losen Staub ab, angetrocknete Erde bleibt zurück. Lüfter und Kühllamellen reagieren auf die Fahrt, die Geschütze richten sich in der Höhe aus. [Drei bewegte Nahaufnahmen und 15 Bildpaare](docs/fahrspuren.md) zeigen die Unterschiede bei allen drei Parteien.
 
+Jede Laufrolle federt einzeln über Bodenwellen. Die Ketten folgen dem Gelände und werfen auf nasser Erde Schlamm auf. [Drei Vergleichsfahrten und sechs Bildpaare](docs/fahrwerk.md) zeigen das Fahrwerk vor und nach dem Umbau.
+
 Der [Vorher-nachher-Vergleich mit 96 Soldaten](docs/grafik-schlachtfeld.md) zeigt die Infanterie der drei Parteien, Waldboden und Bewuchs sowie dasselbe Gefecht bei Tag und in der Dämmerung. Dichte Gefechte wirbeln Staub auf, größere Einschläge drücken das Gras nieder und hinterlassen vorübergehend Brandspuren.
 
 Der [Belastungstest mit 200 und 400 Soldaten](docs/grosse-gefechte.md) trennt die Bildrate der Übersicht vom laufenden Gefecht. Bei vielen sichtbaren Figuren und niedriger Bildrate reduziert das Spiel vorübergehend die Grafikdetails der Übersicht. Beim Heranzoomen kehrt die vorherige Qualität zurück. Die Bedienoberfläche behält ihre volle Auflösung.

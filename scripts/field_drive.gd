@@ -2,6 +2,7 @@ extends RefCounted
 ## Fahrspuren am Fahrzeug. Das Material und die Netze gehören dem Typ,
 ## der Belag und der mechanische Zustand immer nur einer einzelnen Wanne.
 const FX = preload("res://scripts/fx.gd")
+const Mud = preload("res://scripts/track_mud.gd")
 const Biome = preload("res://scripts/biome.gd")
 const SAMPLE := 0.20
 const STEP := 1.0/64.0
@@ -30,6 +31,7 @@ var _old_speed := 0.0
 var _roar := 0.0
 var _smoke := 0.0
 var _spray := 0.0
+var _mud_metres := 0.0
 var _side := 1.0
 var _track_side := 1.0
 var _render := DisplayServer.get_name()!="headless"
@@ -147,17 +149,41 @@ func trails(u,dt: float) -> void:
 	var speed: float = absf(u.speed_now)
 	_spray -= dt
 	_smoke -= dt
+	# Die Greifstege reißen auf beiden Seiten in kurzen Abständen Erde los.
+	# Feiner Sprühnebel bleibt ein seltenerer, eigener Effekt.
+	if speed>1.2 and ground_wet>0.28 and snow<=0.28 and not paved:
+		_mud_metres += speed*dt
+		if _mud_metres>=0.33:
+			_mud_metres = fmod(_mud_metres,0.33)
+			for i in 2:
+				_throw_soil(u,i,speed,true)
+	else:
+		_mud_metres = 0.0
 	if speed>1.2 and _spray<=0.0:
 		_spray = (0.42 if paved else 0.28)-engine_load*0.088
-		var p: Vector3 = u.body.to_global(Vector3(_track_side*minf(1.51,float(u.radius)/u.body.scale.x*0.71),0.12,outlet.z*0.77))
+		var side := 1 if _track_side>0.0 else 0
 		_track_side *= -1.0
-		if snow>0.28 or ground_wet>0.28:
-			FX.track_spray(p,snow>0.28,paved)
-		elif not paved:
-			FX.dust(p,0.28+engine_load*0.27)
+		_throw_soil(u,side,speed,false)
 	if _smoke<=0.0 and (speed>0.45 or _roar>0.23 or u._damage_stage>0):
 		var puff: bool = _roar>0.69 or u._damage_stage==2
 		_smoke = 0.64-0.18*engine_load-0.071*u._damage_stage
 		var point := engine.to_global(Vector3(outlet.x*_side,outlet.y,outlet.z))
 		_side *= -1.0
 		FX.exhaust(point,puff)
+
+func _throw_soil(u,side: int,speed: float,clumps: bool) -> void:
+	var belt = u.model.get("track_belt")
+	var track = u.model.get("track_visual",belt)
+	if track==null or track.springs.is_empty() or (track.damage_stage==2 and track.damage_side==side):
+		return
+	var spring = track.springs[side]
+	var rear: float = -2.16 if belt==null else belt._sides[side].zr-belt._sides[side].R*0.68
+	var point: Vector3 = track.to_global(Vector3(spring.x,0.19+spring.travel[0],rear))
+	if clumps:
+		var heading: Vector3 = u.global_basis.z.normalized()
+		var outward: Vector3 = u.global_basis.x.normalized()*signf(spring.x)
+		Mud.kick(point,heading,outward,speed,ground_wet,u.body.scale.x)
+	elif snow>0.28 or ground_wet>0.28:
+		FX.track_spray(point,snow>0.28,paved)
+	elif not paved:
+		FX.dust(point,0.28+engine_load*0.27)

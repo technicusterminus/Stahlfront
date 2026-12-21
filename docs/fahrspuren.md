@@ -1,5 +1,7 @@
 # Panzer nach der Fahrt
 
+Die [Vergleichsfahrten über Bodenwellen](fahrwerk.md) zeigen zusätzlich die Einzelfederung, bewegliche Kettenglieder und aufgewirbelte Erde.
+
 ## Mechanik in Bewegung
 
 Der **Falke** hält nach einer Fahrt mit hoher Last. Unter den beiden festen Schutzgittern drehen sich die Lüfter gegenläufig. Die Kühllamellen schließen sich beim Abkühlen allmählich.

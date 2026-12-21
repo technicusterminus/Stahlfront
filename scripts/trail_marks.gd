@@ -44,7 +44,7 @@ func _process(_delta: float) -> void:
 	_mat.set_shader_parameter("now", Game.time)
 
 ## Ein Abdruck: Mitte p, Fahrtrichtung heading (Bogenmaß), Breite w, Art (true = Kette).
-func add(p: Vector3, heading: float, w: float, tracked: bool) -> void:
+func add(p: Vector3, heading: float, w: float, tracked: bool, muddy := false) -> void:
 	var t = Game.terrain
 	if t == null:
 		return
@@ -59,8 +59,10 @@ func add(p: Vector3, heading: float, w: float, tracked: bool) -> void:
 	var strength := 1.0
 	if Game.on_road(p):
 		strength = 0.45   # auf befestigtem Weg kaum sichtbar
-	elif Game.rain > 0.3:
+		muddy = false
+	elif Game.rain > 0.3 or muddy:
 		strength = 1.35   # Matsch
-	multimesh.set_instance_transform(_next, Transform3D(b, Vector3(p.x, y + 0.06, p.z)))
-	multimesh.set_instance_custom_data(_next, Color(Game.time, 1.0 if tracked else 0.0, strength, 0))
+	var height := 0.032 if muddy else 0.06
+	multimesh.set_instance_transform(_next, Transform3D(b, Vector3(p.x, y + height, p.z)))
+	multimesh.set_instance_custom_data(_next, Color(Game.time, 1.0 if tracked else 0.0, strength, 1.0 if muddy else 0.0))
 	_next = (_next + 1) % CAP

@@ -2146,6 +2146,16 @@ func _lay_marks(delta: float) -> void:
 	if def["bike"]:
 		tm.add(position + back, heading, 0.22 * sc, false)
 		return
+	var track = model.get("track_visual",belt)
+	if track!=null and model.has("field_drive") and not track.springs.is_empty():
+		var drive = model.field_drive
+		for i in 2:
+			if track.damage_stage==2 and track.damage_side==i:
+				continue
+			var spring = track.springs[i]
+			var patch: Vector3 = track.to_global(Vector3(spring.x,spring.travel[0],spring.stations[0]))
+			tm.add(patch,heading,w,true,drive.ground_wet>0.28 and drive.snow<=0.28)
+		return
 	for sgn in [-1.0, 1.0]:
 		tm.add(position + right * off * sgn + back, heading, w, tracked)
 
@@ -2206,10 +2216,11 @@ func _animate_chassis(delta: float) -> void:
 	var near_camera := visible and camera.global_position.distance_squared_to(global_position) < 110.0 * 110.0
 	if model.has("field_drive"):
 		model.field_drive.step(self,delta,near_camera)
+	var ground = Game.terrain if near_camera and model.has("field_drive") and model.field_drive._render else null
 	if tracks != null:
-		tracks.advance(delta, speed_now * delta / body.scale.x, near_camera)
+		tracks.advance(delta,speed_now*delta/body.scale.x,near_camera,heading,ground)
 	if belt != null and visible:
-		belt.advance(speed_now * delta / body.scale.x, heading, delta, near_camera)
+		belt.advance(speed_now*delta/body.scale.x,heading,delta,near_camera,ground)
 
 # ---------------------------------------------------------------- Schaden
 

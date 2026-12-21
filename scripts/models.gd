@@ -592,7 +592,7 @@ static func build_unit(model: String, col: Color, faction: String) -> Dictionary
 	# laufende Ketten für alle Kettenfahrzeuge ohne eigenes Kettenmodell (der Falke hat track_visual)
 	if model in TRACKED and not out.has("track_visual") and not OS.get_cmdline_user_args().has("--notrackbelt"):
 		var belt = load("res://scripts/track_belt.gd").new()
-		if belt.setup(out["root"]):
+		if belt.setup(out["root"],model in preload("res://scripts/squad_support.gd").TANKS):
 			out["root"].add_child(belt)
 			out["track_belt"] = belt
 		else:

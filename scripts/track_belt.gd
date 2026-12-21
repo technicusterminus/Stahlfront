@@ -8,6 +8,8 @@ extends Node3D
 ##     hinterem Bogen setzen; innen ein dunkler Kern. Die Glieder wandern mit der gefahrenen Strecke, in Kurven gegenläufig.
 
 const PITCH := 0.2        # Gliedlänge in Metern (Modellmaßstab)
+const Suspension = preload("res://scripts/track_suspension.gd")
+var springs: Array[Suspension] = []
 
 static var _link_mesh: ArrayMesh
 static var _link_mat: StandardMaterial3D
@@ -29,7 +31,7 @@ func set_damage(stage: int,side: int) -> void:
 	for i in _sides.size():
 		_place(i)
 
-func setup(root: Node3D) -> bool:
+func setup(root: Node3D,sprung := false) -> bool:
 	var pts: Array = []   # Eckpunkte der Kettenoberfläche im Raum des Modells
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
@@ -85,10 +87,10 @@ func setup(root: Node3D) -> bool:
 				b_max = b_max.max(p)
 		if b_max.x - b_min.x < 0.1 or b_max.z - b_min.z < 1.0:
 			return false
-		_build_side(b_min, b_max)
+		_build_side(b_min, b_max, sprung)
 	half_w = max(0.6, (xmax - xmin) * 0.5 - belt_w * 0.5)
 	_extract_wheels(root)
-	_add_hubs()
+	_add_hubs(sprung)
 	return true
 
 func _to_root(n: Node3D, root: Node3D) -> Transform3D:
@@ -136,11 +138,12 @@ static func _link() -> ArrayMesh:
 	_core_mat.roughness = 0.9
 	return _link_mesh
 
-func _build_side(b_min: Vector3, b_max: Vector3) -> void:
+func _build_side(b_min: Vector3, b_max: Vector3, sprung: bool) -> void:
 	var w := b_max.x - b_min.x
 	belt_w = w
 	var R := clampf((b_max.y - b_min.y) * 0.5, 0.18, 0.7)
-	var yc := b_min.y + R
+	# Die Greifstege stehen 6 cm über die Gliedmitte hinaus.
+	var yc := (0.06 if sprung else b_min.y) + R
 	var zr := b_min.z + R
 	var zf := b_max.z - R
 	var L := maxf(zf - zr, 0.2)
@@ -160,6 +163,8 @@ func _build_side(b_min: Vector3, b_max: Vector3) -> void:
 	var core := MeshInstance3D.new()
 	var cb := BoxMesh.new()
 	cb.size = Vector3(w * 0.55, 2.0 * R * 0.82, L + R * 1.2)
+	if sprung:
+		cb.size.y -= Suspension.COMPRESSION
 	core.mesh = cb
 	core.material_override = _core_mat
 	core.position = Vector3((b_min.x + b_max.x) * 0.5, yc, (zr + zf) * 0.5)
@@ -206,8 +211,12 @@ func _place(i: int) -> void:
 	var step: float = float(sd["loop"]) / float(sd["n"])
 	for k in sd["n"]:
 		var link := _at(sd,_phase[i]+k*step)
+		var z := link.origin.z
+		var upper: bool = link.origin.y>sd.yc
 		if damage_stage>0 and damage_side==i:
 			link = preload("res://scripts/track_wear.gd").displaced(link,i,damage_stage,sd.zf,sd.yc+sd.R,belt_w,belt_w)
+		if not springs.is_empty():
+			link = springs[i].bend(link,z,upper)
 		mm.set_instance_transform(k,link)
 
 ## Zerlegt die dunkle Rumpfoberfläche eines GLB: Dreiecke im untersten Bereich und in den äußeren Bändern bilden eine
@@ -269,21 +278,33 @@ func _split_dark(mi: MeshInstance3D) -> int:
 	return ti
 
 ## metres: Weg dieses Bildes im Modellmaßstab, yaw: Fahrtrichtung. Glieder nur nahe der Kamera neu setzen.
-func advance(metres: float, yaw: float, delta := 0.016, near_camera := true) -> void:
+func advance(metres: float, yaw: float, delta := 0.016, near_camera := true, terrain = null) -> void:
 	if not _yaw_init:
 		_last_yaw = yaw
 		_yaw_init = true
 	var dyaw := wrapf(yaw - _last_yaw, -PI, PI)
 	_last_yaw = yaw
 	var turn := dyaw * half_w
-	_phase[0] += metres + turn
-	_phase[1] += metres - turn
+	if damage_stage!=2 or damage_side!=0:
+		_phase[0] += metres + turn
+	if damage_stage!=2 or damage_side!=1:
+		_phase[1] += metres - turn
 	_tick += delta
-	if near_camera and _tick >= 1.0 / 30.0 and (absf(metres) > 0.0001 or absf(turn) > 0.0001):
-		_tick = 0.0
-		for i in _sides.size():
-			if damage_stage != 2 or damage_side != i:
-				_place(i)
+	if not near_camera or _tick<1.0/30.0:
+		return
+	var moved := absf(metres)>0.0001 or absf(turn)>0.0001
+	var redraw := false
+	for i in _sides.size():
+		if damage_stage==2 and damage_side==i:
+			continue
+		var flex := false
+		if terrain!=null and not springs.is_empty():
+			flex = springs[i].step(global_transform,terrain,_tick)
+		if moved or flex:
+			_place(i)
+			redraw = true
+	_tick = 0.0
+	if redraw:
 		_spin_wheels()
 
 # ---------------------------------------------------------------- Laufrollen
@@ -406,13 +427,17 @@ func _spin_wheels() -> void:
 		var pv: Node3D = w[0]
 		if is_instance_valid(pv):
 			pv.rotation.x = _phase[w[1]] / float(w[2])
+			if not springs.is_empty():
+				pv.position.y = w[3]+springs[w[1]].travel[w[4]]
 	for hub in _hubs:
 		var mm: MultiMesh = hub[0]
 		var angle: float = _phase[hub[1]] / hub[2]
+		var rot := Basis(Vector3.RIGHT, angle).scaled(Vector3.ONE * hub[2])
 		for i in mm.instance_count:
-			var t := mm.get_instance_transform(i)
-			t.basis = Basis(Vector3.RIGHT, angle).scaled(Vector3.ONE * hub[2])
-			mm.set_instance_transform(i, t)
+			var pos: Vector3 = hub[3][i]
+			if not springs.is_empty():
+				pos.y += springs[hub[1]].travel[hub[4][i]]
+			mm.set_instance_transform(i,Transform3D(rot,pos))
 
 # Gemeinsames Netz für die äußeren Radflächen. Modelle ohne eigene Rollen
 # erhalten gleichmäßig verteilte Räder zwischen den beiden Kettenbögen.
@@ -439,7 +464,7 @@ static func hub_mesh() -> ArrayMesh:
 		_hub_mesh.surface_set_material(0, material)
 	return _hub_mesh
 
-func _add_hubs() -> void:
+func _add_hubs(sprung: bool) -> void:
 	var mesh := hub_mesh()
 	for i in _sides.size():
 		var sd: Dictionary = _sides[i]
@@ -458,18 +483,44 @@ func _add_hubs() -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mesh
 		mm.instance_count = count
+		var hubs := PackedVector3Array()
+		var axles := PackedFloat32Array()
+		var rise := 0.0
+		if sprung and centers.size()==count:
+			# Unterkante der importierten Laufrollen auf die Gliedinnenseite setzen.
+			for pt in centers:
+				rise = maxf(rise,sd.yc-sd.R+radius+0.022-pt.y)
 		for j in count:
 			var x: float = sd.x0 if i == 0 else sd.x1
 			var pos := Vector3(x, sd.yc - sd.R * 0.11, lerpf(sd.zr, sd.zf, float(j) / (count - 1)))
 			if centers.size() == count:
-				pos = Vector3(x, centers[j].y, centers[j].z)
+				pos = Vector3(x, centers[j].y+rise, centers[j].z)
+			elif sprung:
+				pos.y = sd.yc-sd.R+radius+0.026
+			hubs.append(pos)
+			# Hochgesetzte Leit- und Antriebsräder sind keine Bodenkontakte.
+			if pos.y<=sd.yc+sd.R*0.18:
+				axles.append(pos.z)
 			mm.set_instance_transform(j, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * radius), pos))
+		var indices := PackedInt32Array()
+		if sprung:
+			if axles.size()<2:
+				axles = PackedFloat32Array([sd.zr,sd.zf])
+			var spring := Suspension.new((sd.x0+sd.x1)*0.5,axles)
+			springs.append(spring)
+			for pt in hubs:
+				indices.append(spring.axle_at(pt.z))
+			for wheel in _wheels:
+				if wheel[1]==i:
+					wheel[0].position.y += rise
+					wheel.append(wheel[0].position.y)
+					wheel.append(spring.axle_at(wheel[0].position.z))
 		var view := MultiMeshInstance3D.new()
 		view.multimesh = mm
 		view.visibility_range_end = 62
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(view)
-		_hubs.append([mm, i, radius])
+		_hubs.append([mm, i, radius, hubs, indices])
 
 static func _disc(st: SurfaceTool, offset: Vector3, radius: float, depth: float, tint: Color, sides: int) -> void:
 	var disk := CylinderMesh.new()
