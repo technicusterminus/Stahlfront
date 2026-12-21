@@ -347,6 +347,7 @@ Jede Waffe hat gegen jede Panzerungsklasse (Infanterie, leicht, schwer, Luft, Ge
 | Sammelpunkt | Produktionsgebäude auswählen, R oder Fahne und Ziel auf dem Spielfeld oder der Minikarte wählen. Direkt per Rechtsklick geht es auch. Umschalt+R oder Rechtsklick auf die Schaltfläche löscht das Ziel. Sammler arbeiten automatisch. |
 | Kamera | Pfeiltasten / Bildschirmrand / mittlere Maustaste ziehen |
 | Zoom / Drehen | Mausrad / **Q** und **E** |
+| Gefechtskamera | **F6** fährt dicht an die Bildmitte und senkt den Blickwinkel. Erneut **F6** für die Strategieansicht. Schwenken, Drehen und Zoomen bleiben möglich. |
 | Zur letzten Meldung | Leertaste |
 | Zum Hauptquartier | **H** |
 | Zum nächsten untätigen Sammler springen und ihn auswählen | **I** |

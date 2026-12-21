@@ -92,6 +92,13 @@ void fragment() {
 	vec3 litter = texture(litter_tex, TURN * wpos.xz * 0.33).rgb;
 	grass = mix(grass, litter * mix(vec3(1.0), grass * 8.0, 0.35), woods);
 	vec3 col = mix(grass * (0.84 + 0.22*n3), dirt * mix(vec3(earth.g), earth, 0.6) * 1.07, exposed);
+	// Zusammenhängende trockene Flecken, kühler Schatten in Felsspalten.
+	float drought = smoothstep(0.51,0.72,0.58*n1+0.29*meadow+0.13*n2);
+	col *= mix(vec3(0.89,0.97,0.92),vec3(1.23,1.02,0.78),drought*(1.0-wetness));
+	float strata = wpos.y*1.8 + dot(wpos.xz,vec2(0.24,-0.09)) + n2*1.8 + granite;
+	float fissure = smoothstep(0.72,0.99,sin(strata)) * smoothstep(0.23,0.62,n1+0.24*n3);
+	rock *= mix(vec3(0.63,0.73,0.88),vec3(1.08,1.01,0.89),smoothstep(0.26,0.71,n1));
+	rock *= 1.0 - 0.36*fissure;
 	col = mix(col, rock, cliff);
 	col = mix(col, rock * 1.12, zn.a * 0.5);
 	float beach = smoothstep(-0.28,1.62 + (n2-0.5)*1.25,wpos.y);
@@ -185,6 +192,7 @@ void fragment() {
 	float relief = mix(grit*0.015, granite*0.036-seam*0.044, cliff) * (1.0-snow*0.8) * (1.0-puddle) * (1.0-max(mw,mr));
 	relief += (pebbles*0.018-joint*0.012*near_mask)*(1.0-puddle);
 	relief += rim*(0.08+grit*0.075)-pit*0.26;
+	relief -= fissure*cliff*0.065;
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
 	vec3 r = cross(dy,NORMAL);

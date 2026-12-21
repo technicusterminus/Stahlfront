@@ -1653,6 +1653,7 @@ func _play_cine(steps: Array, on_done: Callable) -> void:
 		on_done.call()
 		return
 	_cine = true
+	Game.cam.reset_battle_view()
 	Game.set_cinematic_view(true)
 	_cine_steps = steps
 	_cine_t = 0.0

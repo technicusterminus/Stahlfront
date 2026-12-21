@@ -127,6 +127,7 @@ func _toggle() -> void:
 		_end_shot(true)
 		return
 	var cam = Game.cam
+	cam.reset_battle_view()
 	_view = {"pos": cam.position, "yaw": cam.yaw, "pitch": cam.pitch, "dist": cam.dist_target}
 	_last_position = cam.position
 	_shot_time = Game.time

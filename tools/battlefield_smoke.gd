@@ -30,7 +30,7 @@ func _run() -> void:
 			u.body.rotation.y = [-0.32,0.22,2.73][j]
 			check(u.model.has("anim"), f + " Animation")
 			var gear := u.body.find_children("Tailoring","MeshInstance3D",true,false) as Array
-			check(gear.size()==3, f+" Gürtel und Gamaschen")
+			check(gear.size()==(3 if j==2 else 4), f+" Gürtel, Gamaschen und Kragen")
 			for piece in gear:
 				check(piece.mesh.get_surface_count()==1 and piece.visibility_range_end<=26.0, f+" Nahdetails")
 				check(piece.get_parent().get_parent() is BoneAttachment3D, f+" Gelenkbindung")
@@ -137,6 +137,47 @@ func _battle() -> void:
 			fx.explosion(origin+Vector3(-3.2,0.4,1.4),1.75)
 		await process_frame
 	await shot("abend")
+	# Kamera am selben Gefecht testen, ohne die Strategieansicht zu verändern.
+	var rig = game.cam
+	view(origin+Vector3.UP, 54.0, 1.28,-55)
+	rig._shake = 0.0
+	rig._apply()
+	var original: Transform3D = rig.cam.transform
+	var key := InputEventKey.new()
+	key.keycode = KEY_F6
+	key.pressed = true
+	var running: bool = game.running
+	game.running = true
+	# Der isolierte Schauplatz startet mit der kreisenden Menükamera.
+	game.ctrl._unhandled_input(key)
+	check(not rig._battle_view, "Keine F6-Fahrt im Menü")
+	rig.orbit = false
+	game.ctrl._unhandled_input(key)
+	game.running = running
+	for i in 45:
+		rig._advance_battle_view(1.0/30.0)
+	rig._apply()
+	check(rig.cam.position.length() < 33.0 and rig.cam.position.y > 4.0, "Gefechtskamera")
+	await process_frame
+	await shot("kino")
+	game.running = true
+	game.ctrl._unhandled_input(key)
+	game.running = running
+	for i in 45:
+		rig._advance_battle_view(1.0/30.0)
+	rig._apply()
+	check(rig.cam.transform.is_equal_approx(original), "Kamera zurück")
+	rig.toggle_battle_view()
+	rig._advance_battle_view(0.5)
+	rig.reset_battle_view()
+	rig._apply()
+	check(rig.cam.transform.is_equal_approx(original), "Übergabe an Filmkamera")
+	game.running = true
+	game.set_cinematic_view(true)
+	game.ctrl._unhandled_input(key)
+	check(not rig._battle_view, "Keine F6-Fahrt im Film")
+	game.set_cinematic_view(false)
+	game.running = running
 	game.daynight.configure(15.0,0.0)
 	view(troops[0].position+Vector3.UP, 7.5, 0.28,-18)
 	for frame in 14:

@@ -10,7 +10,7 @@ var _marks: Array[Vector4] = []
 var _brushes := {}
 var _fronts := []
 var _next := -1.0
-var _quad: QuadMesh
+var _volume: BoxMesh
 
 func setup(size: int) -> void:
 	var pixels := mini(size * 2, 512)
@@ -18,8 +18,8 @@ func setup(size: int) -> void:
 	_image = Image.create(pixels, pixels, false, Image.FORMAT_RGBA8)
 	_image.fill(Color.BLACK)
 	texture = ImageTexture.create_from_image(_image)
-	_quad = QuadMesh.new()
-	_quad.size = Vector2(18, 5)
+	_volume = BoxMesh.new()
+	_volume.size = Vector3(16, 6, 14)
 	set_process(false)
 
 func blast(at: Vector3, size: float) -> void:
@@ -61,14 +61,14 @@ func hit(at: Vector3) -> void:
 	zone.flare = 1.0
 	if zone.heat >= 4.0 and zone.cloud == null:
 		var cloud := MeshInstance3D.new()
-		cloud.mesh = _quad
+		cloud.mesh = _volume
 		cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		cloud.extra_cull_margin = 5.0
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/battle_haze.gdshader")
 		m.set_shader_parameter("noise_tex",Game.terrain.mat.get_shader_parameter("noise_tex"))
 		m.set_shader_parameter("fog_tex",Game.fog_tex)
 		m.set_shader_parameter("phase",fposmod(at.x * 0.29 + at.z, 6.28))
+		m.set_shader_parameter("radii",_volume.size * 0.5)
 		cloud.material_override = m
 		add_child(cloud)
 		cloud.global_position = zone.center + Vector3.UP*1.15
@@ -93,7 +93,7 @@ func advance(now: float) -> void:
 		f.heat = maxf(0.0, f.heat - 1.65*dt)
 		if cloud != null:
 			var age: float = now-f.last
-			var destination: Vector3 = f.center + Vector3.UP*1.15 + Vector3(0.68,0.12,0.25)*age
+			var destination: Vector3 = f.center + Vector3.UP*1.45 + Vector3(0.86,0.35,0.32)*age
 			cloud.global_position = cloud.global_position.lerp(destination,minf(1.0,dt*2.0))
 			var density := smoothstep(0.0,11.0,f.heat)*(1.0-smoothstep(2.0,6.0,age))
 			cloud.material_override.set_shader_parameter("density",density)
@@ -126,8 +126,12 @@ func _brush(radius: int, stage: int) -> Image:
 	var brush := Image.create(side,side,false,Image.FORMAT_RGBA8)
 	for y in side:
 		for x in side:
-			var d := Vector2(x-radius,y-radius).length()/radius
-			var ash := (1.0-smoothstep(0.18,0.83,d)) * (1.0-maxf(0.0,stage-6)*0.1)
+			var offset := Vector2(x-radius,y-radius)
+			var angle := offset.angle()
+			var d := offset.length()/radius
+			# Unregelmäßiger Auswurf, die Druckwelle bleibt kreisförmig.
+			var edge := d * (1.0 + 0.12*sin(5.0*angle+radius) + 0.08*cos(9.0*angle))
+			var ash := (1.0-smoothstep(0.18,0.87,edge)) * (1.0-maxf(0.0,stage-6)*0.1)
 			var ripple := (1.0-smoothstep(0.0,0.38,absf(d-0.23-stage*0.13))) * (1.0-minf(1.0,stage/6.0))
 			var strength := maxf(ash,ripple)
 			if strength > 0.0:

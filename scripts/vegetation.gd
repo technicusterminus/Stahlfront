@@ -27,9 +27,9 @@ static func build(t, seed_val: int) -> void:
 	kind.seed = seed_val + 47
 	kind.frequency = 0.03
 
-	var grass_mesh = _clump(rng, 15, 0.55, 0.032, 0.30)
-	var short_mesh = _clump(rng, 13, 0.26, 0.028, 0.22)
-	var tall_mesh = _clump(rng, 13, 1.0, 0.03, 0.32)
+	var grass_mesh = _clump(rng, 15, 0.46, 0.038, 0.39)
+	var short_mesh = _clump(rng, 13, 0.24, 0.031, 0.29)
+	var tall_mesh = _clump(rng, 13, 0.87, 0.034, 0.40)
 	var reed_mesh = _clump(rng, 7, 1.7, 0.035, 0.2)
 	var flower_mesh = _flowers(rng)
 	# Früher würfelte hier der Strauch. Die Zahl der Würfe bleibt, damit Bäume und Felsen
@@ -94,7 +94,10 @@ static func build(t, seed_val: int) -> void:
 			gc = gc.lerp(Color(0.28, 0.48, 0.26), zr.b * 0.7).lerp(Color(0.56, 0.6, 0.46), zr.a * 0.7)
 			if bio.has("blade"):
 				gc = gc.lerp(bio["blade"], float(bio["blade_amt"]) * (0.75 + rng.randf() * 0.4))
-			var gs = rng.randf_range(0.7, 1.3)
+			# Niedrige trockene Stellen wechseln mit hohen, satten Büscheln.
+			var lush := smoothstep(0.24,0.73,d - dr*0.19)
+			gc = gc.lerp(Color(0.86,0.68,0.39), (1.0-lush)*0.38)
+			var gs = rng.randf_range(0.7, 1.3) * lerpf(0.66,1.22,lush)
 			var pick = rng.randf()
 			if pick < zr.g * 0.9 + zr.a * 0.85:
 				_add(grass_s, Vector3(px, h, pz), gs, rng, gc)

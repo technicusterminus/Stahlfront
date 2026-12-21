@@ -918,6 +918,9 @@ func _key(k: InputEventKey) -> void:
 		elif Game.hud != null:
 			Game.hud.toggle_pause()
 		return
+	if code == KEY_F6 and Game.running and not Game.cam.orbit and not Game._cinematic_view:
+		Game.cam.toggle_battle_view()
+		return
 	if code == KEY_F8:
 		Audio.toggle()
 		return
