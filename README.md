@@ -333,10 +333,11 @@ Jede Waffe hat gegen jede Panzerungsklasse (Infanterie, leicht, schwer, Luft, Ge
 | Alle gleichen Typs auf dem Bildschirm | Doppelklick oder Strg+Klick |
 | Bewegen / Angreifen | Rechtsklick |
 | Angriffsbewegung | **A**, dann Ziel anklicken |
+| [Vormarsch mit Panzern](docs/trupphilfe.md) | Nur Panzer und bewaffnete Infanterie auswählen, **A** drücken und auf den Boden klicken. Die Panzer fahren vor, Truppsanitäter bekommen die hinteren Plätze. |
 | Wegpunkt anhängen | **Shift+Rechtsklick** ins Gelände oder auf die Minikarte. **A**, dann **Shift+Linksklick** hängt einen Angriffsmarsch an. Ein normaler Marschbefehl oder Stopp ersetzt die Route. |
 | Gebäude einnehmen | Infanterie auswählen, **C** und das gegnerische Gebäude anklicken, oder Strg+Rechtsklick darauf |
 | Stellung bewachen | **V**, dann Ziel anklicken. Bewaffnete Einheiten verteidigen ihren Posten und kehren nach dem Gefecht zurück. |
-| Lockere Aufstellung | Ab vier bewaffneten Infanteristen staffelt sich ein reiner Fußtrupp am Ziel in versetzten Reihen. Gemischte Verbände behalten ihre gewohnten Abstände. |
+| Lockere Aufstellung | Ab vier bewaffneten Infanteristen staffelt sich ein reiner Fußtrupp am Ziel in versetzten Reihen. Gemischte Verbände behalten beim normalen Marsch ihre gewohnten Abstände. |
 | Feste Formation | Mindestens zwei Einheiten auswählen und **Strg+F** drücken. Sie beziehen am Ziel wieder ihre gespeicherte Aufstellung. Bodentruppen passen ihr Marschtempo an die langsamste Einheit an und dürfen in Engstellen einzeln passieren. Erneut **Strg+F** löst die Formation für weitere Marschbefehle. |
 | Fahrzeugwanne ausrichten | **Ausrichten** in der Befehlsleiste wählen und ins Gelände klicken. **F** richtet ausgewählte Bodenkampffahrzeuge direkt zum Mauszeiger aus. In einer festen Formation drehen sie parallel in die Richtung vom Gruppenmittelpunkt zum Ziel. |
 | Stopp | **S** |

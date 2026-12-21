@@ -153,6 +153,11 @@ var land_t := 0.0            # 0 = Reiseflug, LAND_TIME = steht am Boden
 var land_until := -99.0
 var shield_link := false
 var field_aid := false
+# Nur Anzeige und Haltung. Die nächste Behandlung prüft die Lage neu.
+var treating_until := -1.0
+var treated_until := -1.0
+var support_until := -1.0
+var screened_until := -1.0
 var _shield_link_check := 0.0
 var _shield_fx_t = 0.0
 var stealthed = false     # Schattenfront: Tarnung
@@ -205,6 +210,8 @@ func setup(d: Dictionary, pid: int, story_tag := "") -> void:
 	_has_shoot = _foot_player != null and _foot_player.has_animation(&"Shoot")
 	body.scale = Vector3.ONE * float(d["scale"])
 	add_child(body)
+	if d.get("medic",false):
+		preload("res://scripts/uniform_detail.gd").new().medical_pack(body,d.faction)
 	if not character_id.is_empty():
 		var motion := preload("res://scripts/face_motion.gd").new()
 		if motion.bind(body,d.faction):
@@ -652,6 +659,7 @@ func _leave_house() -> void:
 	order = "idle"
 
 func cmd_attack(t) -> void:
+	path_wait = 0
 	cover_goal = Vector3.INF
 	if garrison >= 0 and weapon != null and can_target(t) and Game.flat_dist(Game.strongholds[garrison]["pos"], t.position) - t.radius <= float(weapon["range"]) + Strongholds.RANGE_BONUS:
 		target = t
@@ -680,6 +688,7 @@ func cmd_face(point: Vector3) -> void:
 	order = "face"
 
 func cmd_stop() -> void:
+	path_wait = 0
 	cover_goal = Vector3.INF
 	if garrison >= 0:
 		target = null
@@ -748,6 +757,8 @@ func can_target(t) -> bool:
 func tactics_status() -> String:
 	if pinned:
 		return "Niedergehalten · langsamer, längere Feuerpause"
+	if Game.time < screened_until:
+		return "Panzerschutz · 28 % weniger Schaden beim letzten Treffer"
 	if Game.time - last_position_hit < 2.5 and not is_equal_approx(last_position_mod, 1.0):
 		var change := roundi((last_position_mod - 1.0) * 100.0)
 		return "Letzter Treffer · durch Position %s%d %% Schaden" % ["+" if change > 0 else "", change]
@@ -758,6 +769,12 @@ func status_text() -> String:
 		return "Elektronik ausgefallen – noch %d s" % ceili(stun_until - Game.time)
 	if pinned:
 		return "Niedergehalten – duckt sich unter Beschuss"
+	if Game.time < support_until and is_instance_valid(target):
+		return "Gibt Feuerschutz"
+	if Game.time < treating_until and speed_now < 0.4 and not is_instance_valid(target):
+		return "Versorgt einen Verwundeten"
+	if Game.time < treated_until:
+		return "Wird vom Sanitäter versorgt"
 	if ability_state == "channel":
 		var remaining := ceili(maxf(0.0, ability_t - Game.time))
 		return ("%s · %d s" % ["Leitet Nachschub um" if ability_option == "divert" else "Überzeugt Besatzung", remaining])
@@ -1943,13 +1960,14 @@ func _animate_foot(delta: float) -> void:
 		# Animierter Soldat: Gehen, Schießen oder Stehen
 		var firing := Game.time - _last_fire_t < 0.5 and _has_shoot
 		var hurt: bool = _infantry_detail != null and hp <= max_hp * 0.35
+		var treating: bool = Game.time < treating_until and not firing and speed_now <= 0.4 and not is_instance_valid(target)
 		var diving: bool = Game.time - _dive_at < 1.6
 		if diving and (speed_now > 0.4 or firing or cover_goal.is_finite()):
 			_dive_at = -99.0
 			diving = false
 		if _infantry_detail != null and _infantry_detail.visible:
 			# Aus der Ferne nur bei einer Änderung an den AnimationPlayer gehen.
-			var state := int(pinned)+(2 if speed_now > 0.4 else 0)+(4 if firing else 0)+8*int(hurt)+16*int(diving)
+			var state := int(pinned)+(2 if speed_now > 0.4 else 0)+(4 if firing else 0)+8*int(hurt)+16*int(diving)+32*int(treating)
 			# Im Gehen zeigt die Figur den Gang, ein neuer Schuss zählt dann nicht.
 			if state == _foot_state and (state & 6 != 4 or _last_animated_shot == _last_fire_t):
 				if state & 2 and speed_now != _foot_speed:
@@ -1963,6 +1981,8 @@ func _animate_foot(delta: float) -> void:
 		var want_anim: StringName = &"Idle"
 		if diving:
 			want_anim = &"field/Dive"
+		elif treating:
+			want_anim = &"field/Aid"
 		elif hurt and not firing and not pinned:
 			want_anim = &"field/Limp" if speed_now > 0.4 else &"field/Wounded"
 		elif pinned and ap.has_animation(&"Crouch"):

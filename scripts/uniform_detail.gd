@@ -4,6 +4,25 @@ const CLOTH := {"west":Color("#566573"), "red":Color("#635d41"), "shadow":Color(
 const LEATHER := Color("#443832")
 const THREAD := Color("#bca77b")
 
+func medical_pack(root: Node3D, faction: String) -> void:
+	var chest := root.find_child("Equipment_chest",true,false) as MeshInstance3D
+	if chest == null:
+		return
+	var key := "uniform/"+faction+"/medic"
+	if not meshes.has(key):
+		var green := Color("#127457")
+		_solid(Vector3(0,1.26,-0.23),Vector3(0.45,0.5,0.24),CLOTH[faction],0.05)
+		_solid(Vector3(0,1.28,-0.36),Vector3(0.38,0.34,0.05),green,0.025)
+		for side in [-1,1]:
+			_solid(Vector3(side*0.176,1.26,-0.35),Vector3(0.035,0.44,0.08),LEATHER,0.009)
+		for sign_ in [-1,1]:
+			var mark := Vector3(0,1.28,-0.393) if sign_ < 0 else Vector3(0.09,1.34,0.209)
+			var scale_ := 1.0 if sign_ < 0 else 0.54
+			_solid(mark-Vector3.BACK*sign_*0.018,Vector3(0.3,0.3,0.035)*scale_,green,0.01)
+			_solid(mark,Vector3(0.22,0.075,0.022)*scale_,Color.WHITE)
+			_solid(mark,Vector3(0.075,0.22,0.024)*scale_,Color.WHITE)
+	_mount(chest,key,"MedicalPack")
+
 func fit(root: Node3D, faction: String, model: String) -> void:
 	# Godot ersetzt die Punkte der GLB-Knotennamen durch Unterstriche.
 	for bone in ["spine","shin_L","shin_R","chest"]:

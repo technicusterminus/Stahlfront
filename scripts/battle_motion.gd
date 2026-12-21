@@ -6,7 +6,34 @@ static func build(rig: Skeleton3D, player: AnimationPlayer) -> AnimationLibrary:
 	lib.add_animation("Dive",_dive(rig,player.get_animation("Crouch"),player.get_animation("CoverShot")))
 	lib.add_animation("Wounded",_hurt(rig,player.get_animation("Crouch"),false))
 	lib.add_animation("Limp",_hurt(rig,player.get_animation("Walk"),true))
+	lib.add_animation("Aid",_aid(rig,player.get_animation("Crouch")))
 	return lib
+
+## Im Knien die Waffe rechts absenken und mit links nach vorn greifen.
+static func _aid(rig: Skeleton3D, source: Animation) -> Animation:
+	var clip := source.duplicate() as Animation
+	for track in clip.get_track_count():
+		if clip.track_get_type(track)!=Animation.TYPE_ROTATION_3D:
+			continue
+		var joint := clip.track_get_path(track).get_subname(0)
+		var bone := rig.find_bone(joint)
+		if bone<0:
+			continue
+		var rest := rig.get_bone_rest(bone).basis.get_rotation_quaternion()
+		for k in clip.track_get_key_count(track):
+			var pulse := sin(TAU*clip.track_get_key_time(track,k)/clip.length)
+			var angle := Vector3.ZERO
+			match joint:
+				&"spine": angle = Vector3(8+3*pulse,0,0)
+				&"head": angle = Vector3(12+4*pulse,0,0)
+				&"upperarm.R": angle = Vector3(15,-38,-14)
+				&"hand.R": angle = Vector3(18,-12,0)
+				&"upperarm.L": angle = Vector3(-12+5*pulse,16,0)
+				&"forearm.L": angle = Vector3(10-9*pulse,0,0)
+				_: continue
+			var q: Quaternion = clip.track_get_key_value(track,k)
+			clip.track_set_key_value(track,k,(rest*_rotate(rig,bone,angle)*rest.inverse()*q).normalized())
+	return clip
 
 static func _rotate(rig: Skeleton3D, bone: int, angles: Vector3) -> Quaternion:
 	var axes := rig.get_bone_global_rest(bone).basis.get_rotation_quaternion()

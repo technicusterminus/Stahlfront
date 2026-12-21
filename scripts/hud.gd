@@ -1495,6 +1495,18 @@ func _icon(id: String, building := false) -> Texture2D:
 	if _icon_cache.has(id):
 		return _icon_cache[id]
 	var path := "res://models/icons/%s.png" % id
+	if id.ends_with("_medic"):
+		var base: Image = _icon(id.trim_suffix("_medic")+"_inf").get_image()
+		if base.is_compressed():
+			base.decompress()
+		base.convert(Image.FORMAT_RGBA8)
+		base.resize(128,128)
+		base.fill_rect(Rect2i(79,5,45,45),Color("#142d2a"))
+		base.fill_rect(Rect2i(82,8,39,39),Color("#13765b"))
+		base.fill_rect(Rect2i(88,23,27,9),Color.WHITE)
+		base.fill_rect(Rect2i(97,14,9,27),Color.WHITE)
+		_icon_cache[id] = ImageTexture.create_from_image(base)
+		return _icon_cache[id]
 	if Heroes.PORTRAITS.has(id):
 		path = "res://models/story/%s.jpg" % Heroes.PORTRAITS[id]
 	var tex: Texture2D

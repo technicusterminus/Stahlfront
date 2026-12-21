@@ -1,6 +1,7 @@
 extends Node
 const Strongholds = preload("res://scripts/strongholds.gd")
 const FieldCover = preload("res://scripts/field_cover.gd")
+const Squad = preload("res://scripts/squad_support.gd")
 var field_cover := FieldCover.new()
 ## Globaler Spielzustand: Spieler, Objekte, Raster, Wegfindung, Schaden, Nebel des Krieges.
 
@@ -884,12 +885,15 @@ func remove_object(o) -> void:
 func _physics_process(delta: float) -> void:
 	if not running:
 		return
+	var last_half_second := floori(time*2.0)
 	time += delta
 	field_cover.expire(time)
 	if daynight != null and daynight.has_method("sight_at"):
 		sight_mult = daynight.sight_at(time)   # je Takt aus der Spielzeit, nicht je Bild (Lockstep)
 	var begin := Time.get_ticks_usec() if profile_steps else 0
 	refresh_unit_index(delta)
+	if floori(time*2.0) != last_half_second:
+		Squad.treat()
 	var indexed := Time.get_ticks_usec() if profile_steps else 0
 	_fog_t -= delta
 	if _fog_t <= 0.0:
@@ -1279,7 +1283,11 @@ func apply_damage(t, dmg: float, wtype: String, attacker_pid: int, attacker = nu
 				and attacker.alive and not attacker.flying and enemies(attacker_pid,t.owner_id):
 			if field_cover.report.has(t.owner_id):
 				field_cover.report[t.owner_id].hits += 1
-			if field_cover.enabled and field_cover.protected_from(t.position,attacker.position):
+			var wall: bool = field_cover.enabled and field_cover.protected_from(t.position,attacker.position)
+			var screened: bool = field_cover.enabled and not wall and Squad.screened(t,attacker.position)
+			if wall or screened:
+				if screened:
+					t.screened_until = time + 1.0
 				if field_cover.report.has(t.owner_id):
 					field_cover.report[t.owner_id].protected += 1
 					field_cover.report[t.owner_id].saved += dmg*mod*(1.0-FieldCover.FACTOR)
@@ -1289,9 +1297,14 @@ func apply_damage(t, dmg: float, wtype: String, attacker_pid: int, attacker = nu
 				mod *= FieldCover.FACTOR
 			else:
 				seek = field_cover.enabled
+		var was_pinned: bool = t.pinned
 		Tactics.press(t, dmg * mod, wtype)
+		var was_seeking: bool = t.cover_goal.is_finite()
 		if seek and dmg*mod<t.hp:
 			field_cover.on_hit(t,attacker.position)
+		if dmg*mod<t.hp and ((not was_pinned and t.pinned) or (not was_seeking and t.cover_goal.is_finite())) \
+				and is_instance_valid(attacker) and attacker.is_unit and not attacker.flying and enemies(t.owner_id,attacker_pid):
+			Squad.cover_fire(t,attacker)
 	t.take_damage(dmg * mod, attacker_pid, attacker)
 
 func damage_area(pos: Vector3, r: float, dmg: float, wtype: String, attacker_pid: int, attacker = null, hit_air := false) -> void:
@@ -1680,6 +1693,8 @@ func exec_cmd(pid: int, cmd: Array) -> void:
 					if not u.flying:
 						wait = ground / GROUP_PATHS
 						ground += 1
+					if cmd.size()>6 and cmd[6] is Array and idx>=0 and idx<cmd[6].size():
+						wait += clampi(int(cmd[6][idx]),0,120)
 					u.march_to(goal, bool(cmd[3]), cmd.size() > 4 and bool(cmd[4]), float(cmd[5]) if cmd.size() > 5 else 0.0, wait)
 		"attack":     # [attack, ids, ziel]
 			var t = obj(int(cmd[2]))

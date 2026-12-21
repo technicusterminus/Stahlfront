@@ -1204,6 +1204,21 @@ func _production() -> void:
 				options.append([uid, 1.5])
 				continue
 			var wgt = 3.0
+			if ud.get("medic",false):
+				if not free_match or Game.time < 90.0:
+					continue
+				var medics := 0
+				var rifles := 0
+				for ally in _mine_units():
+					if ally.def.get("medic",false):
+						medics += 1
+					elif ally.def.model in ["inf","inf_at"]:
+						rifles += 1
+				for camp in _mine_buildings():
+					medics += camp.queue.count(uid)
+				if rifles < (medics+1)*6:
+					continue
+				wgt = 2.0
 			if ud["carrier"] and _credits() < 5000.0:
 				continue   # der Träger frisst Wirtschaft: nur mit gut gefüllter Kasse
 			if ud["naval"]:

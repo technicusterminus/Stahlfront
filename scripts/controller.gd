@@ -799,6 +799,8 @@ func _formation_move(us: Array, g: Vector3, attack: bool, append := false, guard
 	for u in us:
 		biggest = maxf(biggest, float(u.radius))
 	var spacing := maxf(2.6, biggest * 2.0 + 1.6)
+	if attack and not guard and not locked and _armored_move(us,g,dir,right,spacing,append):
+		return
 	# Trupps zu Fuß staffeln sich paarweise. Keine Zufallszahlen im
 	# Befehlsstrom, feste Plätze und gemischte Kolonnen bleiben erhalten.
 	var loose := not locked and n >= 4 and us.all(func(u): return not u.is_vehicle and u.weapon != null)
@@ -851,6 +853,73 @@ func _formation_move(us: Array, g: Vector3, attack: bool, append := false, guard
 			for i in members.size():
 				goals[members[i]] = slots[i]
 	Game.issue([kind, Game.nids(us), goals, attack, append, pace if locked else 0.0])
+
+## Nur beim Angriffsmarsch eines reinen Panzer-Infanterie-Verbandes.
+## Gemeinsames Tempo und kurzer Vorlauf, kein Folgebefehl an ein Objekt,
+## das auf dem Weg zerstört werden könnte.
+func _armored_move(us: Array, goal: Vector3, dir: Vector3, right: Vector3, spacing: float, append: bool) -> bool:
+	var tanks := []
+	var foot := []
+	var medics := []
+	var pace := INF
+	for u in us:
+		if u.def.model in Game.Squad.TANKS:
+			tanks.append(u)
+		elif not u.is_vehicle and u.weapon != null:
+			if u.def.get("medic",false):
+				medics.append(u)
+			else:
+				foot.append(u)
+		else:
+			return false
+		pace = minf(pace,u.def.speed)
+	if tanks.is_empty() or foot.size()+medics.size()==0:
+		return false
+	var ordered := []
+	var goals := []
+	var indices: Array[int] = []
+	var waits := []
+	var depth := 0.0
+	var front := -INF
+	var files := mini(tanks.size(),maxi(3,ceili(sqrt(tanks.size()*1.5))))
+	foot.append_array(medics)
+	for group in [tanks,foot]:
+		if group.is_empty():
+			continue
+		var armor: bool = group[0].is_vehicle
+		var cols := files if armor else maxi(files*3,ceili(sqrt(group.size()*1.5)))
+		var gap := spacing if armor else 2.55
+		var offsets: Array[Vector2] = []
+		for i in group.size():
+			var row: int = i/cols
+			var width := mini(cols,group.size()-row*cols)
+			offsets.append(Vector2((i%cols-(width-1)*0.5)*gap,depth+row*gap))
+		# Sanitäter bekommen die letzten Plätze der hinteren Reihe.
+		var tail := offsets.size() if armor else offsets.size()-medics.size()
+		var leading := offsets.slice(0,tail)
+		leading.sort_custom(func(a,b): return a.x<b.x if a.x!=b.x else a.y<b.y)
+		leading.append_array(offsets.slice(tail))
+		group.sort_custom(func(a,b):
+			if a.def.get("medic",false) != b.def.get("medic",false):
+				return b.def.get("medic",false)
+			return a.position.dot(right)<b.position.dot(right))
+		for i in group.size():
+			var u = group[i]
+			var pos: Vector3 = goal+right*leading[i].x-dir*leading[i].y
+			pos.x = clampf(pos.x,-Game.HALF+8.0,Game.HALF-8.0)
+			pos.z = clampf(pos.z,-Game.HALF+8.0,Game.HALF-8.0)
+			indices.append(ordered.size())
+			ordered.append(u)
+			goals.append(pos)
+			var projection: float = u.position.dot(dir)
+			if armor:
+				front = maxf(front,projection)
+			var lead: float = projection-front+leading[i].y
+			waits.append(0 if armor or append else clampi(roundi(60.0*lead/pace),0,120))
+		depth += ((group.size()-1)/cols)*gap + (spacing*0.5+0.9 if armor else gap)
+	_fit_slots(goal,goals,indices,false)
+	Game.issue(["move",Game.nids(ordered),goals,true,append,pace,waits])
+	return true
 
 ## Freie Zielplätze auf derselben Seite von Ufer und Hindernissen wie der angeklickte Punkt.
 func _fit_slots(g: Vector3, goals: Array, indices: Array[int], sea: bool) -> void:

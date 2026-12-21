@@ -35,6 +35,7 @@ func _init() -> void:
 	_red()
 	_shadow()
 	_transports()
+	_medics()
 	_field_buildings()
 	_test_values()
 	_faction_traits()
@@ -311,7 +312,7 @@ func _faction_traits() -> void:
 		var vehicle: bool = u["armor"] != "inf"
 		if u["faction"] == "west" and vehicle and u["role"] == "combat" and u["weapon"] != null:
 			u["shield"] = float(u["hp"]) * 0.35
-		if u["faction"] == "red" and u["built_at"] == "barracks" and not u["hero"]:
+		if u["faction"] == "red" and u["built_at"] == "barracks" and not u["hero"] and not u.get("medic",false):
 			u["pair"] = true
 		if u["faction"] == "shadow" and not vehicle and u["role"] == "combat":
 			u["stealth"] = true
@@ -385,6 +386,16 @@ func _transports() -> void:
 	for fac in ["west", "red", "shadow"]:
 		for pair in [["factory", "apc"], ["airfield", "lift"], ["dock", "lander"]]:
 			buildings["%s_%s" % [fac, pair[0]]]["produces"].append("%s_%s" % [fac, pair[1]])
+
+func _medics() -> void:
+	for faction in ["west","red","shadow"]:
+		var id: String = faction+"_medic"
+		var infantry: Dictionary = units[faction+"_inf"]
+		U(id,{"name":"Truppsanitäter","cost":300,"time":7.0,"hp":infantry.hp,
+			"speed":infantry.speed,"model":"inf","armor":"inf","built_at":"barracks",
+			"medic":true,"weapon":W("bullet",6.0,12.0,0.65),
+			"desc":"Versorgt in Feuerpausen einen eigenen Fußsoldaten im Umkreis von 5 m. Heilt 6 % pro Sekunde. Mehrere Sanitäter teilen die Verwundeten auf."})
+		buildings[faction+"_barracks"].produces.append(id)
 
 func _field_buildings() -> void:
 	B("west_relay", {"name": "Schildrelais", "cost": 850, "time": 13.0, "hp": 850.0, "power": -2, "prereq": ["factory"], "support_radius": 24.0,
