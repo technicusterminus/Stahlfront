@@ -123,6 +123,7 @@ func _save_game() -> void:
 		current_scene.get_node("SkirmishEvents")._spawn_event()
 		var falke = game.spawn_unit("west_tank", 0, dz.position + Vector3(8, 0, 0))
 		falke.model.field_drive.collect(22.0, 110.0, 1.0, false, 2.0, "")
+		falke.model.hull_motion.kick(PI/2.0,0.0)
 	if sample == "kueste":
 		_check(game.coastal_control != null, "Küstenkontrolle fehlt")
 	if sample == "helden":
@@ -270,6 +271,7 @@ func _load_game() -> void:
 	elif sample == "gefecht":
 		_check(is_equal_approx(game.rain_target, 0.85), "Wetterwechsel beim Laden verloren")
 		_check(game.units.any(func(u): return u.def.id == "west_tank" and u.model.field_drive.residue.y > 0.8), "Belag am Panzer beim Laden verloren")
+		_check(game.units.any(func(u): return u.def.id == "west_tank" and absf(u.model.hull_motion.motion.z)>0.0001), "Wanken beim Laden verloren")
 		var site = game.buildings.filter(func(b): return b.def.role == "supply" and b.owner_id == 0).front()
 		for i in 3600:
 			await physics_frame

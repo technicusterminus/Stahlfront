@@ -16,13 +16,14 @@ static var _mats := {}
 static var _meshes := {}
 
 static func show_on(u) -> void:
+	var mount: Node3D = u.model.get("hull_motion",u.body)
 	for id in u.upgrades:
 		var holder := "Up_" + String(id)
-		if u.body.has_node(holder):
+		if mount.has_node(holder):
 			continue
 		var n := Node3D.new()
 		n.name = holder
-		u.body.add_child(n)
+		mount.add_child(n)
 		var up: Dictionary = u.Upgrades.LIST[id]
 		if u.is_vehicle:
 			if up.has("hp") and not u.flying:
@@ -74,16 +75,17 @@ static func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot :
 
 ## Ausmaße des Rumpfs ohne Turm (sonst zählt das Rohr mit), in den Maßen des Modells.
 static func _hull(u) -> AABB:
+	var mount: Node3D = u.model.get("hull_motion",u.body)
 	var box := AABB()
 	var first := true
-	for mi in u.body.find_children("*", "MeshInstance3D", true, false):
+	for mi in mount.find_children("*", "MeshInstance3D", true, false):
 		if u.turret != null and (mi == u.turret or u.turret.is_ancestor_of(mi)):
 			continue
 		if String(mi.get_parent().name).begins_with("Up_"):
 			continue
 		var t := Transform3D.IDENTITY
 		var p: Node = mi
-		while p != u.body and p is Node3D:
+		while p != mount and p is Node3D:
 			t = (p as Node3D).transform * t
 			p = p.get_parent()
 		var b: AABB = t * (mi as MeshInstance3D).get_aabb()

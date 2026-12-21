@@ -24,6 +24,7 @@ static func fit(out: Dictionary,f: String,model: String) -> void:
 		out.second_barrel = new().gun(out.gun_cradle,kind,f,model,Vector3(0.35,0.40,4.84))
 	new().turret(out,kind,f,model)
 	load("res://scripts/tank_engine.gd").new().fit(out,f,model)
+	load("res://scripts/hull_motion.gd").new().fit(out,f,model)
 
 func gun(t: Node3D,kind: String,f: String,model: String,tip: Vector3) -> MeshInstance3D:
 	var key := "gun/"+kind

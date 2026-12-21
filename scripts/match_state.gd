@@ -97,6 +97,8 @@ static func capture(main) -> Dictionary:
 				"stealth": o.stealthed, "body": o.body.transform})
 			if o.model.has("field_drive"):
 				item["field_drive"] = o.model.field_drive.snapshot()
+			if o.model.has("hull_motion"):
+				item["hull_motion"] = o.model.hull_motion.snapshot()
 			if not o.ability_state.is_empty() and not o.ability_option.is_empty():
 				item["ability_option"] = o.ability_option
 			if not o.target_marks.is_empty():
@@ -233,6 +235,11 @@ static func restore(main, state: Dictionary) -> void:
 			o.body.transform = item.body
 			if item.has("field_drive") and o.model.has("field_drive"):
 				o.model.field_drive.restore(item.field_drive,o.speed_now)
+			if o.model.has("hull_motion"):
+				if not item.has("hull_motion"):
+					# Alte Spielstände haben die Neigung direkt am Modell gespeichert.
+					o.body.rotation.x = 0.0
+				o.model.hull_motion.restore(item.get("hull_motion",{}),o.speed_now,o.heading)
 			o.body.visible = o.garrison < 0
 			o._set_stealth(item.stealth)
 			for key in ["truce", "guard_weapon"]:

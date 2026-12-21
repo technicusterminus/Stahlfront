@@ -298,6 +298,8 @@ func muzzle_pos(second := false) -> Vector3:
 
 ## Geschützrückstoß: nur das Rohr (samt Mündungsbremse) fährt zurück und schiebt sich wieder vor.
 func _recoil(second := false) -> void:
+	if model.has("hull_motion"):
+		model.hull_motion.kick(turret.rotation.y,model.field_drive.elevation)
 	var br: Node3D = model.get("second_barrel" if second else "barrel")
 	if br == null or not visible:
 		return
@@ -315,8 +317,8 @@ func _recoil(second := false) -> void:
 		depth = 0.025 if def.model=="laser_tank" else (0.055 if def.model=="flame_tank" else 0.25)
 	elif weapon != null and weapon["type"] == "flak":
 		depth = 0.1
-	# Rückstoß drückt die ganze Wanne kurz nach hinten (wie die Federung beim Anfahren)
-	_suspension_velocity += clampf(depth * 0.9, 0.08, 0.5)
+	if not model.has("hull_motion"):
+		_suspension_velocity += clampf(depth * 0.9, 0.08, 0.5)
 	tween = br.create_tween()
 	br.set_meta("recoil",tween)
 	tween.tween_property(br, "position", rest + Vector3(0, 0, -depth), 0.05)
@@ -1446,7 +1448,7 @@ func _do_burst(delta: float) -> void:
 	var second := model.has("second_barrel") and burst_left%2==0
 	var origin := muzzle_pos(second)
 	# Visuelle Höhenrichtung und Rückstoß verändern die Flugzeit nicht.
-	var range_origin: Vector3 = turret.global_transform*model.get("range_origin",muzzle_local) if model.has("gun_cradle") else origin
+	var range_origin: Vector3 = model.hull_motion.range_origin(self) if model.has("hull_motion") else origin
 	Weapons.fire(self, owner_id, weapon, origin, t, tp, dmg_mult(),range_origin)
 	_recoil(second)
 
@@ -2170,14 +2172,16 @@ func _animate_chassis(delta: float) -> void:
 	if (_damage_stage > 0 and hp >= max_hp * (0.25 if _damage_stage == 2 else 0.5)
 			or _damage_stage == 0 and hp < max_hp * 0.5 and hp > 0.0):
 		_update_damage_fx()   # repariert oder beschädigt geladen
-	var impulse := clampf((speed_now - _previous_visual_speed) * 0.055, -0.2, 0.2)
-	_previous_visual_speed = speed_now
-	_suspension_velocity += impulse
-	_suspension_velocity -= _suspension_pitch * 48.0 * delta
-	_suspension_velocity *= exp(-7.5 * delta)
-	_suspension_pitch = clampf(_suspension_pitch + _suspension_velocity * delta, -0.065, 0.065)
 	var chassis: Node3D = model.get("chassis", body)
-	chassis.rotation.x = _suspension_pitch
+	var hull = model.get("hull_motion")
+	if hull==null:
+		var impulse := clampf((speed_now - _previous_visual_speed) * 0.055, -0.2, 0.2)
+		_previous_visual_speed = speed_now
+		_suspension_velocity += impulse
+		_suspension_velocity -= _suspension_pitch * 48.0 * delta
+		_suspension_velocity *= exp(-7.5 * delta)
+		_suspension_pitch = clampf(_suspension_pitch + _suspension_velocity * delta, -0.065, 0.065)
+		chassis.rotation.x = _suspension_pitch
 	if def["bike"] or def["offroad"] or model.has("steer"):
 		var turn_rate := angle_difference(_steer_heading, heading) / maxf(delta, 0.001)
 		_steer_heading = heading
@@ -2214,13 +2218,15 @@ func _animate_chassis(delta: float) -> void:
 		return
 	var camera: Camera3D = Game.cam.cam
 	var near_camera := visible and camera.global_position.distance_squared_to(global_position) < 110.0 * 110.0
-	if model.has("field_drive"):
-		model.field_drive.step(self,delta,near_camera)
 	var ground = Game.terrain if near_camera and model.has("field_drive") and model.field_drive._render else null
 	if tracks != null:
 		tracks.advance(delta,speed_now*delta/body.scale.x,near_camera,heading,ground)
 	if belt != null and visible:
 		belt.advance(speed_now*delta/body.scale.x,heading,delta,near_camera,ground)
+	if hull!=null:
+		hull.step(speed_now,heading,delta,ground!=null)
+	if model.has("field_drive"):
+		model.field_drive.step(self,delta,near_camera)
 
 # ---------------------------------------------------------------- Schaden
 
@@ -2323,12 +2329,13 @@ func _update_damage_fx() -> void:
 	if def.model in Game.Squad.TANKS:
 		# Aus dem Motorraum. In die Gesamthöhe fließen auch Antennen ein.
 		top = Vector3(0.68 if _track_side else -0.68,1.52 if def.model=="heavy_tank" else 1.19,-1.34)
-	var smoke: GPUParticles3D = FX.smoke_column(body, top, stage == 2)
+	var mount: Node3D = model.get("hull_motion",body)
+	var smoke: GPUParticles3D = FX.smoke_column(mount,top,stage==2)
 	smoke.amount = 10 if stage == 1 else 16
 	smoke.lifetime = 2.5
 	_damage_fx.append(smoke)
 	if stage == 2:
-		_damage_fx.append(FX.flame(body, top, 0.35 * float(def["scale"]), false))
+		_damage_fx.append(FX.flame(mount,top,0.35*float(def["scale"]),false))
 
 ## Schattenfront: Wrackteile verbauen (sichtbare Zusatzpanzerung).
 func add_salvage() -> void:
@@ -2339,9 +2346,10 @@ func add_salvage() -> void:
 	hp = min(max_hp, hp + max_hp * 0.25)
 	var m = Models.mat(Color(0.32, 0.27, 0.22), 0.6, 0.75)
 	var s = salvage
-	Models.box(body, Vector3(0.7, 0.5, 1.4), Vector3(-1.05 if s % 2 == 1 else 1.05, 1.0, -0.4 + s * 0.3), m, Vector3(0.1 * s, 0.2, 0.15))
+	var mount: Node3D = model.get("hull_motion",body)
+	Models.box(mount, Vector3(0.7, 0.5, 1.4), Vector3(-1.05 if s % 2 == 1 else 1.05, 1.0, -0.4 + s * 0.3), m, Vector3(0.1 * s, 0.2, 0.15))
 	if s == 3:
-		Models.box(body, Vector3(1.8, 0.12, 0.6), Vector3(0, 1.0, 2.2), m, Vector3(-0.4, 0, 0))
+		Models.box(mount, Vector3(1.8, 0.12, 0.6), Vector3(0, 1.0, 2.2), m, Vector3(-0.4, 0, 0))
 	FX.weld(aim_point())
 	if owner_id == Game.human:
 		Game.notify_player(owner_id, "%s hat Wrackteile verbaut (Stufe %d/3)." % [def["name"], salvage], Color(0.95, 0.75, 0.4))
