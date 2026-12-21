@@ -57,7 +57,7 @@ EDGES = [("pelvis", "spine"), ("spine", "chest"), ("chest", "neck"),
          ("chest", "shoulder.L"), ("shoulder.L", "elbow.L"), ("elbow.L", "wrist.L"), ("wrist.L", "hand.L"),
          ("chest", "shoulder.R"), ("shoulder.R", "elbow.R"), ("elbow.R", "wrist.R"), ("wrist.R", "hand.R")]
 
-def build_body(mat_uniform, mat_boot, faction):
+def build_body(mat_uniform, mat_boot, faction, field=False):
     """Loft through anatomical sections in rest pose, with explicit joint weights."""
     vertices, faces, bindings, slots = [], [], [], []
     ease = {"west": 0.97, "red": 1.025, "shadow": 0.99}[faction]
@@ -102,6 +102,15 @@ def build_body(mat_uniform, mat_boot, faction):
                     (1.455,0.013,0.215,0.118),(1.493,0.014,0.143,0.098),(1.545,0,0.073,0.069)]:
         weights = mix("root","spine",min(1,max(0,(z-0.883)/0.22))) if z<1.11 else mix("spine","chest",min(1,(z-1.11)/0.16))
         torso.append(((0,y,z),w*ease,d,weights,0.052 if 1.02<z<1.17 else 0.014))
+    if field:
+        # Unter der Weste zieht sich die Jacke zur Taille zusammen.
+        tailored = []
+        for center,w,d,weights,fold in torso:
+            z = center[2]
+            waist = math.exp(-((z-1.085)/.103)**2)
+            shoulder = math.exp(-((z-1.39)/.094)**2)
+            tailored.append((center,w*(1-.09*waist+.04*shoulder),d*(1-.09*waist),weights,fold))
+        torso = tailored
     tube(torso,20)
     for sign,side in [(1,".L"),(-1,".R")]:
         leg = []
@@ -120,7 +129,21 @@ def build_body(mat_uniform, mat_boot, faction):
             leg.append(((sign*(x+.005*quad),y+.009*calf-.006*quad,z),
                         w*ease*(.85+.07*quad+.06*calf),d*ease*(.86+.09*calf+.08*quad),
                         weights,.072 if .39<z<.67 else .023))
-        tube(leg)
+        if field:
+            # Schräg verlaufende Zugfalten oberhalb des Knies, flachere
+            # Kniekehle und ein breiterer Übergang vom Ansatz zum Oberschenkel.
+            cut = []
+            for center,w,d,weights,fold in leg:
+                x,y,z = center
+                hip = math.exp(-((z-.83)/.11)**2)
+                knee = math.exp(-((z-.515)/.055)**2)
+                if .54<z<.71 or .30<z<.46:
+                    c = Vector(cut[-1][0]).lerp(Vector(center),.52)
+                    cut.append((c,w*.96,d*.94,weights,.043))
+                cut.append(((x,y-.006*knee,z),w*(1+.085*hip-.045*knee),d*(1+.055*hip-.068*knee),
+                            weights,fold*.8))
+            leg = cut
+        tube(leg,18 if field else 14)
         tube([((sign*.115,y,z),w,d,mix("foot"+side,"shin"+side,t),0) for z,y,w,d,t in [
             (.034,-.039,.051,.121,0),(.055,-.034,.054,.12,0),(.083,-.028,.054,.105,.1),
             (.119,.0,.055,.063,.53),(.176,.016,.059,.061,1),(.224,.017,.063,.063,1)]],14,True)
@@ -137,7 +160,12 @@ def build_body(mat_uniform, mat_boot, faction):
                 weights = mix("forearm"+side,"hand"+side,(t-1.9)/.42)
             fullness = .095*math.exp(-((t-.38)/.26)**2)+.075*math.exp(-((t-1.32)/.22)**2)
             sleeve.append((p,r*ease*(.83+fullness),r*(.88+fullness),weights,.08 if .72<t<1.31 or t>1.7 else .025))
-        tube(sleeve,12)
+        if field:
+            # Bewegungsreserve über dem Deltamuskel, enge Manschette.
+            sleeve = [(p,w*factor,d*factor,weights,fold*.84)
+                      for j,(p,w,d,weights,fold) in enumerate(sleeve)
+                      for factor in [1+.055*math.exp(-((j-2.0)/2)**2)-.08*math.exp(-((j-14)/2.5)**2)]]
+        tube(sleeve,16 if field else 12)
 
     mesh = bpy.data.meshes.new("Body")
     mesh.from_pydata(vertices,[],faces)
@@ -1234,7 +1262,23 @@ def gear(faction, variant, rig, M):
                 angle = (elbow - wrist).to_track_quat("Z", "Y").to_euler()
                 objs.append((prim("cube", "ForearmGuard", forearm, (0.061, 0.095, 0.16), M["armor"], rot=angle, bevel=0.018), "forearm." + side))
         pack_size = (0.27, 0.17, 0.34) if variant == "inf_at" else (0.24, 0.115, 0.28)
-        if variant != "hero":
+        if variant in ("inf","inf_at"):
+            # Der Rucksack liegt am Rücken an. Abgerundete, gefüllte
+            # Stoffbahnen statt eines einzigen starren Kastens.
+            w,depth,h = pack_size
+            def sack(row,c,s):
+                level, fullness = row
+                seam = .006*math.cos(3*math.pi*level+s)*c
+                return (w*.54*c*fullness, .145+depth*(.41+.56*s*fullness)+seam, 1.30+h*level)
+            objs.append((loft("Ruck",M["pack"],[(-.5,.58),(-.46,.92),(-.36,1),(-.12,.96),
+                         (.15,1),(.34,1.02),(.45,.84),(.5,.46)],sack,20),"chest"))
+            for sign in (-1,1):
+                objs.append((prim("cube","Webbing",(sign*w*.23,.148+depth*.91,1.3),
+                                  (.025,.025,h*.86),M["gear"],bevel=.007),"chest"))
+            for j in range(3):
+                objs.append((prim("cube","CarrierLoop",(0,-.224,1.29+j*.039),
+                                  (.204,.015,.017),M["gear"],bevel=.004),"chest"))
+        elif variant != "hero":
             objs.append((prim("cube", "Pack", (0, 0.167, 1.305), pack_size, M["pack"], bevel=0.027), "chest"))
         for sx in (-0.11, 0.11):
             objs.append((prim("cube", "UtilityPouch", (sx, -0.156, 1.158), (0.087, 0.072, 0.084), M["gear"], bevel=0.012), "chest"))
@@ -1419,7 +1463,18 @@ def make_anims(rig, variant):
         }
         if worker:
             pose.update({"upperarm.L": (4, 0, 4), "upperarm.R": (4, 0, -4), "forearm.L": (-10, 0, 0), "forearm.R": (-10, 0, 0)})
-        key_pose(rig, f, pose, (0.006 * shift, 0, -0.006 + 0.004 * math.sin(2 * t)))
+        drop = .006
+        if variant in ("inf","inf_at"):
+            # Versetzter Stand, Gewicht zwischen den Füßen, Knie weich.
+            drop = .025 if variant=="inf" else .039
+            for leg,sign,step in (("L",1,.058),("R",-1,.46)):
+                thigh,shin,foot = _leg(step,drop,.165)
+                pose["thigh."+leg] = (thigh,-sign*5.0-2*shift,sign*6)
+                pose["shin."+leg] = (shin,0,0)
+                pose["foot."+leg] = (foot,sign*5,0)
+            pose["spine"] = (5+math.sin(2*t),-1.5*shift,5)
+            pose["head"] = (1.4*math.sin(2*t)-4,-shift,8*shift-3*math.sin(2*t)-5)
+        key_pose(rig, f, pose, (0.006 * shift, 0, -drop + 0.004 * math.sin(2 * t)))
     acts.append(a)
 
     # Walk: ein geschlossener Zyklus mit 24 Abtastpunkten für die Fernanimation.
@@ -1569,7 +1624,7 @@ def soldier_materials(faction, variant):
 def build(faction, variant):
     reset()
     M, uniform = soldier_materials(faction, variant)
-    body = build_body(uniform, M["boot"], faction)
+    body = build_body(uniform, M["boot"], faction, variant in ("inf","inf_at"))
     rig = build_rig()
     skin_to(rig, body)
     gear(faction, variant, rig, M)

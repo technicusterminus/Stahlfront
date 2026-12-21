@@ -20,6 +20,14 @@ var belt_w := 0.5
 var _last_yaw := 0.0
 var _yaw_init := false
 var _tick := 0.0
+var damage_stage := 0
+var damage_side := 1
+
+func set_damage(stage: int,side: int) -> void:
+	damage_stage = stage
+	damage_side = side
+	for i in _sides.size():
+		_place(i)
 
 func setup(root: Node3D) -> bool:
 	var pts: Array = []   # Eckpunkte der Kettenoberfläche im Raum des Modells
@@ -197,7 +205,10 @@ func _place(i: int) -> void:
 	var mm: MultiMesh = sd["mm"]
 	var step: float = float(sd["loop"]) / float(sd["n"])
 	for k in sd["n"]:
-		mm.set_instance_transform(k, _at(sd, _phase[i] + k * step))
+		var link := _at(sd,_phase[i]+k*step)
+		if damage_stage>0 and damage_side==i:
+			link = preload("res://scripts/track_wear.gd").displaced(link,i,damage_stage,sd.zf,sd.yc+sd.R,belt_w,belt_w)
+		mm.set_instance_transform(k,link)
 
 ## Zerlegt die dunkle Rumpfoberfläche eines GLB: Dreiecke im untersten Bereich und in den äußeren Bändern bilden eine
 ## eigene Oberfläche (die Kette). Gibt deren Index zurück oder -1.
@@ -271,7 +282,8 @@ func advance(metres: float, yaw: float, delta := 0.016, near_camera := true) -> 
 	if near_camera and _tick >= 1.0 / 30.0 and (absf(metres) > 0.0001 or absf(turn) > 0.0001):
 		_tick = 0.0
 		for i in _sides.size():
-			_place(i)
+			if damage_stage != 2 or damage_side != i:
+				_place(i)
 		_spin_wheels()
 
 # ---------------------------------------------------------------- Laufrollen
@@ -407,15 +419,17 @@ func _spin_wheels() -> void:
 var _hubs := []
 static var _hub_mesh: ArrayMesh
 
-func _add_hubs() -> void:
+static func hub_mesh() -> ArrayMesh:
 	if _hub_mesh == null:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for layer in [[1.0, 0.22, "242629"], [0.81, 0.255, "636259"], [0.74, 0.27, "464842"], [0.33, 0.38, "737367"], [0.24, 0.4, "313231"]]:
-			_disc(st, Vector3.ZERO, layer[0], layer[1], Color(layer[2]), 16)
-		for i in 6:
-			var p := Vector3.UP.rotated(Vector3.RIGHT, i * TAU / 6.0) * 0.53
-			_disc(st, p, 0.057, 0.31, Color("#878678"), 6)
+		for layer in [[1.0,0.22,"242629"],[0.84,0.29,"77776d"],[0.78,0.32,"515249"],
+				[0.64,0.35,"383a35"],[0.4,0.40,"69695d"],[0.29,0.52,"353732"],[0.19,0.59,"706e61"]]:
+			_disc(st,Vector3.ZERO,layer[0],layer[1],Color(layer[2]),24)
+		for i in 8:
+			var p := Vector3.UP.rotated(Vector3.RIGHT,i*TAU/8.0)
+			_disc(st,p*0.505,0.056,0.46,Color("#a69d88"),6)
+			_disc(st,p*0.71,0.054,0.34,Color("#292c2a"),8)
 		_hub_mesh = st.commit()
 		var material := StandardMaterial3D.new()
 		material.vertex_color_use_as_albedo = true
@@ -423,6 +437,10 @@ func _add_hubs() -> void:
 		material.metallic = 0.22
 		material.roughness = 0.69
 		_hub_mesh.surface_set_material(0, material)
+	return _hub_mesh
+
+func _add_hubs() -> void:
+	var mesh := hub_mesh()
 	for i in _sides.size():
 		var sd: Dictionary = _sides[i]
 		var radius: float = sd.R * 0.81
@@ -438,7 +456,7 @@ func _add_hubs() -> void:
 			count = centers.size()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = _hub_mesh
+		mm.mesh = mesh
 		mm.instance_count = count
 		for j in count:
 			var x: float = sd.x0 if i == 0 else sd.x1

@@ -98,6 +98,8 @@ static func vehicle(out: Dictionary, faction: String, model: String, team: Color
 		var mount: Node3D = out.get("chassis", out.root)
 		part.position = M._rel(mount, out.root).affine_inverse() * part.position
 		mount.add_child(part)
+		if tracked:
+			load("res://scripts/armor_joints.gd").new().skirt(part,faction,side,length)
 		if side == 1:
 			_pennant(out,part,faction,team,length,tracked)
 		panels.append(part)

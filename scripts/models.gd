@@ -599,6 +599,8 @@ static func build_unit(model: String, col: Color, faction: String) -> Dictionary
 			belt.free()
 	if VEH.has(model) and not OS.get_cmdline_user_args().has("--nofit"):
 		load("res://scripts/faction_detail.gd").vehicle(out, faction, model, col)
+	if model in preload("res://scripts/squad_support.gd").TANKS and STYLE.has(faction):
+		load("res://scripts/armor_finish.gd").fit(out,faction)
 	clear_style()
 	return out
 
@@ -622,7 +624,7 @@ static func _build_unit(model: String, col: Color, faction: String) -> Dictionar
 		"inf", "inf_at", "worker", "hero":
 			_inf(root, col, faction, model, out)
 		"tank", "laser_tank", "flame_tank", "scorpion":
-			_tank(root, pc, model, out)
+			_tank(root, pc, model, out, faction)
 		"heavy_tank":
 			_heavy(root, pc, out)
 		"aa":
@@ -726,7 +728,7 @@ static func _add_bore_to_custom(root: Node3D) -> void:
 	if zmax > -INF:
 		bore(br, w * 0.24, zmax)
 
-static func _tank(r: Node3D, pc: Material, model: String, out: Dictionary) -> void:
+static func _tank(r: Node3D, pc: Material, model: String, out: Dictionary, faction: String) -> void:
 	var small = model == "scorpion"
 	var k = 0.82 if small else 1.0
 	for sx in [-1.0, 1.0]:
@@ -760,7 +762,8 @@ static func _tank(r: Node3D, pc: Material, model: String, out: Dictionary) -> vo
 			bore(br, 0.06, 3.1 * k + 0.175, 0.3)
 			out["muzzle"] = Vector3(0, 0.3, 3.3 * k)
 	if small:
-		box(t, Vector3(0.4, 0.35, 0.9), Vector3(0.9, 0.35, -0.2), olive())
+		profile.new().shell(t,Vector3(0.4,0.35,0.9),Vector3(0.81,0.32,-0.2),olive(),0.085,0.9)
+	load("res://scripts/armor_joints.gd").new().cupola(t,faction,model)
 	out["barrel"] = br
 	out["turret"] = t
 	out["height"] = 2.2
@@ -1285,10 +1288,12 @@ static func _fittings(r: Node3D, faction: String, model: String, out: Dictionary
 	var team = mat(_team, 0.0, 0.8)
 	var rear = -L * 0.5
 	_bt.clear()
-	# Antenne mit Wimpel in Teamfarbe (alle Fraktionen)
+	# Panzer tragen bereits den beweglichen Wimpel am Seitenteil.
+	var tank := model in preload("res://scripts/squad_support.gd").TANKS
 	var ax = -W * 0.5 + 0.28
 	_bc(0.018, 0.018, 2.0, Vector3(ax, top + 0.9, rear + 0.35), dark(), Vector3.ZERO, 6)
-	_bb(Vector3(0.02, 0.22, 0.5), Vector3(ax, top + 1.78, rear + 0.1), team)
+	if not tank:
+		_bb(Vector3(0.02, 0.22, 0.5), Vector3(ax, top + 1.78, rear + 0.1), team)
 	match faction:
 		"west":
 			var gm = glow(Color(0.4, 0.85, 1.0), 3.0)
@@ -1317,8 +1322,9 @@ static func _fittings(r: Node3D, faction: String, model: String, out: Dictionary
 			_bc(0.3, 0.3, 0.16, Vector3(0, top + 0.5, rear + 0.1), dark(), Vector3(PI / 2, 0, 0), 14)
 			_bc(0.26, 0.26, 0.55, Vector3(W * 0.5 - 0.4, top + 0.28, rear + 0.5), rust, Vector3.ZERO, 10)
 			_bb(Vector3(0.55, 0.32, 0.4), Vector3(-W * 0.5 + 0.55, top + 0.16, rear + 0.5), mat(Color(0.5, 0.45, 0.3), 0.0, 0.95), Vector3(0, 0.3, 0))
-			_bc(0.02, 0.02, 1.3, Vector3(W * 0.5 - 0.3, top + 0.65, 0.2), dark(), Vector3.ZERO, 6)
-			_bb(Vector3(0.02, 0.4, 0.6), Vector3(W * 0.5 - 0.3, top + 1.15, 0.5), cloth, Vector3(0, 0.3, 0))
+			if not tank:
+				_bc(0.02, 0.02, 1.3, Vector3(W * 0.5 - 0.3, top + 0.65, 0.2), dark(), Vector3.ZERO, 6)
+				_bb(Vector3(0.02, 0.4, 0.6), Vector3(W * 0.5 - 0.3, top + 1.15, 0.5), cloth, Vector3(0, 0.3, 0))
 	# Scheinwerfer vorn
 	var lamp = glow(Color(1.0, 0.95, 0.8), 3.0)
 	for sx in [-1.0, 1.0]:

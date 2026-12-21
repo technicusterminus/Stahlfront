@@ -11,13 +11,19 @@ func medical_pack(root: Node3D, faction: String) -> void:
 	var key := "uniform/"+faction+"/medic"
 	if not meshes.has(key):
 		var green := Color("#127457")
-		_solid(Vector3(0,1.26,-0.23),Vector3(0.45,0.5,0.24),CLOTH[faction],0.05)
-		_solid(Vector3(0,1.28,-0.36),Vector3(0.38,0.34,0.05),green,0.025)
+		_solid(Vector3(0,1.275,-0.202),Vector3(0.354,0.385,0.204),CLOTH[faction],0.062,0.92)
+		_solid(Vector3(0,1.28,-0.31),Vector3(0.29,0.26,0.055),green,0.025,0.95)
+		_solid(Vector3(0,1.439,-0.221),Vector3(0.328,0.094,0.237),CLOTH[faction].lightened(0.07),0.041,0.86)
 		for side in [-1,1]:
-			_solid(Vector3(side*0.176,1.26,-0.35),Vector3(0.035,0.44,0.08),LEATHER,0.009)
+			_solid(Vector3(side*0.134,1.265,-0.326),Vector3(0.027,0.342,0.048),LEATHER,0.009)
+			_solid(Vector3(side*0.134,1.359,-0.35),Vector3(0.041,0.044,0.01),ALLOY)
+			_solid(Vector3(side*0.134,1.359,-0.356),Vector3(0.024,0.027,0.009),TRIM)
+			var side_pocket := Vector3(side*0.173,1.235,-0.21)
+			_solid(side_pocket,Vector3(0.055,0.203,0.137),CLOTH[faction].darkened(0.18),0.024)
+			_solid(side_pocket+Vector3.UP*0.059,Vector3(0.061,0.073,0.15),CLOTH[faction],0.023)
 		for sign_ in [-1,1]:
-			var mark := Vector3(0,1.28,-0.393) if sign_ < 0 else Vector3(0.09,1.34,0.209)
-			var scale_ := 1.0 if sign_ < 0 else 0.54
+			var mark := Vector3(0,1.28,-0.348) if sign_ < 0 else Vector3(0.09,1.34,0.216)
+			var scale_ := 0.75 if sign_ < 0 else 0.54
 			_solid(mark-Vector3.BACK*sign_*0.018,Vector3(0.3,0.3,0.035)*scale_,green,0.01)
 			_solid(mark,Vector3(0.22,0.075,0.022)*scale_,Color.WHITE)
 			_solid(mark,Vector3(0.075,0.22,0.024)*scale_,Color.WHITE)
@@ -94,8 +100,8 @@ func _collar(f: String) -> void:
 	var tint: Color = {"west":Color("#48576b"),"red":Color("#863a30"),"shadow":Color("#9f764a")}[f]
 	var wide := f!="west"
 	for i in (4 if wide else 3):
-		var w := (0.226 if wide else 0.192)-i*0.022
-		_fold(Vector3(0,1.487+i*0.028,0.007),Vector2(w,w*0.94),0.081,
+		var w := (0.191 if wide else 0.163)-i*0.021
+		_fold(Vector3(0,1.464+i*0.026,0.007),Vector2(w,w*0.88),0.063,
 			(-0.026 if f=="shadow" else 0.012)+0.012*sin(i*2.0),0.053 if wide else 0.032,tint.lightened(i*0.019))
 	for side in [-1,1]:
 		var top := Vector3(side*0.142,1.467,0.139)
@@ -128,7 +134,7 @@ func _gaiter(f: String, side: float) -> void:
 	var x := side*0.113
 	var fabric: Color = CLOTH[f]
 	var p := Vector3(x,0.308,-0.006)
-	_fold(p+Vector3(0,0.105,0.018),Vector2(0.099,0.108),0.072,side*0.018,0.025,fabric)
+	_fold(p+Vector3(0,0.105,0.018),Vector2(0.088,0.097),0.054,side*0.018,0.018,fabric)
 	_fold(p+Vector3(0,-0.102,0),Vector2(0.085,0.09),0.06,-side*0.011,0.009,fabric.darkened(0.21))
 	_solid(p,Vector3(0.144,0.203,0.154),fabric.darkened(0.22),0.05,1.13,Vector3(0,0,0.019))
 	for i in 3:

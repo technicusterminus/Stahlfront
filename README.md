@@ -503,6 +503,8 @@ Der [Bildvergleich zur Infanterie](docs/frontlinie.md) zeigt die lockere Aufstel
 
 Bei schwerer Verwundung können Sanitäter oder freie Schützen Kameraden aus der Schusslinie ziehen. [Bergung, flüchtende Besatzungen und Schutzreaktionen](docs/gefechtsreaktionen.md) zeigen die Regeln und denselben Schauplatz vor und nach der Änderung.
 
+An den Panzern aller drei Parteien lässt sich der Schaden jetzt auch am Laufwerk ablesen. Unter 50 % Lebenspunkten verzieht sich die Kette, unter 25 % hängt sie auf der getroffenen Seite herab. [Neun Vorher-Nachher-Vergleiche](docs/panzer_infanterie.md) zeigen die Panzer, ihre Gebrauchsspuren und die neuen Körperproportionen der Infanterie.
+
 Der [Vorher-nachher-Vergleich mit 96 Soldaten](docs/grafik-schlachtfeld.md) zeigt die Infanterie der drei Parteien, Waldboden und Bewuchs sowie dasselbe Gefecht bei Tag und in der Dämmerung. Dichte Gefechte wirbeln Staub auf, größere Einschläge drücken das Gras nieder und hinterlassen vorübergehend Brandspuren.
 
 Der [Belastungstest mit 200 und 400 Soldaten](docs/grosse-gefechte.md) trennt die Bildrate der Übersicht vom laufenden Gefecht. Bei vielen sichtbaren Figuren und niedriger Bildrate reduziert das Spiel vorübergehend die Grafikdetails der Übersicht. Beim Heranzoomen kehrt die vorherige Qualität zurück. Die Bedienoberfläche behält ihre volle Auflösung.

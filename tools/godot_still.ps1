@@ -40,4 +40,5 @@ public static class Still {
   }
 }
 '@
-[Still]::Run("`"$gd`" --path `"$projekt`" --audio-driver Dummy --log-file `"$Log`" -s `"$Skript`" -- $Argumente", $projekt, $Sekunden)
+# Auch bei simulierten Klicks bleiben Mausposition und Fokus des Arbeitsdesktops unberührt.
+[Still]::Run("`"$gd`" --path `"$projekt`" --audio-driver Dummy --log-file `"$Log`" -s `"$Skript`" -- --nowarp $Argumente", $projekt, $Sekunden)

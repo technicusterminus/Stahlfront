@@ -65,6 +65,12 @@ func setup(root: Node3D, faction: String, model: String, team: Color) -> void:
 	if rig == null or not rig.has_node("Body") or rig.get_node("Body").skin == null:
 		queue_free()
 		return
+	# Helm, Gesicht und Anbauteile gemeinsam um den Halsansatz anpassen.
+	# Die Augen- und Lippenparameter beziehen sich auf das ursprüngliche Netz.
+	var face_rest: Transform3D = rig.get_bone_global_rest(head.get_parent().bone_idx)*head.transform
+	var fit := Basis.from_scale(Vector3(0.89,0.915,0.90))
+	var neck := Vector3(0,1.58,0)
+	head.transform *= Transform3D(fit,neck-fit*neck)
 	var key := faction + "_" + model + team.to_html()
 	var make := not _kits.has(key)
 	var kit: Dictionary = {} if make else _kits[key]
@@ -112,7 +118,7 @@ func setup(root: Node3D, faction: String, model: String, team: Color) -> void:
 		if not kit.has("eye"):
 			var eye := ShaderMaterial.new()
 			eye.shader = preload("res://shaders/field_eye.gdshader")
-			var rest: Transform3D = rig.get_bone_global_rest(head.get_parent().bone_idx)*head.transform
+			var rest := face_rest
 			var axes := rest.basis.transposed()
 			eye.set_shader_parameter("local_x",Vector4(axes.x.x,axes.x.y,axes.x.z,rest.origin.x))
 			eye.set_shader_parameter("local_y",Vector4(axes.y.x,axes.y.y,axes.y.z,rest.origin.y))

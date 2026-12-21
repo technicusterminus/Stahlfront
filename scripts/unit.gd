@@ -130,6 +130,7 @@ var _parked_t = 9.0   # wie lange das Fahrzeug schon steht (für den Anfahrstoß
 var _turret_rest = null
 var _recoil_tw: Tween
 var _damage_stage := 0          # 0 heil, 1 raucht (unter 50 %), 2 brennt (unter 25 %)
+var _track_side := 1
 var _damage_fx: Array = []
 var _flash_t = 0.0
 var fixed_wing := false    # Flächenflieger: kann nicht schweben
@@ -2143,8 +2144,9 @@ func _animate_chassis(delta: float) -> void:
 			model.wind_band = band
 			if DisplayServer.get_name() != "headless":
 				model.pennant.set_instance_shader_parameter("pace",band/12.0)
-	if _damage_stage > 0 and hp >= max_hp * (0.25 if _damage_stage == 2 else 0.5):
-		_update_damage_fx()   # repariert
+	if (_damage_stage > 0 and hp >= max_hp * (0.25 if _damage_stage == 2 else 0.5)
+			or _damage_stage == 0 and hp < max_hp * 0.5 and hp > 0.0):
+		_update_damage_fx()   # repariert oder beschädigt geladen
 	var impulse := clampf((speed_now - _previous_visual_speed) * 0.055, -0.2, 0.2)
 	_previous_visual_speed = speed_now
 	_suspension_velocity += impulse
@@ -2228,6 +2230,8 @@ func take_damage(amount: float, attacker_pid: int, attacker) -> void:
 				FX.ground_hit(position,away,amount/max_hp)
 		_hit_flash(amount / max_hp)
 	if is_vehicle and not flying:
+		if _damage_stage == 0 and hp < max_hp * 0.5 and def.model in Game.Squad.TANKS:
+			_track_side = int((attacker.position-position).dot(basis.x)>=0.0) if is_instance_valid(attacker) and attacker is Node3D else 1
 		_update_damage_fx()
 	Game.on_damaged(self, attacker_pid)
 	# Bei Beschuss sofort neu suchen. Reichweite, Tarnung und Zielwahl
@@ -2269,20 +2273,30 @@ func _hit_flash(fraction: float) -> void:
 ## Beschädigte Fahrzeuge qualmen unter 50 % und brennen unter 25 %, repariert verschwindet beides.
 func _update_damage_fx() -> void:
 	var stage := 0
-	if hp > 0.0 and hp < max_hp * 0.25:
+	if hp < max_hp * 0.25 and (hp > 0.0 or def.model in Game.Squad.TANKS):
 		stage = 2
 	elif hp > 0.0 and hp < max_hp * 0.5:
 		stage = 1
 	if stage == _damage_stage:
 		return
 	_damage_stage = stage
+	if def.model in Game.Squad.TANKS:
+		var track = model.get("track_visual",model.get("track_belt"))
+		if track!=null:
+			track.set_damage(stage,_track_side)
+		if model.has("panels") and DisplayServer.get_name()!="headless" and preload("res://scripts/art_surfaces.gd").active():
+			for i in model.panels.size():
+				model.panels[i].set_instance_shader_parameter("battle_scars",stage*0.5 if i==_track_side else 0.0)
 	for p in _damage_fx:
 		if is_instance_valid(p):
 			p.queue_free()
 	_damage_fx.clear()
-	if stage == 0 or not visible:
+	if stage == 0 or hp<=0 or not visible:
 		return
 	var top := Vector3(0, float(model.get("height", 2.0)) * 0.7, -0.3 * float(def["scale"]))
+	if def.model in Game.Squad.TANKS:
+		# Aus dem Motorraum. In die Gesamthöhe fließen auch Antennen ein.
+		top = Vector3(0.68 if _track_side else -0.68,1.52 if def.model=="heavy_tank" else 1.19,-1.34)
 	var smoke: GPUParticles3D = FX.smoke_column(body, top, stage == 2)
 	smoke.amount = 10 if stage == 1 else 16
 	smoke.lifetime = 2.5
