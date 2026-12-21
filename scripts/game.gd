@@ -2,6 +2,7 @@ extends Node
 const Strongholds = preload("res://scripts/strongholds.gd")
 const FieldCover = preload("res://scripts/field_cover.gd")
 const Squad = preload("res://scripts/squad_support.gd")
+const FieldRescue = preload("res://scripts/field_rescue.gd")
 var field_cover := FieldCover.new()
 ## Globaler Spielzustand: Spieler, Objekte, Raster, Wegfindung, Schaden, Nebel des Krieges.
 
@@ -1300,8 +1301,11 @@ func apply_damage(t, dmg: float, wtype: String, attacker_pid: int, attacker = nu
 		var was_pinned: bool = t.pinned
 		Tactics.press(t, dmg * mod, wtype)
 		var was_seeking: bool = t.cover_goal.is_finite()
-		if seek and dmg*mod<t.hp:
-			field_cover.on_hit(t,attacker.position)
+		if seek and dmg*mod<t.hp and t.rescue==null:
+			if t.hp-dmg*mod<=t.max_hp*0.35 and t.rescue_retry<=time:
+				FieldRescue.new().begin(t,attacker.position)
+			if t.rescue==null:
+				field_cover.on_hit(t,attacker.position)
 		if dmg*mod<t.hp and ((not was_pinned and t.pinned) or (not was_seeking and t.cover_goal.is_finite())) \
 				and is_instance_valid(attacker) and attacker.is_unit and not attacker.flying and enemies(t.owner_id,attacker_pid):
 			Squad.cover_fire(t,attacker)

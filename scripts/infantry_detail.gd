@@ -17,6 +17,31 @@ var _elapsed := 0.0
 var _length := 1.0
 var _face: MeshInstance3D
 var _flinch
+var _stowed := {}
+static var _hidden_weapon: StandardMaterial3D
+
+## Das Gewehr und die Handschuhe liegen auf getrennten Flächen desselben
+## Imports. Nur an dieser Instanz ausblenden, das gemeinsame Mesh bleibt intakt.
+func stow_weapon(stow: bool) -> void:
+	if stow == (not _stowed.is_empty()):
+		return
+	var hand := _rig.find_child("Equipment_hand_R",true,false) as MeshInstance3D
+	if hand==null:
+		return
+	set_instance_shader_parameter("weapon_stowed",stow)
+	if not stow:
+		for i in _stowed:
+			hand.set_surface_override_material(i,_stowed[i])
+		_stowed.clear()
+		return
+	if _hidden_weapon==null:
+		_hidden_weapon = StandardMaterial3D.new()
+		_hidden_weapon.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		_hidden_weapon.albedo_color = Color.TRANSPARENT
+	for i in hand.mesh.get_surface_count():
+		if hand.mesh.surface_get_material(i).resource_name!="Gloves":
+			_stowed[i] = hand.get_surface_override_material(i)
+			hand.set_surface_override_material(i,_hidden_weapon)
 
 func flinch(direction: Vector3, fraction: float) -> void:
 	if visible or not _face.is_visible_in_tree():
@@ -267,9 +292,10 @@ func _merge(rig: Skeleton3D) -> ArrayMesh:
 					else:
 						normals[slot] += normal
 					remap[j] = slot
+				var weapon := float(source.name==&"Equipment_hand_R" and surface!="Gloves")
 				for j in range(offset,points.size()):
 					bones.append(Vector2(joint,joint))
-					weights.append(Vector2.ZERO)
+					weights.append(Vector2(0,weapon))
 					normals[j] = normals[j].normalized() if normals[j].length_squared() > 0.0001 else Vector3.UP
 				if triangles.is_empty():
 					triangles.resize(vertices.size())

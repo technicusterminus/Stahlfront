@@ -7,7 +7,131 @@ static func build(rig: Skeleton3D, player: AnimationPlayer) -> AnimationLibrary:
 	lib.add_animation("Wounded",_hurt(rig,player.get_animation("Crouch"),false))
 	lib.add_animation("Limp",_hurt(rig,player.get_animation("Walk"),true))
 	lib.add_animation("Aid",_aid(rig,player.get_animation("Crouch")))
+	lib.add_animation("Pull",_pull(rig,player.get_animation("LowWalk")))
+	lib.add_animation("Dragged",_dragged(rig,player.get_animation("Crouch")))
+	lib.add_animation("Brace",_brace(rig,player.get_animation("Crouch")))
+	lib.add_animation("Escape",_escape(rig,player.get_animation("Walk")))
 	return lib
+
+## Lauf ohne Gewehr. Die Arme schwingen gegenläufig, der Oberkörper
+## bleibt beim Antritt nach dem Absprung nach vorne geneigt.
+static func _escape(rig: Skeleton3D, source: Animation) -> Animation:
+	var clip := source.duplicate() as Animation
+	for i in clip.get_track_count():
+		if clip.track_get_type(i)!=Animation.TYPE_ROTATION_3D:
+			continue
+		var joint := clip.track_get_path(i).get_subname(0)
+		var bone := rig.find_bone(joint)
+		if bone<0:
+			continue
+		var rest := rig.get_bone_rest(bone).basis.get_rotation_quaternion()
+		var side := 1.0 if String(joint).ends_with(".L") else -1.0
+		for k in clip.track_get_key_count(i):
+			var swing := side*cos(TAU*clip.track_get_key_time(i,k)/clip.length)
+			var angle := Vector3.ZERO
+			match joint:
+				&"spine": angle = Vector3(16,6*swing,0)
+				&"upperarm.L",&"upperarm.R": angle = Vector3(4+33*swing,0,9*side)
+				&"forearm.L",&"forearm.R": angle = Vector3(-61+8*swing,0,0)
+				&"hand.L",&"hand.R": angle.x = -6
+				_: continue
+			clip.track_set_key_value(i,k,(rest*_rotate(rig,bone,angle)).normalized())
+	return clip
+
+## Der Helfer setzt die Füße rückwärts und greift an den Tragegurt.
+static func _pull(rig: Skeleton3D, source: Animation) -> Animation:
+	var clip := source.duplicate() as Animation
+	for i in clip.get_track_count():
+		var joint := clip.track_get_path(i).get_subname(0)
+		var bone := rig.find_bone(joint)
+		if bone<0:
+			continue
+		var rest := rig.get_bone_rest(bone).basis.get_rotation_quaternion()
+		for k in clip.track_get_key_count(i):
+			var t := clip.length-clip.track_get_key_time(i,k)
+			var lift := sin(TAU*t/clip.length)
+			if clip.track_get_type(i)==Animation.TYPE_POSITION_3D:
+				clip.track_set_key_value(i,k,source.position_track_interpolate(i,t))
+			elif clip.track_get_type(i)==Animation.TYPE_ROTATION_3D:
+				var q := source.rotation_track_interpolate(i,t)
+				var angle := Vector3.ZERO
+				match joint:
+					&"spine": angle.x = 7+4*lift
+					&"head": angle.x = 13
+					&"upperarm.L",&"upperarm.R":
+						q = rest
+						angle = Vector3(-2+4*lift,0,9 if joint==&"upperarm.L" else -9)
+					&"forearm.L",&"forearm.R":
+						q = rest
+						angle = Vector3(-18-4*lift,0,0)
+					&"hand.L",&"hand.R": q = rest
+				clip.track_set_key_value(i,k,(rest*_rotate(rig,bone,angle)*rest.inverse()*q).normalized())
+	return clip
+
+## Beim Schleifen bleiben Hüfte und Stiefel unten, der Oberkörper ruht am Helfer.
+static func _dragged(rig: Skeleton3D, source: Animation) -> Animation:
+	var clip := Animation.new()
+	clip.length = 0.84
+	clip.loop_mode = Animation.LOOP_LINEAR
+	for i in source.get_track_count():
+		var path := source.track_get_path(i)
+		var joint := path.get_subname(0)
+		var bone := rig.find_bone(joint)
+		var kind := source.track_get_type(i)
+		if bone<0 or (kind!=Animation.TYPE_ROTATION_3D and not (kind==Animation.TYPE_POSITION_3D and joint==&"root")):
+			continue
+		var track := clip.add_track(kind)
+		clip.track_set_path(track,path)
+		var rest := rig.get_bone_rest(bone).basis.get_rotation_quaternion()
+		for k in 9:
+			var sway := sin(k*PI/4.0)
+			var t := clip.length*k/8.0
+			if kind==Animation.TYPE_POSITION_3D:
+				clip.position_track_insert_key(track,t,Vector3(0,0.19+0.016*absf(sway),0))
+				continue
+			var angle := Vector3.ZERO
+			var q := rest
+			match joint:
+				&"root": angle = Vector3(-48,0,0)
+				&"spine": angle = Vector3(6+3*sway,0,3*sway)
+				&"neck": angle.x = 20
+				&"head": angle = Vector3(18+3*sway,11,0)
+				&"thigh.L": angle = Vector3(-51,4,-3)
+				&"thigh.R": angle = Vector3(-61,-7,4)
+				&"shin.L": angle.x = 25
+				&"shin.R": angle.x = 44
+				&"foot.L",&"foot.R": angle.x = 12
+				&"upperarm.L": angle = Vector3(40,0,-12)
+				&"forearm.L": angle.x = -44
+				&"upperarm.R",&"forearm.R",&"hand.R":
+					q = source.rotation_track_interpolate(i,0.0)
+					if joint==&"upperarm.R":
+						angle = Vector3(49,-22,0)
+			clip.rotation_track_insert_key(track,t,(rest*_rotate(rig,bone,angle)*rest.inverse()*q).normalized())
+	return clip
+
+static func _brace(rig: Skeleton3D, source: Animation) -> Animation:
+	var clip := source.duplicate() as Animation
+	for i in clip.get_track_count():
+		if clip.track_get_type(i)!=Animation.TYPE_ROTATION_3D:
+			continue
+		var joint := clip.track_get_path(i).get_subname(0)
+		var bone := rig.find_bone(joint)
+		if bone<0:
+			continue
+		var rest := rig.get_bone_rest(bone).basis.get_rotation_quaternion()
+		for k in clip.track_get_key_count(i):
+			var angle := Vector3.ZERO
+			match joint:
+				&"spine": angle = Vector3(24,12,8)
+				&"head": angle = Vector3(31,-22,0)
+				&"upperarm.L": angle = Vector3(-38,12,16)
+				&"forearm.L": angle = Vector3(-33,-20,0)
+				&"upperarm.R": angle = Vector3(12,-28,-8)
+				_: continue
+			var q: Quaternion = clip.track_get_key_value(i,k)
+			clip.track_set_key_value(i,k,(rest*_rotate(rig,bone,angle)*rest.inverse()*q).normalized())
+	return clip
 
 ## Im Knien die Waffe rechts absenken und mit links nach vorn greifen.
 static func _aid(rig: Skeleton3D, source: Animation) -> Animation:

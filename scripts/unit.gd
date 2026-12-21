@@ -109,6 +109,10 @@ var muzzle_local = Vector3.ZERO
 var _anim_t := 0.0
 var _foot_player: AnimationPlayer
 var _dive_at := -99.0
+var _brace_at := -99.0
+var rescue = null
+var rescue_retry := -1.0
+var shelter_until := -1.0
 var _foot_state := -1       # zuletzt gezeigte Haltung des Fernmodells
 var _foot_speed := 0.0
 var _foot_stride := 1.0     # Tempo, bei dem der gezeigte Gang natürlich abläuft
@@ -423,6 +427,9 @@ func march_to(p: Vector3, attack: bool, append: bool, pace: float, wait := 0) ->
 			_formation_slot = path.back()
 
 func _start_leg(p: Vector3, attack: bool, pace: float, wait := 0) -> void:
+	shelter_until = -1.0
+	if rescue!=null:
+		rescue.release()
 	cover_goal = Vector3.INF
 	slot_tries = -1
 	_leave_house()
@@ -659,6 +666,9 @@ func _leave_house() -> void:
 	order = "idle"
 
 func cmd_attack(t) -> void:
+	shelter_until = -1.0
+	if rescue!=null:
+		rescue.release()
 	path_wait = 0
 	cover_goal = Vector3.INF
 	if garrison >= 0 and weapon != null and can_target(t) and Game.flat_dist(Game.strongholds[garrison]["pos"], t.position) - t.radius <= float(weapon["range"]) + Strongholds.RANGE_BONUS:
@@ -688,6 +698,9 @@ func cmd_face(point: Vector3) -> void:
 	order = "face"
 
 func cmd_stop() -> void:
+	shelter_until = -1.0
+	if rescue!=null:
+		rescue.release()
 	path_wait = 0
 	cover_goal = Vector3.INF
 	if garrison >= 0:
@@ -765,6 +778,8 @@ func tactics_status() -> String:
 	return ""
 
 func status_text() -> String:
+	if rescue!=null:
+		return "Wird in Deckung gezogen" if rescue.patient==self else "Zieht Verwundeten in Deckung"
 	if Game.time < stun_until:
 		return "Elektronik ausgefallen – noch %d s" % ceili(stun_until - Game.time)
 	if pinned:
@@ -832,10 +847,12 @@ func _physics_process(delta: float) -> void:
 	group_speed = -1.0
 	if not alive or not Game.running:
 		return
+	if rescue!=null and rescue.step(self,delta):
+		return
 	# Der Normalfall einer Fußeinheit läuft ganz in C++. Bei false hat sich nichts verändert.
 	# Wer eine der markierten Regeln ändert, zieht native/tick.h nach, zählt den Namen stahlfront_tick_v1
 	# hoch (ältere DLLs fallen dann auf GDScript zurück) und prüft mit tools/tick_compare.gd.
-	if Game.tick_ready and Game.close_valid and not is_vehicle and not flying and not naval \
+	if Game.tick_ready and Game.close_valid and Game.time>=shelter_until and not is_vehicle and not flying and not naval \
 			and Game.native_tick.call(self,Engine.get_process_frames(),Game.terrain.heights,Game.motion_cells):
 		Game.unit_ticks += 1
 		if profile:
@@ -1097,6 +1114,8 @@ func _follow(delta: float) -> bool:
 	return false
 
 func _scan_range() -> float:
+	if Game.time<shelter_until:
+		return weapon["range"]
 	return max(weapon["range"], def["sight"] * 0.9)
 
 func _scan() -> void:
@@ -1318,6 +1337,11 @@ func _engage(t, delta: float) -> void:
 	var here := position
 	var d: float = Vector2(here.x-goal.x, here.z-goal.z).length() - t.radius
 	if d > weapon["range"]:
+		# Nach der Bergung kurz aus der Deckung zurückschießen, ohne
+		# gleich dem entfernten Angreifer wieder hinterherzulaufen.
+		if Game.time<shelter_until and order in ["idle","guard"]:
+			target = null
+			return
 		# Am Rand der Reichweite würde das automatische Verfolgen den
 		# Seitenschritt überschreiben oder sofort wieder aus der Deckung führen.
 		if order in ["idle","guard"] and not Game.Tactics.off and (cover_goal.is_finite() or
@@ -1961,13 +1985,19 @@ func _animate_foot(delta: float) -> void:
 		var firing := Game.time - _last_fire_t < 0.5 and _has_shoot
 		var hurt: bool = _infantry_detail != null and hp <= max_hp * 0.35
 		var treating: bool = Game.time < treating_until and not firing and speed_now <= 0.4 and not is_instance_valid(target)
-		var diving: bool = Game.time - _dive_at < 1.6
+		var diving: bool = Game.time>=_dive_at and Game.time - _dive_at < 1.6
+		var bracing: bool = Game.time>=_brace_at and Game.time-_brace_at<1.05 and not firing
 		if diving and (speed_now > 0.4 or firing or cover_goal.is_finite()):
 			_dive_at = -99.0
 			diving = false
 		if _infantry_detail != null and _infantry_detail.visible:
 			# Aus der Ferne nur bei einer Änderung an den AnimationPlayer gehen.
 			var state := int(pinned)+(2 if speed_now > 0.4 else 0)+(4 if firing else 0)+8*int(hurt)+16*int(diving)+32*int(treating)
+			state += 64*int(bracing)+128*int(rescue!=null)
+			if rescue!=null and rescue.pose(self)==&"LowWalk":
+				state += 512
+			if Game.time<maxf(_dive_at,_brace_at):
+				state += 256
 			# Im Gehen zeigt die Figur den Gang, ein neuer Schuss zählt dann nicht.
 			if state == _foot_state and (state & 6 != 4 or _last_animated_shot == _last_fire_t):
 				if state & 2 and speed_now != _foot_speed:
@@ -1979,8 +2009,12 @@ func _animate_foot(delta: float) -> void:
 		else:
 			_foot_state = -1
 		var want_anim: StringName = &"Idle"
-		if diving:
+		if rescue!=null:
+			want_anim = rescue.pose(self)
+		elif diving:
 			want_anim = &"field/Dive"
+		elif bracing:
+			want_anim = &"LowWalk" if speed_now>0.4 else &"field/Brace"
 		elif treating:
 			want_anim = &"field/Aid"
 		elif hurt and not firing and not pinned:
@@ -1997,16 +2031,18 @@ func _animate_foot(delta: float) -> void:
 		if ap.current_animation != want_anim:
 			var walking := ap.current_animation in [&"Walk",&"LowWalk"] and want_anim in [&"Walk",&"LowWalk"]
 			var phase := ap.current_animation_position/maxf(ap.current_animation_length,0.001) if walking else 0.0
-			ap.play(want_anim,0.06 if shot or diving else 0.19)
-			if diving:
+			ap.play(want_anim,0.06 if shot or diving or bracing else 0.19)
+			if want_anim==&"field/Brace":
+				ap.seek(Game.time-_brace_at,true)
+			elif want_anim==&"field/Dive":
 				ap.seek(Game.time-_dive_at,true)
 			elif not shot:
 				ap.seek(phase*ap.current_animation_length if walking else fposmod(_anim_t, maxf(ap.current_animation_length, 0.001)))
 			elif _last_animated_shot == _last_fire_t:
 				ap.seek(Game.time-_last_fire_t,true)
 		var pace := 1.0
-		if want_anim in [&"Walk",&"LowWalk",&"field/Limp"]:
-			var stride := 0.888 if want_anim==&"LowWalk" else (1.136 if def.model=="worker" else (1.204 if def.model=="inf_at" else 1.292))
+		if want_anim in [&"Walk",&"LowWalk",&"field/Limp",&"field/Pull"]:
+			var stride := 0.888 if want_anim in [&"LowWalk",&"field/Pull"] else (1.136 if def.model=="worker" else (1.204 if def.model=="inf_at" else 1.292))
 			_foot_stride = maxf(0.1,stride*body.scale.x*1.3)
 			pace = clampf(speed_now/_foot_stride,0.55,2.2)
 		if ap.speed_scale != pace:
@@ -2300,6 +2336,8 @@ func gain_xp(amount: float) -> void:
 func die(killer_pid: int, killer) -> void:
 	if not alive:
 		return
+	if rescue!=null:
+		rescue.release()
 	alive = false
 	set_selected(false)
 	Game.remove_object(self)
@@ -2323,6 +2361,8 @@ func die(killer_pid: int, killer) -> void:
 		_throw_turret()
 		if not flying and not naval and not def.bike and carrier==null:
 			Game.field_cover.register_wreck(position)
+			if def.model in Game.Squad.TANKS:
+				preload("res://scripts/tank_crew.gd").evacuate(self)
 		_make_wreck()
 	else:
 		FX.impact(ap, Color(0.8, 0.2, 0.15))

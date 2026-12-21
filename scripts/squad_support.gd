@@ -11,7 +11,7 @@ static func on_foot(u) -> bool:
 static func treat() -> void:
 	var treated := {}
 	for medic in Game.units:
-		if not medic.def.get("medic",false) or not on_foot(medic) or medic.pinned or Game.time < medic.stun_until:
+		if not medic.def.get("medic",false) or medic.rescue!=null or not on_foot(medic) or medic.pinned or Game.time < medic.stun_until:
 			continue
 		if medic.order not in ["idle","guard","attackmove"] or medic.speed_now > 0.4 or not medic.path.is_empty() \
 				or medic.path_wait > 0 or is_instance_valid(medic.target) or medic.cover_goal.is_finite() \
@@ -20,7 +20,7 @@ static func treat() -> void:
 		var patient = null
 		var lowest := 1.0
 		for other in Game.comrades_near(medic.position,AID_RADIUS,medic.owner_id):
-			if other == medic or not on_foot(other) or treated.has(other) or other.pinned or other.speed_now > 0.4:
+			if other == medic or other.rescue!=null or not on_foot(other) or treated.has(other) or other.pinned or other.speed_now > 0.4:
 				continue
 			if Game.time-maxf(other.last_hit_t,other._last_fire_t) < AID_PAUSE:
 				continue
@@ -58,17 +58,19 @@ static func _show_aid(patient) -> void:
 	fade.tween_callback(mark.queue_free)
 
 ## Nur die Silhouette zwischen Schütze und Fußsoldat zählt.
-static func screened(unit, source: Vector3) -> bool:
-	var ray: Vector3 = source-unit.position
+static func screened(unit, source: Vector3, at := Vector3.INF) -> bool:
+	if not at.is_finite():
+		at = unit.position
+	var ray: Vector3 = source-at
 	ray.y = 0.0
 	var distance := ray.length()
-	if distance < 1.5 or source.y-unit.position.y > distance*0.45:
+	if distance < 1.5 or source.y-at.y > distance*0.45:
 		return false
 	ray /= distance
-	for tank in Game.comrades_near(unit.position,6.0,unit.owner_id):
+	for tank in Game.comrades_near(at,6.0,unit.owner_id):
 		if tank.def.model not in TANKS or tank.carrier != null:
 			continue
-		var offset: Vector3 = tank.position-unit.position
+		var offset: Vector3 = tank.position-at
 		var along := offset.dot(ray)
 		if along > 1.0 and along < distance-0.6 and absf(offset.y)<1.5 and absf(offset.cross(ray).y) < tank.radius*0.78:
 			return true
@@ -80,7 +82,7 @@ static func cover_fire(unit, attacker) -> void:
 	var nearest := INF
 	var shooter = null
 	for ally in Game.comrades_near(unit.position,8.0,unit.owner_id):
-		if ally == unit or not on_foot(ally) or ally.pinned or ally.def.model != "inf" or ally.has_meta("truce"):
+		if ally == unit or ally.rescue!=null or not on_foot(ally) or ally.pinned or ally.def.model != "inf" or ally.has_meta("truce"):
 			continue
 		if ally.order not in ["idle","guard","attackmove"] or is_instance_valid(ally.target) or ally.cover_goal.is_finite() \
 				or Game.time < ally.stun_until or ally.path_wait > 0 or ally.burst_left > 0 or not ally._in_fire_range(attacker):

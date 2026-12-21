@@ -395,6 +395,23 @@ static func _arcs(pos: Vector3, s: float, faction: String) -> void:
 	tw.tween_method(func(t: float): mat.set_shader_parameter("progress", t), 0.0, 1.0, 0.82 + 0.11*s)
 	tw.tween_callback(trails.queue_free)
 
+## Auch Beinahetreffer lösen eine sichtbare Reaktion aus. Keine Änderungen
+## an Befehlen, Schaden, Schusszeiten oder Zufallszahlen.
+static func blast_response(pos: Vector3, size: float) -> void:
+	var reach := clampf(4.0+size*3.1,5.0,13.0)
+	for u in Game.units_near(pos,reach):
+		if not Game.Squad.on_foot(u) or u._infantry_detail==null or u.rescue!=null or not u.visible:
+			continue
+		var distance := pos.distance_to(u.position)
+		if distance>reach or Game.time-maxf(u._dive_at,u._brace_at)<2.2:
+			continue
+		var delay := distance*0.016+int(u.get_meta("nid",0))%5*0.022
+		if distance<reach*0.61 and u.speed_now<=0.4 and Game.time-u._last_fire_t>0.5:
+			u._dive_at = Game.time+delay
+		else:
+			u._brace_at = Game.time+delay
+		u._foot_state = -1
+
 static func explosion(pos: Vector3, size := 1.0, toxic := false, faction := "") -> void:
 	if not _warming and not _seen(pos) and size < 3.0:
 		return
@@ -403,6 +420,8 @@ static func explosion(pos: Vector3, size := 1.0, toxic := false, faction := "") 
 		return
 	if not _warming:
 		Audio.at("hit_big" if size >= 1.6 else "hit_small", pos, size)
+		if size>=0.95 and not toxic and _seen(pos):
+			blast_response(pos,size)
 	var sparse := _crowded(pos)
 	var b = _bucket(size)
 	var s = b / 2.0

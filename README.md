@@ -501,6 +501,8 @@ Im [Grafikvergleich der drei Parteien](docs/grafik-gefechte.md) zeigen animierte
 
 Der [Bildvergleich zur Infanterie](docs/frontlinie.md) zeigt die lockere Aufstellung, Trefferreaktionen und Wrackbrände. Bei höchstens 35 % Lebenspunkten zeigen Soldaten eine Schonhaltung. Sie erholen sich sichtbar, sobald ihre Lebenspunkte wieder über der Schwelle liegen. Auch bei länger brennenden Fahrzeugen gilt die Deckung weiterhin zehn Sekunden.
 
+Bei schwerer Verwundung können Sanitäter oder freie Schützen Kameraden aus der Schusslinie ziehen. [Bergung, flüchtende Besatzungen und Schutzreaktionen](docs/gefechtsreaktionen.md) zeigen die Regeln und denselben Schauplatz vor und nach der Änderung.
+
 Der [Vorher-nachher-Vergleich mit 96 Soldaten](docs/grafik-schlachtfeld.md) zeigt die Infanterie der drei Parteien, Waldboden und Bewuchs sowie dasselbe Gefecht bei Tag und in der Dämmerung. Dichte Gefechte wirbeln Staub auf, größere Einschläge drücken das Gras nieder und hinterlassen vorübergehend Brandspuren.
 
 Der [Belastungstest mit 200 und 400 Soldaten](docs/grosse-gefechte.md) trennt die Bildrate der Übersicht vom laufenden Gefecht. Bei vielen sichtbaren Figuren und niedriger Bildrate reduziert das Spiel vorübergehend die Grafikdetails der Übersicht. Beim Heranzoomen kehrt die vorherige Qualität zurück. Die Bedienoberfläche behält ihre volle Auflösung.

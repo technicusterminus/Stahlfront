@@ -3,7 +3,8 @@ extends RefCounted
 ## Drei RGBA-Texel je Gelenk enthalten die drei Zeilen der affinen Transformation.
 const STEPS := 24
 const CLIPS := ["Idle", "Walk", "Shoot", "Die", "Crouch", "LowWalk", "CoverShot",
-	"field/Dive", "field/Wounded", "field/Limp", "field/Aid"]
+	"field/Dive", "field/Wounded", "field/Limp", "field/Aid",
+	"field/Brace", "field/Pull", "field/Dragged", "field/Escape"]
 
 static func bake(rig: Skeleton3D, player: AnimationPlayer) -> ImageTexture:
 	var count := rig.get_bone_count()
