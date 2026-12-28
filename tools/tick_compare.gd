@@ -73,7 +73,7 @@ func _run() -> void:
 		if mixed and tick%45 == 5:
 			# Nur umsortieren, ohne neue Einheit: Die Zahl der Kinder bleibt gleich.
 			for i in 40:
-				game.units_root.move_child(game.units[orders.randi()%game.units.size()],-1)
+				game.units_root.reorder(game.units[orders.randi()%game.units.size()])
 	print("ENDE ",total," C++ ",game.unit_ticks," Mission ",game.mission != null," Fernmodelle ",distant," gemeinsam ",shared," mitgefahren ",riding)
 	if args.has("raster"):
 		print("RASTER Vergleiche ",grid_checks," Abweichungen ",grid_errors)
@@ -235,10 +235,10 @@ func _shuffle_tree() -> void:
 	var transport = load("res://scripts/transport.gd")
 	for k in 3:
 		var u = game.units[orders.randi()%game.units.size()]
-		game.units_root.move_child(u,-1)
+		game.units_root.reorder(u)
 		var twin = game.spawn_unit(u.def.id,u.owner_id,u.position+Vector3(orders.randf_range(-3,3),0,orders.randf_range(-3,3)))
 		if k == 0:
-			game.units_root.move_child(twin,orders.randi()%40)
+			game.units_root.reorder(twin,orders.randi()%40)
 	game.units[orders.randi()%game.units.size()].die(-1,null)
 	for t in game.units.duplicate():
 		if int(t.def.get("transport",0)) <= 0 or t.carrier != null:

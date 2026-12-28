@@ -21,6 +21,15 @@ func _ready() -> void:
 	opener.process_physics_priority = -2000
 	add_child(opener,false,Node.INTERNAL_MODE_FRONT)
 
+## Stellt eine Einheit im Baum um, wirksam ab dem nächsten Takt. move_child allein genügt nicht: Die Engine
+## rechnet in alter Reihenfolge weiter, bis irgendwo ein neuer Knoten dazukommt. Das kann ein Effekt sein, den
+## nur ein Rechner zeigt, und dann laufen Mehrspielerpartien auseinander. Neu anmelden erzwingt das Sortieren.
+static func reorder(node: Node, index := -1) -> void:
+	node.get_parent().move_child(node,index)
+	if node.is_physics_processing():
+		node.set_physics_process(false)
+		node.set_physics_process(true)
+
 ## Wer die Szene verlässt, wird beim Rechnen übersprungen. Nur neue oder umsortierte Kinder erfordern
 ## eine neue Momentaufnahme.
 func _order_changed() -> void:

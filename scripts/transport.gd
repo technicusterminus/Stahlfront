@@ -1,4 +1,5 @@
 extends RefCounted
+const Troops := preload("res://scripts/troops.gd")
 const FX = preload("res://scripts/fx.gd")
 ## Truppentransporter: Infanterie steigt ein, fährt mit und steigt an einem Ziel wieder aus.
 ## Wer an Bord ist, fehlt in Game.units. Damit ist er weder Ziel noch Hindernis noch Sichtquelle, bleibt aber am Leben.
@@ -111,11 +112,12 @@ static func board(u, t) -> void:
 
 ## Platz an Bord einnehmen; auch beim Laden eines Spielstands.
 static func stow(u, t) -> void:
+	# Erst versetzen: Der Sprung verwirft das Raster, in dem die Einheit in diesem Takt noch steht.
+	u.position = t.position
 	u.carrier = t
 	if not t.passengers.has(u):
 		t.passengers.append(u)
 	u.visible = false
-	u.position = t.position
 	Game.units.erase(u)
 
 ## Mitfahren: im geschlossenen Fahrzeug unsichtbar, im offenen Landungsboot in Zweierreihen auf dem Ladedeck.
@@ -142,7 +144,7 @@ static func put_out(u, p: Vector3) -> void:
 	u.last_hit_t = Game.time if t == null else t.last_hit_t
 	Game.units.append(u)
 	# Gleiche Reihenfolge im Baum wie in der Einheitenliste, sonst läuft ein geladener Spielstand anders weiter.
-	u.get_parent().move_child(u, -1)
+	Troops.reorder(u)
 	u.visible = u.owner_id == Game.human or Game.spectator or Game.is_visible_cell(u.position)
 
 ## Ein Platz je Aussteigendem, im Halbkreis um die Absetzstelle in Richtung Ziel.

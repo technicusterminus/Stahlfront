@@ -91,6 +91,7 @@ Das sind rund 25 % weniger. **Das Ziel von 16 ms je Takt ist damit nicht erreich
 - **Fernmodelle** (`native/crowd.h`): Alle weit entfernten Fußfiguren bewegen sich in einem Aufruf je Bild.
 - **Gemeinsamer Takt** (`native/run.h`, `scripts/troops.gd`): Ab 80 Einheiten rechnet ein Aufruf alle Einheiten und Gebäude, in der Reihenfolge der Engine. Vorher wechselte jede Einheit einzeln nach GDScript und zurück. Nach der Übernahme ist `is_physics_processing()` bei diesen Knoten falsch. Wer eine einzelne Einheit anhalten will, nimmt `process_mode`.
 - **Mitfahrende** verwerfen das Raster nicht mehr. Vorher fiel mit jedem besetzten Transporter fast die ganze Truppe auf GDScript zurück.
+- **Umsortieren** wirkt ab dem nächsten Takt. Nach `move_child` rechnet Godot in alter Reihenfolge weiter, bis irgendwo ein neuer Knoten dazukommt. Beim Aussteigen aus einem Transporter hing die Reihenfolge damit vom Zufall ab, im Mehrspieler womöglich auf jedem Rechner anders. Einheiten deshalb nur mit `reorder()` aus `scripts/troops.gd` umstellen.
 - **Haltungen aus der Ferne:** Soldaten werfen sich wieder hin, ducken sich, humpeln und verarzten sich. In C++ fehlte das zwischenzeitlich.
 
 Gefecht mit 400 Fußeinheiten, Seed 41, 150 Schritte, ohne Grafik und Ton, Stand `420c7d5`, sechs Paare im Wechsel. „Vorher“ schaltet die drei neuen Teile ab. Alle zwölf Läufe endeten mit Prüfsumme 150923478.
@@ -111,7 +112,7 @@ Mit Grafik, verborgen gestartet und mit höchstens zwei Schritten je Bild wie im
 
 Die Werte streuen stark, im zweiten Paar war der neue Stand sogar langsamer. Ohne `--steps=2` holt der Test bis zu acht Schritte je Bild nach und zeigt deshalb nur 6 bis 8 Bilder/s. Das Einzelspiel tut das nicht.
 
-**Nächster Engpass ist die Grafikkarte.** `tools/battle_cost_probe.gd` misst dort rund 26 ms je Bild, bei halber Auflösung rund 14 ms. Ohne Schatten oder mit ausgeblendeten Einheiten sind es noch rund 24 ms. Der Aufwand hängt also an den Bildpunkten, nicht an der Zahl der Einheiten.
+Woraus die Bildzeit im Gefecht besteht, ist noch nicht gemessen. `tools/battle_cost_probe.gd` zerlegt sie nur für ruhende Truppen: rund 26 von 40 ms je Bild entfallen dort auf die Grafikkarte, halbe Auflösung spart rund 12 ms. Die Werte schwanken stark.
 
 Die Geschwindigkeit des Testrechners schwankt bis zum Faktor 2,5. Werte aus verschiedenen Sitzungen, auch die 28,5 ms oben, sind deshalb nicht vergleichbar. `tools/large_battle_smoke.gd` misst nach jedem Schritt eine feste Vergleichslast und gibt in der Zeile `SCHRITT` das Verhältnis dazu aus. Zum Vergleichen immer im Wechsel messen:
 
@@ -127,7 +128,7 @@ Die Regeln stehen doppelt, in `scripts/unit.gd` und in `native/tick.h`. Betroffe
 
 1. `native/tick.h` nachziehen und mit `native/build.cmd` neu bauen.
 2. Den Namen `stahlfront_tick_v2` in `native/search.cpp` und `scripts/game.gd` hochzählen. Ältere DLLs fallen dann auf GDScript zurück, statt nach alten Regeln zu rechnen.
-3. `tools/tick_compare.gd` zweimal starten, einmal davon mit `--script-tick`. Die Zeilen `TAKT` müssen gleich sein.
+3. `tools/tick_compare.gd` zweimal starten, einmal davon mit `--script-tick --script-run`. Die Zeilen `TAKT` müssen gleich sein. Ohne `--script-run` nutzen beide Läufe die Reihenfolge aus `scripts/troops.gd`, und ein Fehler darin fällt nicht auf.
 
 ```powershell
 godot --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tools/tick_compare.gd -- --seed=41 --takte=300 --jeder
