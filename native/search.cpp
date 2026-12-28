@@ -139,6 +139,7 @@ void shortlist(void *, const void *const *args, GDExtensionInt count, void *out,
 #include "tick.h"
 #include "grid.h"
 #include "crowd.h"
+#include "run.h"
 
 void expose(void *token, const char *name, GDExtensionCallableCustomCall callback) {
     Name engine("Engine"), key(name);
@@ -170,6 +171,7 @@ void install(void *token, GDExtensionInitializationLevel level) {
         if (crowd_setup()) {
             expose(token, "stahlfront_crowd_v1", crowd);
             expose(token, "stahlfront_crowd_step_v1", crowd_step);
+            if (run_setup()) expose(token, "stahlfront_run_v1", run_all);
         }
     }
 }

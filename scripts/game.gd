@@ -207,6 +207,7 @@ var tick_ready := false               # in diesem Takt für die indizierten Einh
 var native_index := Callable()        # Raster samt Gruppenrechnung (native/grid.h)
 var native_near := Callable()
 var native_buckets := Callable()
+var native_run := Callable()          # alle Einheiten und Gebäude in einem Zug (native/run.h, scripts/troops.gd)
 var native_crowd_step := Callable()   # alle Fernmodelle der Infanterie (native/crowd.h)
 var grid_ready := false               # das Raster dieses Takts liegt in C++
 var _grid_foreign := true             # zuletzt hat GDScript das Raster gebaut
@@ -248,6 +249,8 @@ func _ready() -> void:
 				native_index = Engine.get_meta("stahlfront_index_v1")
 				native_near = Engine.get_meta("stahlfront_near_v1")
 				native_buckets = Engine.get_meta("stahlfront_buckets_v1")
+				if Engine.has_meta("stahlfront_run_v1") and not args.has("--script-run"):
+					native_run = Engine.get_meta("stahlfront_run_v1")
 		if Engine.has_meta("stahlfront_crowd_v1") and not args.has("--script-crowd"):
 			native_crowd_step = Engine.get_meta("stahlfront_crowd_step_v1")
 			preload("res://scripts/infantry_detail.gd").crowd = Engine.get_meta("stahlfront_crowd_v1")

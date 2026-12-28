@@ -185,7 +185,8 @@ var _stealth_shown = false
 func _notification(what: int) -> void:
 	# Bei Versatz über die Reserve hinaus (z. B. beim Aussteigen) ab sofort
 	# bis zum nächsten Simulationsschritt wieder auf dem groben Raster suchen.
-	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED and Game.close_valid:
+	# Mitfahrende stehen nicht im Raster. Ohne diese Ausnahme verwirft jeder besetzte Transporter es in jedem Takt.
+	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED and Game.close_valid and carrier == null:
 		var p := position
 		var drift := maxf(absf(p.x-index_position.x),absf(p.z-index_position.z))
 		if drift > Game.CLOSE_PAD*0.7:
@@ -868,6 +869,12 @@ func _physics_process(delta: float) -> void:
 		if profile:
 			Game.step_us[10] += Time.get_ticks_usec()-begin
 		return
+	_script_tick(delta)
+
+## Derselbe Takt in GDScript. native/run.h ruft ihn direkt, wenn C++ eine Fußeinheit abgibt.
+func _script_tick(delta: float) -> void:
+	var profile := Game.profile_steps
+	var begin := Time.get_ticks_usec() if profile else 0
 	if carrier != null:
 		Transport.ride(self)
 		return

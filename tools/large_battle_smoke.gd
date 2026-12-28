@@ -111,7 +111,7 @@ func _check_motion() -> void:
 func _yardstick() -> int:
 	var begin := Time.get_ticks_usec()
 	var sum := 0.0
-	for i in 12000:
+	for i in 8000:
 		sum += sqrt(float(i))*0.5
 	_ballast += sum
 	return Time.get_ticks_usec()-begin
@@ -141,10 +141,16 @@ func _contact() -> void:
 	var fired := false
 	var damaged := false
 	var yardstick := 0
+	var steps := []
+	var loads := []
+	var left := Time.get_ticks_usec()
 	for tick in 151:
 		await physics_frame
-		if tick%5 == 0:
-			yardstick += _yardstick()
+		if tick > 0:
+			steps.append(Time.get_ticks_usec()-left)
+		loads.append(_yardstick())
+		yardstick += loads.back()
+		left = Time.get_ticks_usec()
 		if tick < 150 and _tick_started == 0:
 			_tick_started = Time.get_ticks_usec()
 		if tick%10 == 0:
@@ -171,7 +177,10 @@ func _contact() -> void:
 	for u in game.units:
 		state = hash([state,u.position,u.heading,u.hp,u.order,game.nid(u.target) if is_instance_valid(u.target) else -1])
 	print("SIM 150 Schritte ms ",duration/1000.0," Kontrolle ",state)
-	print("LAST Vergleichslast ms ",yardstick/1000.0," Verhältnis ",snappedf(float(duration)/yardstick,0.01))
+	steps.sort()
+	loads.sort()
+	print("SCHRITT Median ms ",steps[75]/1000.0," p95 ",steps[142]/1000.0," Vergleichslast ms ",loads[75]/1000.0,
+		" Verhältnis ",snappedf(float(steps[75])/loads[75],0.01))
 	_frames.sort()
 	if not _frames.is_empty() and DisplayServer.get_name() != "headless":
 		print("LIVE Bilder ",_frames.size()," Dauer ms ",elapsed," Median ms ",_frames[_frames.size()/2]," p95 ",_frames[ceili(_frames.size()*0.95)-1]," FPS gesamt ",1000.0*_frames.size()/elapsed)

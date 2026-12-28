@@ -17,7 +17,7 @@ GDExtensionVariantGetInternalPtrFunc inner[GDEXTENSION_VARIANT_TYPE_VARIANT_MAX]
 GDExtensionPtrUtilityFunction u_atan2, u_rotate, u_lerp_angle, u_wrapf;
 GDExtensionPtrConstructor make_basis;
 GDExtensionPtrBuiltInMethod array_size, array_append;
-GDExtensionMethodBindPtr get_position, get_transform, set_transform, is_visible;
+GDExtensionMethodBindPtr get_position, get_transform, set_transform, is_visible, set_watch;
 
 struct Key {
     Storage s;
@@ -134,6 +134,7 @@ struct Session {
     std::unordered_map<uint64_t, int64_t> nids;
     std::map<std::pair<void *, void *>, std::unique_ptr<Traits>> traits;
     double time = 0, delta = 0, rain = 0;
+    bool drifted = false;   // zuletzt bewegte Einheit hat die Reserve des Feinrasters fast verbraucht
     bool openings = false, tactics_off = false;
     uint64_t hostile[64] = {};
 } S;
@@ -181,7 +182,7 @@ const double *traits_of(void *self, Reader &r) {
     return (S.traits[key] = std::move(t))->v;
 }
 
-bool unit_tick(void *self, int64_t frame, const MapView &map) {
+bool unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot) {
     Reader r{self};
     const double t = S.time, dt = S.delta;
     if (r.num(K->garrison) >= 0 || r.num(K->burst_left) > 0 || t < r.num(K->stun_until) || r.num(K->path_wait) > 0 ||
@@ -191,7 +192,6 @@ bool unit_tick(void *self, int64_t frame, const MapView &map) {
     const double *T = traits_of(self, r);
     if (!T || T[T_SPECIAL]) return false;
     const uint64_t me = VariantGetObjectInstanceId(self);
-    const int64_t slot = int64_t(r.num(K->group_slot));
     if (slot < header || slot+stride > int64_t(S.rows.size()) || S.units[(slot-header)/stride] != me) return false;
     const double *row = &S.rows[slot];
     void *node = object(me);
@@ -490,7 +490,16 @@ bool unit_tick(void *self, int64_t frame, const MapView &map) {
     if (turned || heading != heading0) put(self, K->_pose_heading, heading);
     if (turned || !same(now.at, pose.at)) {
         const void *args[] = {&now};
+        // Unit._notification prüft nur den Abstand zum Rasterpunkt. Ist er klein, entfällt der Umweg.
+        S.drifted = std::max(std::abs(double(now.at.x)-row[2]), std::abs(double(now.at.z)-row[3])) > S.rows[1]*0.7;
+        GDExtensionBool on = S.drifted;
+        const void *watch[] = {&on};
+        if (!on) ObjectMethodBindPtrcall(set_watch, node, watch, nullptr);
         ObjectMethodBindPtrcall(set_transform, node, args, nullptr);
+        if (!on) {
+            on = true;
+            ObjectMethodBindPtrcall(set_watch, node, watch, nullptr);
+        }
     }
 
     // ---- Figur: nur bei Änderungen nach GDScript
@@ -507,11 +516,15 @@ bool unit_tick(void *self, int64_t frame, const MapView &map) {
     void *detail = animated ? object(r.id(K->_infantry_detail)) : nullptr;
     GDExtensionBool far_view = false;
     if (detail) ObjectMethodBindPtrcall(is_visible, detail, nullptr, &far_view);
-    // Besondere Haltungen (Bergung, schwere Wunde, Hinwerfen, Ducken, Verarzten) wählt GDScript.
-    if (far_view && hp > max_hp*0.35 && !r.id(K->rescue) && t >= r.num(K->treating_until) &&
-        t >= std::max(r.num(K->_dive_at), r.num(K->_brace_at))+1.6) {
-        const bool firing = t-fired < 0.5 && r.flag(K->_has_shoot);
-        const int state = int(pinned)+(speed > 0.4 ? 2 : 0)+(firing ? 4 : 0);
+    // Bergung und ein abgebrochenes Hinwerfen wählt immer GDScript.
+    if (far_view && !r.id(K->rescue)) {
+        const bool firing = t-fired < 0.5 && r.flag(K->_has_shoot), walking = speed > 0.4;
+        const double dive = r.num(K->_dive_at), brace = r.num(K->_brace_at);
+        const bool diving = t >= dive && t-dive < 1.6, bracing = t >= brace && t-brace < 1.05 && !firing;
+        const bool treating = t < r.num(K->treating_until) && !firing && !walking && (drop || !aimed);
+        int state = int(pinned)+(walking ? 2 : 0)+(firing ? 4 : 0)+(hp <= max_hp*0.35 ? 8 : 0)+(diving ? 16 : 0)+
+            (treating ? 32 : 0)+(bracing ? 64 : 0)+(t < std::max(dive, brace) ? 256 : 0);
+        if (diving && (walking || firing)) state = -2;   // -1 setzt fx.gd vor jedem neuen Hinwerfen
         Var upgrades;
         r.get(K->upgrades, upgrades);
         int64_t count = -1;
@@ -580,7 +593,9 @@ void tick_unit(void *, const void *const *args, GDExtensionInt count, void *out,
     if (!S.rows.empty()) {
         const MapView map{int(S.rows[6]), PackedFloat32ArrayOperatorIndexConst(raw(args[2]), 0),
                           PackedByteArrayOperatorIndexConst(raw(args[3]), 0), S.rows[8]};
-        done = unit_tick(const_cast<void *>(args[0]), *static_cast<int64_t *>(raw(args[1])), map);
+        Reader r{args[0]};
+        const int64_t slot = int64_t(r.num(K->group_slot));
+        done = r.ok && unit_tick(const_cast<void *>(args[0]), *static_cast<int64_t *>(raw(args[1])), map, slot);
     }
     VariantDestroy(out);
     GetVariantFromTypeConstructor(GDEXTENSION_VARIANT_TYPE_BOOL)(out, &done);
@@ -604,14 +619,15 @@ bool tick_setup() {
     u_lerp_angle = utility("lerp_angle", 998901048);
     u_wrapf = utility("wrapf", 998901048);
     make_basis = VariantGetPtrConstructor(GDEXTENSION_VARIANT_TYPE_BASIS, 3);
-    Key size("size"), append("append"), node("Node3D"), gp("get_position"), gt("get_transform"), st("set_transform"), vis("is_visible");
+    Key size("size"), append("append"), node("Node3D"), gp("get_position"), gt("get_transform"), st("set_transform"), vis("is_visible"), watch("set_notify_local_transform");
     array_size = VariantGetPtrBuiltinMethod(GDEXTENSION_VARIANT_TYPE_ARRAY, &size.s, 3173160232);
     array_append = VariantGetPtrBuiltinMethod(GDEXTENSION_VARIANT_TYPE_ARRAY, &append.s, 3316032543);
     get_position = ClassdbGetMethodBind(&node.s, &gp.s, 3360562783);
     get_transform = ClassdbGetMethodBind(&node.s, &gt.s, 3229777777);
     set_transform = ClassdbGetMethodBind(&node.s, &st.s, 2952846383);
     is_visible = ClassdbGetMethodBind(&node.s, &vis.s, 36873697);
+    set_watch = ClassdbGetMethodBind(&node.s, &watch.s, 2586408642);
     K = new Keys;
     return u_atan2 && u_rotate && u_lerp_angle && u_wrapf && make_basis && array_size && array_append && get_position &&
-        get_transform && set_transform && is_visible;
+        get_transform && set_transform && is_visible && set_watch;
 }

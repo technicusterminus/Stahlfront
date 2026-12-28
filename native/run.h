@@ -1,0 +1,119 @@
+// Der Takt aller Einheiten und Gebäude in einem Zug, in der Reihenfolge der Engine (scripts/troops.gd).
+// Fußeinheiten rechnet unit_tick, alles andere und jeder seltene Fall läuft in GDScript.
+GDExtensionMethodBindPtr can_process, own_process;
+struct Runner {
+    std::vector<uint64_t> ids;
+    std::vector<int64_t> slot;   // Zeile der Gruppenrechnung für Fußeinheiten, sonst -1
+    uint64_t grid = 0;
+} R;
+
+// Was GDScript während des Takts ändern kann. Nach jedem Aufruf dorthin neu lesen und vorher loslassen,
+// sonst kopiert Godot das Feld beim Schreiben und C++ sähe den alten Stand.
+struct World {
+    const void *game;
+    std::unique_ptr<Var> cells;
+    Var terrain, heights;
+    bool running = false, native = false;
+    explicit World(const void *g) : game(g) {}
+    void release() { cells.reset(); }
+    bool look() {
+        if (cells) return true;
+        static Key running_key("running"), ready("tick_ready"), close("close_valid"), cells_key("motion_cells");
+        static Key terrain_key("terrain"), heights_key("heights");
+        Reader r{game};
+        cells = std::make_unique<Var>();
+        r.get(cells_key, *cells);
+        if (heights.type() == GDEXTENSION_VARIANT_TYPE_NIL) {
+            r.get(terrain_key, terrain);
+            Reader t{&terrain};
+            t.get(heights_key, heights);
+            r.ok = r.ok && t.ok;
+        }
+        running = r.flag(running_key);
+        native = r.flag(ready) && r.flag(close);
+        const int64_t half = S.rows.empty() ? 0 : int64_t(S.rows[6]);
+        native = native && r.ok && cells->type() == GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY &&
+            heights.type() == GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY &&
+            length_of(cells.get()) == half*half && length_of(&heights) == (2*half+1)*(2*half+1);
+        return r.ok;
+    }
+    MapView map() const {
+        return {int(S.rows[6]), PackedFloat32ArrayOperatorIndexConst(raw(&heights), 0),
+                PackedByteArrayOperatorIndexConst(raw(cells.get()), 0), S.rows[8]};
+    }
+};
+
+// run(Kinder, Schrittweite, Bild, Game) -> Zahl der ganz in C++ gerechneten Takte.
+void run_all(void *, const void *const *args, GDExtensionInt count, void *out, GDExtensionCallError *err) {
+    err->error = GDEXTENSION_CALL_ERROR_INVALID_ARGUMENT;
+    if (count != 4 || VariantGetType(args[0]) != GDEXTENSION_VARIANT_TYPE_ARRAY ||
+        VariantGetType(args[1]) != GDEXTENSION_VARIANT_TYPE_FLOAT || VariantGetType(args[2]) != GDEXTENSION_VARIANT_TYPE_INT ||
+        VariantGetType(args[3]) != GDEXTENSION_VARIANT_TYPE_OBJECT) return;
+    err->error = GDEXTENSION_CALL_OK;
+    static Key whole("_physics_process"), rest("_script_tick"), shelter("shelter_until");
+    const void *list = raw(args[0]);
+    const int64_t n = length_of(args[0]), frame = *static_cast<const int64_t *>(raw(args[2]));
+    std::vector<uint64_t> ids(std::max<int64_t>(n, 0));
+    for (int64_t i = 0; i < n; ++i) ids[i] = VariantGetObjectInstanceId(ArrayOperatorIndexConst(list, i));
+    if (ids != R.ids || R.grid != G.version) {
+        std::unordered_map<uint64_t, int64_t> place;
+        for (size_t i = 0; i < G.ids.size(); ++i) place[G.ids[i]] = int64_t(i);
+        R.slot.assign(n, -1);
+        for (int64_t i = 0; i < n; ++i) {
+            const auto it = place.find(ids[i]);
+            if (it == place.end()) continue;
+            const Grid::Kind &k = G.kinds[it->second];
+            if (!k.vehicle && !k.flying && !k.naval) R.slot[i] = header+it->second*stride;
+        }
+        R.ids = ids;
+        R.grid = G.version;
+    }
+    // Eine Kopie: GDScript darf währenddessen neue Einheiten aufstellen.
+    const std::vector<int64_t> slots = R.slot;
+    World world(args[3]);
+    int64_t done = 0;
+    for (int64_t i = 0; i < n; ++i) {
+        void *node = object(ids[i]);
+        if (!node) continue;
+        GDExtensionBool inside = false, able = false, alone = false;
+        ObjectMethodBindPtrcall(in_tree, node, nullptr, &inside);
+        if (!inside) continue;
+        ObjectMethodBindPtrcall(can_process, node, nullptr, &able);
+        ObjectMethodBindPtrcall(own_process, node, nullptr, &alone);
+        if (!able || alone) continue;
+        Value self(GDEXTENSION_VARIANT_TYPE_OBJECT, &node);
+        const Key *method = &whole;
+        if (slots[i] >= 0 && world.look() && world.native) {
+            Reader r{&self};
+            const bool alive = r.flag(K->alive);
+            if (r.ok && (!alive || !world.running)) {
+                put(&self, K->group_speed, -1.0);
+                continue;
+            }
+            if (r.ok && !r.id(K->rescue) && S.time >= r.num(shelter)) {
+                put(&self, K->group_speed, -1.0);
+                S.drifted = false;
+                if (unit_tick(&self, frame, world.map(), slots[i])) {
+                    ++done;
+                    if (S.drifted) world.release();
+                    continue;
+                }
+                method = &rest;
+            }
+        }
+        world.release();
+        Var none;
+        GDExtensionCallError e{};
+        const void *step[] = {args[1]};
+        VariantCall(&self, &method->s, step, 1, &none, &e);
+    }
+    VariantDestroy(out);
+    GetVariantFromTypeConstructor(GDEXTENSION_VARIANT_TYPE_INT)(out, &done);
+}
+
+bool run_setup() {
+    Key node("Node"), able("can_process"), own("is_physics_processing");
+    can_process = ClassdbGetMethodBind(&node.s, &able.s, 36873697);
+    own_process = ClassdbGetMethodBind(&node.s, &own.s, 36873697);
+    return can_process && own_process;
+}

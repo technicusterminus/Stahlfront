@@ -21,6 +21,7 @@ var defs
 var names: Array = []
 var distant := 0
 var shared := 0
+var riding := 0
 var grid_checks := 0
 var grid_errors := 0
 var orders := RandomNumberGenerator.new()
@@ -65,10 +66,15 @@ func _run() -> void:
 		var state := _state(tick == show)
 		total = hash([total,state])
 		if tick%25 == 0 or tick == show or args.has("jeder"):
+			riding = maxi(riding,game.units_root.get_children().filter(func(o): return o.get("carrier") != null).size())
 			print("TAKT ",tick," ",state," Einheiten ",game.units.size())
 		if mixed and tick%45 == 20:
 			_shuffle_orders()
-	print("ENDE ",total," C++ ",game.unit_ticks," Mission ",game.mission != null," Fernmodelle ",distant," gemeinsam ",shared)
+		if mixed and tick%45 == 5:
+			# Nur umsortieren, ohne neue Einheit: Die Zahl der Kinder bleibt gleich.
+			for i in 40:
+				game.units_root.move_child(game.units[orders.randi()%game.units.size()],-1)
+	print("ENDE ",total," C++ ",game.unit_ticks," Mission ",game.mission != null," Fernmodelle ",distant," gemeinsam ",shared," mitgefahren ",riding)
 	if args.has("raster"):
 		print("RASTER Vergleiche ",grid_checks," Abweichungen ",grid_errors)
 	quit(0 if grid_errors == 0 else 1)
@@ -222,6 +228,30 @@ func _shuffle_orders() -> void:
 						var away: Vector3 = (u.position-t.position)*orders.randf_range(-2.0,2.0)
 						u.cmd_move(u.position+Vector3(away.x,0,away.z),true)
 						u.target = t
+	_shuffle_tree()
+
+## Neue, gefallene, umsortierte, ein- und aussteigende Einheiten: Die Reihenfolge im Baum ist die Rechenreihenfolge.
+func _shuffle_tree() -> void:
+	var transport = load("res://scripts/transport.gd")
+	for k in 3:
+		var u = game.units[orders.randi()%game.units.size()]
+		game.units_root.move_child(u,-1)
+		var twin = game.spawn_unit(u.def.id,u.owner_id,u.position+Vector3(orders.randf_range(-3,3),0,orders.randf_range(-3,3)))
+		if k == 0:
+			game.units_root.move_child(twin,orders.randi()%40)
+	game.units[orders.randi()%game.units.size()].die(-1,null)
+	for t in game.units.duplicate():
+		if int(t.def.get("transport",0)) <= 0 or t.carrier != null:
+			continue
+		if t.passengers.is_empty():
+			for u in game.comrades_near(t.position,14.0,t.owner_id):
+				if transport.can_ride(u) and transport.free_seats(t) > 0:
+					if orders.randf() < 0.5:
+						transport.board(u,t)
+					else:
+						u.cmd_board(t)
+		else:
+			t.cmd_unload(t.position+Vector3(5,0,5))
 
 func _plain(v):
 	if typeof(v) == TYPE_OBJECT:

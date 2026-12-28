@@ -220,7 +220,7 @@ func _build_world(sp: Dictionary) -> void:
 	terrain.generate(sp, starts_all, pts)
 	Game.sites = load("res://scripts/settlement.gd").build(world, terrain, sp, starts_all)
 	Game.init_grid()
-	Game.units_root = Node3D.new()
+	Game.units_root = preload("res://scripts/troops.gd").new()
 	Game.units_root.name = "Units"
 	world.add_child(Game.units_root)
 	Game.fx_root = Node3D.new()

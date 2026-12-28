@@ -17,6 +17,7 @@ struct Grid {
     std::vector<std::pair<int64_t, int>> cells;   // (Zelle z vor x, Platz in units), sortiert
     std::map<void *, std::unique_ptr<Drive>> drives;
     bool ready = false;
+    uint64_t version = 0;   // zählt Änderungen der Einheitenliste
 } G;
 
 int64_t cell_key(int64_t x, int64_t z) { return z*(int64_t(1) << 32)+x; }
@@ -56,6 +57,7 @@ bool build_grid(const void *units, int64_t n, bool keep, bool fresh, const doubl
     G.ready = false;
     if (!fresh && changed) keep = false;
     if (changed) {
+        ++G.version;
         G.ids = std::move(ids);
         G.kinds.resize(n);
         G.now.resize(n);
