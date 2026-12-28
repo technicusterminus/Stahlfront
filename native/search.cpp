@@ -46,6 +46,7 @@ constexpr auto name_type = GDEXTENSION_VARIANT_TYPE_STRING_NAME;
 // Opaque, aligned storage for Godot values, initialized via the engine ABI.
 struct alignas(16) Storage { unsigned char bytes[64]; };
 struct Name : Storage {
+    Name() { std::memset(bytes, 0, sizeof bytes); }
     explicit Name(const char *s) { StringNameNewWithLatin1Chars(this, s, false); }
     ~Name() { VariantGetPtrDestructor(name_type)(this); }
 };
@@ -137,6 +138,7 @@ void shortlist(void *, const void *const *args, GDExtensionInt count, void *out,
 #include "smooth.h"
 #include "tick.h"
 #include "grid.h"
+#include "crowd.h"
 
 void expose(void *token, const char *name, GDExtensionCallableCustomCall callback) {
     Name engine("Engine"), key(name);
@@ -165,6 +167,10 @@ void install(void *token, GDExtensionInitializationLevel level) {
         expose(token, "stahlfront_index_v1", unit_index);
         expose(token, "stahlfront_near_v1", units_near);
         expose(token, "stahlfront_buckets_v1", fill_buckets);
+        if (crowd_setup()) {
+            expose(token, "stahlfront_crowd_v1", crowd);
+            expose(token, "stahlfront_crowd_step_v1", crowd_step);
+        }
     }
 }
 }

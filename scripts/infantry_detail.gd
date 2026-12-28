@@ -202,9 +202,49 @@ func react(delta: float, exertion: float, alert: bool, hit: bool) -> void:
 
 func restart_shot() -> void:
 	_clip = -1
+	if _shared:
+		crowd.call(self,_player,2)
 	_player.seek(0.0,false)
 
+## Fernmodelle im Spiel rechnet Game einmal je Bild gemeinsam (native/crowd.h), der eigene _process ruht
+## dann. Ohne DLL und in eigenen Ansichten (Porträt, Modellschau) läuft er wie bisher.
+static var crowd := Callable()
+var _shared := false
+
+func _share(on: bool) -> void:
+	if on == _shared:
+		return
+	_shared = on
+	set_process(not on)
+	var state = crowd.call(self,_player,int(on))
+	if not on and state is Vector2:
+		_clip = int(state.x)
+		_elapsed = state.y
+
+func _exit_tree() -> void:
+	_share(false)
+
+func _enter_tree() -> void:
+	if visible and _player != null and crowd.is_valid() and get_viewport() == get_tree().root:
+		_share(true)
+
+# Länge und Wiederholung nur beim Wechsel der Bewegung abfragen. Leer: unbekannt, wieder Nahmodell.
+func _read_clip() -> PackedFloat64Array:
+	var playing := StringName(_player.current_animation)
+	if _clip == -1 or playing != _playing:
+		_playing = playing
+		_clip = Palette.CLIPS.find(playing)
+		if _clip == -1:
+			_switch(false)
+			return PackedFloat64Array()
+		_length = maxf(0.001,_player.current_animation_length)
+		_elapsed = _player.current_animation_position
+		_loops = _player.get_animation(playing).loop_mode != Animation.LOOP_NONE
+	return PackedFloat64Array([_clip,_length,_elapsed,int(_loops)])
+
 func _process(delta: float) -> void:
+	if _shared:
+		return
 	_delay -= delta
 	if _delay <= 0.0:
 		_delay = 0.1
@@ -216,17 +256,8 @@ func _process(delta: float) -> void:
 				_switch(far)
 	if not visible:
 		return
-	# Länge und Wiederholung nur beim Wechsel der Bewegung abfragen.
-	var playing := StringName(_player.current_animation)
-	if _clip == -1 or playing != _playing:
-		_playing = playing
-		_clip = Palette.CLIPS.find(playing)
-		if _clip == -1:
-			_switch(false)
-			return
-		_length = maxf(0.001,_player.current_animation_length)
-		_elapsed = _player.current_animation_position
-		_loops = _player.get_animation(playing).loop_mode != Animation.LOOP_NONE
+	if (_clip == -1 or StringName(_player.current_animation) != _playing) and _read_clip().is_empty():
+		return
 	_elapsed += delta*_player.speed_scale
 	_elapsed = fposmod(_elapsed,_length) if _loops else minf(_elapsed,_length)
 	set_instance_shader_parameter(&"row",_clip*(Palette.STEPS+1)+Palette.STEPS*_elapsed/_length)
@@ -241,6 +272,7 @@ func _switch(far: bool) -> void:
 		_rig.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 		_clip = -1
 	else:
+		_share(false)
 		_original.top_level = false
 		_rig.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
 		_original.transform = _rest
@@ -249,6 +281,8 @@ func _switch(far: bool) -> void:
 			_player.seek(_elapsed,true)
 		_original.show()
 	visible = far
+	if far and crowd.is_valid() and is_inside_tree() and get_viewport() == get_tree().root:
+		_share(true)
 
 func _merge(rig: Skeleton3D) -> ArrayMesh:
 	var points := PackedVector3Array()

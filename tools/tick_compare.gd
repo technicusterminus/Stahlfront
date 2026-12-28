@@ -7,6 +7,7 @@ extends SceneTree
 ## Mit --truppen=180 kommen dort Zusatztruppen dazu, denn C++ rechnet erst ab 80 Einheiten.
 ## --raster: stellt zusätzlich in jedem dritten Takt das Raster und die Umgebungssuchen aus C++ (native/grid.h)
 ## denen aus GDScript gegenüber, am selben Zustand und im selben Lauf.
+## --script-crowd statt --script-tick prüft genauso die Fernmodelle (native/crowd.h).
 ## --zeige=312: gibt in diesem Takt alle Werte aus, um die erste Abweichung zu finden.
 
 # Reine Darstellung oder Zwischenspeicher des jeweiligen Rechenwegs.
@@ -19,6 +20,7 @@ var game
 var defs
 var names: Array = []
 var distant := 0
+var shared := 0
 var grid_checks := 0
 var grid_errors := 0
 var orders := RandomNumberGenerator.new()
@@ -66,7 +68,7 @@ func _run() -> void:
 			print("TAKT ",tick," ",state," Einheiten ",game.units.size())
 		if mixed and tick%45 == 20:
 			_shuffle_orders()
-	print("ENDE ",total," C++ ",game.unit_ticks," Mission ",game.mission != null," Fernmodelle ",distant)
+	print("ENDE ",total," C++ ",game.unit_ticks," Mission ",game.mission != null," Fernmodelle ",distant," gemeinsam ",shared)
 	if args.has("raster"):
 		print("RASTER Vergleiche ",grid_checks," Abweichungen ",grid_errors)
 	quit(0 if grid_errors == 0 else 1)
@@ -174,7 +176,7 @@ func _shuffle_orders() -> void:
 			continue
 		var p: Vector3 = u.position+Vector3(orders.randf_range(-16,16),0,orders.randf_range(-16,16))
 		# Haltungen, die außerhalb des Takts ausgelöst werden: Hinwerfen, Ducken, Verarzten, schwere Wunde.
-		if not u.is_vehicle:
+		if u._infantry_detail != null:
 			match orders.randi()%9:
 				0: u._dive_at = game.time+0.1
 				1: u._brace_at = game.time+0.1
@@ -244,6 +246,9 @@ func _state(show: bool) -> int:
 			var far: bool = u._infantry_detail != null and u._infantry_detail.visible
 			values.append_array([u._foot_player.current_animation,u._foot_player.speed_scale,far,u._foot_state])
 			distant += int(far)
+			shared += int(far and u._infantry_detail._shared)
+			if far and u._infantry_detail.is_visible_in_tree():
+				values.append(u._infantry_detail.get_instance_shader_parameter(&"row"))
 		var u_values := []
 		for n in names:
 			u_values.append(_plain(u.get(n)))
