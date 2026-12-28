@@ -16,6 +16,7 @@ const SKIP := ["_anim_frame","_anim_rest","_foot_state","_foot_speed","_foot_str
 var game
 var defs
 var names: Array = []
+var distant := 0
 var orders := RandomNumberGenerator.new()
 
 func _initialize() -> void:
@@ -42,6 +43,13 @@ func _run() -> void:
 		orders.seed = 41
 		_troops(int(args.get("truppen","0")),game.units[0].position if not game.units.is_empty() else Vector3.ZERO)
 	var mixed := battle or args.has("truppen")
+	# Von weit oben, damit die Fernmodelle laufen: Nur dort kürzt C++ die Figur ab. --nah lässt die Kamera stehen.
+	if not args.has("nah"):
+		game.cam.set_process(false)
+		game.cam.position = game.units[0].position
+		game.cam.pitch = deg_to_rad(-49)
+		game.cam.dist = 82.0
+		game.cam._apply()
 	var total := 0
 	for tick in ticks:
 		await physics_frame
@@ -52,7 +60,7 @@ func _run() -> void:
 			print("TAKT ",tick," ",state," Einheiten ",game.units.size())
 		if mixed and tick%45 == 20:
 			_shuffle_orders()
-	print("ENDE ",total," C++ ",game.unit_ticks," Mission ",game.mission != null)
+	print("ENDE ",total," C++ ",game.unit_ticks," Mission ",game.mission != null," Fernmodelle ",distant)
 	quit(0)
 
 func _battle(number: int) -> void:
@@ -104,6 +112,13 @@ func _shuffle_orders() -> void:
 		if orders.randf() > 0.3:
 			continue
 		var p: Vector3 = u.position+Vector3(orders.randf_range(-16,16),0,orders.randf_range(-16,16))
+		# Haltungen, die außerhalb des Takts ausgelöst werden: Hinwerfen, Ducken, Verarzten, schwere Wunde.
+		if not u.is_vehicle:
+			match orders.randi()%9:
+				0: u._dive_at = game.time+0.1
+				1: u._brace_at = game.time+0.1
+				2: u.treating_until = game.time+0.55
+				3: u.hp = minf(u.hp,u.max_hp*0.3)
 		match orders.randi()%9:
 			0:
 				u.cmd_move(p)
@@ -163,11 +178,20 @@ func _state(show: bool) -> int:
 				if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not SKIP.has(p.name):
 					names.append(p.name)
 		var values := [game.nid(u),u.transform]
+		if u._foot_player != null:
+			# Die gezeigte Haltung zählt mit, sonst fällt eine fehlende Bewegung nicht auf.
+			var far: bool = u._infantry_detail != null and u._infantry_detail.visible
+			values.append_array([u._foot_player.current_animation,u._foot_player.speed_scale,far,u._foot_state])
+			distant += int(far)
+		var u_values := []
 		for n in names:
-			values.append(_plain(u.get(n)))
+			u_values.append(_plain(u.get(n)))
+		values.append(u_values)
+		if u._foot_player != null and show:
+			lines.append("WERT %d %s Haltung %s %s" % [values[0],u.def.id,u._foot_player.current_animation,u._foot_state])
 		if show:
 			for i in names.size():
-				lines.append("WERT %d %s %s %s %x" % [values[0],u.def.id,names[i],str(values[i+2]),hash(var_to_bytes(values[i+2]))])
+				lines.append("WERT %d %s %s %s %x" % [values[0],u.def.id,names[i],str(u_values[i]),hash(var_to_bytes(u_values[i]))])
 			lines.append("WERT %d %s transform %s" % [values[0],u.def.id,u.transform])
 		# Bytes statt hash(): Auch der kleinste Unterschied in einer Kommazahl zählt.
 		all.append(hash(var_to_bytes(values)))

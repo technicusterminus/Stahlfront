@@ -159,7 +159,7 @@ void install(void *token, GDExtensionInitializationLevel level) {
     expose(token, "stahlfront_smooth_v1", smooth);
     if (tick_setup()) {
         expose(token, "stahlfront_tick_begin_v1", tick_begin);
-        expose(token, "stahlfront_tick_v1", tick_unit);
+        expose(token, "stahlfront_tick_v2", tick_unit);
     }
 }
 }

@@ -860,7 +860,7 @@ func _physics_process(delta: float) -> void:
 	if rescue!=null and rescue.step(self,delta):
 		return
 	# Der Normalfall einer Fußeinheit läuft ganz in C++. Bei false hat sich nichts verändert.
-	# Wer eine der markierten Regeln ändert, zieht native/tick.h nach, zählt den Namen stahlfront_tick_v1
+	# Wer eine der markierten Regeln ändert, zieht native/tick.h nach, zählt den Namen stahlfront_tick_v2
 	# hoch (ältere DLLs fallen dann auf GDScript zurück) und prüft mit tools/tick_compare.gd.
 	if Game.tick_ready and Game.close_valid and Game.time>=shelter_until and not is_vehicle and not flying and not naval \
 			and Game.native_tick.call(self,Engine.get_process_frames(),Game.terrain.heights,Game.motion_cells):
@@ -1991,6 +1991,7 @@ func _animate(delta: float) -> void:
 		if tr:
 			tr.rotation.x += 30.0 * delta
 
+# Regel steht auch in native/tick.h (siehe _physics_process).
 func _animate_foot(delta: float) -> void:
 	var ap := _foot_player
 	if _infantry_detail != null and visible and not _infantry_detail.visible:

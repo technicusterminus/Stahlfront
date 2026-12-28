@@ -233,8 +233,8 @@ func _ready() -> void:
 			native_search = Engine.get_meta("stahlfront_search_v1")
 		if Engine.has_meta("stahlfront_smooth_v1") and not args.has("--script-smooth"):
 			native_smooth = Engine.get_meta("stahlfront_smooth_v1")
-		if Engine.has_meta("stahlfront_tick_v1") and native_group.is_valid() and not args.has("--script-tick") and not verify_motion:
-			native_tick = Engine.get_meta("stahlfront_tick_v1")
+		if Engine.has_meta("stahlfront_tick_v2") and native_group.is_valid() and not args.has("--script-tick") and not verify_motion:
+			native_tick = Engine.get_meta("stahlfront_tick_v2")
 			native_tick_begin = Engine.get_meta("stahlfront_tick_begin_v1")
 		if args.has("--verbose"):
 			print("NATIVE Suche=",native_search.is_valid()," Bewegung=",native_motion.is_valid())

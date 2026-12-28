@@ -90,7 +90,7 @@ Das sind rund 25 % weniger. **Das Ziel von 16 ms je Takt ist damit nicht erreich
 Die Regeln stehen doppelt, in `scripts/unit.gd` und in `native/tick.h`. Betroffene Funktionen tragen den Hinweis „Regel steht auch in native/tick.h“. Bei einer Änderung:
 
 1. `native/tick.h` nachziehen und mit `native/build.cmd` neu bauen.
-2. Den Namen `stahlfront_tick_v1` in `native/search.cpp` und `scripts/game.gd` hochzählen. Ältere DLLs fallen dann auf GDScript zurück, statt nach alten Regeln zu rechnen.
+2. Den Namen `stahlfront_tick_v2` in `native/search.cpp` und `scripts/game.gd` hochzählen. Ältere DLLs fallen dann auf GDScript zurück, statt nach alten Regeln zu rechnen.
 3. `tools/tick_compare.gd` zweimal starten, einmal davon mit `--script-tick`. Die Zeilen `TAKT` müssen gleich sein.
 
 ```powershell

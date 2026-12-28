@@ -30,7 +30,7 @@ struct Key {
     X(_formation_slot) X(slot_tries) X(guard_pos) X(_resume) X(dest) X(horde) X(_horde_t) X(cover_until) X(speed_mult) X(march_speed) \
     X(_progress_point) X(_best_distance) X(stuck_t) X(group_goal) X(group_speed) X(group_slot) X(_close_pass_until) X(_anim_t) \
     X(_anim_rest) X(_pose_heading) X(_anim_frame) X(_foot_state) X(_foot_speed) X(_foot_stride) X(_last_animated_shot) X(_has_shoot) \
-    X(_infantry_detail) X(_foot_player) X(_shown_upgrades) X(upgrades) X(speed_scale)
+    X(_infantry_detail) X(_foot_player) X(_shown_upgrades) X(rescue) X(_dive_at) X(_brace_at) X(treating_until) X(upgrades) X(speed_scale)
 struct Keys {
 #define X(n) Key n{#n};
     KEYS(X)
@@ -507,7 +507,9 @@ bool unit_tick(void *self, int64_t frame, const MapView &map) {
     void *detail = animated ? object(r.id(K->_infantry_detail)) : nullptr;
     GDExtensionBool far_view = false;
     if (detail) ObjectMethodBindPtrcall(is_visible, detail, nullptr, &far_view);
-    if (far_view) {
+    // Besondere Haltungen (Bergung, schwere Wunde, Hinwerfen, Ducken, Verarzten) wählt GDScript.
+    if (far_view && hp > max_hp*0.35 && !r.id(K->rescue) && t >= r.num(K->treating_until) &&
+        t >= std::max(r.num(K->_dive_at), r.num(K->_brace_at))+1.6) {
         const bool firing = t-fired < 0.5 && r.flag(K->_has_shoot);
         const int state = int(pinned)+(speed > 0.4 ? 2 : 0)+(firing ? 4 : 0);
         Var upgrades;
