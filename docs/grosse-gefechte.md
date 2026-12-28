@@ -85,6 +85,42 @@ Gefecht mit 400 Fußeinheiten, Seed 41, 150 Takte, ohne Grafik, Stand `546ff6a`,
 
 Das sind rund 25 % weniger. **Das Ziel von 16 ms je Takt ist damit nicht erreicht.** Auf einem freien Rechner wurde dieser Stand nicht gemessen. 47.489 Einheitentakte liefen in C++. Der Rest verteilt sich auf viele Posten: der C++-Takt selbst, die verbleibenden GDScript-Takte, Raster und Gruppenrechnung sowie die Arbeit außerhalb der Physik.
 
+### Raster, Fernmodelle und gemeinsamer Takt (28.12.2026)
+
+- **Raster und Umgebungssuche** (`native/grid.h`): C++ baut das Raster aller Einheiten und beantwortet daraus die Suchen in der Umgebung.
+- **Fernmodelle** (`native/crowd.h`): Alle weit entfernten Fußfiguren bewegen sich in einem Aufruf je Bild.
+- **Gemeinsamer Takt** (`native/run.h`, `scripts/troops.gd`): Ab 80 Einheiten rechnet ein Aufruf alle Einheiten und Gebäude, in der Reihenfolge der Engine. Vorher wechselte jede Einheit einzeln nach GDScript und zurück. Nach der Übernahme ist `is_physics_processing()` bei diesen Knoten falsch. Wer eine einzelne Einheit anhalten will, nimmt `process_mode`.
+- **Mitfahrende** verwerfen das Raster nicht mehr. Vorher fiel mit jedem besetzten Transporter fast die ganze Truppe auf GDScript zurück.
+- **Haltungen aus der Ferne:** Soldaten werfen sich wieder hin, ducken sich, humpeln und verarzten sich. In C++ fehlte das zwischenzeitlich.
+
+Gefecht mit 400 Fußeinheiten, Seed 41, 150 Schritte, ohne Grafik und Ton, Stand `420c7d5`, sechs Paare im Wechsel. „Vorher“ schaltet die drei neuen Teile ab. Alle zwölf Läufe endeten mit Prüfsumme 150923478.
+
+| Zeit je Schritt | vorher | jetzt |
+| --- | ---: | ---: |
+| Median | 11,5 ms | 9,1 ms |
+| langsamste 5 % (typischer Lauf) | ab 22,0 ms | ab 18,4 ms |
+
+Im Median der Paare sind das 22 % weniger. **Der mittlere Schritt liegt damit unter 16 ms, die langsamsten 5 % noch nicht.** Die Zeit für das Zeichnen kommt hinzu und ist hier nicht enthalten.
+
+Mit Grafik, verborgen gestartet und mit höchstens zwei Schritten je Bild wie im Einzelspiel (`--steps=2`), drei Paare im Wechsel:
+
+| Bilder je Sekunde | Läufe | Median |
+| --- | --- | ---: |
+| vorher | 12,4 / 14,4 / 17,8 | 14,4 |
+| jetzt | 18,7 / 13,6 / 20,9 | 18,7 |
+
+Die Werte streuen stark, im zweiten Paar war der neue Stand sogar langsamer. Ohne `--steps=2` holt der Test bis zu acht Schritte je Bild nach und zeigt deshalb nur 6 bis 8 Bilder/s. Das Einzelspiel tut das nicht.
+
+**Nächster Engpass ist die Grafikkarte.** `tools/battle_cost_probe.gd` misst dort rund 26 ms je Bild, bei halber Auflösung rund 14 ms. Ohne Schatten oder mit ausgeblendeten Einheiten sind es noch rund 24 ms. Der Aufwand hängt also an den Bildpunkten, nicht an der Zahl der Einheiten.
+
+Die Geschwindigkeit des Testrechners schwankt bis zum Faktor 2,5. Werte aus verschiedenen Sitzungen, auch die 28,5 ms oben, sind deshalb nicht vergleichbar. `tools/large_battle_smoke.gd` misst nach jedem Schritt eine feste Vergleichslast und gibt in der Zeile `SCHRITT` das Verhältnis dazu aus. Zum Vergleichen immer im Wechsel messen:
+
+```powershell
+godot --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tools/large_battle_smoke.gd -- --seed=41 --live --script-index --script-crowd --script-run
+```
+
+Jeder Schalter stellt einen Teil auf GDScript zurück: `--script-index` das Raster, `--script-crowd` die Fernmodelle, `--script-run` den gemeinsamen Takt.
+
 ### Wenn sich eine Regel ändert
 
 Die Regeln stehen doppelt, in `scripts/unit.gd` und in `native/tick.h`. Betroffene Funktionen tragen den Hinweis „Regel steht auch in native/tick.h“. Bei einer Änderung:
@@ -97,7 +133,7 @@ Die Regeln stehen doppelt, in `scripts/unit.gd` und in `native/tick.h`. Betroffe
 godot --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tools/tick_compare.gd -- --seed=41 --takte=300 --jeder
 ```
 
-Der Vergleich prüft in jedem Takt die Skriptvariablen jeder Einheit, ausgenommen reine Darstellung und Zwischenspeicher. Gemischte Gefechte, eine KI-Partie und die Missionen `c3` und `s3` liefen ohne Abweichung. Zur Gegenprobe wurden zwölf Regeln absichtlich verfälscht (Saaten 41, 43 und 44). Jede fiel in mindestens einem der drei Läufe auf, deshalb immer mehrere Saaten prüfen. Die bisherige Prüfsumme des Großgefechts allein genügt dafür nicht: Sie blieb auch bei zwei echten Fehlern gleich.
+Der Vergleich prüft in jedem Takt die Skriptvariablen jeder Einheit, ausgenommen reine Darstellung und Zwischenspeicher. Mit `--raster` vergleicht er zusätzlich Raster und Suchen. Gemischte Gefechte mit neuen, gefallenen, umsortierten, ein- und aussteigenden Einheiten, eine KI-Partie und die Missionen `c3` und `s3` liefen ohne Abweichung. Zur Gegenprobe wurden zwölf Regeln absichtlich verfälscht (Saaten 41, 43 und 44). Jede fiel in mindestens einem der drei Läufe auf, deshalb immer mehrere Saaten prüfen. Die bisherige Prüfsumme des Großgefechts allein genügt dafür nicht: Sie blieb auch bei zwei echten Fehlern gleich.
 
 ## Weniger Arbeit je Bild (18.12.2026)
 
