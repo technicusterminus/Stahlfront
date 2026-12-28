@@ -204,6 +204,13 @@ var native_smooth := Callable()
 var native_tick := Callable()         # ganzer Takt einer Fußeinheit (native/tick.h)
 var native_tick_begin := Callable()
 var tick_ready := false               # in diesem Takt für die indizierten Einheiten vorbereitet
+var native_index := Callable()        # Raster samt Gruppenrechnung (native/grid.h)
+var native_near := Callable()
+var native_buckets := Callable()
+var grid_ready := false               # das Raster dieses Takts liegt in C++
+var _grid_foreign := true             # zuletzt hat GDScript das Raster gebaut
+var _buckets_stale := false
+var _close_stale := false
 var unit_ticks := 0
 const GROUP_PATHS := 8     # Wege je Takt bei Marschbefehlen an große Gruppen
 var motion_steps := 0
@@ -236,6 +243,10 @@ func _ready() -> void:
 		if Engine.has_meta("stahlfront_tick_v2") and native_group.is_valid() and not args.has("--script-tick") and not verify_motion:
 			native_tick = Engine.get_meta("stahlfront_tick_v2")
 			native_tick_begin = Engine.get_meta("stahlfront_tick_begin_v1")
+			if Engine.has_meta("stahlfront_index_v1") and not args.has("--script-index"):
+				native_index = Engine.get_meta("stahlfront_index_v1")
+				native_near = Engine.get_meta("stahlfront_near_v1")
+				native_buckets = Engine.get_meta("stahlfront_buckets_v1")
 		if args.has("--verbose"):
 			print("NATIVE Suche=",native_search.is_valid()," Bewegung=",native_motion.is_valid())
 	UnitScript = load("res://scripts/unit.gd")
@@ -275,6 +286,10 @@ func setup_world(size: int) -> void:
 	_indexed_units.clear()
 	invalidate_search()
 	close_valid = false
+	grid_ready = false
+	tick_ready = false
+	_grid_foreign = true
+	_close_stale = false
 	depots.clear()
 
 func fog_material(tint: Color, rough: float, glow := 0.0) -> ShaderMaterial:
@@ -915,17 +930,23 @@ func sample_battle_review(force := false) -> void:
 	var scores: Array = coastal_control.scores if coastal_control != null else []
 	battle_review.sample(time, players, units, buildings, scores, force)
 
+# Regel steht auch in native/grid.h. Prüfen: tools/tick_compare.gd -- --raster
 func refresh_unit_index(delta := 0.0) -> void:
 	group_result.clear()
 	tick_ready = false
+	grid_ready = false
 	buckets.clear()
 	_bucket_owners.clear()
+	if native_index.is_valid() and delta > 0.0 and units.size() >= 80 and _native_index(delta):
+		return
+	_grid_foreign = true
 	# Nur das Feinraster darf über mehrere Schritte bestehen bleiben.
 	# Das grobe Raster bestimmt weiterhin die exakte Reihenfolge jedes Takts.
 	var reuse := close_valid and not _renew_close and units == _indexed_units
 	close_valid = units.size() >= 80
 	if not reuse:
 		_close_cells.clear()
+		_close_stale = false
 		_indexed_units = units.duplicate() if close_valid else []
 		invalidate_search()
 		_largest_radius = 0.0
@@ -986,14 +1007,60 @@ func refresh_unit_index(delta := 0.0) -> void:
 		group_calls += 1
 		if native_tick.is_valid() and group_contacts and players.size() <= 50:
 			var settings := PackedFloat64Array([time,delta,rain,int(faction_openings),int(Tactics.off)])
-			for a in players.size():
-				var mask := 0
-				for b in players.size():
-					if enemies(a,b):
-						mask |= 1 << b
-				settings.append(mask)
+			settings.append_array(_hostile_masks())
 			native_tick_begin.call(_indexed_units,group_result,settings)
 			tick_ready = true
+
+func _hostile_masks() -> PackedFloat64Array:
+	var masks := PackedFloat64Array()
+	for a in players.size():
+		var mask := 0
+		for b in players.size():
+			if enemies(a,b):
+				mask |= 1 << b
+		masks.append(mask)
+	return masks
+
+## Dasselbe Raster in C++. Die Wörterbücher für Schleifen in GDScript entstehen erst bei Bedarf.
+func _native_index(delta: float) -> bool:
+	if HALF != GRID or motion_cells.is_empty() or not group_contacts or players.size() > 50 \
+			or not native_group.is_valid() or not native_motion.is_valid() or not native_tick.is_valid():
+		return false
+	var keep := close_valid and not _renew_close and (not _grid_foreign or units == _indexed_units)
+	var settings := PackedFloat64Array([time,delta,rain,int(faction_openings),int(Tactics.off),GRID,terrain.WATER_Y,CLOSE_PAD])
+	settings.append_array(_hostile_masks())
+	var rows = native_index.call(units,int(keep)+2*int(_grid_foreign),settings,terrain.heights,motion_cells)
+	if not rows is PackedFloat64Array:
+		return false
+	close_valid = true
+	if rows[3] != 0.0:
+		_indexed_units = units.duplicate()
+		invalidate_search()
+		_largest_radius = rows[4]
+		_renew_close = false
+		_close_cells.clear()
+		_close_stale = true
+	group_result = rows
+	group_calls += 1
+	_grid_foreign = false
+	_buckets_stale = true
+	grid_ready = true
+	tick_ready = true
+	return true
+
+func _ensure_buckets() -> void:
+	if grid_ready and _buckets_stale:
+		_buckets_stale = false
+		native_buckets.call(buckets,_bucket_owners)
+
+func _ensure_close_cells() -> void:
+	if not _close_stale:
+		return
+	_close_stale = false
+	for u in _indexed_units:
+		if is_instance_valid(u):
+			var p: Vector3 = u.index_position
+			_close_cells.get_or_add(Vector2i(floori(p.x/CLOSE_CELL),floori(p.z/CLOSE_CELL)),[]).append(u)
 
 func contacts(unit) -> Array:
 	# Beide Einheiten können je Achse um CLOSE_PAD vom Rasterpunkt abweichen.
@@ -1005,6 +1072,7 @@ func contacts(unit) -> Array:
 	if not close_valid or bound >= radius+3.5:
 		return separation_neighbours(pos,radius)
 	if unit.close_candidates == null:
+		_ensure_close_cells()
 		var candidates := []
 		var anchor: Vector3 = unit.index_position
 		for z in range(floori((anchor.z-bound)/CLOSE_CELL),floori((anchor.z+bound)/CLOSE_CELL)+1):
@@ -1030,6 +1098,7 @@ func separation_neighbours(pos: Vector3, radius: float) -> Array:
 	var bound := (radius+_largest_radius)*1.2+0.001+CLOSE_PAD
 	if not close_valid or bound >= reach:
 		return units_near(pos,reach,radius)
+	_ensure_close_cells()
 	var out := []
 	for z in range(floori((pos.z-bound)/CLOSE_CELL),floori((pos.z+bound)/CLOSE_CELL)+1):
 		for x in range(floori((pos.x-bound)/CLOSE_CELL),floori((pos.x+bound)/CLOSE_CELL)+1):
@@ -1079,6 +1148,11 @@ func has_horde_support(unit) -> bool:
 	var pos: Vector3 = unit.position
 	var pid: int = unit.owner_id
 	var count := 0
+	if grid_ready:
+		for other in comrades_near(pos,7.0,pid):
+			if other != unit and other.def.horde:
+				count += 1
+		return count >= 4
 	for z in range(floori((pos.z-7.0)/BUCKET),floori((pos.z+7.0)/BUCKET)+1):
 		for x in range(floori((pos.x-7.0)/BUCKET),floori((pos.x+7.0)/BUCKET)+1):
 			var cell := Vector2i(x,z)
@@ -1101,6 +1175,8 @@ func comrades_near(pos: Vector3, r: float, pid: int) -> Array:
 	var out: Array = []
 	if pid < 0:
 		return out
+	if grid_ready:
+		return native_near.call(pos,r,pid,-1.0)
 	var r2 := r*r
 	for z in range(floori((pos.z-r)/BUCKET),floori((pos.z+r)/BUCKET)+1):
 		for x in range(floori((pos.x-r)/BUCKET),floori((pos.x+r)/BUCKET)+1):
@@ -1118,6 +1194,8 @@ func comrades_near(pos: Vector3, r: float, pid: int) -> Array:
 	return out
 
 func units_near(pos: Vector3, r: float, separation_radius := -1.0) -> Array:
+	if grid_ready:
+		return native_near.call(pos,r,-1,separation_radius)
 	var out: Array = []
 	var k0 := Vector2i(floori((pos.x - r) / BUCKET), floori((pos.z - r) / BUCKET))
 	var k1 := Vector2i(floori((pos.x + r) / BUCKET), floori((pos.z + r) / BUCKET))
@@ -1214,6 +1292,7 @@ func find_target(pid: int, pos: Vector3, r: float, air: bool, ground: bool, min_
 	else:
 		# Leere und rein verbündete Zellen überspringen. Der Besitzer einer
 		# Einheit steht ab setup fest, die Bündnisse werden laufend ausgewertet.
+		_ensure_buckets()
 		var reach := r+2.0
 		var r2 := reach*reach
 		for z in range(floori((pos.z-reach)/BUCKET),floori((pos.z+reach)/BUCKET)+1):

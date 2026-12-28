@@ -5,6 +5,8 @@ extends SceneTree
 ## Geprüft wird jede Skriptvariable jeder Einheit, nicht nur Ort und Lebenspunkte.
 ## --autostart --map=41 --aiseed=41 (oder --mission=c3 --missionauto): ganze Partie gegen die KI statt gemischtem Gefecht.
 ## Mit --truppen=180 kommen dort Zusatztruppen dazu, denn C++ rechnet erst ab 80 Einheiten.
+## --raster: stellt zusätzlich in jedem dritten Takt das Raster und die Umgebungssuchen aus C++ (native/grid.h)
+## denen aus GDScript gegenüber, am selben Zustand und im selben Lauf.
 ## --zeige=312: gibt in diesem Takt alle Werte aus, um die erste Abweichung zu finden.
 
 # Reine Darstellung oder Zwischenspeicher des jeweiligen Rechenwegs.
@@ -17,6 +19,8 @@ var game
 var defs
 var names: Array = []
 var distant := 0
+var grid_checks := 0
+var grid_errors := 0
 var orders := RandomNumberGenerator.new()
 
 func _initialize() -> void:
@@ -53,6 +57,8 @@ func _run() -> void:
 	var total := 0
 	for tick in ticks:
 		await physics_frame
+		if args.has("raster") and tick%3 == 0:
+			_compare_grid()
 		# physics_frame kommt vor dem Takt: Hier steht der Stand nach dem vorigen.
 		var state := _state(tick == show)
 		total = hash([total,state])
@@ -61,7 +67,62 @@ func _run() -> void:
 		if mixed and tick%45 == 20:
 			_shuffle_orders()
 	print("ENDE ",total," C++ ",game.unit_ticks," Mission ",game.mission != null," Fernmodelle ",distant)
-	quit(0)
+	if args.has("raster"):
+		print("RASTER Vergleiche ",grid_checks," Abweichungen ",grid_errors)
+	quit(0 if grid_errors == 0 else 1)
+
+## Stand von Raster und Suchen, wie ihn die Einheiten sehen.
+func _grid_state() -> Array:
+	var rows: PackedFloat64Array = game.group_result.duplicate()
+	if not rows.is_empty():
+		# Angaben von _native_index, für die Bewegung ohne Bedeutung.
+		rows[3] = 0.0
+		rows[4] = 0.0
+	var state := [["Gruppe",var_to_bytes(rows)],["Reserve",game.close_valid,game._largest_radius,game._renew_close],
+		["Einheiten",game.nids(game._indexed_units)]]
+	for u in game.units:
+		state.append(["Platz",u.index_order,u.index_position,u.group_slot])
+	for i in game.units.size():
+		var u = game.units[i]
+		if i%5 == grid_checks%5:
+			var r := 1.0+float(i%9)*4.0
+			state.append(["Umgebung",r,game.nids(game.units_near(u.position,r))])
+			state.append(["Abstand",r,game.nids(game.units_near(u.position,r,u.radius))])
+			state.append(["Kameraden",r,game.nids(game.comrades_near(u.position,r,u.owner_id))])
+			state.append(["Horde",game.has_horde_support(u)])
+			state.append(["Trennung",game.nids(game.separation_neighbours(u.position,u.radius))])
+			state.append(["Berührung",game.nids(game.contacts(u))])
+	game._ensure_buckets()
+	var cells: Array = game.buckets.keys()
+	cells.sort()
+	for cell in cells:
+		state.append(["Zelle",cell,game.nids(game.buckets[cell]),game._bucket_owners.get(cell,0)])
+	game._ensure_close_cells()
+	cells = game._close_cells.keys()
+	cells.sort()
+	for cell in cells:
+		state.append(["Feinzelle",cell,game.nids(game._close_cells[cell])])
+	return state
+
+func _compare_grid() -> void:
+	if game.units.size() < 80 or not game.native_index.is_valid():
+		return
+	var native: Callable = game.native_index
+	game.refresh_unit_index(1.0/60)
+	if not game.grid_ready:
+		return
+	var fast := _grid_state()
+	game.native_index = Callable()
+	game.refresh_unit_index(1.0/60)
+	var slow := _grid_state()
+	game.native_index = native
+	grid_checks += 1
+	if fast.size() != slow.size() or var_to_bytes(fast) != var_to_bytes(slow):
+		grid_errors += 1
+		for i in mini(fast.size(),slow.size()):
+			if grid_errors <= 3 and var_to_bytes(fast[i]) != var_to_bytes(slow[i]):
+				print("RASTER Abweichung ",str(fast[i]).left(300)," <> ",str(slow[i]).left(300))
+				break
 
 func _battle(number: int) -> void:
 	seed(number)

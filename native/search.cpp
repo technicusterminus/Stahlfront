@@ -37,6 +37,7 @@ API(VariantGetPtrConstructor);
 API(VariantGetPtrBuiltinMethod);
 API(GetVariantGetInternalPtrFunc);
 API(ArrayOperatorIndexConst);
+API(DictionaryOperatorIndex);
 API(StringToLatin1Chars);
 #undef API
 
@@ -135,6 +136,7 @@ void shortlist(void *, const void *const *args, GDExtensionInt count, void *out,
 #include "motion.h"
 #include "smooth.h"
 #include "tick.h"
+#include "grid.h"
 
 void expose(void *token, const char *name, GDExtensionCallableCustomCall callback) {
     Name engine("Engine"), key(name);
@@ -160,6 +162,9 @@ void install(void *token, GDExtensionInitializationLevel level) {
     if (tick_setup()) {
         expose(token, "stahlfront_tick_begin_v1", tick_begin);
         expose(token, "stahlfront_tick_v2", tick_unit);
+        expose(token, "stahlfront_index_v1", unit_index);
+        expose(token, "stahlfront_near_v1", units_near);
+        expose(token, "stahlfront_buckets_v1", fill_buckets);
     }
 }
 }
@@ -193,13 +198,16 @@ extern "C" __declspec(dllexport) GDExtensionBool stahlfront_search_init(
     LOAD(VariantGetPtrBuiltinMethod, "variant_get_ptr_builtin_method");
     LOAD(GetVariantGetInternalPtrFunc, "variant_get_ptr_internal_getter");
     LOAD(ArrayOperatorIndexConst, "array_operator_index_const");
+    LOAD(DictionaryOperatorIndex, "dictionary_operator_index");
     LOAD(StringToLatin1Chars, "string_to_latin1_chars");
 #undef LOAD
     init->minimum_initialization_level = GDEXTENSION_INITIALIZATION_SCENE;
     init->userdata = library;
     init->initialize = install;
     init->deinitialize = [](void *, GDExtensionInitializationLevel level) {
-        if (level == GDEXTENSION_INITIALIZATION_SCENE) S.traits.clear();
+        if (level != GDEXTENSION_INITIALIZATION_SCENE) return;
+        S.traits.clear();
+        G.drives.clear();
     };
     return true;
 }

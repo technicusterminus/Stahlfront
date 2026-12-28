@@ -16,7 +16,7 @@ struct Pose { float basis[9]; Vec3 at; };
 GDExtensionVariantGetInternalPtrFunc inner[GDEXTENSION_VARIANT_TYPE_VARIANT_MAX];
 GDExtensionPtrUtilityFunction u_atan2, u_rotate, u_lerp_angle, u_wrapf;
 GDExtensionPtrConstructor make_basis;
-GDExtensionPtrBuiltInMethod array_size;
+GDExtensionPtrBuiltInMethod array_size, array_append;
 GDExtensionMethodBindPtr get_position, get_transform, set_transform, is_visible;
 
 struct Key {
@@ -604,13 +604,14 @@ bool tick_setup() {
     u_lerp_angle = utility("lerp_angle", 998901048);
     u_wrapf = utility("wrapf", 998901048);
     make_basis = VariantGetPtrConstructor(GDEXTENSION_VARIANT_TYPE_BASIS, 3);
-    Key size("size"), node("Node3D"), gp("get_position"), gt("get_transform"), st("set_transform"), vis("is_visible");
+    Key size("size"), append("append"), node("Node3D"), gp("get_position"), gt("get_transform"), st("set_transform"), vis("is_visible");
     array_size = VariantGetPtrBuiltinMethod(GDEXTENSION_VARIANT_TYPE_ARRAY, &size.s, 3173160232);
+    array_append = VariantGetPtrBuiltinMethod(GDEXTENSION_VARIANT_TYPE_ARRAY, &append.s, 3316032543);
     get_position = ClassdbGetMethodBind(&node.s, &gp.s, 3360562783);
     get_transform = ClassdbGetMethodBind(&node.s, &gt.s, 3229777777);
     set_transform = ClassdbGetMethodBind(&node.s, &st.s, 2952846383);
     is_visible = ClassdbGetMethodBind(&node.s, &vis.s, 36873697);
     K = new Keys;
-    return u_atan2 && u_rotate && u_lerp_angle && u_wrapf && make_basis && array_size && get_position &&
+    return u_atan2 && u_rotate && u_lerp_angle && u_wrapf && make_basis && array_size && array_append && get_position &&
         get_transform && set_transform && is_visible;
 }

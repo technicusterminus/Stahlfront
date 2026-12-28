@@ -106,6 +106,18 @@ func _check_motion() -> void:
 	if game.verify_motion or current_scene.args.has("require-motion"):
 		check(game.motion_steps > 0 and game.motion_errors == 0,"Native Bewegung und Skript stimmen überein")
 
+## Immer gleiche Rechnung. Der Prozessor taktet je nach Wärme und Nebenlast bis zum Faktor 2,5 verschieden,
+## erst das Verhältnis zu dieser Last macht zwei Läufe vergleichbar.
+func _yardstick() -> int:
+	var begin := Time.get_ticks_usec()
+	var sum := 0.0
+	for i in 12000:
+		sum += sqrt(float(i))*0.5
+	_ballast += sum
+	return Time.get_ticks_usec()-begin
+
+var _ballast := 0.0
+
 func _contact() -> void:
 	# Ein zweiter Durchlauf mit normaler Physik, automatischer Zielwahl,
 	# Treffern und Verlusten. Westbund und Schattenfront bilden eine Seite.
@@ -128,8 +140,11 @@ func _contact() -> void:
 	game.running = true
 	var fired := false
 	var damaged := false
+	var yardstick := 0
 	for tick in 151:
 		await physics_frame
+		if tick%5 == 0:
+			yardstick += _yardstick()
 		if tick < 150 and _tick_started == 0:
 			_tick_started = Time.get_ticks_usec()
 		if tick%10 == 0:
@@ -140,7 +155,7 @@ func _contact() -> void:
 	var elapsed := (Time.get_ticks_usec()-_last)/1000.0
 	for ms in _frames:
 		elapsed += ms
-	var duration := Time.get_ticks_usec()-started
+	var duration := Time.get_ticks_usec()-started-yardstick
 	if game.profile_steps:
 		game.profile_steps = false
 		var labels := ["Raster + Gruppe","Welt","Status","Befehle","Bewegung","Animation","davon Einzelbewegung","Flugobjekte","davon Zielsuche (_scan)","davon Zielprüfung","Takt in C++"]
@@ -156,6 +171,7 @@ func _contact() -> void:
 	for u in game.units:
 		state = hash([state,u.position,u.heading,u.hp,u.order,game.nid(u.target) if is_instance_valid(u.target) else -1])
 	print("SIM 150 Schritte ms ",duration/1000.0," Kontrolle ",state)
+	print("LAST Vergleichslast ms ",yardstick/1000.0," Verhältnis ",snappedf(float(duration)/yardstick,0.01))
 	_frames.sort()
 	if not _frames.is_empty() and DisplayServer.get_name() != "headless":
 		print("LIVE Bilder ",_frames.size()," Dauer ms ",elapsed," Median ms ",_frames[_frames.size()/2]," p95 ",_frames[ceili(_frames.size()*0.95)-1]," FPS gesamt ",1000.0*_frames.size()/elapsed)
