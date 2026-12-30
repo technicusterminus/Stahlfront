@@ -50,6 +50,21 @@ static func maps() -> Array:
 				"hills": [[-60, 112, 22, 5.0], [-30, 150, 18, 3.0]],
 				"forests": [[-40, 130, 22, 0.7], [-100, 60, 18, 0.55], [-100, -60, 18, 0.55]],
 				"depots": [[-8, 128, "supply", 60000.0], [-70, 100, "gold", 9000.0], [-100, 30, "iron", 14000.0]]}},
+		{"name": "Dünenkessel", "kind": "Handkarte · bis 4 Parteien", "size": 400, "seed": 7305, "biome": "steppe",
+			"info": "Vier Basen in den Ecken, dazwischen ein offener Kessel mit Dünenhügeln und dem Hauptnachschub in der Mitte. Es gibt kaum Deckung, schnelle Einheiten sind im Vorteil.",
+			"water": 0.0, "islands": 0.0, "resources": 0.5, "hills": 0.2, "forest": 0.0,
+			"hand": {"players": 4, "turns": 4, "base": 175.0,
+				"hills": [[70, 70, 36, 4.5], [0, 90, 30, 4.0]],
+				"forests": [[120, 20, 12, 0.3], [20, 120, 12, 0.3]],
+				"depots": [[0, 0, "supply", 110000.0], [60, 20, "gold", 9000.0], [100, 90, "iron", 14000.0], [90, 100, "oil", 12000.0]]}},
+		{"name": "Meerenge", "kind": "Handkarte · 1 gegen 1", "size": 320, "seed": 7306, "biome": "alpine",
+			"info": "Zwei breite Meeresarme schneiden die Karte ein. Nur eine schmale Landbrücke in der Mitte verbindet die Hälften, die Basen liegen auf festem Land. Wer die Brücke hält, hält die Karte.",
+			"water": 0.0, "islands": 0.0, "resources": 0.5, "hills": 0.2, "forest": 0.0,
+			"hand": {"players": 2, "turns": 2, "base": 141.0,
+				"waters": [[[0, -215, 0, -62], 40.0], [[0, 62, 0, 215], 40.0]],
+				"hills": [[-60, 60, 20, 5.0], [-60, -60, 20, 5.0]],
+				"forests": [[-100, 70, 18, 0.55], [-100, -70, 18, 0.55]],
+				"depots": [[-8, 0, "supply", 60000.0], [-70, 40, "gold", 9000.0], [-100, 0, "iron", 14000.0]]}},
 	]
 
 ## Spielerzahl der Karte (0 = frei, das Gelände entsteht aus Reglern).
