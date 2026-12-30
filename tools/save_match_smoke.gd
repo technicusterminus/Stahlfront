@@ -2,6 +2,8 @@ extends SceneTree
 ## Zwei getrennte Programmstarts pro Fall. Die Aufnahmen liegen im Importverzeichnis des Projekts.
 ## --fall=s1|s7|r4|c4|c5|c6|t1|gefecht|kueste|vierer|helden und beim zweiten Start zusätzlich --laden.
 
+const SWING := 0.01   # rad, rund ein halbes Grad Seitenneigung der Panzerwanne
+
 var game
 var saves
 var sample: String
@@ -44,6 +46,13 @@ func _run() -> void:
 	else:
 		await _save_game()
 	quit(1 if errors else 0)
+
+func _tank_hull():
+	return game.units.filter(func(u): return u.def.id == "west_tank").front().model.hull_motion
+
+func _saved_swing(state: Dictionary) -> float:
+	var tank: Dictionary = state.objects.filter(func(o): return o.type == "west_tank").front()
+	return absf(tank.get("hull_motion", {}).get("motion", Vector3.ZERO).z)
 
 func _save_game() -> void:
 	if sample in ["gefecht", "kueste", "vierer", "helden"]:
@@ -123,7 +132,6 @@ func _save_game() -> void:
 		current_scene.get_node("SkirmishEvents")._spawn_event()
 		var falke = game.spawn_unit("west_tank", 0, dz.position + Vector3(8, 0, 0))
 		falke.model.field_drive.collect(22.0, 110.0, 1.0, false, 2.0, "")
-		falke.model.hull_motion.kick(PI/2.0,0.0)
 	if sample == "kueste":
 		_check(game.coastal_control != null, "Küstenkontrolle fehlt")
 	if sample == "helden":
@@ -149,6 +157,10 @@ func _save_game() -> void:
 			return
 		_check(game.players.size() == 4 and game.buildings.size() > 4 and game.units.size() > 10, "KI-Aufbau nach fünf Minuten fehlt")
 	for i in 12:
+		# Der Stoß klingt in Bruchteilen einer Sekunde aus. Zwei Takte vor dem Speichern
+		# schwingt die Wanne bei --speed=1 bis 8 deutlich.
+		if sample == "gefecht" and i == 10:
+			_tank_hull().kick(PI/2.0,0.0)
 		await physics_frame
 	if sample == "c4":
 		var squad: Array = game.units.filter(func(u): return u.owner_id == 0 and u.weapon != null).slice(0, 2)
@@ -182,6 +194,8 @@ func _save_game() -> void:
 		_check(false, "Datei konnte nicht eingelesen werden")
 		return
 	_check(data.tick == game.lockstep.tick and is_equal_approx(data.game.time, game.time), "Spieluhr falsch")
+	if sample == "gefecht":
+		_check(_saved_swing(data) > SWING, "Wanne schwingt beim Speichern nicht")
 	print("SPEICHERN %s Takt %d · %d Objekte · %s" % [sample, data.tick, data.objects.size(), "OK" if errors == 0 else "FEHLER"])
 
 func _load_game() -> void:
@@ -271,7 +285,9 @@ func _load_game() -> void:
 	elif sample == "gefecht":
 		_check(is_equal_approx(game.rain_target, 0.85), "Wetterwechsel beim Laden verloren")
 		_check(game.units.any(func(u): return u.def.id == "west_tank" and u.model.field_drive.residue.y > 0.8), "Belag am Panzer beim Laden verloren")
-		_check(game.units.any(func(u): return u.def.id == "west_tank" and absf(u.model.hull_motion.motion.z)>0.0001), "Wanken beim Laden verloren")
+		var hull = _tank_hull()
+		_check(_saved_swing(saved) > SWING, "Datei enthält kein Wanken")
+		_check(absf(hull.motion.z) > SWING and absf(hull.transform.basis.y.x) > SWING, "Wanken beim Laden verloren")
 		var site = game.buildings.filter(func(b): return b.def.role == "supply" and b.owner_id == 0).front()
 		for i in 3600:
 			await physics_frame
