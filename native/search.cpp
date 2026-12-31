@@ -171,7 +171,7 @@ void install(void *token, GDExtensionInitializationLevel level) {
         if (crowd_setup()) {
             expose(token, "stahlfront_crowd_v1", crowd);
             expose(token, "stahlfront_crowd_step_v1", crowd_step);
-            if (run_setup()) expose(token, "stahlfront_run_v2", run_all);
+            if (run_setup()) expose(token, "stahlfront_run_v3", run_all);
         }
     }
 }

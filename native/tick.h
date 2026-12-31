@@ -135,6 +135,7 @@ struct Session {
     std::map<std::pair<void *, void *>, std::unique_ptr<Traits>> traits;
     double time = 0, delta = 0, rain = 0;
     bool drifted = false;   // zuletzt bewegte Einheit hat die Reserve des Feinrasters fast verbraucht
+    int64_t fired = 0;      // in diesem Takt ausgelöste Salven
     bool openings = false, tactics_off = false;
     uint64_t hostile[64] = {};
 } S;
@@ -183,13 +184,14 @@ const double *traits_of(void *self, Reader &r) {
 }
 
 // GIVE_UP: GDScript muss den Takt übernehmen, geschrieben ist nichts.
-// SHOOT: Der Status steht, jetzt ist der Schuss dran (_do_burst). Danach geht es mit AFTER_SHOT weiter.
-enum Outcome { GIVE_UP, DONE, SHOOT };
-enum Stage { WHOLE, UNTIL_SHOT, AFTER_SHOT };
+// SHOOT, SEEK: Der Status steht, jetzt ist der Schuss (_do_burst) oder die Zielsuche (_seek) dran, beides in
+// GDScript. Danach geht es mit STATUS_DONE weiter.
+enum Outcome { GIVE_UP, DONE, SHOOT, SEEK };
+enum Stage { WHOLE, IN_PARTS, STATUS_DONE };
 
 Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, Stage stage) {
     Reader r{self};
-    const bool after = stage == AFTER_SHOT;
+    const bool after = stage == STATUS_DONE;
     const double t = S.time, dt = S.delta;
     const bool salvo = r.num(K->burst_left) > 0;
     if (r.num(K->garrison) >= 0 || (salvo && stage == WHOLE) || t < r.num(K->stun_until) || r.num(K->path_wait) > 0 ||
@@ -209,7 +211,7 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
     if (here.x != row[0] || here.z != row[1]) return GIVE_UP;
 
     // ---- Status
-    // Nach dem Schuss ist der Status dieses Takts schon gerechnet und geschrieben.
+    // Nach Schuss oder Zielsuche ist der Status dieses Takts schon gerechnet und geschrieben.
     const double passed = after ? 0 : dt;
     const double cd = r.num(K->cd)-passed, scan = r.num(K->scan_t)-passed, repath = r.num(K->repath_t)-passed;
     const double last_hit = r.num(K->last_hit_t), speed_before = r.num(K->speed_now);
@@ -241,7 +243,7 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
         VariantCall(self, &check.s, nullptr, 0, &none, &e);
         if (e.error != GDEXTENSION_CALL_OK) return GIVE_UP;
     }
-    const double fired = r.num(K->_last_fire_t);
+    double fired = r.num(K->_last_fire_t);
     double still0 = 0, still = 0;
     if (!after && T[T_STEALTH]) {
         if (order == GUARD) return GIVE_UP;
@@ -271,11 +273,12 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
         if (still != still0) put(self, K->_still_t, still);
         if (hp != hp0) put(self, K->hp, hp);
     };
-    if (salvo && !after) {
+    auto pass = [&](Outcome to) {
         settle();
-        put(self, K->want, Vec3{0, 0, 0});
-        return SHOOT;
-    }
+        if (!after) put(self, K->want, Vec3{0, 0, 0});
+        return to;
+    };
+    if (salvo && !after) return pass(SHOOT);
 
     // ---- Ziel
     const int64_t owner = int64_t(r.num(K->owner_id));
@@ -320,7 +323,7 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
     const Vec3 want0 = r.vec(K->want);
     Vec3 want{0, 0, 0}, next{0, 0, 0};
     double pace = -1, best = 0, stuck0 = 0, stuck = 0;
-    bool followed = false, progressed = false, drop = false, set_resume = false;
+    bool followed = false, progressed = false, drop = false, set_resume = false, shoot = false, wipe = false;
     Var path_var;
     r.get(K->path, path_var);
     if (!r.ok || path_var.type() != GDEXTENSION_VARIANT_TYPE_ARRAY) return GIVE_UP;
@@ -356,17 +359,23 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
         followed = true;
         return r.ok && stuck <= 1.4;
     };
+    // Dreht zum Ziel. Steht die Waffe und ist sie geladen, fällt der Schuss unten beim Schreiben.
+    auto aim = [&](double d) {
+        const double a = angle2(u_atan2, double(goal.x)-here.x, double(goal.z)-here.z);
+        heading = angle3(u_rotate, heading, a, 6.0*dt);
+        const bool aligned = std::abs(angle3(u_wrapf, heading-a, -half_turn, half_turn)) < 0.15;
+        shoot = aligned && cd <= 0 && !salvo && d >= T[T_MINRANGE]-1.0;
+    };
     auto engage = [&]() -> bool {
         const double d = flat(here, goal)-target_radius;
         if (d > T[T_RANGE]) {
             if ((order == IDLE || order == GUARD) && !S.tactics_off && pinned && t < r.num(K->cover_until)) return false;
             return repath > 0 && follow();
         }
-        if (steps != 0 || T[T_DEMOLITION]) return false;
-        const double a = angle2(u_atan2, double(goal.x)-here.x, double(goal.z)-here.z);
-        heading = angle3(u_rotate, heading, a, 6.0*dt);
-        const bool aligned = std::abs(angle3(u_wrapf, heading-a, -half_turn, half_turn)) < 0.15;
-        return !(aligned && cd <= 0 && !salvo && d >= T[T_MINRANGE]-1.0);
+        if (T[T_DEMOLITION]) return false;
+        wipe = steps != 0;
+        aim(d);
+        return true;
     };
     switch (order) {
     case MOVE:
@@ -394,7 +403,8 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
         const bool resume = r.flag(K->_resume);
         if (!T[T_ARMED] || (T[T_RAID] && !S.tactics_off && steps != 0 && !resume)) return GIVE_UP;
         if (!target) {
-            if (scan <= 0 || resume || !follow()) return GIVE_UP;
+            if (scan <= 0) return stage == WHOLE ? GIVE_UP : pass(SEEK);
+            if (resume || !follow()) return GIVE_UP;
             drop = had_target;
             break;
         }
@@ -405,7 +415,19 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
                 float(double(dest.z)-here.z)*float(double(goal.z)-here.z);
             const double gap = flat(here, goal)-target_radius;
             if (r.flag(K->horde) && ahead > 0 && gap > T[T_RANGE]*0.65) {
-                if ((cd <= 0 && !salvo && gap <= T[T_RANGE]) || !follow()) return GIVE_UP;
+                if (cd <= 0 && !salvo && gap <= T[T_RANGE] && gap >= T[T_MINRANGE]) {
+                    static Key ready("_in_fire_range");
+                    const void *whom[] = {&target_var};
+                    Var yes;
+                    GDExtensionCallError e{};
+                    VariantCall(self, &ready.s, whom, 1, &yes, &e);
+                    if (e.error != GDEXTENSION_CALL_OK || yes.type() != GDEXTENSION_VARIANT_TYPE_BOOL) return GIVE_UP;
+                    if (*static_cast<uint8_t *>(inner[GDEXTENSION_VARIANT_TYPE_BOOL](&yes))) {
+                        aim(gap);
+                        break;
+                    }
+                }
+                if (!follow()) return GIVE_UP;
                 break;
             }
         }
@@ -493,6 +515,22 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
         VariantSetNamed(self, &K->target.s, &none, &valid);
     }
     if (set_resume) put(self, K->_resume, true);
+    if (wipe) {
+        static Key clear("clear");
+        Var none;
+        GDExtensionCallError e{};
+        VariantCall(&path_var, &clear.s, nullptr, 0, &none, &e);
+    }
+    if (shoot) {
+        // Setzt nur Werte an der Einheit selbst (Nachladen, Salve, Tarnung). Die Salve beginnt im nächsten Takt.
+        static Key fire("_fire");
+        const void *whom[] = {&target_var};
+        Var none;
+        GDExtensionCallError e{};
+        VariantCall(self, &fire.s, whom, 1, &none, &e);
+        fired = r.num(K->_last_fire_t);
+        ++S.fired;
+    }
     if (followed) {
         put(self, K->group_goal, next);
         put(self, K->group_speed, pace);

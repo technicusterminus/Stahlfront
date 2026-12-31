@@ -81,7 +81,7 @@ func _run() -> void:
 			# Nur umsortieren, ohne neue Einheit: Die Zahl der Kinder bleibt gleich.
 			for i in 40:
 				game.units_root.reorder(game.units[orders.randi()%game.units.size()])
-	print("ENDE ",total," C++ ",game.unit_ticks," Schüsse ",game.shot_ticks," danach abgegeben ",game.rest_ticks,
+	print("ENDE ",total," C++ ",game.unit_ticks," Schüsse ",game.shot_ticks," Suchen ",game.scan_ticks," Salven ",game.fire_ticks," danach abgegeben ",game.rest_ticks,
 		" befördert ",promoted," Gebäude gefallen ",fallen," fertig geworden ",finished," Mission ",game.mission != null," Fernmodelle ",distant," gemeinsam ",shared," mitgefahren ",riding)
 	if args.has("raster"):
 		print("RASTER Vergleiche ",grid_checks," Abweichungen ",grid_errors)

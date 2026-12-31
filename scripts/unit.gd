@@ -913,7 +913,7 @@ func _script_tick(delta: float) -> void:
 		Game.step_us[2] += Time.get_ticks_usec()-begin
 	_tick_rest(delta)
 
-## Alles nach dem Schuss: Befehl, Bewegung, Figur. native/run.h ruft es direkt, wenn C++ erst danach abgibt.
+## Alles nach dem Schuss: Befehl, Bewegung, Figur. native/run.h ruft es direkt, wenn C++ erst nach Schuss oder Zielsuche abgibt.
 func _tick_rest(delta: float) -> void:
 	var profile := Game.profile_steps
 	var ready_at := Time.get_ticks_usec() if profile else 0
@@ -1242,6 +1242,13 @@ func _precision_target(fallback):
 		best = focus
 	return best
 
+## Neues Ziel im Angriffsmarsch. native/run.h ruft es direkt und rechnet den Takt danach in C++ weiter.
+func _seek() -> void:
+	target = null
+	_scan()
+	if target != null and not Game.Tactics.off and _precision_unit():
+		target = _precision_target(target)
+
 ## Der Schütze kann unabhängig vom Fahrer feuern. Die Route bleibt
 ## erhalten, auch wenn ein Ziel hinter dem Fahrzeug zurückbleibt.
 func _raid_pass(delta: float) -> bool:
@@ -1291,10 +1298,7 @@ func _do_attackmove(delta: float) -> void:
 	if not _resume and not path.is_empty() and not Game.Tactics.off and _raiding_unit() and _raid_pass(delta):
 		return
 	if not _valid_target():
-		target = null
-		_scan()
-		if target != null and not Game.Tactics.off and _precision_unit():
-			target = _precision_target(target)
+		_seek()
 	if target != null:
 		if not _resume and not path.is_empty() and not pinned and not Game.Tactics.off and _breakthrough_unit() and not target.flying:
 			if Game.time > _horde_t:

@@ -71,8 +71,9 @@ void run_all(void *, const void *const *args, GDExtensionInt count, void *out, G
     // Eine Kopie: GDScript darf währenddessen neue Einheiten aufstellen.
     const std::vector<int64_t> slots = R.slot;
     World world(args[3]);
-    int64_t done = 0, shots = 0, late = 0;
-    static Key shoot("_do_burst"), after_shot("_tick_rest");
+    int64_t done = 0, shots = 0, scans = 0, late = 0;
+    S.fired = 0;
+    static Key shoot("_do_burst"), seek("_seek"), orders("_tick_rest");
     const void *step[] = {args[1]};
     auto script = [&](Value &self, const Key &method) {
         world.release();
@@ -101,18 +102,19 @@ void run_all(void *, const void *const *args, GDExtensionInt count, void *out, G
             if (r.ok && !r.id(K->rescue) && S.time >= r.num(shelter)) {
                 put(&self, K->group_speed, -1.0);
                 S.drifted = false;
-                Outcome result = unit_tick(&self, frame, world.map(), slots[i], UNTIL_SHOT);
+                Outcome result = unit_tick(&self, frame, world.map(), slots[i], IN_PARTS);
                 method = &rest;
-                if (result == SHOOT) {
-                    ++shots;
-                    script(self, shoot);
-                    // Der Schuss kann Einheiten und Häuser zerstören, auch die Karte ist danach neu zu lesen.
+                // Höchstens einmal Schuss, dann einmal Zielsuche.
+                for (int part = 0; part < 2 && (result == SHOOT || result == SEEK); ++part) {
+                    ++(result == SHOOT ? shots : scans);
+                    script(self, result == SHOOT ? shoot : seek);
+                    // Ein Schuss kann Einheiten und Häuser zerstören, auch die Karte ist danach neu zu lesen.
                     result = GIVE_UP;
-                    method = &after_shot;
+                    method = &orders;
                     if (r.flag(K->alive) && !r.id(K->rescue) && S.time >= r.num(shelter) && r.ok && world.look() && world.native)
-                        result = unit_tick(&self, frame, world.map(), slots[i], AFTER_SHOT);
-                    if (result != DONE) ++late;
+                        result = unit_tick(&self, frame, world.map(), slots[i], STATUS_DONE);
                 }
+                if (result != DONE && method == &orders) ++late;
                 if (result == DONE) {
                     ++done;
                     if (S.drifted) world.release();
@@ -122,12 +124,16 @@ void run_all(void *, const void *const *args, GDExtensionInt count, void *out, G
         }
         script(self, *method);
     }
-    if (shots) {
-        static Key shot_ticks("shot_ticks"), rest_ticks("rest_ticks");
-        Reader g{args[3]};
-        put(const_cast<void *>(args[3]), shot_ticks, int64_t(g.num(shot_ticks))+shots);
-        put(const_cast<void *>(args[3]), rest_ticks, int64_t(g.num(rest_ticks))+late);
-    }
+    // Für tools/tick_compare.gd: Belegt, dass ein Vergleich diese Wege auch genommen hat.
+    static Key shot_ticks("shot_ticks"), scan_ticks("scan_ticks"), fire_ticks("fire_ticks"), rest_ticks("rest_ticks");
+    Reader g{args[3]};
+    auto count_up = [&](const Key &k, int64_t by) {
+        if (by) put(const_cast<void *>(args[3]), k, int64_t(g.num(k))+by);
+    };
+    count_up(shot_ticks, shots);
+    count_up(scan_ticks, scans);
+    count_up(fire_ticks, S.fired);
+    count_up(rest_ticks, late);
     VariantDestroy(out);
     GetVariantFromTypeConstructor(GDEXTENSION_VARIANT_TYPE_INT)(out, &done);
 }
