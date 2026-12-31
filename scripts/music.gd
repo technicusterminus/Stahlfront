@@ -40,6 +40,7 @@ var track := ""
 var faction := "west"
 var _decks: Array = []       # je Deck: {"p": AudioStreamPlayer, "g": aktuelle Lautstärke 0..1, "to": Ziel, "rate": Änderung je Sekunde, "name": Stück}
 var _cache := {}
+var _ahead: Array = []       # Stücke, die nebenher geladen werden, das erste zuerst
 var _scan_t := 0.0
 var _last_scan_time := 0.0   # Spielzeit der letzten Prüfung (Treffer seither zählen)
 var _combat_since := -100.0
@@ -128,11 +129,10 @@ func _stream(name: String):
 	if _cache.has(name):
 		return _cache[name]
 	var s = null
-	for ext in ["ogg", "wav"]:
-		var path: String = DIR + name + "." + ext
-		if ResourceLoader.exists(path):
-			s = load(path)
-			break
+	var path := _path(name)
+	if path != "":
+		var underway := ResourceLoader.load_threaded_get_status(path) in [ResourceLoader.THREAD_LOAD_IN_PROGRESS, ResourceLoader.THREAD_LOAD_LOADED]
+		s = ResourceLoader.load_threaded_get(path) if underway else load(path)
 	if s is AudioStreamOggVorbis:
 		s.loop = _loops(name)
 	elif s is AudioStreamWAV and _loops(name):
@@ -140,6 +140,38 @@ func _stream(name: String):
 		s.loop_end = int(round(s.get_length() * s.mix_rate))
 	_cache[name] = s
 	return s
+
+static func _path(name: String) -> String:
+	for ext in ["ogg", "wav"]:
+		var path: String = DIR + name + "." + ext
+		if ResourceLoader.exists(path):
+			return path
+	return ""
+
+## Was in dieser Partie noch erklingen kann. Ohne das lädt die Gefechtsmusik genau beim ersten Schuss.
+func _plan_ahead() -> void:
+	_ahead = ["combat", "threat", "hope", "turn", "victory", "defeat"].map(func(kind): return "%s_%s" % [faction, kind])
+	for p in Game.players:
+		if not "%s_super" % p["faction"] in _ahead:
+			_ahead.append("%s_super" % p["faction"])
+
+## Lädt die geplanten Stücke nacheinander nebenher.
+func _load_ahead() -> void:
+	if _ahead.is_empty():
+		return
+	var name: String = _ahead[0]
+	var path := "" if _cache.has(name) else _path(name)
+	if path == "":
+		_ahead.pop_front()
+		return
+	match ResourceLoader.load_threaded_get_status(path):
+		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			pass
+		ResourceLoader.THREAD_LOAD_LOADED, ResourceLoader.THREAD_LOAD_FAILED:
+			_stream(_ahead.pop_front())
+		_:
+			if ResourceLoader.load_threaded_request(path) != OK:
+				_ahead.pop_front()
 
 static func _loops(name: String) -> bool:
 	return name == "campaign" or name.get_slice("_", 1) in LOOPS
@@ -326,9 +358,12 @@ func _process(delta: float) -> void:
 	if st != state:
 		var prev := state
 		state = st
+		if st == "build":
+			_plan_ahead()
 		if _log:
 			print("MUSIK %6.1f s  Zustand %s -> %s" % [_clock, STATE_NAMES.get(prev, prev), STATE_NAMES.get(st, st)])
 	_play(_track_for(state, faction))
+	_load_ahead()
 	_run_events(delta)
 	_fade(delta)
 	if _test.size() > 0:

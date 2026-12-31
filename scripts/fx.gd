@@ -351,7 +351,7 @@ static func warm_up() -> void:
 		explosion(Vector3(0, 500, 0), size)
 	_scorch_tex()
 	_warming = false
-	for sound in ["hit_big", "hit_small"]:
+	for sound in ["hit_big", "hit_small"]+Audio.WEAPON_SOUND.values():
 		Audio.prepare(sound)
 
 static func _bucket(size: float) -> int:
