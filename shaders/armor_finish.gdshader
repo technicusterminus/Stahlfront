@@ -18,6 +18,10 @@ uniform bool tread = false;
 uniform bool wheel = false;
 uniform bool markings = false;
 instance uniform float battle_scars = 0.0;
+// Einschläge im lokalen Netz. w ist der Radius, ungenutzte Plätze sind null.
+instance uniform vec4 impact_a = vec4(0.0);
+instance uniform vec4 impact_b = vec4(0.0);
+instance uniform vec4 impact_c = vec4(0.0);
 // x Staub, y anhaftende Erde, z Wasserfilm, w Schnee.
 instance uniform vec4 field_coat = vec4(0.0);
 // Lüfterwinkel, Wärme, Motorvibration, Last. Alle Werte folgen der Spielzeit.
@@ -28,6 +32,23 @@ varying vec3 axis;
 mat2 turn(float a) {
 	float s = sin(a), c = cos(a);
 	return mat2(vec2(c,s),vec2(-s,c));
+}
+
+// Oben hängen die Platten an den Scharnieren. Die Unterkante wird
+// nach außen gefaltet, am Auftreffpunkt drückt sich der Stahl ein.
+vec3 fold_plate(vec3 pos, vec4 hit) {
+	if (hit.w<=0.0) { return vec3(0.0); }
+	vec2 d = pos.zy-hit.zy;
+	float radius = hit.w;
+	float slope = clamp(hit.z*0.52,-0.75,0.75);
+	float depth = length(vec2(d.x*(1.0-0.31*abs(slope)),d.y-0.23*d.x*slope))/radius;
+	float cup = 1.0-smoothstep(0.06,0.82,depth);
+	float lip = 1.0-smoothstep(0.0,0.32,abs(depth-0.8));
+	float hinge = 1.0-smoothstep(-0.25,0.145,pos.y);
+	float fold = hinge*smoothstep(0.07,0.207,radius)*
+		(1.0-smoothstep(0.045,0.44,abs(d.x+0.29*d.y)));
+	float shift = 0.243*fold + radius*(0.081*lip-0.318*cup);
+	return vec3(sign(hit.x)*shift,0.116*fold,-0.062*fold);
 }
 
 void vertex() {
@@ -59,11 +80,27 @@ void vertex() {
 	if (colors) {
 		COLOR.rgb = mix(pow((COLOR.rgb+0.055)/1.055,vec3(2.4)),COLOR.rgb/12.92,lessThan(COLOR.rgb,vec3(0.04045)));
 	}
-	if (skirt && battle_scars>0.0) {
+	if (skirt && impact_a.w>0.0) {
+		vec3 shift = fold_plate(p,impact_a)+fold_plate(p,impact_b)+fold_plate(p,impact_c);
+		VERTEX += clamp(shift,vec3(-0.29,-0.15,-0.08),vec3(0.29,0.15,0.08));
+	} else if (skirt && battle_scars>0.0) {
 		float buckle = (1.0-smoothstep(0.0,0.64,abs(p.z-0.60)))*(1.0-smoothstep(-0.2,0.23,p.y));
 		VERTEX.y += buckle*battle_scars*0.14;
 		VERTEX.x += sign(p.x)*buckle*battle_scars*0.09;
 	}
+}
+
+float separation(vec4 hit) {
+	if (hit.w<=0.0) { return 100.0; }
+	vec3 delta = p-hit.xyz;
+	if (skirt) {
+		float slope = clamp(hit.z*0.52,-0.75,0.75);
+		delta.x *= 0.34;
+		delta.y -= 0.23*delta.z*slope;
+		delta.z *= 1.0-0.31*abs(slope);
+	}
+	delta.y *= 1.12;
+	return length(delta)/hit.w;
 }
 
 void fragment() {
@@ -123,7 +160,27 @@ void fragment() {
 		crust = max(crust,frost);
 	}
 	float heat = 0.0;
-	if (skirt && battle_scars>0.0) {
+	float dent = 0.0;
+	float steel = 0.0;
+	if (impact_a.w>0.0) {
+		float d = min(separation(impact_a),min(separation(impact_b),separation(impact_c)));
+		// Schmauch, ausgefranste Lackkante, freiliegender Grat und Krater.
+		float flakes = texture(dirt_map,uv*vec2(0.68,1.18)+0.21).r;
+		float warp = 0.44*(coarse-0.5)+0.45*(drip-0.5)+0.26*(flakes-0.5);
+		float ragged = warp+0.62*(spots-0.49)+0.71*micro.r;
+		float edge = d+ragged;
+		float soot = 1.0-smoothstep(0.51,2.14,d+0.77*ragged);
+		float chip_mask = 1.0-smoothstep(0.86,0.98,edge);
+		float bowl = 1.0-smoothstep(0.12,0.67,d+warp*0.48);
+		float rim = (1.0-smoothstep(0.0,0.16,abs(d+0.62*warp-0.61)))*smoothstep(0.35,0.70,flakes);
+		heat = max(soot*0.84,bowl);
+		steel = chip_mask*(1.0-bowl);
+		coat = mix(coat,vec3(0.015,0.009,0.006),soot*0.91);
+		vec3 bare = mix(vec3(0.045,0.032,0.024),vec3(0.17,0.17,0.16),smoothstep(0.37,0.77,spots));
+		coat = mix(coat,bare*(0.67+micro.g)+vec3(0.19,0.18,0.16)*rim,chip_mask);
+		coat = mix(coat,vec3(0.005,0.003,0.002)+vec3(0.009)*spots,bowl);
+		dent = 0.006*rim - 0.036*bowl - 0.002*chip_mask;
+	} else if (skirt && battle_scars>0.0) {
 		float d = length((p.zy-vec2(0.60,-0.10))*vec2(1.0,1.52));
 		heat = battle_scars*(1.0-smoothstep(0.08,0.59,d+0.33*(spots-0.52)));
 		coat = mix(coat,vec3(0.025,0.017,0.014)+0.035*micro.r,heat*0.94);
@@ -142,8 +199,10 @@ void fragment() {
 	}
 	METALLIC *= 1.0-0.85*max(powder,crust);
 	ROUGHNESS = clamp(ROUGHNESS+0.21*max(powder,crust)-film*(0.38+0.05*drip),0.15,0.97);
+	METALLIC = mix(METALLIC,0.57,steel);
+	ROUGHNESS = mix(ROUGHNESS,0.55,steel);
 	// Ein Relief aus kleinen Lackausbrüchen und den Rändern der Schmutzkruste.
-	float bump = near*(0.0025*mud+0.0012*micro.r-0.0010*abrasion+0.007*crust);
+	float bump = near*(0.0025*mud+0.0012*micro.r-0.0010*abrasion+0.007*crust+dent);
 	vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX);
 	vec3 u = cross(dy,NORMAL), v = cross(NORMAL,dx);
 	float det = dot(dx,u);

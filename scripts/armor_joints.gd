@@ -81,11 +81,6 @@ func cupola(parent: Node3D,f: String,model: String) -> void:
 			var p := hatch+Vector3(sin(angle)*0.23,-0.071,cos(angle)*0.23)
 			_solid(p,Vector3(0.114,0.091,0.062),IRON,0.009,1,Vector3.ZERO,Vector3.UP*angle)
 			_solid(p,Vector3(0.083,0.053,0.078),GLASS,0.004,1,Vector3.ZERO,Vector3.UP*angle)
-		var sight := Vector3(-0.29,0.569,0.21)
-		_solid(sight,Vector3(0.38,0.15,0.46),TRIM,0.052,0.88)
-		_solid(sight+Vector3.UP*0.132,Vector3(0.35,0.195,0.37),paint,0.039,0.88)
-		_solid(sight+Vector3(0,0.139,0.186),Vector3(0.252,0.097,0.02),GLASS,0.009)
-		_solid(sight+Vector3(0,0.201,0.18),Vector3(0.34,0.026,0.17),IRON,0.014)
 		var k := 0.82 if model=="scorpion" else 1.0
 		for side in [-1,1]:
 			var x: float = k*side

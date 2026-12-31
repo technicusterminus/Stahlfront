@@ -129,6 +129,7 @@ var _exhaust_t = 0.0
 var _parked_t = 9.0   # wie lange das Fahrzeug schon steht (für den Anfahrstoß aus dem Auspuff)
 var _damage_stage := 0          # 0 heil, 1 raucht (unter 50 %), 2 brennt (unter 25 %)
 var _track_side := 1
+var armor_impacts
 var _damage_fx: Array = []
 var _flash_t = 0.0
 var fixed_wing := false    # Flächenflieger: kann nicht schweben
@@ -2170,6 +2171,8 @@ func _lay_marks(delta: float) -> void:
 		tm.add(position + right * off * sgn + back, heading, w, tracked)
 
 func _animate_chassis(delta: float) -> void:
+	if armor_impacts!=null and (hp>=max_hp or (armor_impacts.broken and hp>=max_hp*0.70)):
+		_repair_armor()
 	if visible and model.has("pennant"):
 		var wind := clampf(speed_now / maxf(1.0,def.speed),0.0,1.0)
 		var band := roundi(wind*12.0)
@@ -2238,6 +2241,11 @@ func _animate_chassis(delta: float) -> void:
 
 # ---------------------------------------------------------------- Schaden
 
+func _repair_armor() -> void:
+	armor_impacts.repair(self)
+	if hp>=max_hp:
+		armor_impacts = null
+
 func take_damage(amount: float, attacker_pid: int, attacker) -> void:
 	if not alive:
 		return
@@ -2251,6 +2259,8 @@ func take_damage(amount: float, attacker_pid: int, attacker) -> void:
 		if Game.time > _shield_fx_t:
 			_shield_fx_t = Game.time + 0.4
 			FX.sparkle(aim_point(), Color(0.4, 0.85, 1.0))
+	if amount>0.0 and armor_impacts!=null and hp>=max_hp:
+		_repair_armor()
 	hp -= amount
 	if (_infantry_detail != null and hp > 0 and amount > 0 and garrison < 0 and carrier == null
 			and speed_now <= 0.4 and Game.time - _dive_at > 3.0 and Game.time - _last_fire_t >= 0.5
@@ -2270,6 +2280,10 @@ func take_damage(amount: float, attacker_pid: int, attacker) -> void:
 				FX.ground_hit(position,away,amount/max_hp)
 		_hit_flash(amount / max_hp)
 	if is_vehicle and not flying:
+		if amount>0.0 and model.has("hull_motion"):
+			if armor_impacts==null:
+				armor_impacts = load("res://scripts/armor_impacts.gd").new()
+			armor_impacts.hit(self,attacker,amount/max_hp)
 		if _damage_stage == 0 and hp < max_hp * 0.5 and def.model in Game.Squad.TANKS:
 			_track_side = int((attacker.position-position).dot(basis.x)>=0.0) if is_instance_valid(attacker) and attacker is Node3D else 1
 		_update_damage_fx()
@@ -2326,7 +2340,8 @@ func _update_damage_fx() -> void:
 			track.set_damage(stage,_track_side)
 		if model.has("panels") and DisplayServer.get_name()!="headless" and preload("res://scripts/art_surfaces.gd").active():
 			for i in model.panels.size():
-				model.panels[i].set_instance_shader_parameter("battle_scars",stage*0.5 if i==_track_side else 0.0)
+				var scar: bool = i==_track_side and (armor_impacts==null or armor_impacts.marks.has(i))
+				model.panels[i].set_instance_shader_parameter("battle_scars",stage*0.5 if scar else 0.0)
 	for p in _damage_fx:
 		if is_instance_valid(p):
 			p.queue_free()

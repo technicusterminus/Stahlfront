@@ -121,6 +121,8 @@ func vehicle(out: Dictionary, faction: String, model: String) -> void:
 			_deck(faction,model)
 	var parent: Node3D = out.get("chassis",out.root)
 	_mount(parent,key,"Bodywork",preload("res://scripts/models.gd")._rel(parent,out.root).affine_inverse())
+	if model in preload("res://scripts/squad_support.gd").TANKS:
+		out.glacis = parent.get_child(-1)
 	if model!="truck":
 		load("res://scripts/armor_joints.gd").new().glacis(out,faction,model)
 	if model == "truck":

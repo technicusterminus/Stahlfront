@@ -23,6 +23,7 @@ static func fit(out: Dictionary,f: String,model: String) -> void:
 	if twin:
 		out.second_barrel = new().gun(out.gun_cradle,kind,f,model,Vector3(0.35,0.40,4.84))
 	new().turret(out,kind,f,model)
+	load("res://scripts/tank_sight.gd").new().fit(out,f,model)
 	load("res://scripts/tank_engine.gd").new().fit(out,f,model)
 	load("res://scripts/hull_motion.gd").new().fit(out,f,model)
 
@@ -115,6 +116,7 @@ func _flame(length: float) -> void:
 
 func turret(out: Dictionary,kind: String,f: String,model: String) -> void:
 	var key := "turret/"+kind
+	var faces := PackedVector3Array()
 	if not meshes.has(key):
 		var color: Color = PAINT[f]
 		var heavy := model=="heavy_tank"
@@ -132,8 +134,11 @@ func turret(out: Dictionary,kind: String,f: String,model: String) -> void:
 			_command_station(f,heavy)
 		if heavy:
 			_trunnions()
-		_protection(f,model)
-	_attach(out.turret,key,"TurretGear")
+		_protection(f,model,faces)
+	out.turret_armor = _attach(out.turret,key,"TurretGear")
+	if not faces.is_empty():
+		out.turret_armor.mesh.set_meta("faces",faces)
+	out.armor_faces = out.turret_armor.mesh.get_meta("faces")
 
 func _command_station(f: String,heavy: bool) -> void:
 	var west := f=="west"
@@ -150,12 +155,6 @@ func _command_station(f: String,heavy: bool) -> void:
 	_turn(base+Vector3(-0.175,0.17,-0.188),base+Vector3(0.175,0.17,-0.188),0.036,STEEL,-1,0,10)
 	_pipe([base+Vector3(-0.092,0.16,0.075),base+Vector3(-0.092,0.222,0.075),
 		base+Vector3(0.092,0.222,0.075),base+Vector3(0.092,0.16,0.075)],0.016,STEEL)
-	var sight := Vector3(-0.43,0.726,0.187) if west else (Vector3(-0.60,1.14,-0.10) if heavy else Vector3(-0.55,0.79,0.6))
-	_turn(sight-Vector3.UP*0.138,sight+Vector3.UP*0.08,0.217,TRIM,0.205)
-	_solid(sight+Vector3.UP*0.16,Vector3(0.427,0.282,0.452),color,0.08,0.91)
-	_solid(sight+Vector3(0,0.16,0.212),Vector3(0.354,0.21,0.081),DARK,0.024)
-	_solid(sight+Vector3(0,0.17,0.26),Vector3(0.268,0.14,0.023),GLASS)
-	_solid(sight+Vector3(0,0.29,0.059),Vector3(0.44,0.042,0.53),color.lightened(0.11),0.046)
 	# Lafette, Munitionskasten und Schutzschild der Sekundärwaffe.
 	var mount := base+Vector3(0,0.311,0.294) if west or heavy else Vector3(0.45,1.0,0.158)
 	_turn(mount-Vector3.UP*0.25,mount,0.076,STEEL,0.05,0,10)
@@ -188,7 +187,7 @@ func _trunnions() -> void:
 		_solid(Vector3(-0.60+s*0.341,0.99,-0.1),Vector3(0.034,0.091,0.421),GLASS)
 	_solid(Vector3(-0.60,1.015,0.236),Vector3(0.495,0.081,0.037),GLASS)
 
-func _protection(f: String,model: String) -> void:
+func _protection(f: String,model: String,faces: PackedVector3Array) -> void:
 	var heavy := model=="heavy_tank"
 	var small := model=="scorpion"
 	var color: Color = PAINT[f]
@@ -211,6 +210,7 @@ func _protection(f: String,model: String) -> void:
 			_solid(p,size,color.lightened(0.035*i),0.047,0.94,Vector3.ZERO,rot)
 			var n := Basis.from_euler(rot).z
 			var edge := p+n*0.111
+			faces.append(edge+n*0.013)
 			_solid(edge,Vector3(size.x*0.81,size.y*0.76,0.025),color.darkened(0.19),0.009,1,Vector3.ZERO,rot)
 			for sign_ in [-1,1]:
 				_bolt(edge+n*0.018+Basis.from_euler(rot)*Vector3(sign_*size.x*0.301,0.064,0),n,0.018)

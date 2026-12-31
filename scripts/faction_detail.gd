@@ -90,7 +90,13 @@ static func vehicle(out: Dictionary, faction: String, model: String, team: Color
 		var part := MeshInstance3D.new()
 		if not _cache.has(key):
 			_cache[key] = _panel(faction, team, side, length, tracked)
+			# Nur getroffene Schürzen brauchen das feinere Gitter. Beide Netze
+			# teilen sich Materialfolge und Befestigungspunkte über alle Fahrzeuge.
+			if tracked and DisplayServer.get_name()!="headless" and preload("res://scripts/art_surfaces.gd").active():
+				_cache[key].set_meta("deformable",_panel(faction,team,side,length,true,true))
 		part.mesh = _cache[key]
+		if tracked:
+			part.set_meta("intact",part.mesh)
 		part.name = "SidePanelL" if side < 0 else "SidePanelR"
 		part.position = Vector3(x * side, y, 0 if tracked else -length * 0.48)
 		part.visibility_range_end = 87.0
@@ -129,7 +135,17 @@ static func _pennant(out: Dictionary, part: Node3D, faction: String, team: Color
 	part.add_child(flag)
 	out.pennant = flag
 
-static func _panel(faction: String, team: Color, side: int, length: float, tracked: bool) -> ArrayMesh:
+static func _plate(size: Vector3,pos: Vector3,mat: Material,rot: Vector3,dense: bool) -> void:
+	if not dense:
+		M._bb(size,pos,mat,rot)
+		return
+	var box := BoxMesh.new()
+	box.size = size
+	box.subdivide_height = 6
+	box.subdivide_depth = 10
+	M._acc(box,Transform3D(Basis.from_euler(rot),pos),mat)
+
+static func _panel(faction: String, team: Color, side: int, length: float, tracked: bool,dense := false) -> ArrayMesh:
 	var frame := M.mat(Color("#2d3033"), 0.48, 0.67)
 	var bolt := M.mat(Color("#b9afa0"), 0.52)
 	var paint := M.mat(team.lerp(Color("#403c37"), 0.37), 0.16, 0.5)
@@ -173,19 +189,19 @@ static func _panel(faction: String, team: Color, side: int, length: float, track
 		var p := Vector3(side * 0.036, 0, z)
 		if faction == "shadow":
 			p.y = 0.055 * sin(4.0 * i)
-			M._bb(Vector3(0.09, h * 1.34, pitch * 0.94), p, plate if i % 2 == 0 else M.olive(), Vector3(0.115 * cos(i), 0, 0.09 * side))
+			_plate(Vector3(0.09, h * 1.34, pitch * 0.94), p, plate if i % 2 == 0 else M.olive(), Vector3(0.115 * cos(i), 0, 0.09 * side),dense)
 			for ridge in 3:
 				M._bb(Vector3(0.032, h * 1.14, 0.032), p + Vector3(side * 0.054, 0, (ridge-1) * 0.11), frame)
 			M._bb(Vector3(0.038, 0.064, pitch * 0.96), p + Vector3(side * 0.071, 0.07, 0), paint if i % 2 else bolt)
 		elif faction == "west":
-			M._bb(Vector3(0.11, h, pitch * 0.95), p, paint if i == count - 2 else plate, Vector3(0, 0, side * 0.16))
+			_plate(Vector3(0.11, h, pitch * 0.95), p, paint if i == count - 2 else plate, Vector3(0, 0, side * 0.16),dense)
 			M._bb(Vector3(0.04, 0.032, pitch * 0.86), p + Vector3(side * 0.066, h * 0.21, 0), M.glow(Color("#73d7ff"), 1.2))
 			if i == count - 2:
 				for j in [-1, 1]:
 					M._bb(Vector3(0.038, 0.034, 0.21), p + Vector3(side * 0.077, j * 0.046 - 0.04, 0), bolt, Vector3(j * 0.46, 0, 0))
 		else:
-			M._bb(Vector3(0.16, h * 1.22, pitch * 0.9), p, plate, Vector3(-0.11, 0, 0))
-			M._bb(Vector3(0.034, h * 0.75, pitch * 0.69), p + Vector3(side * 0.085, 0, 0), paint if i in [0, count - 1] else frame)
+			_plate(Vector3(0.16, h * 1.22, pitch * 0.9), p, plate, Vector3(-0.11, 0, 0),dense)
+			_plate(Vector3(0.034, h * 0.75, pitch * 0.69), p + Vector3(side * 0.085, 0, 0), paint if i in [0, count - 1] else frame,Vector3.ZERO,dense)
 			for rib in [-1, 0, 1]:
 				M._bb(Vector3(0.035, 0.032, pitch * 0.57), p + Vector3(side * 0.11, rib * 0.067, 0), plate)
 		for end in [-1, 1]:

@@ -37,7 +37,7 @@ static func fit(out: Dictionary, f: String) -> void:
 		var part := node as MeshInstance3D
 		if not part.visible or not part.mesh or part.name==&"Pennant":
 			continue
-		if part.name in [&"MainGun",&"SecondGun",&"TurretGear",&"PowerPack",&"TurretFittings"]:
+		if part.name in [&"MainGun",&"SecondGun",&"TurretGear",&"PowerPack",&"TurretFittings",&"Sight"]:
 			part.material_override = coating(f,"engine" if part.name==&"PowerPack" else "hardware",Color.WHITE)
 			out.field_drive.surfaces.append(part)
 			continue
