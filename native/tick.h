@@ -135,7 +135,7 @@ struct Session {
     std::map<std::pair<void *, void *>, std::unique_ptr<Traits>> traits;
     double time = 0, delta = 0, rain = 0;
     bool drifted = false;   // zuletzt bewegte Einheit hat die Reserve des Feinrasters fast verbraucht
-    int64_t fired = 0;      // in diesem Takt ausgelöste Salven
+    int64_t fired = 0, rushed = 0, failed = 0;   // in diesem Takt: Salven, davon im Durchbruch, misslungene Aufrufe
     bool openings = false, tactics_off = false;
     uint64_t hostile[64] = {};
 } S;
@@ -241,7 +241,10 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
         Var none;
         GDExtensionCallError e{};
         VariantCall(self, &check.s, nullptr, 0, &none, &e);
-        if (e.error != GDEXTENSION_CALL_OK) return GIVE_UP;
+        if (e.error != GDEXTENSION_CALL_OK) {
+            ++S.failed;
+            return GIVE_UP;
+        }
     }
     double fired = r.num(K->_last_fire_t);
     double still0 = 0, still = 0;
@@ -323,7 +326,7 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
     const Vec3 want0 = r.vec(K->want);
     Vec3 want{0, 0, 0}, next{0, 0, 0};
     double pace = -1, best = 0, stuck0 = 0, stuck = 0;
-    bool followed = false, progressed = false, drop = false, set_resume = false, shoot = false, wipe = false;
+    bool followed = false, progressed = false, drop = false, set_resume = false, shoot = false, wipe = false, rush = false;
     Var path_var;
     r.get(K->path, path_var);
     if (!r.ok || path_var.type() != GDEXTENSION_VARIANT_TYPE_ARRAY) return GIVE_UP;
@@ -421,9 +424,13 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
                     Var yes;
                     GDExtensionCallError e{};
                     VariantCall(self, &ready.s, whom, 1, &yes, &e);
-                    if (e.error != GDEXTENSION_CALL_OK || yes.type() != GDEXTENSION_VARIANT_TYPE_BOOL) return GIVE_UP;
+                    if (e.error != GDEXTENSION_CALL_OK || yes.type() != GDEXTENSION_VARIANT_TYPE_BOOL) {
+                        ++S.failed;
+                        return GIVE_UP;
+                    }
                     if (*static_cast<uint8_t *>(inner[GDEXTENSION_VARIANT_TYPE_BOOL](&yes))) {
                         aim(gap);
+                        rush = shoot;
                         break;
                     }
                 }
@@ -520,6 +527,7 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
         Var none;
         GDExtensionCallError e{};
         VariantCall(&path_var, &clear.s, nullptr, 0, &none, &e);
+        S.failed += e.error != GDEXTENSION_CALL_OK;
     }
     if (shoot) {
         // Setzt nur Werte an der Einheit selbst (Nachladen, Salve, Tarnung). Die Salve beginnt im nächsten Takt.
@@ -530,6 +538,8 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
         VariantCall(self, &fire.s, whom, 1, &none, &e);
         fired = r.num(K->_last_fire_t);
         ++S.fired;
+        S.rushed += rush;
+        S.failed += e.error != GDEXTENSION_CALL_OK;
     }
     if (followed) {
         put(self, K->group_goal, next);
@@ -611,6 +621,7 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
     Var none;
     GDExtensionCallError e{};
     VariantCall(self, &animate.s, args, 1, &none, &e);
+    S.failed += e.error != GDEXTENSION_CALL_OK;
     return DONE;
 }
 

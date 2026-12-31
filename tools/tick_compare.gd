@@ -81,11 +81,12 @@ func _run() -> void:
 			# Nur umsortieren, ohne neue Einheit: Die Zahl der Kinder bleibt gleich.
 			for i in 40:
 				game.units_root.reorder(game.units[orders.randi()%game.units.size()])
-	print("ENDE ",total," C++ ",game.unit_ticks," Schüsse ",game.shot_ticks," Suchen ",game.scan_ticks," Salven ",game.fire_ticks," danach abgegeben ",game.rest_ticks,
+	print("ENDE ",total," C++ ",game.unit_ticks," Schüsse ",game.shot_ticks," Suchen ",game.scan_ticks," Salven ",game.fire_ticks," im Durchbruch ",game.rush_ticks,
+		" abgewiesene Aufrufe ",game.failed_calls," danach abgegeben ",game.rest_ticks,
 		" befördert ",promoted," Gebäude gefallen ",fallen," fertig geworden ",finished," Mission ",game.mission != null," Fernmodelle ",distant," gemeinsam ",shared," mitgefahren ",riding)
 	if args.has("raster"):
 		print("RASTER Vergleiche ",grid_checks," Abweichungen ",grid_errors)
-	quit(0 if grid_errors == 0 else 1)
+	quit(0 if grid_errors == 0 and game.failed_calls == 0 else 1)
 
 ## Stand von Raster und Suchen, wie ihn die Einheiten sehen.
 func _grid_state() -> Array:

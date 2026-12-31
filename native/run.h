@@ -72,14 +72,17 @@ void run_all(void *, const void *const *args, GDExtensionInt count, void *out, G
     const std::vector<int64_t> slots = R.slot;
     World world(args[3]);
     int64_t done = 0, shots = 0, scans = 0, late = 0;
-    S.fired = 0;
+    S.fired = S.rushed = S.failed = 0;
     static Key shoot("_do_burst"), seek("_seek"), orders("_tick_rest");
+    int64_t failed = 0;
     const void *step[] = {args[1]};
+    // Ein falscher Name oder eine falsche Zahl an Argumenten bliebe sonst unbemerkt, weil GDScript danach übernimmt.
     auto script = [&](Value &self, const Key &method) {
         world.release();
         Var none;
         GDExtensionCallError e{};
-        VariantCall(&self, &method.s, step, 1, &none, &e);
+        VariantCall(&self, &method.s, step, &method == &seek ? 0 : 1, &none, &e);
+        if (e.error != GDEXTENSION_CALL_OK) ++failed;
     };
     for (int64_t i = 0; i < n; ++i) {
         void *node = object(ids[i]);
@@ -125,7 +128,8 @@ void run_all(void *, const void *const *args, GDExtensionInt count, void *out, G
         script(self, *method);
     }
     // Für tools/tick_compare.gd: Belegt, dass ein Vergleich diese Wege auch genommen hat.
-    static Key shot_ticks("shot_ticks"), scan_ticks("scan_ticks"), fire_ticks("fire_ticks"), rest_ticks("rest_ticks");
+    static Key shot_ticks("shot_ticks"), scan_ticks("scan_ticks"), fire_ticks("fire_ticks"), rest_ticks("rest_ticks"),
+        failed_calls("failed_calls"), rush_ticks("rush_ticks");
     Reader g{args[3]};
     auto count_up = [&](const Key &k, int64_t by) {
         if (by) put(const_cast<void *>(args[3]), k, int64_t(g.num(k))+by);
@@ -134,6 +138,8 @@ void run_all(void *, const void *const *args, GDExtensionInt count, void *out, G
     count_up(scan_ticks, scans);
     count_up(fire_ticks, S.fired);
     count_up(rest_ticks, late);
+    count_up(rush_ticks, S.rushed);
+    count_up(failed_calls, failed+S.failed);
     VariantDestroy(out);
     GetVariantFromTypeConstructor(GDEXTENSION_VARIANT_TYPE_INT)(out, &done);
 }
