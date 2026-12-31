@@ -188,7 +188,7 @@ bool unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot) {
     if (r.num(K->garrison) >= 0 || r.num(K->burst_left) > 0 || t < r.num(K->stun_until) || r.num(K->path_wait) > 0 ||
         r.id(K->carrier) || finite(r.vec(K->cover_goal)) || !r.ok) return false;
     const int order = r.order();
-    if (order == OTHER || t > r.num(K->_aura_t)) return false;
+    if (order == OTHER) return false;
     const double *T = traits_of(self, r);
     if (!T || T[T_SPECIAL]) return false;
     const uint64_t me = VariantGetObjectInstanceId(self);
@@ -223,6 +223,14 @@ bool unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot) {
             if (t-last_hit > (link ? 2.5 : 4.0))
                 shield = std::min(max_shield, shield+max_shield*(link ? 0.2 : 0.12)*dt);
         }
+    }
+    // Heilungsquellen schreibt GDScript nur an der Einheit selbst. Gibt C++ den Takt später ab, entfällt es dort.
+    if (t > r.num(K->_aura_t)) {
+        static Key check("_check_aura");
+        Var none;
+        GDExtensionCallError e{};
+        VariantCall(self, &check.s, nullptr, 0, &none, &e);
+        if (e.error != GDEXTENSION_CALL_OK) return false;
     }
     const double fired = r.num(K->_last_fire_t);
     double still0 = 0, still = 0;

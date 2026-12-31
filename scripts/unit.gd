@@ -862,7 +862,7 @@ func _physics_process(delta: float) -> void:
 	if rescue!=null and rescue.step(self,delta):
 		return
 	# Der Normalfall einer Fußeinheit läuft ganz in C++. Bei false hat sich nichts verändert.
-	# Wer eine der markierten Regeln ändert, zieht native/tick.h nach, zählt den Namen stahlfront_tick_v2
+	# Wer eine der markierten Regeln ändert, zieht native/tick.h nach, zählt den Namen stahlfront_tick_v3
 	# hoch (ältere DLLs fallen dann auf GDScript zurück) und prüft mit tools/tick_compare.gd.
 	if Game.tick_ready and Game.close_valid and Game.time>=shelter_until and not is_vehicle and not flying and not naval \
 			and Game.native_tick.call(self,Engine.get_process_frames(),Game.terrain.heights,Game.motion_cells):
@@ -1035,14 +1035,7 @@ func _regen(delta: float) -> void:
 			_wings.append(wg)
 	# Rote Allianz: Propaganda-Aura
 	if Game.time > _aura_t:
-		_aura_t = Game.time + 1.0
-		aura = false
-		field_aid = def["faction"] == "red" and def["armor"] == "inf" and Game.has_field_support(owner_id, "aid", position)
-		for b in Game.buildings:
-			if b.owner_id == owner_id and b.alive and b.complete and b.def["aura"] > 0.0 and Game.has_power(owner_id) \
-					and Game.flat_dist(b.position, position) < b.def["aura"]:
-				aura = true
-				break
+		_check_aura()
 	if hp >= max_hp:
 		return
 	var rate = regen
@@ -1057,6 +1050,17 @@ func _regen(delta: float) -> void:
 		rate = maxf(rate, 0.025)
 	if rate > 0.0 and (Game.time - last_hit_t > 6.0 or aura or aid_ready):
 		hp = min(max_hp, hp + max_hp * rate * delta)
+
+## Einmal je Sekunde: Heilung durch Propagandazentrum oder Lazarett. native/tick.h ruft das vor seinem Takt.
+func _check_aura() -> void:
+	_aura_t = Game.time + 1.0
+	aura = false
+	field_aid = def["faction"] == "red" and def["armor"] == "inf" and Game.has_field_support(owner_id, "aid", position)
+	for b in Game.buildings:
+		if b.owner_id == owner_id and b.alive and b.complete and b.def["aura"] > 0.0 and Game.has_power(owner_id) \
+				and Game.flat_dist(b.position, position) < b.def["aura"]:
+			aura = true
+			break
 
 func _set_stealth(v: bool) -> void:
 	if v == stealthed:
@@ -1207,12 +1211,14 @@ func _precision_target(fallback):
 	for ally in Game.comrades_near(position,10.0,owner_id):
 		if ally == self or ally.carrier != null or ally.garrison >= 0:
 			continue
-		if ally.order not in ["attack","attackmove"] or not _in_fire_range(ally.target):
-			continue
 		var focus = ally.target
 		if ally.order == "attack":
-			return focus
-		if not focus.is_unit or not focus.is_vehicle or focus.hp >= focus.max_hp:
+			if _in_fire_range(focus):
+				return focus
+			continue
+		# Die Reichweite zuletzt prüfen, sie ist der teure Teil.
+		if ally.order != "attackmove" or not is_instance_valid(focus) or not focus.is_unit \
+				or not focus.is_vehicle or focus.hp >= focus.max_hp or not _in_fire_range(focus):
 			continue
 		# Erst alle verfügbaren Salven je Ziel zählen. Nachladende
 		# Kameraden liefern nur die noch ausstehenden Schüsse einer Serie.

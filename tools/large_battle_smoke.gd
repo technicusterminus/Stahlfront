@@ -177,6 +177,9 @@ func _contact() -> void:
 	for u in game.units:
 		state = hash([state,u.position,u.heading,u.hp,u.order,game.nid(u.target) if is_instance_valid(u.target) else -1])
 	print("SIM 150 Schritte ms ",duration/1000.0," Kontrolle ",state)
+	if current_scene.args.has("schritte"):
+		# Bei gleicher Saat rechnet Schritt n immer dasselbe. Langsam in jedem Lauf heißt: Es liegt am Spiel.
+		print("EINZELN ",steps)
 	steps.sort()
 	loads.sort()
 	print("SCHRITT Median ms ",steps[75]/1000.0," p95 ",steps[142]/1000.0," Vergleichslast ms ",loads[75]/1000.0,

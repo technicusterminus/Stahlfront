@@ -127,7 +127,7 @@ Jeder Schalter stellt einen Teil auf GDScript zurück: `--script-index` das Rast
 Die Regeln stehen doppelt, in `scripts/unit.gd` und in `native/tick.h`. Betroffene Funktionen tragen den Hinweis „Regel steht auch in native/tick.h“. Bei einer Änderung:
 
 1. `native/tick.h` nachziehen und mit `native/build.cmd` neu bauen.
-2. Den Namen `stahlfront_tick_v2` in `native/search.cpp` und `scripts/game.gd` hochzählen. Ältere DLLs fallen dann auf GDScript zurück, statt nach alten Regeln zu rechnen.
+2. Den Namen `stahlfront_tick_v3` in `native/search.cpp` und `scripts/game.gd` hochzählen. Ältere DLLs fallen dann auf GDScript zurück, statt nach alten Regeln zu rechnen.
 3. `tools/tick_compare.gd` zweimal starten, einmal davon mit `--script-tick --script-run`. Die Zeilen `TAKT` müssen gleich sein. Ohne `--script-run` nutzen beide Läufe die Reihenfolge aus `scripts/troops.gd`, und ein Fehler darin fällt nicht auf.
 
 ```powershell
