@@ -4,6 +4,8 @@ extends RefCounted
 static var _c = {}
 const Volley = preload("res://scripts/volley_batch.gd")
 static var _volley: Volley
+const Pool = preload("res://scripts/burst_pool.gd")
+static var _pool: Pool
 
 static func _batched(pos: Vector3) -> bool:
 	if Game.cam == null or Game.cam.cam.global_position.distance_squared_to(pos) < 42.0*42.0:
@@ -11,6 +13,15 @@ static func _batched(pos: Vector3) -> bool:
 	if not is_instance_valid(_volley) or _volley.get_parent() != Game.fx_root:
 		_volley = Volley.new()
 		Game.fx_root.add_child(_volley)
+	return true
+
+## Ab derselben Entfernung teilen sich einmalige Partikelstöße ein System je Material.
+static func _pooled(pos: Vector3) -> bool:
+	if Game.cam == null or Game.cam.cam.global_position.distance_squared_to(pos) < 42.0*42.0 or Engine.has_meta("einzelpartikel"):
+		return false
+	if not is_instance_valid(_pool) or _pool.get_parent() != Game.fx_root:
+		_pool = Pool.new()
+		Game.fx_root.add_child(_pool)
 	return true
 
 static func _soft_tex() -> Texture2D:
@@ -298,6 +309,8 @@ static func _emit(pos: Vector3, pm: ParticleProcessMaterial, quad: QuadMesh, amo
 		for k in _off.split(","):
 			if k != "" and String(pm.get_meta("key", "")).begins_with(k):
 				return null
+	if one_shot and not _warming and _pooled(pos) and _pool.burst(pos, pm, quad, maxi(amount, 1), life, explos):
+		return null
 	var p = GPUParticles3D.new()
 	_emitters += 1
 	p.tree_exited.connect(_emitter_gone)
@@ -341,7 +354,7 @@ static func _light_gone() -> void:
 
 ## Bei vielen Effekten zugleich fallen in der Ferne die Teilchen weg, die dort nur wenige Bildpunkte groß sind.
 static func _crowded(pos: Vector3) -> bool:
-	return _emitters > CROWD and Game.cam != null and Game.cam.cam.global_position.distance_squared_to(pos) > 55.0*55.0
+	return _emitters + (_pool.bursts if is_instance_valid(_pool) else 0) > CROWD and Game.cam != null and Game.cam.cam.global_position.distance_squared_to(pos) > 55.0*55.0
 
 ## Beim Laden der Partie: Bilder, Materialien und Klänge der Explosionen bereitlegen.
 ## Sonst steht das Spiel bei der ersten Explosion mitten im Gefecht spürbar still.

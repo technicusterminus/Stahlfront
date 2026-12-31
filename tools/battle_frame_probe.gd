@@ -4,6 +4,7 @@ extends "res://tools/large_battle_smoke.gd"
 ## --ohne=<Anteil> schaltet einen Anteil alle fünf Bilder ab und wieder an, --andersherum beginnt mit "ab".
 ## So trifft fremde Rechnerlast beide Seiten gleich. Immer beide Läufe zusammen auswerten: Bild n rechnet
 ## mit derselben Saat immer dieselben Schritte und kommt dann einmal mit und einmal ohne den Anteil vor.
+## --einzelpartikel gibt auch fernen Explosionen eigene Partikelsysteme, wie vor scripts/burst_pool.gd.
 
 ## Meldet sich als erster und als letzter Knoten eines Bildes.
 class Mark extends Node:
@@ -71,6 +72,8 @@ func _spawn(count: int) -> void:
 ## Erst direkt vor dem Gefecht: Solange es nicht läuft, nimmt das Spiel die Entlastung zurück.
 func _prepare() -> void:
 	_sun = current_scene.sun
+	if current_scene.args.has("einzelpartikel"):
+		Engine.set_meta("einzelpartikel",true)
 	# Das Spiel entlastet große Schlachten erst nach rund einer Sekunde. Hier gilt das von Anfang an,
 	# sonst liegt der Wechsel in jedem Lauf woanders.
 	if not current_scene.args.has("vollbild"):
