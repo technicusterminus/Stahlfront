@@ -909,6 +909,13 @@ func _script_tick(delta: float) -> void:
 		Heroes.tick(self, delta)
 	if burst_left > 0:
 		_do_burst(delta)
+	if profile:
+		Game.step_us[2] += Time.get_ticks_usec()-begin
+	_tick_rest(delta)
+
+## Alles nach dem Schuss: Befehl, Bewegung, Figur. native/run.h ruft es direkt, wenn C++ erst danach abgibt.
+func _tick_rest(delta: float) -> void:
+	var profile := Game.profile_steps
 	var ready_at := Time.get_ticks_usec() if profile else 0
 	if garrison >= 0:
 		_do_garrison(delta)
@@ -962,7 +969,6 @@ func _script_tick(delta: float) -> void:
 		_anim_frame = frame
 		_animate(delta)
 	if profile:
-		Game.step_us[2] += ready_at-begin
 		Game.step_us[3] += ordered-ready_at
 		Game.step_us[4] += moved-ordered
 		Game.step_us[5] += Time.get_ticks_usec()-moved

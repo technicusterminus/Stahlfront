@@ -71,7 +71,15 @@ void run_all(void *, const void *const *args, GDExtensionInt count, void *out, G
     // Eine Kopie: GDScript darf währenddessen neue Einheiten aufstellen.
     const std::vector<int64_t> slots = R.slot;
     World world(args[3]);
-    int64_t done = 0;
+    int64_t done = 0, shots = 0, late = 0;
+    static Key shoot("_do_burst"), after_shot("_tick_rest");
+    const void *step[] = {args[1]};
+    auto script = [&](Value &self, const Key &method) {
+        world.release();
+        Var none;
+        GDExtensionCallError e{};
+        VariantCall(&self, &method.s, step, 1, &none, &e);
+    };
     for (int64_t i = 0; i < n; ++i) {
         void *node = object(ids[i]);
         if (!node) continue;
@@ -93,19 +101,32 @@ void run_all(void *, const void *const *args, GDExtensionInt count, void *out, G
             if (r.ok && !r.id(K->rescue) && S.time >= r.num(shelter)) {
                 put(&self, K->group_speed, -1.0);
                 S.drifted = false;
-                if (unit_tick(&self, frame, world.map(), slots[i])) {
+                Outcome result = unit_tick(&self, frame, world.map(), slots[i], UNTIL_SHOT);
+                method = &rest;
+                if (result == SHOOT) {
+                    ++shots;
+                    script(self, shoot);
+                    // Der Schuss kann Einheiten und Häuser zerstören, auch die Karte ist danach neu zu lesen.
+                    result = GIVE_UP;
+                    method = &after_shot;
+                    if (r.flag(K->alive) && !r.id(K->rescue) && S.time >= r.num(shelter) && r.ok && world.look() && world.native)
+                        result = unit_tick(&self, frame, world.map(), slots[i], AFTER_SHOT);
+                    if (result != DONE) ++late;
+                }
+                if (result == DONE) {
                     ++done;
                     if (S.drifted) world.release();
                     continue;
                 }
-                method = &rest;
             }
         }
-        world.release();
-        Var none;
-        GDExtensionCallError e{};
-        const void *step[] = {args[1]};
-        VariantCall(&self, &method->s, step, 1, &none, &e);
+        script(self, *method);
+    }
+    if (shots) {
+        static Key shot_ticks("shot_ticks"), rest_ticks("rest_ticks");
+        Reader g{args[3]};
+        put(const_cast<void *>(args[3]), shot_ticks, int64_t(g.num(shot_ticks))+shots);
+        put(const_cast<void *>(args[3]), rest_ticks, int64_t(g.num(rest_ticks))+late);
     }
     VariantDestroy(out);
     GetVariantFromTypeConstructor(GDEXTENSION_VARIANT_TYPE_INT)(out, &done);

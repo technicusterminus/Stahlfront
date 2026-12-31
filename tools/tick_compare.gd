@@ -25,6 +25,12 @@ var riding := 0
 var grid_checks := 0
 var grid_errors := 0
 var orders := RandomNumberGenerator.new()
+var sites: Array = []       # im Bau: Werden mitten im Lauf fertig und heilen dann
+var ranks := {}
+var promoted := 0
+var built := 0
+var fallen := 0
+var finished := 0
 
 func _initialize() -> void:
 	_run()
@@ -65,6 +71,7 @@ func _run() -> void:
 		# physics_frame kommt vor dem Takt: Hier steht der Stand nach dem vorigen.
 		var state := _state(tick == show)
 		total = hash([total,state])
+		_watch(tick)
 		if tick%25 == 0 or tick == show or args.has("jeder"):
 			riding = maxi(riding,game.units_root.get_children().filter(func(o): return o.get("carrier") != null).size())
 			print("TAKT ",tick," ",state," Einheiten ",game.units.size())
@@ -74,7 +81,8 @@ func _run() -> void:
 			# Nur umsortieren, ohne neue Einheit: Die Zahl der Kinder bleibt gleich.
 			for i in 40:
 				game.units_root.reorder(game.units[orders.randi()%game.units.size()])
-	print("ENDE ",total," C++ ",game.unit_ticks," Mission ",game.mission != null," Fernmodelle ",distant," gemeinsam ",shared," mitgefahren ",riding)
+	print("ENDE ",total," C++ ",game.unit_ticks," Schüsse ",game.shot_ticks," danach abgegeben ",game.rest_ticks,
+		" befördert ",promoted," Gebäude gefallen ",fallen," fertig geworden ",finished," Mission ",game.mission != null," Fernmodelle ",distant," gemeinsam ",shared," mitgefahren ",riding)
 	if args.has("raster"):
 		print("RASTER Vergleiche ",grid_checks," Abweichungen ",grid_errors)
 	quit(0 if grid_errors == 0 else 1)
@@ -147,7 +155,61 @@ func _battle(number: int) -> void:
 	game.hud.hide()
 	game.spectator = true
 	_troops(240,origin)
+	_bases(origin)
 	game.running = true
+
+## Was ein Schuss nebenbei auslösen kann: Beförderung, freie Zellen nach einem Einsturz, eigenes Ziel gefallen.
+## Dazu Kraftwerk, Propagandazentrum und Lazarett der Allianz für die Heilung.
+func _bases(origin: Vector3) -> void:
+	for site in [["red_power",1,true],["red_tech",1,false],["red_aid",1,false],["west_barracks",0,true],
+			["red_barracks",1,true],["shadow_barracks",2,true]]:
+		var angle: float = TAU*site[1]/3.0
+		var middle: Vector3 = origin+Vector3(cos(angle),0,sin(angle))*20.0
+		var place = null
+		for k in 160:
+			var at := middle+Vector3(cos(k*0.7),0,sin(k*0.7))*k*0.25
+			var cell: Vector2i = game.world_to_cell(at)
+			if game.can_place(site[0],cell,site[1]).is_empty():
+				place = cell
+				break
+		if place == null:
+			print("Kein Platz für ",site[0])
+			continue
+		var b = game.spawn_building(site[0],site[1],place,site[2])
+		built += 1
+		if not site[2]:
+			b.max_hp = 9000.0   # Soll den Beschuss bis zur Fertigstellung überstehen.
+			b.hp = 9000.0
+			sites.append(b)
+		elif site[0] != "red_power":
+			b.hp = 90.0
+	for i in game.units.size():
+		var u = game.units[i]
+		if u.rank < 3:
+			u.xp = maxf(u.def.cost,100)*[1.0,3.0,6.0][u.rank]-1.0   # Der nächste Abschuss befördert.
+		if i%4 == 1:
+			u.hp = u.max_hp*0.08
+		if i%6 == 5:
+			var near = null
+			for b in game.buildings:
+				if game.enemies(u.owner_id,b.owner_id) and b.hp < 100.0 and (near == null or
+						game.flat_dist(u.position,b.position) < game.flat_dist(u.position,near.position)):
+					near = b
+			if near != null and u.weapon != null:
+				u.cmd_attack(near)
+
+func _watch(tick: int) -> void:
+	if tick in [30,60] and not sites.is_empty():
+		var site = sites.pop_front()
+		if is_instance_valid(site) and site.alive:
+			site.finish(true)
+			finished += 1
+	for u in game.units:
+		var id: int = game.nid(u)
+		if u.rank > ranks.get(id,u.rank):
+			promoted += 1
+		ranks[id] = u.rank
+	fallen = maxi(fallen,built-game.buildings.size())
 
 func _troops(count: int, origin: Vector3) -> void:
 	var kinds := {}

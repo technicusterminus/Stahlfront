@@ -182,67 +182,76 @@ const double *traits_of(void *self, Reader &r) {
     return (S.traits[key] = std::move(t))->v;
 }
 
-bool unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot) {
+// GIVE_UP: GDScript muss den Takt übernehmen, geschrieben ist nichts.
+// SHOOT: Der Status steht, jetzt ist der Schuss dran (_do_burst). Danach geht es mit AFTER_SHOT weiter.
+enum Outcome { GIVE_UP, DONE, SHOOT };
+enum Stage { WHOLE, UNTIL_SHOT, AFTER_SHOT };
+
+Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, Stage stage) {
     Reader r{self};
+    const bool after = stage == AFTER_SHOT;
     const double t = S.time, dt = S.delta;
-    if (r.num(K->garrison) >= 0 || r.num(K->burst_left) > 0 || t < r.num(K->stun_until) || r.num(K->path_wait) > 0 ||
-        r.id(K->carrier) || finite(r.vec(K->cover_goal)) || !r.ok) return false;
+    const bool salvo = r.num(K->burst_left) > 0;
+    if (r.num(K->garrison) >= 0 || (salvo && stage == WHOLE) || t < r.num(K->stun_until) || r.num(K->path_wait) > 0 ||
+        r.id(K->carrier) || finite(r.vec(K->cover_goal)) || !r.ok) return GIVE_UP;
     const int order = r.order();
-    if (order == OTHER) return false;
+    if (order == OTHER) return GIVE_UP;
     const double *T = traits_of(self, r);
-    if (!T || T[T_SPECIAL]) return false;
+    if (!T || T[T_SPECIAL]) return GIVE_UP;
     const uint64_t me = VariantGetObjectInstanceId(self);
-    if (slot < header || slot+stride > int64_t(S.rows.size()) || S.units[(slot-header)/stride] != me) return false;
+    if (slot < header || slot+stride > int64_t(S.rows.size()) || S.units[(slot-header)/stride] != me) return GIVE_UP;
     const double *row = &S.rows[slot];
     void *node = object(me);
-    if (!node || row[19] < 0) return false;
+    if (!node || row[19] < 0) return GIVE_UP;
     Pose pose;
     ObjectMethodBindPtrcall(get_transform, node, nullptr, &pose);
     const Vec3 here = pose.at;
-    if (here.x != row[0] || here.z != row[1]) return false;
+    if (here.x != row[0] || here.z != row[1]) return GIVE_UP;
 
     // ---- Status
-    const double cd = r.num(K->cd)-dt, scan = r.num(K->scan_t)-dt, repath = r.num(K->repath_t)-dt;
+    // Nach dem Schuss ist der Status dieses Takts schon gerechnet und geschrieben.
+    const double passed = after ? 0 : dt;
+    const double cd = r.num(K->cd)-passed, scan = r.num(K->scan_t)-passed, repath = r.num(K->repath_t)-passed;
     const double last_hit = r.num(K->last_hit_t), speed_before = r.num(K->speed_now);
     const double suppress0 = r.num(K->suppress);
     const bool pinned0 = r.flag(K->pinned);
     double suppress = suppress0;
     bool pinned = pinned0;
-    if (suppress > 0) {
-        if (T[T_PAIR] && order == GUARD) return false;
+    if (!after && suppress > 0) {
+        if (T[T_PAIR] && order == GUARD) return GIVE_UP;
         if (t-last_hit > 1.5) suppress = std::max(0.0, suppress-0.35*dt);
         if (pinned && suppress < 0.4) pinned = false;
     }
     const double max_shield = r.num(K->max_shield), shield0 = max_shield > 0 ? r.num(K->shield) : 0;
     double shield = shield0;
-    if (max_shield > 0) {
-        if (S.openings && t >= r.num(K->_shield_link_check)) return false;
+    if (!after && max_shield > 0) {
+        if (S.openings && t >= r.num(K->_shield_link_check)) return GIVE_UP;
         if (shield < max_shield) {
-            if (order == GUARD) return false;
+            if (order == GUARD) return GIVE_UP;
             const bool link = r.flag(K->shield_link);
             if (t-last_hit > (link ? 2.5 : 4.0))
                 shield = std::min(max_shield, shield+max_shield*(link ? 0.2 : 0.12)*dt);
         }
     }
     // Heilungsquellen schreibt GDScript nur an der Einheit selbst. Gibt C++ den Takt später ab, entfällt es dort.
-    if (t > r.num(K->_aura_t)) {
+    if (!after && t > r.num(K->_aura_t)) {
         static Key check("_check_aura");
         Var none;
         GDExtensionCallError e{};
         VariantCall(self, &check.s, nullptr, 0, &none, &e);
-        if (e.error != GDEXTENSION_CALL_OK) return false;
+        if (e.error != GDEXTENSION_CALL_OK) return GIVE_UP;
     }
     const double fired = r.num(K->_last_fire_t);
     double still0 = 0, still = 0;
-    if (T[T_STEALTH]) {
-        if (order == GUARD) return false;
+    if (!after && T[T_STEALTH]) {
+        if (order == GUARD) return GIVE_UP;
         still0 = r.num(K->_still_t);
         still = speed_before > 0.3 || t-fired < 3.0 ? 0.0 : still0+dt;
-        if ((still > 2.0) != r.flag(K->stealthed)) return false;
+        if ((still > 2.0) != r.flag(K->stealthed)) return GIVE_UP;
     }
     const double hp0 = r.num(K->hp), max_hp = r.num(K->max_hp);
     double hp = hp0;
-    if (hp < max_hp) {
+    if (!after && hp < max_hp) {
         double rate = r.num(K->regen);
         const bool aura = r.flag(K->aura), aid = r.flag(K->field_aid) && t-last_hit > 4.0;
         if (r.num(K->rank) >= 2) rate = std::max(rate, 0.01);
@@ -250,11 +259,27 @@ bool unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot) {
         if (aid) rate = std::max(rate, 0.025);
         if (rate > 0 && (t-last_hit > 6.0 || aura || aid)) hp = std::min(max_hp, hp+max_hp*rate*dt);
     }
-    if (!r.ok) return false;
+    if (!r.ok) return GIVE_UP;
+    auto settle = [&] {
+        if (after) return;
+        put(self, K->cd, cd);
+        put(self, K->scan_t, scan);
+        put(self, K->repath_t, repath);
+        if (suppress != suppress0) put(self, K->suppress, suppress);
+        if (pinned != pinned0) put(self, K->pinned, pinned);
+        if (shield != shield0) put(self, K->shield, shield);
+        if (still != still0) put(self, K->_still_t, still);
+        if (hp != hp0) put(self, K->hp, hp);
+    };
+    if (salvo && !after) {
+        settle();
+        put(self, K->want, Vec3{0, 0, 0});
+        return SHOOT;
+    }
 
     // ---- Ziel
     const int64_t owner = int64_t(r.num(K->owner_id));
-    if (owner < 0 || owner >= 64) return false;
+    if (owner < 0 || owner >= 64) return GIVE_UP;
     Var target_var;
     r.get(K->target, target_var);
     const bool had_target = target_var.type() != GDEXTENSION_VARIANT_TYPE_NIL;
@@ -286,7 +311,7 @@ bool unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot) {
         } else {
             target = nullptr;
         }
-        if (!q.ok) return false;
+        if (!q.ok) return GIVE_UP;
     }
 
     // ---- Befehl
@@ -298,7 +323,7 @@ bool unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot) {
     bool followed = false, progressed = false, drop = false, set_resume = false;
     Var path_var;
     r.get(K->path, path_var);
-    if (!r.ok || path_var.type() != GDEXTENSION_VARIANT_TYPE_ARRAY) return false;
+    if (!r.ok || path_var.type() != GDEXTENSION_VARIANT_TYPE_ARRAY) return GIVE_UP;
     void *path = inner[GDEXTENSION_VARIANT_TYPE_ARRAY](&path_var);
     int64_t steps = 0;
     array_size(path, nullptr, &steps, 0);
@@ -341,11 +366,11 @@ bool unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot) {
         const double a = angle2(u_atan2, double(goal.x)-here.x, double(goal.z)-here.z);
         heading = angle3(u_rotate, heading, a, 6.0*dt);
         const bool aligned = std::abs(angle3(u_wrapf, heading-a, -half_turn, half_turn)) < 0.15;
-        return !(aligned && cd <= 0 && d >= T[T_MINRANGE]-1.0);
+        return !(aligned && cd <= 0 && !salvo && d >= T[T_MINRANGE]-1.0);
     };
     switch (order) {
     case MOVE:
-        if (!follow()) return false;
+        if (!follow()) return GIVE_UP;
         break;
     case IDLE:
         // Der Platz in der Formation zählt nur ohne Ziel und ohne Weg.
@@ -353,63 +378,63 @@ bool unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot) {
             const Vec3 place = r.vec(K->_formation_slot);
             const double tries = r.num(K->slot_tries), radius = row[4];
             if (finite(place) && tries != 0 &&
-                flat(here, place) > (tries < 0 ? std::max(1.5, radius) : std::max(3.0, radius*2.0))) return false;
+                flat(here, place) > (tries < 0 ? std::max(1.5, radius) : std::max(3.0, radius*2.0))) return GIVE_UP;
         }
         if (target) {
-            if (flat(here, r.vec(K->guard_pos)) > T[T_SIGHT]*1.6 || !engage()) return false;
+            if (flat(here, r.vec(K->guard_pos)) > T[T_SIGHT]*1.6 || !engage()) return GIVE_UP;
             break;
         }
         if (T[T_ARMED]) {
-            if (scan <= 0) return false;
+            if (scan <= 0) return GIVE_UP;
             drop = had_target;
         }
-        if (steps != 0 && !follow()) return false;
+        if (steps != 0 && !follow()) return GIVE_UP;
         break;
     case ATTACKMOVE: {
         const bool resume = r.flag(K->_resume);
-        if (!T[T_ARMED] || (T[T_RAID] && !S.tactics_off && steps != 0 && !resume)) return false;
+        if (!T[T_ARMED] || (T[T_RAID] && !S.tactics_off && steps != 0 && !resume)) return GIVE_UP;
         if (!target) {
-            if (scan <= 0 || resume || !follow()) return false;
+            if (scan <= 0 || resume || !follow()) return GIVE_UP;
             drop = had_target;
             break;
         }
         if (T[T_BREAK] && !S.tactics_off && !pinned && !resume && steps != 0 && !target_flying) {
-            if (t > r.num(K->_horde_t)) return false;
+            if (t > r.num(K->_horde_t)) return GIVE_UP;
             const Vec3 dest = r.vec(K->dest);
             const float ahead = float(double(dest.x)-here.x)*float(double(goal.x)-here.x)+
                 float(double(dest.z)-here.z)*float(double(goal.z)-here.z);
             const double gap = flat(here, goal)-target_radius;
             if (r.flag(K->horde) && ahead > 0 && gap > T[T_RANGE]*0.65) {
-                if ((cd <= 0 && gap <= T[T_RANGE]) || !follow()) return false;
+                if ((cd <= 0 && !salvo && gap <= T[T_RANGE]) || !follow()) return GIVE_UP;
                 break;
             }
         }
-        if (!engage()) return false;
+        if (!engage()) return GIVE_UP;
         set_resume = !resume;
         break;
     }
     case ATTACK:
-        if (!target || !engage()) return false;
+        if (!target || !engage()) return GIVE_UP;
         break;
     case GUARD: {
-        if (!T[T_ARMED]) return false;
+        if (!T[T_ARMED]) return GIVE_UP;
         const Vec3 post = r.vec(K->guard_pos);
         const double reach = std::max(T[T_RANGE], T[T_SIGHT]*0.9), distance = flat(here, post);
         if (target && flat(post, goal) > reach+target_radius) target = nullptr;
-        if (!target && had_target) return false;
+        if (!target && had_target) return GIVE_UP;
         const bool resume = r.flag(K->_resume);
         if (distance <= reach && target) {
-            if (!engage()) return false;
+            if (!engage()) return GIVE_UP;
             set_resume = !resume;
             break;
         }
         if (target || resume || (distance <= reach && scan <= 0) ||
-            (steps == 0 && distance > 2.5 && repath <= 0)) return false;
-        if (steps != 0 && !follow()) return false;
+            (steps == 0 && distance > 2.5 && repath <= 0)) return GIVE_UP;
+        if (steps != 0 && !follow()) return GIVE_UP;
         break;
     }
     }
-    if (!r.ok) return false;
+    if (!r.ok) return GIVE_UP;
 
     // ---- Bewegung mit den tatsächlichen Nachbarn
     double q[header+8*contact] = {here.x, here.z, want.x, want.y, want.z, dt, double(map.half), 0, map.water, 0};
@@ -419,7 +444,7 @@ bool unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot) {
     for (int j = 0; j < int(row[19]); ++j) {
         const int index = int(row[20+j]);
         const double *other = &S.rows[header+index*stride];
-        if (other[4] >= 3.5) return false;
+        if (other[4] >= 3.5) return GIVE_UP;
         void *o = object(S.units[index]);
         if (!o) continue;
         Vec3 p;
@@ -433,7 +458,7 @@ bool unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot) {
         Value node_var(GDEXTENSION_VARIANT_TYPE_OBJECT, &o);
         Reader n{&node_var};
         const bool counts = n.flag(K->alive) && !n.flag(K->flying) && n.num(K->garrison) < 0;
-        if (!n.ok) return false;
+        if (!n.ok) return GIVE_UP;
         if (!counts) continue;
         const bool mine = int64_t(n.num(K->owner_id)) == owner;
         double weight = 1.0;
@@ -442,7 +467,7 @@ bool unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot) {
             const int theirs = n.order();
             priority = theirs == MOVE || theirs == ATTACKMOVE || theirs == GUARD;
         }
-        if (!n.ok) return false;
+        if (!n.ok) return GIVE_UP;
         if (priority || square < 0.000101) {
             const bool first = nid_of(me, self) < nid_of(S.units[index], &node_var);
             if (priority) weight = first ? 0.2 : 1.2;
@@ -455,20 +480,13 @@ bool unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot) {
         q[used++] = mine && t < r.num(K->_close_pass_until);
     }
     advance(q, used, map);
-    if (q[7] || !r.ok) return false;
+    if (q[7] || !r.ok) return GIVE_UP;
     want = {float(q[2]), float(q[3]), float(q[4])};
     if (double(std::sqrt(want.x*want.x+want.y*want.y+want.z*want.z)) > 0.1)
         heading = angle3(u_lerp_angle, heading, angle2(u_atan2, want.x, want.z), std::min(1.0, 12.0*dt));
 
     // ---- Ab hier wird geschrieben
-    put(self, K->cd, cd);
-    put(self, K->scan_t, scan);
-    put(self, K->repath_t, repath);
-    if (suppress != suppress0) put(self, K->suppress, suppress);
-    if (pinned != pinned0) put(self, K->pinned, pinned);
-    if (shield != shield0) put(self, K->shield, shield);
-    if (still != still0) put(self, K->_still_t, still);
-    if (hp != hp0) put(self, K->hp, hp);
+    settle();
     if (drop) {
         Var none;
         GDExtensionBool valid;
@@ -518,7 +536,7 @@ bool unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot) {
     if (animated && int64_t(r.num(K->_anim_frame)) == frame) {
         put(self, K->_anim_t, anim_t+dt);
         put(self, K->_anim_rest, r.num(K->_anim_rest)+dt);
-        return true;
+        return DONE;
     }
     put(self, K->_anim_frame, frame);
     void *detail = animated ? object(r.id(K->_infantry_detail)) : nullptr;
@@ -546,7 +564,7 @@ bool unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot) {
             }
             put(self, K->_anim_t, anim_t+dt);
             put(self, K->_anim_rest, 0.0);
-            return true;
+            return DONE;
         }
     }
     static Key animate("_animate");
@@ -555,7 +573,7 @@ bool unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot) {
     Var none;
     GDExtensionCallError e{};
     VariantCall(self, &animate.s, args, 1, &none, &e);
-    return true;
+    return DONE;
 }
 
 // begin(units, rows, settings): einmal je Takt nach der Gruppenrechnung.
@@ -603,7 +621,7 @@ void tick_unit(void *, const void *const *args, GDExtensionInt count, void *out,
                           PackedByteArrayOperatorIndexConst(raw(args[3]), 0), S.rows[8]};
         Reader r{args[0]};
         const int64_t slot = int64_t(r.num(K->group_slot));
-        done = r.ok && unit_tick(const_cast<void *>(args[0]), *static_cast<int64_t *>(raw(args[1])), map, slot);
+        done = r.ok && unit_tick(const_cast<void *>(args[0]), *static_cast<int64_t *>(raw(args[1])), map, slot, WHOLE) == DONE;
     }
     VariantDestroy(out);
     GetVariantFromTypeConstructor(GDEXTENSION_VARIANT_TYPE_BOOL)(out, &done);

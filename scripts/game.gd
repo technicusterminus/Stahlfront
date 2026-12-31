@@ -214,6 +214,8 @@ var _grid_foreign := true             # zuletzt hat GDScript das Raster gebaut
 var _buckets_stale := false
 var _close_stale := false
 var unit_ticks := 0
+var shot_ticks := 0    # davon mit Schuss: Der läuft in GDScript, der Takt davor und danach in C++
+var rest_ticks := 0    # erst nach dem Schuss an GDScript abgegeben
 const GROUP_PATHS := 8     # Wege je Takt bei Marschbefehlen an große Gruppen
 var motion_steps := 0
 var profile_steps := false
@@ -249,8 +251,8 @@ func _ready() -> void:
 				native_index = Engine.get_meta("stahlfront_index_v1")
 				native_near = Engine.get_meta("stahlfront_near_v1")
 				native_buckets = Engine.get_meta("stahlfront_buckets_v1")
-				if Engine.has_meta("stahlfront_run_v1") and not args.has("--script-run"):
-					native_run = Engine.get_meta("stahlfront_run_v1")
+				if Engine.has_meta("stahlfront_run_v2") and not args.has("--script-run"):
+					native_run = Engine.get_meta("stahlfront_run_v2")
 		if Engine.has_meta("stahlfront_crowd_v1") and not args.has("--script-crowd"):
 			native_crowd_step = Engine.get_meta("stahlfront_crowd_step_v1")
 			preload("res://scripts/infantry_detail.gd").crowd = Engine.get_meta("stahlfront_crowd_v1")
