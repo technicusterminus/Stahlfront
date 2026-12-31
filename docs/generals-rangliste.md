@@ -6,7 +6,7 @@ Ziel ist, in jedem Vergleich mindestens gleichauf zu sein. Diese Tabelle hält f
 |---|---|---|---|
 | Karten, Schiffe, Wetter | vorn (Menge), offen (Qualität) | 43+ erzeugte Gefechtskarten und 3 Handkarten (`handmaps.gd`, punktsymmetrisch, Wegstrecken beider Seiten bis 4 % verschieden, `hand_map_fairness.gd`) gegen 23 Mehrspielerkarten, steuerbare Flotten | Handkarten von Spielern bewerten lassen |
 | Fraktionen und Fähigkeiten | etwa gleich | je 3 Fraktionen, Generalsfähigkeiten und Upgrades | Spielerurteil, ob sie sich verschieden anfühlen |
-| Bildrate in Großschlachten | hinten | Rund 19 Bilder/s bei 400 kämpfenden Einheiten (14 bis 21, stark schwankend), Spielzeit gedehnt. C++ rechnet den Großteil: Rechenschritt ohne Grafik im Median 9,1 ms, die langsamsten 5 % ab 18,4 ms. Aufteilung der Bildzeit im Gefecht noch nicht gemessen | Bildzeit im Gefecht zerlegen, langsamste Schritte unter 16 ms |
+| Bildrate in Großschlachten | hinten | Rund 17 Bilder/s bei 400 kämpfenden Einheiten (13 bis 20, stark schwankend), Spielzeit gedehnt. C++ rechnet den Großteil: Rechenschritt ohne Grafik im Median 8,2 ms, die langsamsten 5 % ab 16,8 ms (im selben Vergleich vorher 20,9). Aufteilung der Bildzeit im Gefecht noch nicht gemessen | Bildzeit im Gefecht zerlegen: Etwa die Hälfte liegt außerhalb der Rechenschritte |
 | Befehlsreaktion | etwa gleich (nicht gegen das Original gemessen) | Marschbefehl an 200 Einheiten 10 ms (`command_latency_check.gd`) | Gefühl im Spiel |
 | Gruppenbewegung | offen | alle 200 kommen an, 14 stehen mehr als 6 m neben dem Platz, 4 zucken noch (`group_march_check.gd`) | Engstellen mit 200 Einheiten |
 | Balance | hinten | KI-Partien zeigen Vorteile einzelner Seiten, keine Menschenpartien | Partien zwischen Menschen |

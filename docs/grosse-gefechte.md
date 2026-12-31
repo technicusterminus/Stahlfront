@@ -74,7 +74,7 @@ godot --headless --audio-driver Dummy --script res://tools/path_smooth_check.gd 
 
 ## Einheitentakt in C++ (18.12.2026)
 
-Status, Befehl, Bewegung und Lage einer Fußeinheit rechnet `native/tick.h` in einem Aufruf statt in mehreren GDScript-Funktionen. C++ liest und rechnet zuerst und schreibt erst am Ende. Seltene Fälle wie Schuss, Zielsuche, neuer Weg oder Sonderfähigkeit gehen vorher unverändert an GDScript. Fahrzeuge, Flugzeuge und Schiffe laufen weiter in GDScript, ebenso Partien mit weniger als 80 Einheiten.
+Status, Befehl, Bewegung und Lage einer Fußeinheit rechnet `native/tick.h` in einem Aufruf statt in mehreren GDScript-Funktionen. C++ liest und rechnet zuerst und schreibt erst am Ende. Seltene Fälle wie neuer Weg oder Sonderfähigkeit gehen vorher unverändert an GDScript. Schuss und Zielsuche unterbrechen den Takt seit dem 31.12.2026 nur noch kurz (Abschnitt „Spitzen unter Feuer“). Fahrzeuge, Flugzeuge und Schiffe laufen weiter in GDScript, ebenso Partien mit weniger als 80 Einheiten.
 
 Gefecht mit 400 Fußeinheiten, Seed 41, 150 Takte, ohne Grafik, Stand `546ff6a`, viermal im Wechsel. Andere Prozesse, darunter mehrere Godot-Läufe, belegten die CPU zu 76 bis 100 %. Alle Läufe endeten mit Prüfsumme 2694010228.
 
@@ -101,7 +101,7 @@ Gefecht mit 400 Fußeinheiten, Seed 41, 150 Schritte, ohne Grafik und Ton, Stand
 | Median | 11,5 ms | 9,1 ms |
 | langsamste 5 % (typischer Lauf) | ab 22,0 ms | ab 18,4 ms |
 
-Im Median der Paare sind das 22 % weniger. **Der mittlere Schritt liegt damit unter 16 ms, die langsamsten 5 % noch nicht.** Die Zeit für das Zeichnen kommt hinzu und ist hier nicht enthalten.
+Im Median der Paare sind das 22 % weniger. **Der mittlere Schritt liegt damit unter 16 ms, die langsamsten 5 % noch nicht** (Fortsetzung im Abschnitt „Spitzen unter Feuer“). Die Zeit für das Zeichnen kommt hinzu und ist hier nicht enthalten.
 
 Mit Grafik, verborgen gestartet und mit höchstens zwei Schritten je Bild wie im Einzelspiel (`--steps=2`), drei Paare im Wechsel:
 
@@ -122,12 +122,48 @@ godot --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://too
 
 Jeder Schalter stellt einen Teil auf GDScript zurück: `--script-index` das Raster, `--script-crowd` die Fernmodelle, `--script-run` den gemeinsamen Takt.
 
+### Spitzen unter Feuer (31.12.2026)
+
+Mit derselben Saat rechnet jeder Lauf dasselbe. Die langsamsten Schritte waren deshalb immer dieselben: Dort fielen rund 140 statt 30 Einheiten für den ganzen Takt auf GDScript zurück, weil sie schossen, ein Ziel suchten oder alle zugleich ihre Heilungsquellen prüften.
+
+- **Schuss, Zielsuche, Heilungsprüfung:** C++ rechnet den Status und schreibt ihn, ruft nur diesen einen Teil in GDScript auf (`_do_burst`, `_seek`, `_check_aura`), liest danach alles neu und rechnet Befehl, Bewegung und Haltung weiter. Muss GDScript nach dem Schuss doch übernehmen, läuft nur noch `_tick_rest`, sonst zählte der Status doppelt.
+- **Schussfreigabe und Anhalten:** `_fire` setzt nur Werte an der eigenen Einheit. C++ ruft es am Ende des Takts auf und löscht auch den Weg selbst.
+- **Zielabsprache des Westbunds** prüft die Reichweite erst, wenn das Ziel überhaupt in Frage kommt.
+- **Musik und Waffengeräusche** werden vor dem ersten Schuss geladen. Im Profil kosteten sie genau zu Gefechtsbeginn rund 3 ms für das Musikstück und rund 2 ms für zwei Schussgeräusche.
+
+Gefecht mit 400 Fußeinheiten, Seed 41, 150 Schritte, ohne Grafik und Ton, Stand `b60c51d` gegen `afd1b1f`, zehn Paare im Wechsel. Andere Programme belegten die CPU zu rund 30 %. Alle zwanzig Läufe endeten mit Prüfsumme 150923478. Die Zeiten sind über die Vergleichslast auf 0,257 ms umgerechnet, den Wert der Messung vom 28.12.
+
+| Zeit je Schritt, Median der Läufe | vorher | jetzt |
+| --- | ---: | ---: |
+| Median | 9,6 ms | 8,2 ms |
+| langsamste 5 % | ab 20,9 ms | ab 16,8 ms |
+| langsamste 5 %, Spanne der Läufe | 16,5 bis 22,8 ms | 12,7 bis 18,5 ms |
+
+In acht von zehn Paaren waren die langsamsten Schritte schneller, im Median um 19 %. **Das Ziel, 95 % der Schritte unter 16 ms, ist damit knapp verfehlt.** Nimmt man je Schritt den schnellsten der zehn Läufe, bleibt etwa das übrig, was das Spiel selbst kostet: Dann beginnen die langsamsten 5 % bei 10,8 statt 13,9 ms. Über 16 ms liegen so noch drei der 150 Schritte: der erste (29 ms), in dem alle 400 Figuren zugleich starten, sowie Schritt 31 (21 ms) und Schritt 64 (knapp über 16 ms) mit den größten Salven.
+
+In den Spitzen laufen Befehl und Bewegung noch bei etwa 13 Einheiten in GDScript statt bei rund 140, meist weil sie einen neuen Weg brauchen. Der Rest sind die Schüsse selbst (rund 0,1 ms je Schuss in GDScript), verteilt auf viele kleine Posten.
+
+Mit Grafik, verborgen gestartet (`--steps=2`), vier Paare im Wechsel:
+
+| Bilder je Sekunde | Läufe | Median |
+| --- | --- | ---: |
+| vorher | 17,5 / 13,0 / 15,3 / 15,7 | 15,5 |
+| jetzt | 16,3 / 13,3 / 18,3 / 19,6 | 17,3 |
+
+Die Werte streuen stark, im ersten Paar war der neue Stand langsamer. Ein Bild dauert im Median der Läufe rund 53 ms (vorher 59). Bei zwei Schritten je Bild ist davon, aus dem Lauf ohne Grafik hochgerechnet, etwa die Hälfte Simulation. Die andere Hälfte ist Zeichnen und übrige Arbeit und noch nicht zerlegt.
+
+`--schritte` gibt im Großgefecht jeden Schritt einzeln aus. Weil Schritt n in jedem Lauf dasselbe rechnet, zeigt der Vergleich mehrerer Läufe, welche Spitzen vom Spiel kommen und welche von anderen Programmen.
+
+`tools/tick_compare.gd` enthält dafür jetzt Gebäude, die unter Beschuss einstürzen, Beförderungen durch Abschüsse und Heilungsgebäude, die mitten im Lauf fertig werden. Die Zeile `ENDE` nennt, wie oft die neuen Wege liefen. Steht ein Weg auf 0, beweist der Vergleich für ihn nichts. „Abgewiesene Aufrufe“ muss 0 sein: Weist Godot einen Aufruf aus C++ ab, übernimmt GDScript still, das Ergebnis bleibt richtig und nur der Zeitgewinn fehlt. Genau das war bei `_seek` zunächst der Fall.
+
+Sechs Partien mit je 200 Takten liefen ohne Abweichung: die Saaten 41, 43 und 44, eine KI-Partie (`--autostart --map=41 --aiseed=41 --truppen=180`) und die Missionen `c3` und `s3` (`--missionauto --truppen=180`). Zur Gegenprobe wurden acht Fehler absichtlich eingebaut. Jeder fiel auf, drei davon aber nur in der KI-Partie oder den Missionen. Deshalb immer alle sechs Partien vergleichen.
+
 ### Wenn sich eine Regel ändert
 
 Die Regeln stehen doppelt, in `scripts/unit.gd` und in `native/tick.h`. Betroffene Funktionen tragen den Hinweis „Regel steht auch in native/tick.h“. Bei einer Änderung:
 
 1. `native/tick.h` nachziehen und mit `native/build.cmd` neu bauen.
-2. Den Namen `stahlfront_tick_v3` in `native/search.cpp` und `scripts/game.gd` hochzählen. Ältere DLLs fallen dann auf GDScript zurück, statt nach alten Regeln zu rechnen.
+2. Den Namen `stahlfront_tick_v3` in `native/search.cpp` und `scripts/game.gd` hochzählen. Ältere DLLs fallen dann auf GDScript zurück, statt nach alten Regeln zu rechnen. Ändern `_do_burst`, `_seek` oder `_tick_rest` Namen oder Parameter, ebenso `stahlfront_run_v3`.
 3. `tools/tick_compare.gd` zweimal starten, einmal davon mit `--script-tick --script-run`. Die Zeilen `TAKT` müssen gleich sein. Ohne `--script-run` nutzen beide Läufe die Reihenfolge aus `scripts/troops.gd`, und ein Fehler darin fällt nicht auf.
 
 ```powershell
