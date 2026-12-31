@@ -2425,16 +2425,21 @@ func die(killer_pid: int, killer) -> void:
 	if is_vehicle:
 		var size: float = (1.3 if not flying else 1.5) * float(def["scale"])
 		FX.explosion(ap, size, false, def.faction)
-		if visible and Game.is_visible_cell(ap) and model.has("panels"):
-			var side := int(get_meta("nid", 0)) % 2
-			_shed_panel(model.panels[side], side * 2 - 1, float(def.scale))
-		_throw_chunks(ap)
-		_throw_turret()
+		var detailed: bool = model.has("hull_motion") and carrier==null and visible and Game.is_visible_cell(ap) \
+			and DisplayServer.get_name()!="headless" and Game.cam!=null \
+			and Game.cam.cam.global_position.distance_squared_to(position)<87.0*87.0 \
+			and get_tree().get_node_count_in_group("hot_wreck")<Debris.MAX_FIRES
+		if not detailed:
+			if visible and Game.is_visible_cell(ap) and model.has("panels"):
+				var side := int(get_meta("nid", 0)) % 2
+				_shed_panel(model.panels[side], side * 2 - 1, float(def.scale))
+			_throw_chunks(ap)
+			_throw_turret()
 		if not flying and not naval and not def.bike and carrier==null:
 			Game.field_cover.register_wreck(position)
 			if def.model in Game.Squad.TANKS:
 				preload("res://scripts/tank_crew.gd").evacuate(self)
-		_make_wreck()
+		_make_wreck(killer,detailed)
 	else:
 		FX.impact(ap, Color(0.8, 0.2, 0.15))
 		var blast := false
@@ -2547,7 +2552,7 @@ func _throw_turret() -> void:
 	tw.tween_callback(part.queue_free)
 	turret = null
 
-func _make_wreck() -> void:
+func _make_wreck(killer,detailed: bool) -> void:
 	var b = body
 	var sustained: bool = visible and Game.is_visible_cell(position) and not naval and not def.bike \
 		and get_tree().get_node_count_in_group("hot_wreck") < Debris.MAX_FIRES
@@ -2559,12 +2564,19 @@ func _make_wreck() -> void:
 		b.add_to_group("hot_wreck")
 	# Verkohlt statt schwarz: Form und Bemalung bleiben schwach erkennbar, einzelne Teile glühen nach
 	var ember := ShaderMaterial.new()
-	ember.shader = preload("res://shaders/cooling_metal.gdshader")
+	ember.shader = preload("res://shaders/wreck_steel.gdshader") if detailed else preload("res://shaders/cooling_metal.gdshader")
 	ember.set_shader_parameter("ash", preload("res://scripts/bld_wreck.gd")._soot_tex())
-	_char(b, ember)
+	var offset := Vector3.ZERO
+	if detailed:
+		var wreck = load("res://scripts/tank_wreck.gd").new()
+		offset = wreck.setup(self,killer,ember)
+	else:
+		_char(b, ember)
 	var cool := b.create_tween()
 	cool.tween_method(func(t: float): ember.set_shader_parameter("heat", t), 1.0, 0.0, Debris.BURN_TIME if sustained else 11.0)
-	if not flying and not def["bike"]:
+	if detailed:
+		FX.scorch(b.global_position,4.5*float(def.scale))
+	elif not flying and not def["bike"]:
 		# Wucht der Explosion: Wrack hüpft kurz und bleibt schief liegen
 		var jolt := b.create_tween()
 		var rest_y: float = b.position.y
@@ -2586,7 +2598,7 @@ func _make_wreck() -> void:
 		_crash_fall(tw, b, Vector3(sin(heading), 0.0, cos(heading)), maxf(speed_now, def["speed"] * 0.5),
 			fixed_wing, float(def["scale"]), rots)
 	elif Game.is_visible_cell(b.global_position):
-		Debris.burn(b,1.0,sustained)
+		Debris.burn(b,1.0,sustained,offset)
 	tw.tween_interval(Debris.BURN_TIME+Debris.COOL_TIME if sustained else 10.0)
 	tw.tween_property(b, "position:y", -2.5, 4.0).as_relative()
 	tw.tween_callback(b.queue_free)

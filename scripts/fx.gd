@@ -493,6 +493,34 @@ static func explosion(pos: Vector3, size := 1.0, toxic := false, faction := "") 
 		scorch(pos, 1.6 * s + 1.0)
 	if Game.cam != null:
 		Game.cam.shake(clamp(size * 0.12, 0.0, 1.5), pos)
+
+## Nachzündung im Wrack. Die Druckflamme tritt aus einer Öffnung aus.
+## Die Gefechtsreaktion und der Schaden gehören bereits zum ersten Einschlag.
+static func cookoff(pos: Vector3,faction: String,model: String,primary: bool) -> void:
+	if not _seen(pos) or _crowded(pos):
+		return
+	var fuel := model=="flame_tank"
+	var hot := Color(0.54,0.83,1.0) if model=="laser_tank" else Color(1.0,0.51,0.15)
+	var s := (1.3 if model=="heavy_tank" or fuel else 1.0) if primary else 0.62
+	var key := model+str(primary)
+	Audio.at("hit_big" if primary else "hit_small",pos,s)
+	_flash(pos,hot,5.6*s,6.0*s,0.24*s)
+	var jet := _pm("cookoff/"+key,{"dir":Vector3.UP,"spread":28.0 if fuel else 14.0,
+		"vmin":2.5*s,"vmax":7.6*s,"smin":1.2*s,"smax":2.32*s,"erad":0.24*s,
+		"spin":72.0,"damp":1.3,"grav":Vector3(0,0.5,0),"turb":0.93,
+		"ramp":[Color(1.45,1.28,1.04,0.94),hot.lightened(0.56),Color(0.76,0.38,0.17,0.85),Color(0.13,0.09,0.07,0.0)]})
+	_emit(pos,jet,_firequad(),13 if primary else 6,0.73 if fuel else 0.48,true,0.76,9.0)
+	var sparks := _pm("magazine/"+key,{"dir":Vector3.UP,"spread":48.0,"vmin":5.5*s,"vmax":12.5*s,
+		"smin":0.053,"smax":0.11,"erad":0.15,"grav":Vector3(0,-16,0),"damp":1.0,
+		"ramp":[Color(1,0.94,0.77),hot,Color(0.86,0.21,0.05,0.5),Color(0.43,0.11,0.04,0)]})
+	_emit(pos,sparks,_quad(true),26 if primary else 11,1.1,true,0.94,16.0)
+	if primary:
+		_arcs(pos,s*0.68,faction)
+		var plume := _pm("magazine_smoke",{"dir":Vector3.UP,"spread":16.0,"vmin":1.9,"vmax":3.4,
+			"smin":1.8,"smax":3.2,"spin":40.0,"erad":0.27,"damp":0.88,"turb":1.24,
+			"ramp":[Color(0.08,0.064,0.052,0),Color(0.13,0.115,0.106,0.85),Color(0.22,0.20,0.18,0.59),Color(0.30,0.29,0.27,0)]})
+		_emit(pos+Vector3.UP*0.62,plume,_puffquad(false,true),7,3.8,true,0.46,12.0)
+
 ## Treffer: kurzer Blitz und Funkenspritzer (Farbe der Waffe), dazu Staubfahne und dunkle Splitter.
 static func impact(pos: Vector3, col := Color(1, 0.8, 0.4)) -> void:
 	if not _seen(pos):

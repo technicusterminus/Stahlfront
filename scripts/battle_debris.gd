@@ -59,13 +59,13 @@ static func _throw(piece: Node3D, start: Vector3, end: Vector3, side: float, dur
 
 ## Nach dem ersten Brand bleiben kleinere Flammen und eine Rauchfahne.
 ## Der zusätzliche Nachlauf ist begrenzt, auch bei vielen Abschüssen.
-static func burn(body: Node3D, height: float, long_fire: bool) -> void:
+static func burn(body: Node3D, height: float, long_fire: bool,offset := Vector3.ZERO) -> void:
 	if not long_fire:
-		FX.fire_burn(body,Vector3.UP*height)
+		FX.fire_burn(body,Vector3.UP*height+offset)
 		return
 	var fire := Node3D.new()
 	body.add_child(fire)
-	var flame := FX.fire_burn(fire,Vector3.UP*height)
+	var flame := FX.fire_burn(fire,Vector3.UP*height+offset)
 	var fade := fire.create_tween()
 	fade.tween_interval(9.0)
 	fade.tween_property(flame,"amount_ratio",0.2,BURN_TIME-9.0)

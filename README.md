@@ -515,6 +515,8 @@ Beim Anfahren hebt sich der Bug, beim Bremsen taucht er ein. In Kurven neigt sic
 
 Treffer hinterlassen Dellen und abgeplatzten Lack. Die Seitenschürzen verbiegen sich an der getroffenen Stelle, ein Treffer auf die Turmfront kann die Zieloptik zertrümmern. [Zwölf Bildpaare aller sechs Panzer](docs/panzerschaeden.md) zeigen dieselbe Trefferfolge vor und nach dem Umbau.
 
+Beim Abschuss reißen einzelne Platten und ein Stück der Kette auf der getroffenen Seite ab. Wenn die Munition nachzündet, kann beim Bären und beim Koloss sogar der Turm aus dem Drehkranz fliegen. [Drei animierte Vergleiche und alle sechs Panzerwracks](docs/panzerwracks.md) zeigen den Ablauf vor und nach dem Umbau.
+
 Der [Vorher-nachher-Vergleich mit 96 Soldaten](docs/grafik-schlachtfeld.md) zeigt die Infanterie der drei Parteien, Waldboden und Bewuchs sowie dasselbe Gefecht bei Tag und in der Dämmerung. Dichte Gefechte wirbeln Staub auf, größere Einschläge drücken das Gras nieder und hinterlassen vorübergehend Brandspuren.
 
 Der [Belastungstest mit 200 und 400 Soldaten](docs/grosse-gefechte.md) trennt die Bildrate der Übersicht vom laufenden Gefecht. Bei vielen sichtbaren Figuren und niedriger Bildrate reduziert das Spiel vorübergehend die Grafikdetails der Übersicht. Beim Heranzoomen kehrt die vorherige Qualität zurück. Die Bedienoberfläche behält ihre volle Auflösung.

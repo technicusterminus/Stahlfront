@@ -186,26 +186,51 @@ static func _panel(faction: String, team: Color, side: int, length: float, track
 			M._bb(Vector3(0.045,0.36,0.06),strap+Vector3(side*0.16,0.015,0),bolt)
 	for i in count:
 		var z := pitch * (i - (count - 1.0) * 0.5)
-		var p := Vector3(side * 0.036, 0, z)
-		if faction == "shadow":
-			p.y = 0.055 * sin(4.0 * i)
-			_plate(Vector3(0.09, h * 1.34, pitch * 0.94), p, plate if i % 2 == 0 else M.olive(), Vector3(0.115 * cos(i), 0, 0.09 * side),dense)
-			for ridge in 3:
-				M._bb(Vector3(0.032, h * 1.14, 0.032), p + Vector3(side * 0.054, 0, (ridge-1) * 0.11), frame)
-			M._bb(Vector3(0.038, 0.064, pitch * 0.96), p + Vector3(side * 0.071, 0.07, 0), paint if i % 2 else bolt)
-		elif faction == "west":
-			_plate(Vector3(0.11, h, pitch * 0.95), p, paint if i == count - 2 else plate, Vector3(0, 0, side * 0.16),dense)
-			M._bb(Vector3(0.04, 0.032, pitch * 0.86), p + Vector3(side * 0.066, h * 0.21, 0), M.glow(Color("#73d7ff"), 1.2))
-			if i == count - 2:
-				for j in [-1, 1]:
-					M._bb(Vector3(0.038, 0.034, 0.21), p + Vector3(side * 0.077, j * 0.046 - 0.04, 0), bolt, Vector3(j * 0.46, 0, 0))
-		else:
-			_plate(Vector3(0.16, h * 1.22, pitch * 0.9), p, plate, Vector3(-0.11, 0, 0),dense)
-			_plate(Vector3(0.034, h * 0.75, pitch * 0.69), p + Vector3(side * 0.085, 0, 0), paint if i in [0, count - 1] else frame,Vector3.ZERO,dense)
-			for rib in [-1, 0, 1]:
-				M._bb(Vector3(0.035, 0.032, pitch * 0.57), p + Vector3(side * 0.11, rib * 0.067, 0), plate)
-		for end in [-1, 1]:
-			M._bc(0.026, 0.026, 0.035, p + Vector3(side * (0.083 if faction != "red" else 0.115), -h * 0.31, pitch * 0.35 * end), bolt, Vector3(0, 0, PI / 2), 6)
+		var y := 0.055*sin(4.0*i) if faction=="shadow" else 0.0
+		_segment(faction,side,count,i,Vector3(side*0.036,y,z),pitch,h,dense,plate,frame,paint,bolt)
+	return _finish_panel()
+
+# Lose Segmente übernehmen Profil, Streben und Befestigungen des Originals.
+# Der Drehpunkt liegt jeweils in der Mitte des abgerissenen Blechs.
+static func wreck_plate(faction: String,side: int,count: int,i: int,pitch: float) -> ArrayMesh:
+	var key := "scrap/%s/%d/%d/%s" % [faction,side,i,pitch]
+	if not _cache.has(key):
+		var color: Color = {"west":Color("#596673"),"red":Color("#655f48"),"shadow":Color("#885330")}[faction]
+		var paint: Color = {"west":Color("#344868"),"red":Color("#803429"),"shadow":Color("#967041")}[faction]
+		M._bt.clear()
+		_segment(faction,side,count,i,Vector3.ZERO,pitch,0.38,false,M.mat(color,0.46,0.76),
+			M.mat(Color("#302c29"),0.54,0.8),M.mat(paint,0.36,0.7),M.mat(Color("#928578"),0.62,0.69),true)
+		_cache[key] = _finish_panel()
+	return _cache[key]
+
+static func _segment(faction: String,side: int,count: int,i: int,p: Vector3,pitch: float,h: float,
+		dense: bool,plate: Material,frame: Material,paint: Material,bolt: Material,loose := false) -> void:
+	if faction == "shadow":
+		_plate(Vector3(0.09, h * 1.34, pitch * 0.94), p, plate if i % 2 == 0 else M.olive(), Vector3(0.115 * cos(i), 0, 0.09 * side),dense)
+		for ridge in 3:
+			M._bb(Vector3(0.032, h * 1.14, 0.032), p + Vector3(side * 0.054, 0, (ridge-1) * 0.11), frame)
+		M._bb(Vector3(0.038, 0.064, pitch * 0.96), p + Vector3(side * 0.071, 0.07, 0), paint if i % 2 else bolt)
+	elif faction == "west":
+		_plate(Vector3(0.11, h, pitch * 0.95), p, paint if i == count - 2 else plate, Vector3(0, 0, side * 0.16),dense)
+		M._bb(Vector3(0.04, 0.032, pitch * 0.86), p + Vector3(side * 0.066, h * 0.21, 0), frame if loose else M.glow(Color("#73d7ff"), 1.2))
+		if i == count - 2:
+			for j in [-1, 1]:
+				M._bb(Vector3(0.038, 0.034, 0.21), p + Vector3(side * 0.077, j * 0.046 - 0.04, 0), bolt, Vector3(j * 0.46, 0, 0))
+	else:
+		_plate(Vector3(0.16, h * 1.22, pitch * 0.9), p, plate, Vector3(-0.11, 0, 0),dense)
+		_plate(Vector3(0.034, h * 0.75, pitch * 0.69), p + Vector3(side * 0.085, 0, 0), paint if i in [0, count - 1] else frame,Vector3.ZERO,dense)
+		for rib in [-1, 0, 1]:
+			M._bb(Vector3(0.035, 0.032, pitch * 0.57), p + Vector3(side * 0.11, rib * 0.067, 0), plate)
+	for end in [-1, 1]:
+		M._bc(0.026, 0.026, 0.035, p + Vector3(side * (0.083 if faction != "red" else 0.115), -h * 0.31, pitch * 0.35 * end), bolt, Vector3(0, 0, PI / 2), 6)
+		if loose:
+			# Ausgerissene Laschen und Schrauben auf der freigelegten Innenseite.
+			var lug := Vector3(-side*0.075,0.036,end*pitch*0.29)
+			M._bb(Vector3(0.066,h*0.86,0.07),lug,frame,Vector3(0.13*end,0,0.18*side))
+			M._bc(0.032,0.042,0.063,lug+Vector3(-side*0.043,0.064,0),bolt,Vector3(0,0,PI/2),6)
+			M._bb(Vector3(0.05,0.034,pitch*0.92),Vector3(-side*0.065,end*h*0.35,0),frame)
+
+static func _finish_panel() -> ArrayMesh:
 	var temp := Node3D.new()
 	M._flush(temp)
 	var mesh: ArrayMesh = temp.get_child(0).mesh
