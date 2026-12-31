@@ -48,8 +48,8 @@ func burst(pos: Vector3, pm: ParticleProcessMaterial, quad: QuadMesh, amount: in
 		var at := pos
 		if s.radius > 0.0:
 			at += Vector3(_rng.randfn(),_rng.randfn(),_rng.randfn()).normalized()*s.radius*pow(_rng.randf(),1.0/3.0)
-		# Ein eigenes System lebt 0,3 s über die Lebensdauer hinaus. Spät ausgestoßene Teilchen
-		# enden auch hier dann, blenden aber aus, statt abzureißen.
+		# Ein eigenes System wird 0,3 s nach seiner Lebensdauer gelöscht. Spät ausgestoßene Teilchen
+		# enden auch hier zu diesem Zeitpunkt. share verkürzt nur ihr Leben, nicht den Farbverlauf.
 		var late := spread*i/amount
 		var share := minf(1.0,(life+0.3-late)/life)
 		var slot := int((_clock+late)*SLICE)

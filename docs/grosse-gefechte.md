@@ -173,9 +173,9 @@ Sechs Partien mit je 200 Takten liefen ohne Abweichung: die Saaten 41, 43 und 44
 | langsamste 5 % der Bilder | ab 52 ms | ab 49 ms |
 | Spieltempo | 87 % | 91 % |
 
-In sieben von acht Paaren war der neue Stand schneller. Das eine langsamere Paar lief, während ein anderes Spiel die Grafikkarte freigab. Die Grafikkarte rechnet gleichzeitig und braucht rund 20 ms je Bild. **Gebremst wird das Bild also von der CPU, zu gut 60 % von den Rechenschritten.**
+In sieben von acht Paaren war der neue Stand schneller. Im langsameren Paar war der Rechner stärker belegt, vermutlich durch ein anderes Spiel. Die Grafikkarte rechnet gleichzeitig und braucht rund 20 ms je Bild. **Gebremst wird das Bild also von der CPU, zu gut 60 % von den Rechenschritten.**
 
-**Geändert: ferne Explosionen teilen sich Partikelsysteme** (`scripts/burst_pool.gd`). Jede Explosion legte fünf bis neun eigene Systeme an, im Gefecht waren es rund 290 zugleich. Ab 42 m Kameraabstand nutzen alle Stöße gleicher Art ein gemeinsames. Material, Teilchenzahl, Dauer und zeitlicher Ablauf bleiben, im Bildvergleich ist kein Unterschied zu sehen. Eine Ausnahme: Spät ausgestoßener Rauch blendet aus, statt beim Löschen des Systems abzureißen. Nahe Explosionen und Effekte, die nach dem Auslösen gedreht werden, behalten eigene Systeme. Prüfen: `tools/burst_pool_smoke.gd`.
+**Geändert: ferne Explosionen teilen sich Partikelsysteme** (`scripts/burst_pool.gd`). Jede Explosion legte fünf bis neun eigene Systeme an, am Ende des Testgefechts waren 267 zugleich vorhanden. Jetzt sind es 63, davon 55 unveränderte Raketenschweife. Ab 42 m Kameraabstand nutzen alle Stöße gleicher Art ein gemeinsames. Material, Teilchenzahl, Dauer und zeitlicher Ablauf bleiben, im Bildvergleich ist kein Unterschied zu sehen. Auch das abrupte Ende des Rauchs nach rund 4 s ist wie bisher. Nahe Explosionen und Effekte, die nach dem Auslösen gedreht werden, behalten eigene Systeme. Prüfen: `tools/burst_pool_smoke.gd`.
 
 Was die Grafikkarte beschäftigt, jeder Anteil im selben Lauf alle fünf Bilder ab- und angeschaltet, zwei Läufe je Anteil:
 
@@ -185,9 +185,9 @@ Was die Grafikkarte beschäftigt, jeder Anteil im selben Lauf alle fünf Bilder 
 | Einheiten | −4,5 ms |
 | Leuchten (Glow) | −3,5 ms |
 | Sonnenschatten | −3,4 ms, dazu −1,7 ms beim Zeichnen auf der CPU |
-| Nebel, SSAO, Lichter, Partikel | höchstens 2 ms, im Rauschen |
+| Nebel, SSAO, Lichter, Partikel | im Rauschen (−2,0 bis +2,4 ms) |
 
-Kein einzelner Anteil sticht heraus. Rauschen heißt hier etwa ± 2 ms.
+Kein einzelner Anteil sticht heraus. Auch die oberen Werte sind nur auf etwa 2,5 ms genau.
 
 ```powershell
 ./tools/godot_still.ps1 -Skript res://tools/battle_frame_probe.gd -Argumente "--seed=41 --live --steps=2 --ohne=schatten"
