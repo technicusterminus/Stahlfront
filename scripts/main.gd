@@ -380,8 +380,10 @@ func _overview_quality(delta: float) -> void:
 			_restore_overview()
 		return
 	_overview_slow = _overview_slow+1 if count >= 180 and Engine.get_frames_per_second() < 35 else 0
-	if _overview_slow < 2:
-		return
+	if _overview_slow >= 2:
+		_ease_overview()
+
+func _ease_overview() -> void:
 	var vp := get_viewport()
 	_overview_settings = {"msaa":vp.msaa_3d,"mode":vp.scaling_3d_mode,"scale":vp.scaling_3d_scale,
 		"ssil":_env.ssil_enabled,"ssr":_env.ssr_enabled,"shadows":sun.directional_shadow_mode}
