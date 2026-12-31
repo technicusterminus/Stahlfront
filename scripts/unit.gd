@@ -2331,7 +2331,9 @@ func _hit_flash(fraction: float) -> void:
 		_heavy_flash.albedo_color = Color(1.0, 0.56, 0.24, 0.55)
 	var heavy := fraction >= 0.12
 	var fm := _heavy_flash if heavy else _flash_mat
-	var meshes: Array = body.find_children("*", "MeshInstance3D", true, false)
+	# Aus der Ferne ist nur das zusammengefasste Modell zu sehen, die Einzelteile sind ausgeblendet.
+	var meshes: Array = [_infantry_detail] if _infantry_detail != null and _infantry_detail.visible \
+			else body.find_children("*", "MeshInstance3D", true, false)
 	for mi in meshes:
 		mi.material_overlay = fm
 	var off := func():   # nur lokale Werte: die Einheit kann bis dahin gefallen sein

@@ -68,7 +68,7 @@ static func screened(unit, source: Vector3, at := Vector3.INF) -> bool:
 		return false
 	ray /= distance
 	for tank in Game.comrades_near(at,6.0,unit.owner_id):
-		if tank.def.model not in TANKS or tank.carrier != null:
+		if not tank.is_vehicle or tank.def.model not in TANKS or tank.carrier != null:
 			continue
 		var offset: Vector3 = tank.position-at
 		var along := offset.dot(ray)
