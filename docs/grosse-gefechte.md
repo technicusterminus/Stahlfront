@@ -112,7 +112,7 @@ Mit Grafik, verborgen gestartet und mit höchstens zwei Schritten je Bild wie im
 
 Die Werte streuen stark, im zweiten Paar war der neue Stand sogar langsamer. Ohne `--steps=2` holt der Test bis zu acht Schritte je Bild nach und zeigt deshalb nur 6 bis 8 Bilder/s. Das Einzelspiel tut das nicht.
 
-Woraus die Bildzeit im Gefecht besteht, ist noch nicht gemessen. `tools/battle_cost_probe.gd` zerlegt sie nur für ruhende Truppen: rund 26 von 40 ms je Bild entfallen dort auf die Grafikkarte, halbe Auflösung spart rund 12 ms. Die Werte schwanken stark.
+Woraus die Bildzeit im Gefecht besteht, steht im Abschnitt „Woraus ein Bild besteht“.
 
 Die Geschwindigkeit des Testrechners schwankt bis zum Faktor 2,5. Werte aus verschiedenen Sitzungen, auch die 28,5 ms oben, sind deshalb nicht vergleichbar. `tools/large_battle_smoke.gd` misst nach jedem Schritt eine feste Vergleichslast und gibt in der Zeile `SCHRITT` das Verhältnis dazu aus. Zum Vergleichen immer im Wechsel messen:
 
@@ -150,13 +150,50 @@ Mit Grafik, verborgen gestartet (`--steps=2`), vier Paare im Wechsel:
 | vorher | 17,5 / 13,0 / 15,3 / 15,7 | 15,5 |
 | jetzt | 16,3 / 13,3 / 18,3 / 19,6 | 17,3 |
 
-Die Werte streuen stark, im ersten Paar war der neue Stand langsamer. Ein Bild dauert im Median der Läufe rund 53 ms (vorher 59). Bei zwei Schritten je Bild ist davon, aus dem Lauf ohne Grafik hochgerechnet, etwa die Hälfte Simulation. Die andere Hälfte ist Zeichnen und übrige Arbeit und noch nicht zerlegt.
+Die Werte streuen stark, im ersten Paar war der neue Stand langsamer. Vermutlich belegten andere Programme dabei die Grafikkarte mit, denn derselbe Stand erreichte am Abend bei freier Karte 28 Bilder/s (nächster Abschnitt).
 
 `--schritte` gibt im Großgefecht jeden Schritt einzeln aus. Weil Schritt n in jedem Lauf dasselbe rechnet, zeigt der Vergleich mehrerer Läufe, welche Spitzen vom Spiel kommen und welche von anderen Programmen.
 
 `tools/tick_compare.gd` enthält dafür jetzt Gebäude, die unter Beschuss einstürzen, Beförderungen durch Abschüsse und Heilungsgebäude, die mitten im Lauf fertig werden. Die Zeile `ENDE` nennt, wie oft die neuen Wege liefen. Steht ein Weg auf 0, beweist der Vergleich für ihn nichts. „Abgewiesene Aufrufe“ muss 0 sein: Weist Godot einen Aufruf aus C++ ab, übernimmt GDScript still, das Ergebnis bleibt richtig und nur der Zeitgewinn fehlt. Genau das war bei `_seek` zunächst der Fall.
 
 Sechs Partien mit je 200 Takten liefen ohne Abweichung: die Saaten 41, 43 und 44, eine KI-Partie (`--autostart --map=41 --aiseed=41 --truppen=180`) und die Missionen `c3` und `s3` (`--missionauto --truppen=180`). Zur Gegenprobe wurden acht Fehler absichtlich eingebaut. Jeder fiel auf, drei davon aber nur in der KI-Partie oder den Missionen. Deshalb immer alle sechs Partien vergleichen.
+
+### Woraus ein Bild besteht (31.12.2026)
+
+`tools/battle_frame_probe.gd` bucht im Gefecht mit 400 Fußeinheiten jedes Bild lückenlos auf Abschnitte. Mittelwerte je Bild, Median aus acht Paaren im Wechsel, Seed 41, 150 Schritte, höchstens zwei Schritte je Bild, Kamera 82 m entfernt, Entlastung der Übersicht von Anfang an aktiv:
+
+| Zeit je Bild | vorher (`039cd25`) | jetzt (`803348f`) |
+| --- | ---: | ---: |
+| Rechenschritte | 18,5 ms | 17,8 ms |
+| Zeichnen (CPU, samt Warten auf die Grafikkarte) | 9,4 ms | 6,8 ms |
+| `_process` aller Knoten | 3,8 ms | 3,9 ms |
+| Zeitgeber und Tweens | 1,0 ms | 0,4 ms |
+| **Ganzes Bild** | **32,6 ms** | **28,9 ms** |
+| Bilder je Sekunde | 28,4 (16,5 bis 30,9) | 32,1 (12,9 bis 35,4) |
+| langsamste 5 % der Bilder | ab 52 ms | ab 49 ms |
+| Spieltempo | 87 % | 91 % |
+
+In sieben von acht Paaren war der neue Stand schneller. Das eine langsamere Paar lief, während ein anderes Spiel die Grafikkarte freigab. Die Grafikkarte rechnet gleichzeitig und braucht rund 20 ms je Bild. **Gebremst wird das Bild also von der CPU, zu gut 60 % von den Rechenschritten.**
+
+**Geändert: ferne Explosionen teilen sich Partikelsysteme** (`scripts/burst_pool.gd`). Jede Explosion legte fünf bis neun eigene Systeme an, im Gefecht waren es rund 290 zugleich. Ab 42 m Kameraabstand nutzen alle Stöße gleicher Art ein gemeinsames. Material, Teilchenzahl, Dauer und zeitlicher Ablauf bleiben, im Bildvergleich ist kein Unterschied zu sehen. Eine Ausnahme: Spät ausgestoßener Rauch blendet aus, statt beim Löschen des Systems abzureißen. Nahe Explosionen und Effekte, die nach dem Auslösen gedreht werden, behalten eigene Systeme. Prüfen: `tools/burst_pool_smoke.gd`.
+
+Was die Grafikkarte beschäftigt, jeder Anteil im selben Lauf alle fünf Bilder ab- und angeschaltet, zwei Läufe je Anteil:
+
+| Abgeschaltet | Grafikkarte |
+| --- | ---: |
+| halbe Auflösung | −5,0 ms |
+| Einheiten | −4,5 ms |
+| Leuchten (Glow) | −3,5 ms |
+| Sonnenschatten | −3,4 ms, dazu −1,7 ms beim Zeichnen auf der CPU |
+| Nebel, SSAO, Lichter, Partikel | höchstens 2 ms, im Rauschen |
+
+Kein einzelner Anteil sticht heraus. Rauschen heißt hier etwa ± 2 ms.
+
+```powershell
+./tools/godot_still.ps1 -Skript res://tools/battle_frame_probe.gd -Argumente "--seed=41 --live --steps=2 --ohne=schatten"
+```
+
+Ohne `--ohne` misst der Lauf nur die Abschnitte. `--einzelpartikel` stellt die alten Partikel her. Vor dem Messen prüfen, ob ein anderes Programm die Grafikkarte belegt: Mit einem zweiten Spiel daneben dauerte dasselbe Bild doppelt bis dreimal so lange.
 
 ### Wenn sich eine Regel ändert
 
@@ -191,7 +228,7 @@ Gefecht mit 400 Einheiten, Seed 41, 150 Takte, mit Grafik, Stand `69f46bc` gegen
 
 Das Ziel von 16 ms je Takt war damit nicht erreicht. Den größten Rest bildeten Befehle und Bewegung je Einheit in GDScript. Sie laufen inzwischen für Fußeinheiten in C++ (Abschnitt oben).
 
-`tools/battle_cost_probe.gd` schaltet Anteile im selben Lauf reihum ab. `--kampf` zeigt zusätzlich jedes Bild eines laufenden Gefechts.
+`tools/battle_cost_probe.gd` schaltet Anteile bei ruhenden Truppen reihum ab. Für das laufende Gefecht gilt `tools/battle_frame_probe.gd`: Die Zeilen von `--kampf` enthalten eigene Messarbeit und Höchstwerte statt der Werte je Bild.
 
 ```powershell
 ./tools/godot_still.ps1 -Skript res://tools/battle_cost_probe.gd -Argumente "--seed=41"
