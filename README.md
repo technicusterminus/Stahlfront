@@ -512,6 +512,8 @@ Panzer sammeln je nach Fahrstrecke und Gelände Staub, Schlamm und Schnee. Regen
 
 Jede Laufrolle federt einzeln über Bodenwellen. Die Ketten folgen dem Gelände und werfen auf nasser Erde Schlamm auf. [Drei Vergleichsfahrten und sechs Bildpaare](docs/fahrwerk.md) zeigen das Fahrwerk vor und nach dem Umbau.
 
+Auf weichem Boden sinken die sechs Panzer unterschiedlich tief ein. Liegt nur eine Kette auf der Straße, neigt sich die Wanne zur weichen Seite. Im Gelände bleiben zwei Kettenspuren mit niedergedrückten Halmen zurück, auch nach dem Laden. [Fahrten aller drei Parteien vor und nach dem Umbau](docs/kettenspuren.md) zeigen das Profil und die Spuren eine Minute später.
+
 Beim Anfahren hebt sich der Bug, beim Bremsen taucht er ein. In Kurven neigt sich die Wanne nach außen. Der Rückstoß folgt der Richtung des Geschützes. [Drei Fahrten mit Schuss und sechs Bremsmanöver im Vergleich](docs/panzerwannen.md) zeigen, wie unterschiedlich die Panzer der drei Parteien darauf reagieren.
 
 Treffer hinterlassen Dellen und abgeplatzten Lack. Die Seitenschürzen verbiegen sich an der getroffenen Stelle, ein Treffer auf die Turmfront kann die Zieloptik zertrümmern. [Zwölf Bildpaare aller sechs Panzer](docs/panzerschaeden.md) zeigen dieselbe Trefferfolge vor und nach dem Umbau.

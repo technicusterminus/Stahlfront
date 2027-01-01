@@ -13,6 +13,8 @@ var _slope := PackedFloat32Array()
 var _previous := Transform3D.IDENTITY
 var _settled := false
 var _ground_version := -1
+var sink := Vector2.ZERO # Verdichtung unter erster und letzter Achse in Metern
+var _last_sink := Vector2.ZERO
 var _flat := true
 var _crown := 0.0
 
@@ -33,8 +35,9 @@ func axle_at(z: float) -> int:
 
 func step(frame: Transform3D,terrain,dt: float) -> bool:
 	var version: int = terrain.craters.version if terrain is Node3D else 0
-	if _settled and _ground_version==version and frame.is_equal_approx(_previous):
+	if _settled and _ground_version==version and sink==_last_sink and frame.is_equal_approx(_previous):
 		return false
+	_last_sink = sink
 	_ground_version = version
 	_previous = frame
 	_settled = true
@@ -46,7 +49,8 @@ func step(frame: Transform3D,terrain,dt: float) -> bool:
 	var decay := exp(-FREQUENCY*dt)
 	for i in stations.size():
 		var p := frame*Vector3(x,0,stations[i])
-		var target := clampf((terrain.ground_y(p.x,p.z)-p.y)*inverse_scale,-DROOP,COMPRESSION)
+		var depth := lerpf(sink.x,sink.y,inverse_lerp(stations[0],stations[-1],stations[i]))
+		var target := clampf((terrain.ground_y(p.x,p.z)-depth-p.y)*inverse_scale,-DROOP,COMPRESSION)
 		var gap := travel[i]-target
 		var c := _velocity[i]+FREQUENCY*gap
 		var next := target+(gap+c*dt)*decay

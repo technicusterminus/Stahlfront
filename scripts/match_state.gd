@@ -8,6 +8,7 @@ const Strongholds = preload("res://scripts/strongholds.gd")
 const Transport = preload("res://scripts/transport.gd")
 const Vegetation = preload("res://scripts/vegetation.gd")
 const GroundScars = preload("res://scripts/ground_scars.gd")
+const TrackRuts = preload("res://scripts/track_ruts.gd")
 const COVER := "cover_goal cover_source cover_retry cover_until shelter_until"
 const GAME := "time rain rain_target reveals _alert_t last_alert_pos last_combat_pos last_combat_t _fog_t _vic_t mission_faction"
 const UNIT := "transform def regen stun_until frenzy_until weapon hp max_hp suppress pinned order dest path waypoints march_speed _formation_slot guard_pos heading speed_now want tilt_n cd scan_t repath_t burst_left burst_t burst_pos xp ability_ready_t ability_state ability_t rank last_hit_t stuck_t slot_tries path_wait _progress_point _best_distance _close_pass_until horde _horde_t _resume cargo h_state h_kind cargo_kind h_timer _home_t _weld_t _anim_t _fly_cur _bank shield max_shield upgrades speed_mult garrison garrison_slot enter_idx shield_link field_aid _shield_link_check _shield_fx_t _still_t _last_fire_t _last_animated_shot salvage aura _aura_t _hangar_t unload_goal drop_t drop_count land_t land_until"
@@ -87,6 +88,7 @@ static func capture(main) -> Dictionary:
 		"fall_dirs": Vegetation.fall_dirs.duplicate(), "charred": Vegetation.charred.keys(),
 		"scars": Game.terrain.battle.scars.image.get_data(), "fences": Game.terrain.battle.fences.broken.duplicate(),
 		"craters": Game.terrain.craters.capture(),
+		"ruts": Game.terrain.battle.ruts.capture(),
 		"day": _fields(Game.daynight, "start_hour cycle_minutes hour"), "review": _fields(Game.battle_review, REVIEW)}
 	for d in Game.depots:
 		state.depots.append({"id": Game.nid(d), "supply": d.supply})
@@ -206,6 +208,8 @@ static func valid(s: Dictionary) -> bool:
 	return true
 
 static func _valid_landscape(s: Dictionary, grid: int) -> bool:
+	if not TrackRuts.valid(s.get("ruts",{}),int(s.cfg.map["size"])):
+		return false
 	var side := GroundScars.resolution(int(s.cfg.map["size"]))
 	if s.has("scars") and (not s.scars is PackedByteArray or s.scars.size()!=side*side*4):
 		return false
@@ -238,6 +242,7 @@ static func _valid_landscape(s: Dictionary, grid: int) -> bool:
 
 static func restore(main, state: Dictionary) -> void:
 	var battle = Game.terrain.battle
+	battle.ruts.restore(state.get("ruts",{}))
 	if state.has("scars"):
 		battle.scars.restore(state.scars)
 		# Vor der Kraterphysik waren nur die sichtbaren Mulden gespeichert.

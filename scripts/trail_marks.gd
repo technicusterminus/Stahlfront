@@ -1,5 +1,5 @@
 extends MultiMeshInstance3D
-## Ketten- und Reifenspuren im Gelände, die nach einiger Zeit verblassen (wie in C&C Generäle).
+## Kurzlebiger Abrieb auf dem Boden. Die bleibenden Abdrücke der Panzer liegen in track_ruts.gd.
 ## Ein einziger MultiMesh-Ringpuffer für die ganze Karte: jede Spur ist ein flaches Viereck auf dem Boden, gedreht in
 ## Fahrtrichtung und an die Geländeneigung angelehnt. Das Verblassen rechnet der Shader aus der Entstehungszeit.
 
@@ -46,7 +46,7 @@ func _process(_delta: float) -> void:
 ## Ein Abdruck: Mitte p, Fahrtrichtung heading (Bogenmaß), Breite w, Art (true = Kette).
 func add(p: Vector3, heading: float, w: float, tracked: bool, muddy := false) -> void:
 	var t = Game.terrain
-	if t == null:
+	if t == null or absf(p.x)>=Game.HALF or absf(p.z)>=Game.HALF or not Game.is_visible_cell(p):
 		return
 	var y: float = t.height_at(p.x, p.z)
 	if y < t.WATER_Y + 0.15:

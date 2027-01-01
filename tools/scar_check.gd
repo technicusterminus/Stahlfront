@@ -105,6 +105,10 @@ func _run() -> void:
 		var panel: Array = fences.slots[first]
 		check(panel[0].get_instance_transform(panel[1]).basis.x.length()<0.01,"Zaun aus der Kachel entfernt")
 	game.spectator = false
+	# Über einen Kachelrand schreiben und im laufenden Spielstand mitführen.
+	air.ruts.stroke(Vector2(-80.45,90.0),Vector2(-79.55,90.0),0.64,0.18,0.32)
+	var rut: Color = air.ruts.sample(Vector2(-80,90))
+	check(rut.r>0.6,"Kettenabdruck vor dem Sichern")
 	saves.directory = "res://.godot/spuren-test"
 	var path: String = saves.save(current_scene)
 	var saved: Dictionary = saves.read_state(path)
@@ -113,12 +117,15 @@ func _run() -> void:
 		quit(2)
 		return
 	var legacy := saved.duplicate()
-	for k in ["scars","craters","fall_dirs","charred","fences"]:
+	for k in ["scars","craters","fall_dirs","charred","fences","ruts"]:
 		legacy.erase(k)
 	check(state.valid(legacy),"Alte Spielstände bleiben gültig")
 	var bad := saved.duplicate()
 	bad.scars = PackedByteArray([0])
 	check(not state.valid(bad),"Ungültige Bildgröße abgelehnt")
+	bad = saved.duplicate()
+	bad.ruts = {0:PackedByteArray([1])}
+	check(not state.valid(bad),"Ungültige Spurkachel abgelehnt")
 	var bytes := FileAccess.get_file_as_bytes(path).size()
 	game.pending_save = saved
 	game.reset_match()
@@ -130,6 +137,7 @@ func _run() -> void:
 		await process_frame
 	var loaded = game.terrain.battle
 	check(game.running and loaded.scars.image.get_data()==saved.scars,"Bodenkarte bytegenau geladen")
+	check(loaded.ruts.sample(Vector2(-80,90))==rut and loaded.ruts.capture()==saved.ruts,"Kettenspuren über Kachelgrenzen bytegenau geladen")
 	check(game.terrain.craters.mask.image.get_data()==saved.craters.mask and game.terrain.height_at(at.x,at.z)<original-0.4,"Kraterhöhe wiederhergestellt")
 	check(loaded.fences.broken==saved.fences and not loaded.fences.broken.is_empty(),"Zaunbruch wiederhergestellt")
 	check(veg.fall_dirs.get(forest,Vector3.ZERO).is_equal_approx(Vector3.RIGHT) and veg.charred.has(forest),"Fallrichtung und Brandschaden wiederhergestellt")

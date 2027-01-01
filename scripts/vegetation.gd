@@ -54,6 +54,8 @@ static func build(t, seed_val: int) -> void:
 		material.set_shader_parameter("disturbance", t.battle.texture)
 		material.set_shader_parameter("ground_scars", t.battle.scars.texture)
 	flower_m.set_shader_parameter("flowers", true)
+	for material in [grass_m,reed_m,flower_m]:
+		t.battle.ruts.bind(material)
 
 	var grass := {}
 	var grass_s := {}

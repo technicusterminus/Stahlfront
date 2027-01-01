@@ -709,6 +709,7 @@ func _build_mesh() -> void:
 		mat.set_shader_parameter(pair[0]+"_n", load("res://models/ground/boden_%s_normal.png" % pair[1]))
 	mat.set_shader_parameter("disturbance", battle.texture)
 	mat.set_shader_parameter("ground_scars", battle.scars.texture)
+	battle.ruts.bind(mat)
 	mat.set_shader_parameter("crater_shape",Vector2(-battle.scars.DEPTH,battle.scars.RIM))
 
 	mat.set_shader_parameter("fog_tex", Game.fog_tex)

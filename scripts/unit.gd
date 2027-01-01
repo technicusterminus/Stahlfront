@@ -1866,6 +1866,12 @@ func _slope() -> void:
 			slope = Game.terrain.craters.track_slope(Game.terrain,position,ahead,heading,model.hull_motion._track,body.scale.x,slope)
 		var k := 1.8 if is_vehicle else 1.1
 		want *= clampf(1.0 - slope * k, 0.4, 1.15)
+		if is_vehicle and model.has("field_drive"):
+			# Vorhandenen Regenabzug anrechnen. Auch bei Trockenwetter
+			# bieten weiche Ufer und Sümpfe einen Rollwiderstand.
+			var drag: float = model.field_drive.contact.depth()*0.72-Game.rain*0.4
+			if drag>0.0 and not Game.on_road(position):
+				want *= 1.0-drag
 
 func turn_rate() -> float:
 	if float(def["steer"]) > 0.0:
@@ -2027,8 +2033,13 @@ func _animate(delta: float) -> void:
 			var contact: Vector4 = Game.terrain.craters.support(Game.terrain,position,heading,model.hull_motion._track,body.scale.x)
 			if contact.y>0.0:
 				n = Vector3(contact.x,contact.y,contact.z)
-			if body.position.y!=contact.w:
-				body.position.y = contact.w
+			var soil = model.field_drive.contact
+			var lean: Vector2 = soil.step(self,model.hull_motion._track,delta)
+			if lean!=Vector2.ZERO:
+				n = (n+Vector3(fwd.z,0,-fwd.x)*lean.x+fwd*lean.y).normalized()
+			var height: float = contact.w-soil.depth()
+			if body.position.y!=height:
+				body.position.y = height
 		if def["bike"]:
 			# Einspurer kippt nicht mit dem Seitenhang, er hält sich selbst aufrecht
 			var side := Vector3(fwd.z, 0, -fwd.x)
@@ -2039,7 +2050,10 @@ func _animate(delta: float) -> void:
 		_animate_chassis(delta)
 		if visible and model.has("field_drive"):
 			model.field_drive.trails(self,delta)
-		_lay_marks(delta)
+		if model.has("field_drive"):
+			model.field_drive.contact.print_tracks(self,model.hull_motion._track)
+		if visible:
+			_lay_marks(delta)
 		if turret != null and target == null and burst_left == 0:
 			_idle_turret_t += delta
 			if _idle_turret_t > 2.5:
@@ -2216,7 +2230,7 @@ func _find_wing_tips() -> Array:
 	_wing_tips[key] = [lo, hi]
 	return _wing_tips[key]
 
-## Ketten- und Reifenspuren hinter dem Fahrzeug (verblassen nach gut 20 s).
+## Frischer Abrieb über dem Gelände und den bleibenden Kettenspuren.
 var _mark_d := 0.0
 func _lay_marks(delta: float) -> void:
 	if naval or speed_now < 0.3:

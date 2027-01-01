@@ -3,10 +3,11 @@ extends RefCounted
 ## der Belag und der mechanische Zustand immer nur einer einzelnen Wanne.
 const FX = preload("res://scripts/fx.gd")
 const Mud = preload("res://scripts/track_mud.gd")
-const Biome = preload("res://scripts/biome.gd")
+const Contact = preload("res://scripts/track_contact.gd")
 const SAMPLE := 0.20
 const STEP := 1.0/64.0
 
+var contact: Contact
 # Staub, Erde, Wasserfilm und Schnee. Auch außerhalb der Kamerasicht fortschreiben.
 var residue := Vector4.ZERO
 var surfaces: Array[GeometryInstance3D] = []
@@ -37,6 +38,7 @@ var _track_side := 1.0
 var _render := DisplayServer.get_name()!="headless"
 
 func _init(model: String,tip: Vector3) -> void:
+	contact = Contact.new(model)
 	var z := 1.53 if model in ["tank","heavy_tank"] else (1.03 if model=="scorpion" else 1.24)
 	pivot = Vector3(0,tip.y,z)
 
@@ -44,11 +46,8 @@ func _init(model: String,tip: Vector3) -> void:
 # Regen wäscht losen Staub ab, aber erzeugt keinen neuen Schlamm.
 func collect(dt: float,metres: float,rain: float,road: bool,height: float,biome: String) -> void:
 	paved = road
-	var bank := 1.0-smoothstep(0.0,1.24,height)
-	var line := float(Biome.get_biome(biome).get("snow_y",999.0))
-	snow = smoothstep(line,line+1.6,height) if not road else 0.0
-	var moisture := 0.66 if biome=="marsh" else (0.25 if biome=="tropical" else 0.0)
-	ground_wet = rain if road else maxf(rain,maxf(moisture,bank*0.86))
+	snow = Contact.snow_cover(height,biome) if not road else 0.0
+	ground_wet = rain if road else Contact.wetness(rain,height,biome)
 	var water := maxf(rain,ground_wet*minf(1.0,metres/maxf(dt,0.001)*0.25))
 	var loose := 0.065 if road else (1.55 if biome in ["steppe","ashland","volcanic"] else 1.0)
 	var dry := (1.0-ground_wet)*(1.0-snow)
@@ -64,9 +63,10 @@ func collect(dt: float,metres: float,rain: float,road: bool,height: float,biome:
 
 func snapshot() -> Dictionary:
 	return {"coat":residue,"heat":heat,"load":engine_load,"distance":_distance,"elapsed":_elapsed,
-		"sampled":_sampled,"wet":ground_wet,"paved":paved,"snow":snow}
+		"sampled":_sampled,"wet":ground_wet,"paved":paved,"snow":snow,"contact":contact.snapshot()}
 
 func restore(data: Dictionary,speed: float) -> void:
+	contact.restore(data.get("contact",{}))
 	residue = data.coat
 	heat = data.heat
 	engine_load = data.load

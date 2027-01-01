@@ -1,6 +1,7 @@
 shader_type spatial;
 global uniform float world_size;
 global uniform float wetness;
+#include "res://shaders/track_ruts.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D stone_tex : repeat_enable, filter_linear_mipmap;
@@ -205,6 +206,35 @@ void fragment() {
 	col = mix(col, vec3(0.045, 0.031, 0.022) * (0.3 + grit * 1.8), smoothstep(0.0,0.85,scar*(0.62 + n3)));
 	col *= 1.0+impact.g*0.17;
 	rough = mix(rough,0.94,max(max(pit,soot),torn)*(1.0-wetness));
+	// Ein Profil pro Kette. Die Wegphase folgt der Kurve, auch wenn
+	// die innere und äußere Kette verschieden lange Strecken abrollen.
+	vec4 rut = rut_at(wpos.xz);
+	float imprint = 0.0;
+	float furrow = 0.0;
+	float pixel_span = length(fwidth(wpos.xz));
+	if (rut.r > 0.012) {
+		vec2 cycle = rut.ba*2.0-rut.rr;
+		float pressure = clamp(rut.g/rut.r,0.0,1.0);
+		// Feuchte Brocken brechen unregelmäßig aus der Spurkante.
+		float clod = textureLod(noise_tex,wpos.xz*1.95,0.0).r-0.5;
+		clod *= 1.0-smoothstep(0.06,0.19,pixel_span);
+		float edge = rut.r * (0.66+0.42*grit+0.31*n3+0.72*clod);
+		edge += (0.064*clod+0.032*(n3-0.5))*smoothstep(0.012,0.07,rut.r);
+		float bed = smoothstep(0.17,0.52,edge);
+		float bank = smoothstep(0.02,0.19,edge)*(1.0-bed);
+		float phase = atan(cycle.y,cycle.x+0.00001)*6.0;
+		float ribs = smoothstep(-0.45,0.62,cos(phase + 1.7*edge + 1.3*grit + 0.63*clod));
+		ribs = mix(ribs,0.5,smoothstep(0.047,0.18,pixel_span));
+		float depth = 0.30+0.70*pressure;
+		imprint = (bed+bank*0.86)*(0.72+0.28*pressure);
+		vec3 clay = vec3(0.158,0.091,0.043)*(0.52+grit+0.32*n3+0.39*clod)*mix(earth,vec3(1.0),0.38);
+		vec3 groove = clay*(0.78-0.39*pressure)*(0.42+0.96*ribs);
+		clay = mix(clay,vec3(0.65,0.68,0.72),snow);
+		groove = mix(groove,vec3(0.45,0.50,0.57)*(0.8+0.32*ribs),snow);
+		col = mix(col,mix(clay*(1.09+0.43*n3+0.48*clod),groove,bed),imprint);
+		rough = mix(rough,mix(0.92,0.23,wetness*depth*bed*(1.0-ribs*0.56)),imprint);
+		furrow = depth*((0.048+0.045*clod)*bank - bed*(0.108-0.027*ribs))*(0.86+0.33*grit);
+	}
 	float vis = fog_at(wpos.xz / world_size + 0.5);
 	ALBEDO = col * vis;
 	EMISSION = glow * vis;
@@ -216,6 +246,7 @@ void fragment() {
 	relief += (rim*(0.08+grit*0.075)-pit*0.26)*(1.0-torn);
 	relief += berm*(0.16+grit*0.071) - damage.r*0.42 + torn*(grit*0.026+n3*0.029);
 	relief -= fissure*cliff*0.065;
+	relief += furrow;
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
 	vec3 r = cross(dy,NORMAL);
@@ -224,7 +255,7 @@ void fragment() {
 	vec3 gradient = r*dFdx(relief) + s*dFdy(relief);
 	NORMAL = normalize(NORMAL - gradient * sign(det) / max(abs(det),0.00001));
 	// Feinrelief der Bodendecke, von oben projiziert (Bildachse v zeigt nach +z).
-	float open = soil * beach * (1.0 - max(pit,soot)) * (1.0 - puddle);
+	float open = soil * beach * (1.0 - max(pit,soot)) * (1.0 - puddle) * (1.0 - imprint);
 	vec2 bump = mix(texture(turf_n, wpos.xz * 0.4167).rg, texture(earth_n, wpos.xz * 0.4167).rg, exposed) * 2.0 - 1.0;
 	vec2 under = (texture(litter_n, TURN * wpos.xz * 0.33).rg * 2.0 - 1.0) * vec2(1.0, -1.0) * TURN;
 	bump = mix(bump * vec2(1.0, -1.0), under, woods * (1.0 - exposed)) * open * (1.0 - max(max(mw, mr), ms));

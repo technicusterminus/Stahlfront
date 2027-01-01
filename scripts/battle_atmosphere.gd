@@ -6,6 +6,7 @@ const LIFE := 38.0
 var texture: ImageTexture
 var fences = preload("res://scripts/fence_breaks.gd").new()
 var scars = preload("res://scripts/ground_scars.gd").new()
+var ruts = preload("res://scripts/track_ruts.gd").new()
 var _image: Image
 var _scale: float
 var _marks: Array[Vector4] = []
@@ -16,6 +17,7 @@ var _volume: BoxMesh
 
 func setup(size: int) -> void:
 	scars.setup(size)
+	ruts.setup(size)
 	var pixels := mini(size * 2, 512)
 	_scale = float(pixels)/size
 	_image = Image.create(pixels, pixels, false, Image.FORMAT_RGBA8)
@@ -96,6 +98,7 @@ func advance(now: float) -> void:
 	var dt := clampf(now-(_next-0.1),0.0,0.5)
 	_next = now + 0.1
 	scars.upload()
+	ruts.upload()
 	for i in range(_fronts.size()-1,-1,-1):
 		var f: Dictionary = _fronts[i]
 		var cloud: MeshInstance3D = f.cloud

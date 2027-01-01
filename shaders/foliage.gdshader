@@ -1,6 +1,7 @@
 shader_type spatial;
 global uniform float world_size;
 render_mode cull_disabled;
+#include "res://shaders/track_ruts.gdshaderinc"
 // Vegetation: Wind, Farbverlauf zur Spitze, Durchscheinen, Nebel des Krieges,
 // Platzhalter-Textur (unter Gebaeuden verschwindet das Gras).
 
@@ -44,10 +45,12 @@ void vertex() {
 	vec2 scar = use_occ ? textureLod(disturbance, uv, 0.0).rg : vec2(0.0);
 	vec2 damage = use_occ ? textureLod(ground_scars,uv,0.0).ba : vec2(0.0);
 	float burn = smoothstep(0.09,0.60,max(damage.x,damage.y));
+	float crushed = use_occ ? smoothstep(0.04,0.53,rut_at(origin.xz).r) : 0.0;
 	force += vec2(0.31, 0.13) * scar.g * hf;
 	VERTEX += vec3(force.x, 0.0, force.y) * mat3(MODEL_MATRIX) / max(0.01, dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz));
 	VERTEX.y *= (1.0 - occ) * (1.0 - min(0.96, scar.r + 0.65 * scar.g));
 	VERTEX *= 1.0 - burn;
+	VERTEX.y *= 1.0 - 0.96 * crushed;
 	vec2 f = texture(fog_tex, uv).rg;
 	vis = mix(mix(0.0, 0.38, f.g), 1.0, smoothstep(0.1, 0.9, f.r));
 	icol = COLOR.rgb;
@@ -55,7 +58,7 @@ void vertex() {
 		icol = mix(icol, vec3(0.14, 0.31, 0.045), UV.x);
 		icol = mix(icol, vec3(0.98, 0.51, 0.06), UV.y);
 	}
-	icol *= (1.0 - 0.8 * max(scar.r,burn)) * (1.0 + wave * hf * 0.12);
+	icol *= (1.0 - 0.8 * max(crushed,max(scar.r,burn))) * (1.0 + wave * hf * 0.12);
 	icol *= mix(vec3(1.0),vec3(1.18,0.58,0.31),smoothstep(0.025,0.26,damage.x));
 }
 
