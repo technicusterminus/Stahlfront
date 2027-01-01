@@ -518,6 +518,8 @@ Im Schlamm graben die Ketten jetzt [bis zu 30 cm tiefe Furchen](docs/spurrillen.
 
 Öffnet eine Kette den Rand einer Pfütze, kann das Wasser durch die Rille in eine tiefere Mulde ablaufen. Ketten und Räder werfen dabei Wasser zur Seite. [Abfluss am Hang und Fahrt durch die Gischt im Bildvergleich](docs/wasserphysik.md).
 
+Flussabwärts gewinnen Schiffe Tempo. Auf dem See folgen kleine Boote den Wellen stärker als große Schiffe. In Kurven bleibt die alte Fahrspur noch im Wasser, während sich am Bug zwei neue Wellenkämme bilden. [Drei animierte Vergleiche](docs/gewaesser.md) zeigen die Strömung, das Kielwasser und einen Einschlag neben einer Fregatte.
+
 Beim Anfahren hebt sich der Bug, beim Bremsen taucht er ein. In Kurven neigt sich die Wanne nach außen. Der Rückstoß folgt der Richtung des Geschützes. [Drei Fahrten mit Schuss und sechs Bremsmanöver im Vergleich](docs/panzerwannen.md) zeigen, wie unterschiedlich die Panzer der drei Parteien darauf reagieren.
 
 Treffer hinterlassen Dellen und abgeplatzten Lack. Die Seitenschürzen verbiegen sich an der getroffenen Stelle, ein Treffer auf die Turmfront kann die Zieloptik zertrümmern. [Zwölf Bildpaare aller sechs Panzer](docs/panzerschaeden.md) zeigen dieselbe Trefferfolge vor und nach dem Umbau.

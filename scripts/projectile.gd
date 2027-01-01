@@ -159,8 +159,12 @@ func _impact() -> void:
 		"rocket":
 			FX.explosion(tpos, 0.6)
 		"torpedo":
-			FX.explosion(tpos, 1.3,false,"",false)
-			FX.ring(tpos + Vector3(0, 0.1, 0), Color(0.8, 0.95, 1.0, 0.8), 4.0, 0.8)
+			# Der Zielpunkt eines Schiffs liegt meist auf dem Aufbau.
+			# Ein Torpedo trifft an der Wasserlinie. Die Schadensrechnung bleibt gleich.
+			var impact: Vector3 = tpos
+			if Game.terrain.height_at(tpos.x,tpos.z)<Game.terrain.WATER_Y-0.15:
+				impact.y = Game.terrain.WATER_Y
+			FX.explosion(impact,1.3,false,"",false)
 		_:
 			FX.explosion(tpos, 0.5)
 	if trail != null:

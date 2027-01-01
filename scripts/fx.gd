@@ -899,19 +899,13 @@ static func toxin_cloud(pos: Vector3, radius: float, dur: float) -> void:
 	tw.tween_interval(3.2)
 	tw.tween_callback(p.queue_free)
 
-## Einschlag im Wasser: weiße Fontäne, Gischt, die zurückfällt, und ein Wellenring.
+## Doppelter Wellenkamm, aufbrechende Wassersäule und zurückfallende Tropfen.
 static func water_splash(pos: Vector3, size := 1.0) -> void:
+	if not _seen(pos):
+		return
 	Audio.at("hit_small", pos, size * 0.7)
-	var s := clampf(size, 0.4, 3.0)
-	var col := _pm("splash_col%d" % _bucket(s), {"dir": Vector3.UP, "spread": 12.0, "vmin": 6.0 * s, "vmax": 11.0 * s, "smin": 0.6 * s, "smax": 1.3 * s,
-		"grav": Vector3(0, -16, 0), "erad": 0.25 * s, "damp": 0.5,
-		"ramp": [Color(0.95, 0.98, 1.0, 0.0), Color(0.92, 0.96, 1.0, 0.85), Color(0.85, 0.92, 0.97, 0.5), Color(0.8, 0.88, 0.95, 0)],
-		"curve": [Vector2(0, 0.5), Vector2(1, 1.3)]})
-	_emit(pos, col, _puffquad(false, true), int(14 + 8 * s), 1.3, true, 1.0, 12.0 * s + 4.0)
-	var spray := _pm("splash_spray%d" % _bucket(s), {"dir": Vector3.UP, "spread": 55.0, "vmin": 3.0 * s, "vmax": 7.0 * s, "smin": 0.12, "smax": 0.25,
-		"grav": Vector3(0, -14, 0), "ramp": [Color(1, 1, 1, 0.9), Color(0.9, 0.95, 1.0, 0)]})
-	_emit(pos + Vector3(0, 0.2, 0), spray, _quad(false, true), int(16 + 10 * s), 1.1, true, 1.0, 10.0 * s + 4.0)
-	ring(pos + Vector3(0, 0.05, 0), Color(0.75, 0.82, 0.85, 0.35), 2.2 * s, 1.6, 0.15)
+	if Game.terrain.wakes!=null:
+		Game.terrain.wakes.impact(pos,size)
 
 ## Fehlschuss eines MG in den Boden: schmale Erdfontäne mit Krümeln, im Wasser ein weißer Spritzer. Nur Optik.
 static func ground_spurt(pos: Vector3) -> void:

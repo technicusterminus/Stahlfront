@@ -39,7 +39,7 @@ Im gesonderten Fahrtest fährt jedes Modell zweimal dieselbe Bahn. Die Wartezeit
 
 ## Modell und Grenzen
 
-- In befahrenen Bereichen erfasst das Spiel die Spuren, benachbarte Senken und die Landestellen des verdrängten Wassers. Es berechnet diese Wasserstellen alle 125 Millisekunden auf einem Raster von 25 cm. Große Seen, Flüsse und die Schifffahrt bleiben unverändert.
+- In befahrenen Bereichen erfasst das Spiel die Spuren, benachbarte Senken und die Landestellen des verdrängten Wassers. Es berechnet diese Wasserstellen alle 125 Millisekunden auf einem Raster von 25 cm. Für [Flüsse, Seen und die Schifffahrt](gewaesser.md) gibt es ein eigenes Strömungsmodell.
 - Pro Kante zählt der Unterschied zwischen den beiden Wasserspiegeln, also Bodenhöhe plus Wassertiefe. Ein Abfluss wird vollständig dem Nachbarn gutgeschrieben. Regen, örtlicher Rückhalt und Versickerung verändern die Gesamtmenge. Das Modell fasst bis zu 30 cm Wasser pro Stelle.
 - Bei einer Durchfahrt verlagert die Simulation Wasser direkt auf benachbarte Stellen und den Rand. Die sichtbaren Fächer und Tropfen stellen diese Verdrängung dar. Ihre Flugbahnen ändern die Wassermenge kein zweites Mal. Alle Fahrzeuge teilen sich höchstens 48 Fächer und 1.152 Tropfen.
 - Der Spielstand enthält die Wassermengen und den Rest des laufenden Zeitschritts. Beim Laden älterer Spurrillen wird der bisherige Pegel aus Bodenfeuchte und Zeitstempel übernommen.

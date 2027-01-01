@@ -155,6 +155,7 @@ var _fly_cur = 0.0
 
 # Fraktionsbesonderheiten
 var _dust_t = 0.0
+var _last_wake := Vector3.INF
 var _exhaust_t = 0.0
 var _parked_t = 9.0   # wie lange das Fahrzeug schon steht (für den Anfahrstoß aus dem Auspuff)
 var _damage_stage := 0          # 0 heil, 1 raucht (unter 50 %), 2 brennt (unter 25 %)
@@ -1894,6 +1895,8 @@ func _steer(delta: float) -> Vector3:
 		var fwd = Vector3(sin(heading), 0, cos(heading))
 		var f: float = clamp(cos(diff), 0.0, 1.0) if abs(diff) < 1.3 else 0.0
 		v = fwd * want.length() * f
+		if naval:
+			v = Game.terrain.current.steer(position,v)
 	else:
 		v = Vector3.ZERO
 	return v
@@ -1990,15 +1993,12 @@ func _animate(delta: float) -> void:
 		_anim_rest = 0.0
 		return
 	# Staubfahne hinter fahrenden Bodenfahrzeugen
-	if naval and visible:
-		# Heckwelle: Ringe auf dem Wasser hinter fahrenden Schiffen
-		if speed_now > 1.2:
-			_dust_t -= delta
-			if _dust_t <= 0.0:
-				var pace := clampf(speed_now / maxf(float(def["speed"]), 1.0), 0.0, 1.0)
-				_dust_t = lerpf(0.68, 0.32, pace)
-				var stern: Vector3 = position - Vector3(sin(heading), 0, cos(heading)) * radius * 1.1
-				FX.ring(stern, Color(0.88, 0.94, 0.96, lerpf(0.14, 0.47, pace)), radius * lerpf(0.48, 0.92, pace), 1.23)
+	if naval and Game.terrain.wakes!=null:
+		if not visible or speed_now<0.7 or (def.submerged and stealthed):
+			_last_wake = Vector3.INF
+		elif position.distance_squared_to(_last_wake)>=0.36:
+			Game.terrain.wakes.record(self)
+			_last_wake = position
 	if is_vehicle and not flying and not naval and speed_now > 1.2 and visible and not model.has("field_drive"):
 		_dust_t -= delta
 		if _dust_t <= 0.0:
@@ -2019,13 +2019,13 @@ func _animate(delta: float) -> void:
 				FX.exhaust(pipe, false)
 	var fwd = Vector3(sin(heading), 0, cos(heading))
 	if naval:
-		# Seegang: Stampfen und Rollen, schneller bei Fahrt
-		var rough = 0.02 + 0.015 * clamp(speed_now / max(float(def["speed"]), 1.0), 0.0, 1.0)
-		var pitch = sin(_anim_t * 1.3) * rough * 2.0 - clamp(speed_now / max(float(def["speed"]), 1.0), 0.0, 1.0) * 0.025
-		var roll = sin(_anim_t * 0.9 + 1.0) * rough * 2.4
-		transform.basis = Basis(Vector3.UP, heading) * Basis.from_euler(Vector3(pitch, 0, roll))
-		var dive = -0.55 if (def["submerged"] and stealthed) else 0.0
-		body.position.y = lerp(body.position.y, dive + sin(_anim_t * 1.1) * 0.06, min(1.0, 2.0 * delta))
+		var sea: Vector3 = Game.terrain.current.support(position,heading,_waterline(),Game.time)
+		var diving: bool = def.submerged and stealthed
+		if diving:
+			sea *= 0.15
+		var trim := clampf(speed_now/maxf(1,def.speed),0,1)*0.024
+		transform.basis = Basis(Vector3.UP,heading)*Basis.from_euler(Vector3(sea.x-trim,0,sea.z))
+		body.position.y = lerpf(body.position.y,sea.y+(-0.55 if diving else 0.0),1.0-exp(-delta*9.0))
 		if visible and model.has("anims"):
 			ShipsScript.play(model["anims"], delta, Game.time)
 		if visible and model.get("spin") != null:
@@ -2287,6 +2287,10 @@ func _lay_marks(delta: float) -> void:
 		return
 	for sgn in [-1.0, 1.0]:
 		tm.add(position + right * off * sgn + back, heading, w, tracked)
+
+func _waterline() -> Vector2:
+	var half: Vector2 = model.get("foot",Vector2(1.0,3.8))*body.scale.x
+	return half.clamp(Vector2(0.43,1.0),Vector2(4.0,16.0))
 
 func _animate_chassis(delta: float) -> void:
 	if armor_impacts!=null and (hp>=max_hp or (armor_impacts.broken and hp>=max_hp*0.70)):

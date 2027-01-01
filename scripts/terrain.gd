@@ -17,6 +17,8 @@ var battle
 var craters = preload("res://scripts/crater_field.gd").new()
 var furrows = preload("res://scripts/furrow_field.gd").new()
 var water_mat: ShaderMaterial
+var current := preload("res://scripts/water_current.gd").new()
+var wakes
 var tree_cells: Array = []
 var flat_list: Array = []
 var seed_used = 0
@@ -754,6 +756,11 @@ func _build_water() -> void:
 	water_mat.set_shader_parameter("foam_tex", load("res://models/water/water_foam_albedo.png"))
 	water_mat.set_shader_parameter("caus_tex", load("res://models/water/water_caustics_albedo.png"))
 	water_mat.set_shader_parameter("fog_tex", Game.fog_tex)
+	current.setup(self)
+	if DisplayServer.get_name()!="headless":
+		wakes = preload("res://scripts/naval_water.gd").new()
+		add_child(wakes)
+		wakes.setup(self)
 	var mi = MeshInstance3D.new()
 	mi.mesh = pm
 	mi.material_override = water_mat

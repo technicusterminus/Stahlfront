@@ -11,6 +11,9 @@ uniform sampler2D n_swell : hint_normal, repeat_enable, filter_linear_mipmap_ani
 uniform sampler2D foam_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D caus_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D fog_tex : filter_linear, repeat_disable;
+uniform sampler2D current_map : filter_linear, repeat_disable;
+uniform sampler2D disturbance_tex : hint_default_black, filter_linear, repeat_disable;
+uniform float water_clock = 0.0;
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform vec3 shallow : source_color = vec3(0.14, 0.50, 0.46);
@@ -18,6 +21,29 @@ uniform vec3 deep : source_color = vec3(0.012, 0.05, 0.09);
 
 varying vec3 wpos;
 varying float crest;
+varying vec2 drift;
+varying float swell;
+
+float surface_height(vec2 uv) {
+	vec2 d = textureLod(disturbance_tex,uv,0.0).gb;
+	return (d.x-d.y)*0.32;
+}
+
+// Zwei versetzte Phasen verhindern, dass sich Texturen an Biegungen
+// mit der Zeit immer weiter verzerren.
+vec4 transport_uv(vec2 p,vec2 speed,float t) {
+	float phase = fract(t*0.42);
+	vec2 shift = speed/0.42;
+	return vec4(p-phase*shift,p-fract(phase+0.5)*shift);
+}
+vec3 ripple_at(vec2 p,vec2 speed,float t) {
+	vec4 u = transport_uv(p,speed,t);
+	return mix(texture(n_ripple,u.xy).rgb,texture(n_ripple,u.zw).rgb,abs(2.0*fract(t*0.42)-1.0));
+}
+float foam_at(vec2 p,vec2 speed,float t) {
+	vec4 u = transport_uv(p,speed,t);
+	return mix(texture(foam_tex,u.xy).r,texture(foam_tex,u.zw).r,abs(2.0*fract(t*0.42)-1.0));
+}
 
 float fog_at(vec2 uv) {
 	vec2 a = texture(fog_tex, uv).rg;
@@ -28,6 +54,13 @@ float hash21(vec2 p) {
 	p = fract(p * vec2(233.34, 851.73));
 	p += dot(p, p + 23.45);
 	return fract(p.x * p.y);
+}
+
+float eddy(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(vec2(0.0),vec2(1.0),fract(p));
+	return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),
+		mix(hash21(i+vec2(0,1)),hash21(i+vec2(1,1)),f.x),f.y);
 }
 
 // Regentropfen: wachsende Ringe in einem Zellraster
@@ -72,9 +105,15 @@ void vertex() {
 	vec3 disp;
 	vec2 gr;
 	float jac;
-	gerstner(base_wpos.xz, TIME, disp, gr, jac);
-	wgrad = gr;
-	crest = jac;
+	vec2 uv = base_wpos.xz/world_size+0.5;
+	vec4 flow = textureLod(current_map,uv,0.0);
+	drift = (flow.rg-0.5)*4.0;
+	swell = flow.a;
+	gerstner(base_wpos.xz,water_clock,disp,gr,jac);
+	disp.xz *= swell*0.24;
+	disp.y = disp.y*swell+surface_height(uv);
+	wgrad = gr*swell;
+	crest = jac*swell;
 	VERTEX += disp;
 	wpos = base_wpos + disp;
 }
@@ -82,14 +121,21 @@ void vertex() {
 void fragment() {
 	float vis = fog_at(wpos.xz / world_size + 0.5);
 	// Normalen: grosse Duenung, zwei Kräuselschichten in verschiedene Richtungen
-	vec3 s = texture(n_swell, wpos.xz * 0.017 + TIME * vec2(0.005, 0.002)).rgb;
-	vec3 a = texture(n_ripple, wpos.xz * 0.06 + TIME * vec2(0.007, 0.004)).rgb;
-	vec3 b = texture(n_ripple, wpos.xz * 0.13 - TIME * vec2(0.006, 0.008) + 0.37).rgb;
-	vec3 nm = normalize(vec3((s.xy - 0.5) * 1.1 + (a.xy - 0.5) * 0.9 + (b.xy - 0.5) * 0.6, 1.0));
+	float clock = water_clock;
+	vec2 uv = wpos.xz/world_size+0.5;
+	float river = smoothstep(0.38,1.55,length(drift));
+	vec3 s = texture(n_swell, wpos.xz*0.017+clock*vec2(0.005,0.002)).rgb;
+	vec3 a = ripple_at(wpos.xz*0.06,drift*0.06+vec2(0.007,0.004),clock);
+	mat2 turn = mat2(vec2(0.55,0.835),vec2(-0.835,0.55));
+	vec3 b = ripple_at(turn*wpos.xz*0.13+0.37,turn*drift*0.13-vec2(0.006,0.008),clock);
+	vec3 nm = normalize(vec3((s.xy-0.5)*swell+(a.xy-0.5)*0.68+(b.xy-0.5)*0.48,1.0));
+	vec2 du = vec2(0.27/world_size,0.0);
+	vec2 ridge = vec2(surface_height(uv+du)-surface_height(uv-du),surface_height(uv+du.yx)-surface_height(uv-du.yx));
+	nm.xy -= ridge*1.8;
 	nm = normalize(vec3(nm.xy - wgrad * 1.6, nm.z));
 	vec2 rr = vec2(0.0);
 	if (wetness > 0.05) {
-		rr = rain_rings(wpos.xz * 1.6, TIME) + rain_rings(wpos.xz * 2.7 + 11.0, TIME * 1.1);
+		rr = rain_rings(wpos.xz * 1.6, clock) + rain_rings(wpos.xz * 2.7 + 11.0, clock * 1.1);
 		nm.xy += rr * 0.55 * wetness;
 		nm = normalize(nm);
 	}
@@ -125,15 +171,15 @@ void fragment() {
 	vec3 water_tint = mix(shallow, deep, smoothstep(0.15, 2.85, v_depth));
 
 	// Kaustik auf den sichtbaren Sandgrund projizieren (nutzt floor_wpos statt Wasser-UV!)
-	vec3 c1 = texture(caus_tex, floor_wpos.xz * 0.11 + TIME * vec2(0.02, 0.013)).rgb;
-	vec3 c2 = texture(caus_tex, floor_wpos.xz * 0.09 - TIME * vec2(0.017, 0.021) + 0.5).rgb;
+	vec3 c1 = texture(caus_tex, floor_wpos.xz * 0.11 + clock * vec2(0.02, 0.013)).rgb;
+	vec3 c2 = texture(caus_tex, floor_wpos.xz * 0.09 - clock * vec2(0.017, 0.021) + 0.5).rgb;
 	float caustic = pow(min(c1.g, c2.g), 1.8) * 2.2;
 	caustic *= smoothstep(0.05, 0.4, v_depth) * exp(-v_depth * 0.55) * (1.0 - night * 0.9);
 	vec3 refracted_ground = (behind + behind * caustic * vec3(0.8, 1.0, 0.95)) * transmittance;
 
 	// 4. Uferbrandung vs. Objektschaum (Schiffe/Stege)
-	float ft = texture(foam_tex, wpos.xz * 0.22 + nm.xy * 0.08 + TIME * 0.015).r;
-	float ft2 = texture(foam_tex, wpos.xz * 0.41 - nm.xy * 0.06 - TIME * 0.02).r;
+	float ft = foam_at(wpos.xz*0.22+nm.xy*0.08,drift*0.22+vec2(0.028),clock);
+	float ft2 = foam_at(wpos.xz*0.41-nm.xy*0.06,drift*0.41-vec2(0.037),clock);
 	float foam_noise = ft * 0.65 + ft2 * 0.55;
 
 	// Gefaelle des Grundes erkennt steile Objekte (Schiffswand = hoher Gradient) vs. flachen Strand
@@ -144,7 +190,7 @@ void fragment() {
 	float ship_foam = obj_edge * mix(0.35, 1.0, slope) * smoothstep(0.28, 0.65, foam_noise + 0.2);
 
 	// B) Auslaufende Strandbrandung (nur an flachem Ufer, organisch aufgebrochen)
-	float wave_phase = fract(v_depth * 0.85 - TIME * 0.12 + (ft - 0.5) * 0.35);
+	float wave_phase = fract(v_depth * 0.85 - clock * 0.12 + (ft - 0.5) * 0.35);
 	float surf_line = smoothstep(0.0, 0.12, wave_phase) * (1.0 - smoothstep(0.12, 0.65, wave_phase));
 	surf_line *= (1.0 - wave_phase); // Sanftes Auslaufen nach hinten
 	surf_line *= (1.0 - slope * 0.8) * exp(-v_depth * 0.9) * smoothstep(0.02, 0.18, v_depth);
@@ -153,7 +199,27 @@ void fragment() {
 	// C) Gerstner-Wellenkamm-Schaum (nutzt Jacobian-Stauchung aus vertex)
 	float crest_foam = smoothstep(0.55, 0.85, crest) * smoothstep(0.6, 0.9, foam_noise) * 0.18;
 
-	float foam = clamp(max(ship_foam, surf_foam) + crest_foam, 0.0, 1.0);
+	float turbulent = 0.0;
+	float rapids = 0.0;
+	float froth = texture(disturbance_tex,uv+nm.xy*0.68/world_size).r;
+	if (froth>0.001) {
+		vec2 whirl = wpos.xz+nm.xy*0.19;
+		float churn = eddy(turn*whirl*1.05+vec2(clock*0.48,0.0))*0.56+eddy(whirl*3.1-clock*0.32)*0.44;
+		float broken = clamp(0.17+0.51*foam_noise+churn-0.42,0.02,1.1);
+		turbulent = smoothstep(0.09,0.97,froth*broken)*smoothstep(0.02,0.32,v_depth);
+	}
+	if (river>0.01) {
+		// Feine Schauminseln treiben mit der Strömung.
+		vec2 offset = normalize(drift)*0.31;
+		vec2 adv = wpos.xz+nm.xy*0.16;
+		float strands = foam_at(adv*0.082,drift*0.082,clock)
+			+foam_at((adv+offset)*0.082,drift*0.082,clock)
+			+foam_at((adv-offset)*0.082,drift*0.082,clock);
+		float broken = eddy(turn*adv*0.18+vec2(0.0,clock*0.072));
+		rapids = river*smoothstep(0.56,0.91,strands/3.0+ft2*0.15)
+			*smoothstep(0.31,0.83,broken)*(0.16+0.26*(1.0-swell));
+	}
+	float foam = clamp(max(ship_foam,surf_foam*(1.0-0.62*river))+crest_foam+rapids+turbulent*(0.69+0.21*ft2),0.0,1.0);
 
 	// 5. Sanftes Licht & RTS-tauglicher Fresnel + weiches Ufer-Fadeout
 	float cosv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
@@ -162,12 +228,14 @@ void fragment() {
 	float edge_fade = smoothstep(0.0, 0.08, v_depth); // Verhindert harte Schnittkante am Strand
 
 	vec3 surface_col = mix(refracted_ground, water_tint, water_opacity * 0.74 + fres * 0.26);
+	surface_col = mix(surface_col,vec3(0.038,0.16,0.14),river*0.26);
+	surface_col = mix(surface_col,vec3(0.095,0.29,0.32),0.78*froth);
 	vec3 final_col = mix(surface_col, vec3(0.90, 0.93, 0.94), foam);
 	final_col = mix(behind, final_col, edge_fade); // Butterweiche Wasserkante
 
 	// Saubere PBR-Trennung: Untergrund in ALBEDO (erhaelt korrekte Schatten!), sanfteres Glitzern
 	ALBEDO = final_col * vis;
-	EMISSION = vec3(0.0); // Kein unbeleuchtetes Ueberstrahlen im Schatten mehr!
+	EMISSION = vec3(0.06,0.11,0.13)*turbulent*vis*(1.0-0.85*night);
 	// Etwas hoehere Basis-Roughness (0.09) eliminiert das harte Pixel-Flimmern aus Bild 2
 	ROUGHNESS = mix(0.125 + 0.105*smoothstep(24.0,98.0,length(VERTEX)), 0.65, foam);
 	METALLIC = 0.0;
