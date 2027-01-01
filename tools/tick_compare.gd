@@ -347,7 +347,7 @@ func _rare_states() -> void:
 			6: u._dive_at = game.time
 			7:
 				if u.weapon != null:
-					u.weapon = u.weapon.merged({"range":u.weapon.range+1.0},true)
+					u.weapon = u.weapon.merged({"range":[6.0,24.0][orders.randi()%2]},true)
 
 ## Neue, gefallene, umsortierte, ein- und aussteigende Einheiten: Die Reihenfolge im Baum ist die Rechenreihenfolge.
 func _shuffle_tree() -> void:

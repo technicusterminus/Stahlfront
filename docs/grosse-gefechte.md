@@ -195,13 +195,38 @@ Kein einzelner Anteil sticht heraus. Auch die oberen Werte sind nur auf etwa 2,5
 
 Ohne `--ohne` misst der Lauf nur die Abschnitte. `--einzelpartikel` stellt die alten Partikel her. Vor dem Messen prüfen, ob ein anderes Programm die Grafikkarte belegt: Mit einem zweiten Spiel daneben dauerte dasselbe Bild doppelt bis dreimal so lange.
 
+### Kürzerer Rechenschritt (1.1.2027)
+
+Ein gewöhnlicher Schritt des Gefechts mit 400 Fußeinheiten besteht aus vielen kleinen Posten, keiner davon über 0,5 ms. Verkürzt wurden:
+
+- **Seltene Zustände** (Haus, Transport, Betäubung, Bergung, Deckung, Haltung, Schild, Waffe) las C++ für jede Einheit in jedem Takt neu. Jetzt setzen die Setter in `scripts/unit.gd` das Zeichen `tick_odd`, und C++ liest nur dann neu.
+- **Mehr Takte ganz in C++:** Wegpunkte hakt C++ selbst ab, samt Sichtprüfung auf den übernächsten. Für die Rückkehr auf den Marschweg (`_rejoin`) und den Hordenbonus (`_check_horde`) ruft es nur noch diesen Teil in GDScript auf.
+- **Ferne Figuren:** Beim Wechsel der Bewegung sprang der ausgeblendete AnimationPlayer an die neue Stelle und rechnete dafür das ganze Skelett einmal durch. Jetzt merkt sich `infantry_detail.gd` nur die Stelle. Haltung und Bildzeile aller 317 Fernfiguren blieben im Vergleich gleich, auch nach dem Umschalten auf die Nahansicht.
+- **Kopfzeile:** Zwei Farben werden nur noch bei einer Änderung gesetzt statt in jedem Bild.
+
+Gefecht mit 400 Fußeinheiten, Seed 41, 150 Schritte, ohne Grafik und Ton, Stand `74fda29` gegen `1312cdc` im Wechsel, fünf alte und vier neue Läufe. Alle endeten mit Prüfsumme 150923478. Der Rechner lief auf Akku und war langsamer getaktet. Die Zeiten sind deshalb über die Vergleichslast auf 0,257 ms umgerechnet, verlässlich ist vor allem das Verhältnis.
+
+| je Schritt | vorher | jetzt | |
+| --- | ---: | ---: | ---: |
+| Prozessortakte des Hauptthreads, Mittel | 47,5 Mio. | 38,5 Mio. | −19 % |
+| davon Einheiten in C++ (`native/run.h`) | 28,9 Mio. | 22,6 Mio. | −22 % |
+| Median | 5,5 ms | 4,4 ms | −20 % |
+| langsamste 5 % | ab 12,1 ms | ab 9,9 ms | −18 % |
+
+Die Läufe desselben Stands weichen höchstens 2 % voneinander ab, alt gegen alt ergab 1 % Unterschied. Ein fünfter neuer Lauf zählt nicht mit, weil der Prozessor dabei deutlich höher getaktet war (umgerechnet 7 % schneller als vorher). Die 8,2 und 16,8 ms vom 31.12. entstanden neben anderen Programmen und sind mit dieser Tabelle nicht vergleichbar. **Auf einem sonst ruhigen Rechner liegen 95 % der Schritte damit unter 16 ms, auch schon vor dieser Änderung.** Mit Grafik wurde der neue Stand noch nicht gemessen.
+
+Physik und Navigation der Engine kosten hier nichts Messbares, ebenso die ausgeblendeten Skelette der Fernfiguren. Dort ist nichts zu holen.
+
+`tools/tick_compare.gd` hat dafür den Schalter `--marsch`: eng gesetzte Wegpunkte und seltene Zustände, die einzeln und ohne Befehl im selben Takt wechseln. Ohne ihn blieben ein Fehler am vorletzten Wegpunkt und eine vergessene Deckung unbemerkt. Zur Gegenprobe wurden sieben Regeln verfälscht und acht der vierzehn Setter abgeschaltet, jeder Fehler fiel auf. Zusätzlich las eine Prüffassung der DLL in sechs Partien die gemerkten Werte jedes Mal nach: rund 85.000 Takte, keine Abweichung.
+
 ### Wenn sich eine Regel ändert
 
 Die Regeln stehen doppelt, in `scripts/unit.gd` und in `native/tick.h`. Betroffene Funktionen tragen den Hinweis „Regel steht auch in native/tick.h“. Bei einer Änderung:
 
 1. `native/tick.h` nachziehen und mit `native/build.cmd` neu bauen.
-2. Den Namen `stahlfront_tick_v4` in `native/search.cpp` und `scripts/game.gd` hochzählen. Ältere DLLs fallen dann auf GDScript zurück, statt nach alten Regeln zu rechnen. Ändern `_do_burst`, `_seek` oder `_tick_rest` Namen oder Parameter, ebenso `stahlfront_run_v4`.
-3. `tools/tick_compare.gd` zweimal starten, einmal davon mit `--script-tick --script-run`. Die Zeilen `TAKT` müssen gleich sein. Ohne `--script-run` nutzen beide Läufe die Reihenfolge aus `scripts/troops.gd`, und ein Fehler darin fällt nicht auf.
+2. Den Namen `stahlfront_tick_v5` in `native/search.cpp` und `scripts/game.gd` hochzählen. Ältere DLLs fallen dann auf GDScript zurück, statt nach alten Regeln zu rechnen. Ändern `_do_burst`, `_seek`, `_rejoin`, `_check_horde` oder `_tick_rest` Namen oder Parameter, ebenso `stahlfront_run_v5`.
+3. Merkt sich C++ einen weiteren Wert je Einheit (`Calm` in `native/tick.h`), braucht die Variable in `scripts/unit.gd` einen Setter, der `tick_odd` setzt.
+4. `tools/tick_compare.gd` zweimal starten, einmal davon mit `--script-tick --script-run`, und beides noch einmal mit `--marsch`. Die Zeilen `TAKT` müssen gleich sein. Ohne `--script-run` nutzen beide Läufe die Reihenfolge aus `scripts/troops.gd`, und ein Fehler darin fällt nicht auf.
 
 ```powershell
 godot --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tools/tick_compare.gd -- --seed=41 --takte=300 --jeder
