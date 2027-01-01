@@ -146,7 +146,7 @@ struct Session {
     std::map<std::pair<void *, void *>, std::unique_ptr<Traits>> traits;
     double time = 0, delta = 0, rain = 0;
     bool drifted = false;   // zuletzt bewegte Einheit hat die Reserve des Feinrasters fast verbraucht
-    int64_t fired = 0, rushed = 0, failed = 0;   // in diesem Takt: Salven, davon im Durchbruch, misslungene Aufrufe
+    int64_t fired = 0, rushed = 0, points = 0, failed = 0;   // in diesem Takt: Salven, davon im Durchbruch, Wegpunkte, misslungene Aufrufe
     bool openings = false, tactics_off = false;
     uint64_t hostile[64] = {};
     std::unordered_map<uint64_t, Calm> calm;
@@ -218,10 +218,11 @@ const double *traits_of(void *self, Reader &r) {
     return (S.traits[key] = std::move(t))->v;
 }
 
-// GIVE_UP: GDScript muss den Takt übernehmen, geschrieben ist nichts.
-// SHOOT, SEEK: Der Status steht, jetzt ist der Schuss (_do_burst) oder die Zielsuche (_seek) dran, beides in
-// GDScript. Danach geht es mit STATUS_DONE weiter.
-enum Outcome { GIVE_UP, DONE, SHOOT, SEEK };
+// GIVE_UP: GDScript muss den Takt übernehmen. Geschrieben ist nichts, was sein Ergebnis ändert, höchstens tick_odd
+// oder eine schon erledigte Abfrage (Heilung, Hordenbonus) samt neuer Frist.
+// SHOOT, SEEK, REJOIN: Der Status steht, jetzt ist der Schuss (_do_burst), die Zielsuche (_seek) oder der Weg
+// zurück auf den Marsch (_rejoin) dran, alles in GDScript. Danach geht es mit STATUS_DONE weiter.
+enum Outcome { GIVE_UP, DONE, SHOOT, SEEK, REJOIN };
 enum Stage { WHOLE, IN_PARTS, STATUS_DONE };
 
 // quiet: Die gemerkten Werte gelten, tick_odd ist gerade gelesen.
@@ -391,7 +392,7 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
     const Vec3 want0 = r.vec(K->want);
     Vec3 want{0, 0, 0}, next{0, 0, 0};
     double pace = -1, best = 0, stuck0 = 0, stuck = 0;
-    bool followed = false, progressed = false, drop = false, set_resume = false, shoot = false, wipe = false, rush = false;
+    bool followed = false, progressed = false, passed_point = false, drop = false, set_resume = false, shoot = false, wipe = false, rush = false;
     Var path_var;
     r.get(K->path, path_var);
     if (!r.ok || path_var.type() != GDEXTENSION_VARIANT_TYPE_ARRAY) return GIVE_UP;
@@ -402,12 +403,25 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
     // false = GDScript muss übernehmen
     auto follow = [&]() -> bool {
         if (steps == 0 || S.rain >= 0.03) return false;
-        void *first = ArrayOperatorIndexConst(path, 0);
-        if (VariantGetType(first) != GDEXTENSION_VARIANT_TYPE_VECTOR3) return false;
-        next = *static_cast<Vec3 *>(inner[GDEXTENSION_VARIANT_TYPE_VECTOR3](first));
-        const double d = flat(here, next);
-        const bool last = steps == 1;
-        if (d < (last ? 1.0 : 2.2)) return false;
+        auto point = [&](int64_t i) {
+            void *p = ArrayOperatorIndexConst(path, i);
+            if (VariantGetType(p) != GDEXTENSION_VARIANT_TYPE_VECTOR3) r.ok = false;
+            return r.ok ? *static_cast<Vec3 *>(inner[GDEXTENSION_VARIANT_TYPE_VECTOR3](p)) : Vec3{};
+        };
+        next = point(0);
+        double d = flat(here, next);
+        bool last = steps == 1;
+        if (last && d < 1.0) return false;
+        if (!last && d < 2.2) {
+            const Vec3 after_next = point(1);
+            if (d < 0.7 || map.line_open(here.x, here.z, after_next.x, after_next.z)) {
+                passed_point = true;
+                next = after_next;
+                d = flat(here, next);
+                last = steps == 2;
+            }
+        }
+        if (!r.ok || d == 0) return false;
         float dx = float(double(next.x)-here.x), dz = float(double(next.z)-here.z);
         const float len = std::sqrt(dx*dx+dz*dz);
         dx /= len;
@@ -472,12 +486,24 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
         if (!T[T_ARMED] || (T[T_RAID] && !S.tactics_off && steps != 0 && !resume)) return GIVE_UP;
         if (!target) {
             if (scan <= 0) return stage == WHOLE ? GIVE_UP : pass(SEEK);
-            if (resume || !follow()) return GIVE_UP;
+            // Spähtrupps entscheiden nach dem neuen Weg noch einmal anders, das bleibt in GDScript.
+            if (resume) return stage == WHOLE || T[T_RAID] ? GIVE_UP : pass(REJOIN);
+            if (!follow()) return GIVE_UP;
             drop = had_target;
             break;
         }
         if (T[T_BREAK] && !S.tactics_off && !pinned && !resume && steps != 0 && !target_flying) {
-            if (t > r.num(K->_horde_t)) return GIVE_UP;
+            // Auch wenn C++ danach abgibt: GDScript fragt erst nach Ablauf der neuen Frist wieder.
+            if (t > r.num(K->_horde_t)) {
+                static Key check("_check_horde");
+                Var none;
+                GDExtensionCallError e{};
+                VariantCall(self, &check.s, nullptr, 0, &none, &e);
+                if (e.error != GDEXTENSION_CALL_OK) {
+                    ++S.failed;
+                    return GIVE_UP;
+                }
+            }
             const Vec3 dest = r.vec(K->dest);
             const float ahead = float(double(dest.x)-here.x)*float(double(goal.x)-here.x)+
                 float(double(dest.z)-here.z)*float(double(goal.z)-here.z);
@@ -600,6 +626,14 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
         GDExtensionCallError e{};
         VariantCall(&path_var, &clear.s, nullptr, 0, &none, &e);
         S.failed += e.error != GDEXTENSION_CALL_OK;
+    }
+    if (passed_point) {
+        static Key pop("pop_front");
+        Var none;
+        GDExtensionCallError e{};
+        VariantCall(&path_var, &pop.s, nullptr, 0, &none, &e);
+        S.failed += e.error != GDEXTENSION_CALL_OK;
+        ++S.points;
     }
     if (shoot) {
         // Setzt nur Werte an der Einheit selbst (Nachladen, Salve, Tarnung). Die Salve beginnt im nächsten Takt.

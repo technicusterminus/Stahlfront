@@ -907,7 +907,7 @@ func _physics_process(delta: float) -> void:
 	if rescue!=null and rescue.step(self,delta):
 		return
 	# Der Normalfall einer Fußeinheit läuft ganz in C++. Bei false hat sich nichts verändert.
-	# Wer eine der markierten Regeln ändert, zieht native/tick.h nach, zählt den Namen stahlfront_tick_v4
+	# Wer eine der markierten Regeln ändert, zieht native/tick.h nach, zählt den Namen stahlfront_tick_v5
 	# hoch (ältere DLLs fallen dann auf GDScript zurück) und prüft mit tools/tick_compare.gd.
 	if Game.tick_ready and Game.close_valid and Game.time>=shelter_until and not is_vehicle and not flying and not naval \
 			and Game.native_tick.call(self,Engine.get_process_frames(),Game.terrain.heights,Game.motion_cells):
@@ -1347,8 +1347,7 @@ func _do_attackmove(delta: float) -> void:
 	if target != null:
 		if not _resume and not path.is_empty() and not pinned and not Game.Tactics.off and _breakthrough_unit() and not target.flying:
 			if Game.time > _horde_t:
-				_horde_t = Game.time+1.0
-				horde = Game.has_horde_support(self)
+				_check_horde()
 			# Nicht beim Nachladen dem Gegner die schwache Rückseite zeigen.
 			var advance := Vector2(dest.x-position.x,dest.z-position.z)
 			var contact := Vector2(target.position.x-position.x,target.position.z-position.z)
@@ -1364,10 +1363,15 @@ func _do_attackmove(delta: float) -> void:
 		_engage(target, delta)
 		return
 	if _resume:
-		_resume = false
-		_set_path(dest)
+		_rejoin()
 	if _follow(delta):
 		_finish_leg()
+
+## Zurück auf den Marschweg, wenn kein Ziel mehr da ist. native/run.h ruft es direkt und rechnet danach in C++ weiter.
+func _rejoin() -> void:
+	target = null
+	_resume = false
+	_set_path(dest)
 
 # Regel steht auch in native/tick.h (siehe _physics_process).
 func _do_guard(delta: float) -> void:
@@ -1481,9 +1485,13 @@ func _horde_bonus() -> bool:
 	if not def["horde"]:
 		return false
 	if Game.time > _horde_t:
-		_horde_t = Game.time + 1.0
-		horde = Game.has_horde_support(self)
+		_check_horde()
 	return horde
+
+## native/tick.h ruft das ebenso auf, sobald _horde_t abgelaufen ist.
+func _check_horde() -> void:
+	_horde_t = Game.time + 1.0
+	horde = Game.has_horde_support(self)
 
 func _fire(t) -> void:
 	_fire_at(t.position)
@@ -2115,17 +2123,27 @@ func _animate_foot(delta: float) -> void:
 			want_anim = &"Shoot"
 		var shot := want_anim in [&"Shoot",&"CoverShot"]
 		if ap.current_animation != want_anim:
+			var far: bool = _infantry_detail != null and _infantry_detail.visible
 			var walking := ap.current_animation in [&"Walk",&"LowWalk"] and want_anim in [&"Walk",&"LowWalk"]
-			var phase := ap.current_animation_position/maxf(ap.current_animation_length,0.001) if walking else 0.0
+			var at: float = _infantry_detail.clip_time() if far else ap.current_animation_position
+			var phase := at/maxf(ap.current_animation_length,0.001) if walking else 0.0
 			ap.play(want_anim,0.06 if shot or diving or bracing else 0.19)
+			var start := -1.0
+			var pose := true
 			if want_anim==&"field/Brace":
-				ap.seek(Game.time-_brace_at,true)
+				start = Game.time-_brace_at
 			elif want_anim==&"field/Dive":
-				ap.seek(Game.time-_dive_at,true)
+				start = Game.time-_dive_at
 			elif not shot:
-				ap.seek(phase*ap.current_animation_length if walking else fposmod(_anim_t, maxf(ap.current_animation_length, 0.001)))
+				pose = false
+				start = phase*ap.current_animation_length if walking else fposmod(_anim_t, maxf(ap.current_animation_length, 0.001))
 			elif _last_animated_shot == _last_fire_t:
-				ap.seek(Game.time-_last_fire_t,true)
+				start = Game.time-_last_fire_t
+			if start >= 0.0:
+				if far:
+					_infantry_detail.begin_at(start)
+				else:
+					ap.seek(start,pose)
 		var pace := 1.0
 		if want_anim in [&"Walk",&"LowWalk",&"field/Limp",&"field/Pull"]:
 			var stride := 0.888 if want_anim in [&"LowWalk",&"field/Pull"] else (1.136 if def.model=="worker" else (1.204 if def.model=="inf_at" else 1.292))

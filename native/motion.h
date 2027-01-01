@@ -20,6 +20,24 @@ struct MapView {
     bool free(float x, float z, bool sea) const {
         return mask[cell(z)*half+cell(x)] == (sea ? 1 : 0);
     }
+    bool open(int x, int z) const {
+        return x >= 0 && z >= 0 && x < half && z < half && mask[z*half+x] == 0;
+    }
+    // Wie Game.line_clear für Fußeinheiten.
+    bool line_open(float ax, float az, float bx, float bz) const {
+        int x = cell(ax), z = cell(az);
+        const int ex = cell(bx), ez = cell(bz), across = std::abs(ex-x), along = std::abs(ez-z);
+        const int sx = (ex > x)-(ex < x), sz = (ez > z)-(ez < z);
+        int64_t i = 0, j = 0;
+        while (x != ex || z != ez) {
+            const int64_t dx = (2*i+1)*along, dz = (2*j+1)*across;
+            if (dx == dz && (!open(x+sx, z) || !open(x, z+sz))) return false;
+            if (dx <= dz) { x += sx; ++i; }
+            if (dz <= dx) { z += sz; ++j; }
+            if (!open(x, z)) return false;
+        }
+        return true;
+    }
     double sample(double x, double z) const {
         const int stride = half*2+1;
         const double fx = std::clamp(double(x)+half, 0.0, half*2-0.001);

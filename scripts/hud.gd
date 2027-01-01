@@ -1161,7 +1161,7 @@ func _process(delta: float) -> void:
 				if (ms / 90) % 23 == 0 or (ms / 90) % 37 == 0:
 					lbl_power.modulate.a = 0.4
 		var ok = Game.has_power(Game.human)
-		lbl_power.add_theme_color_override("font_color", Color(0.6, 1.0, 0.7) if ok else Color(1.0, 0.4, 0.35))
+		_tint(lbl_power, Color(0.6, 1.0, 0.7) if ok else Color(1.0, 0.4, 0.35))
 		power_bar.max_value = max(1, p["power_prod"])
 		power_bar.value = min(p["power_use"], p["power_prod"])
 	btn_rank.text = (ui["rank"] % p["rank"]) + " · %d %s" % [p["points"], ui["point"][0 if p["points"] == 1 else 1]]
@@ -1180,7 +1180,7 @@ func _process(delta: float) -> void:
 		lbl_daytime.text = Game.daynight.clock_text(Game.hour)
 		var nightly = Game.daynight.night_amount(Game.hour)
 		RenderingServer.global_shader_parameter_set("night", float(nightly))
-		lbl_daytime.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6).lerp(Color(0.6, 0.75, 1.0), nightly))
+		_tint(lbl_daytime, Color(1.0, 0.9, 0.6).lerp(Color(0.6, 0.75, 1.0), nightly))
 	_refresh_t -= delta
 	var sig = _selection_sig()
 	if sig != _sig:
@@ -1206,6 +1206,11 @@ func _process(delta: float) -> void:
 			_refresh_powers()
 	_update_info()
 	_sell_armed = max(0.0, _sell_armed - delta)
+
+## Nur bei einer Änderung, denn jeder Aufruf setzt und zeichnet den Text neu.
+func _tint(label: Label, color: Color) -> void:
+	if label.get_theme_color(&"font_color") != color:
+		label.add_theme_color_override(&"font_color", color)
 
 func _fmt(n: int) -> String:
 	var s = str(abs(n))

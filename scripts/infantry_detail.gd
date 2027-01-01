@@ -14,6 +14,7 @@ var _playing := &""
 var _loops := false
 var _rig: Skeleton3D
 var _elapsed := 0.0
+var _start := -1.0   # aus der Ferne gesetzte Stelle der Bewegung, sonst gilt der AnimationPlayer
 var _length := 1.0
 var _face: MeshInstance3D
 var _flinch
@@ -204,7 +205,15 @@ func restart_shot() -> void:
 	_clip = -1
 	if _shared:
 		crowd.call(self,_player,2)
-	_player.seek(0.0,false)
+	_start = 0.0
+
+## Nur in der Fernansicht: Die neue Bewegung beginnt an dieser Stelle. AnimationPlayer.seek würde dafür das
+## ausgeblendete Skelett einmal ganz durchrechnen.
+func begin_at(time: float) -> void:
+	_start = time
+
+func clip_time() -> float:
+	return _start if _start >= 0.0 else _player.current_animation_position
 
 ## Fernmodelle im Spiel rechnet Game einmal je Bild gemeinsam (native/crowd.h), der eigene _process ruht
 ## dann. Ohne DLL und in eigenen Ansichten (Porträt, Modellschau) läuft er wie bisher.
@@ -238,7 +247,7 @@ func _read_clip() -> PackedFloat64Array:
 			_switch(false)
 			return PackedFloat64Array()
 		_length = maxf(0.001,_player.current_animation_length)
-		_elapsed = _player.current_animation_position
+		_elapsed = clip_time()
 		_loops = _player.get_animation(playing).loop_mode != Animation.LOOP_NONE
 	return PackedFloat64Array([_clip,_length,_elapsed,int(_loops)])
 
@@ -271,6 +280,7 @@ func _switch(far: bool) -> void:
 		# Auch das ausgeblendete Skelett rechnet sonst in jedem Bild weiter.
 		_rig.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 		_clip = -1
+		_start = -1.0
 	else:
 		_share(false)
 		_original.top_level = false
@@ -279,6 +289,9 @@ func _switch(far: bool) -> void:
 		_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 		if _clip >= 0 and _player.current_animation == Palette.CLIPS[_clip]:
 			_player.seek(_elapsed,true)
+		elif _start >= 0.0:
+			_player.seek(_start,true)
+		_start = -1.0
 		_original.show()
 	visible = far
 	if far and crowd.is_valid() and is_inside_tree() and get_viewport() == get_tree().root:

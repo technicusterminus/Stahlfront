@@ -8,6 +8,8 @@ extends SceneTree
 ## --raster: stellt zusätzlich in jedem dritten Takt das Raster und die Umgebungssuchen aus C++ (native/grid.h)
 ## denen aus GDScript gegenüber, am selben Zustand und im selben Lauf.
 ## --script-crowd statt --script-tick prüft genauso die Fernmodelle (native/crowd.h).
+## --marsch: dazu kurze Wege aus eng gesetzten Wegpunkten, auch quer durch Hindernisse, und seltene Zustände wie Deckung
+## oder Betäubung. Ohne das kommt beides kaum vor.
 ## --zeige=312: gibt in diesem Takt alle Werte aus, um die erste Abweichung zu finden.
 
 # Reine Darstellung oder Zwischenspeicher des jeweiligen Rechenwegs.
@@ -77,11 +79,15 @@ func _run() -> void:
 			print("TAKT ",tick," ",state," Einheiten ",game.units.size())
 		if mixed and tick%45 == 20:
 			_shuffle_orders()
+		if args.has("marsch") and tick%15 == 7:
+			_short_paths()
+		if args.has("marsch") and tick%5 == 1:
+			_rare_states()
 		if mixed and tick%45 == 5:
 			# Nur umsortieren, ohne neue Einheit: Die Zahl der Kinder bleibt gleich.
 			for i in 40:
 				game.units_root.reorder(game.units[orders.randi()%game.units.size()])
-	print("ENDE ",total," C++ ",game.unit_ticks," Schüsse ",game.shot_ticks," Suchen ",game.scan_ticks," Salven ",game.fire_ticks," im Durchbruch ",game.rush_ticks,
+	print("ENDE ",total," C++ ",game.unit_ticks," Schüsse ",game.shot_ticks," Suchen ",game.scan_ticks," Salven ",game.fire_ticks," im Durchbruch ",game.rush_ticks," zurück auf den Weg ",game.rejoin_ticks," Wegpunkte ",game.point_ticks,
 		" abgewiesene Aufrufe ",game.failed_calls," danach abgegeben ",game.rest_ticks,
 		" befördert ",promoted," Gebäude gefallen ",fallen," fertig geworden ",finished," Mission ",game.mission != null," Fernmodelle ",distant," gemeinsam ",shared," mitgefahren ",riding)
 	if args.has("raster"):
@@ -292,6 +298,56 @@ func _shuffle_orders() -> void:
 						u.cmd_move(u.position+Vector3(away.x,0,away.z),true)
 						u.target = t
 	_shuffle_tree()
+
+func _short_paths() -> void:
+	for u in game.units:
+		if u.is_vehicle or u.flying or u.carrier != null or u.garrison >= 0 or orders.randf() > 0.4:
+			continue
+		var points: Array = []
+		var at: Vector3 = u.position
+		for i in orders.randi_range(1,5):
+			at += Vector3(orders.randf_range(-2.6,2.6),0,orders.randf_range(-2.6,2.6))
+			points.append(at)
+		u.cmd_move(at,orders.randf() < 0.6)
+		u.path = points
+		if u.order == "attackmove" and orders.randf() < 0.3:
+			# Gerade kein Ziel mehr, zurück auf den Marschweg.
+			u.target = null
+			u._resume = true
+			u.scan_t = 0.2
+
+## Der Schutz nach einer Bergung wirkt nur bei wartenden Einheiten, deren Ziel außer Reichweite steht.
+func _shelter() -> void:
+	for u in game.units:
+		if u.order not in ["idle","guard"] or u.weapon == null or u.is_vehicle or u.flying or game.time < u.shelter_until:
+			continue
+		for other in game.units:
+			var beyond: float = game.flat_dist(u.position,other.position)-u.weapon.range
+			if beyond > 1.0 and beyond < 8.0 and u.can_target(other):
+				u.target = other
+				u.shelter_until = game.time+0.2
+				return
+
+## Was C++ sich je Einheit merkt, wechselt hier einzeln und ohne Befehl im selben Takt. Ein Befehl ließe ohnehin alles
+## neu lesen und verdeckte einen fehlenden Setter in scripts/unit.gd.
+func _rare_states() -> void:
+	for i in 24:
+		var u = game.units[orders.randi()%game.units.size()]
+		if u.is_vehicle or u.flying or u.carrier != null or u.garrison >= 0:
+			continue
+		match i%8:
+			0: u.stun_until = game.time+0.2
+			1: _shelter()
+			2: u.path_wait = 4
+			3:
+				u.cover_until = game.time+0.6
+				u.cover_goal = u.position+Vector3(orders.randf_range(-4,4),0,orders.randf_range(-4,4))
+			4: u.max_shield = 40.0
+			5: u.max_hp += 10.0
+			6: u._dive_at = game.time
+			7:
+				if u.weapon != null:
+					u.weapon = u.weapon.merged({"range":u.weapon.range+1.0},true)
 
 ## Neue, gefallene, umsortierte, ein- und aussteigende Einheiten: Die Reihenfolge im Baum ist die Rechenreihenfolge.
 func _shuffle_tree() -> void:
