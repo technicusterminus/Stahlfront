@@ -56,7 +56,9 @@ func _run() -> void:
 	var center: Color = scars.sample(at)
 	check(center.r>0.86 and center.b>0.86 and center.a>0.8,"Trichter und Ruß")
 	check(scars.offset(at)<-0.21 and scars.offset(at+Vector3.RIGHT*2.15)>0.05,"Tiefer Kern und aufgeworfener Rand")
-	check(t.height_at(at.x,at.z)==original,"Unveränderte Fahrhöhe")
+	check(t.height_at(at.x,at.z)==original,"Laufender Takt behält seine Höhen")
+	game.refresh_unit_index()
+	check(t.height_at(at.x,at.z)<original-0.4,"Krater im nächsten Bewegungstakt")
 	fx.fire_patch(fire,2.4,1.0)
 	var stain: Color = scars.sample(fire)
 	check(stain.b>0.9 and stain.r==0.0 and stain.g==0.0 and stain.a==0.0,"Feuer hinterlässt nur Asche")
@@ -111,7 +113,7 @@ func _run() -> void:
 		quit(2)
 		return
 	var legacy := saved.duplicate()
-	for k in ["scars","fall_dirs","charred","fences"]:
+	for k in ["scars","craters","fall_dirs","charred","fences"]:
 		legacy.erase(k)
 	check(state.valid(legacy),"Alte Spielstände bleiben gültig")
 	var bad := saved.duplicate()
@@ -128,6 +130,7 @@ func _run() -> void:
 		await process_frame
 	var loaded = game.terrain.battle
 	check(game.running and loaded.scars.image.get_data()==saved.scars,"Bodenkarte bytegenau geladen")
+	check(game.terrain.craters.mask.image.get_data()==saved.craters.mask and game.terrain.height_at(at.x,at.z)<original-0.4,"Kraterhöhe wiederhergestellt")
 	check(loaded.fences.broken==saved.fences and not loaded.fences.broken.is_empty(),"Zaunbruch wiederhergestellt")
 	check(veg.fall_dirs.get(forest,Vector3.ZERO).is_equal_approx(Vector3.RIGHT) and veg.charred.has(forest),"Fallrichtung und Brandschaden wiederhergestellt")
 	check(not game.astar.is_point_solid(forest),"Weg nach dem Laden frei")

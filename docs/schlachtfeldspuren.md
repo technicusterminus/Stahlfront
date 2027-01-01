@@ -39,8 +39,8 @@ Dieselbe Stelle in der neuen Version vor dem Feuer, beim Brand und nach dem Erl�
 
 ## Auswirkungen auf die Partie
 
-- Das sichtbare Geländeraster senkt sich im Zentrum um bis zu 30 cm und hebt sich am Rand um bis zu 14 cm. Die Fahrhöhe, Bauplätze und Deckungswerte bleiben unverändert. Gefällte Bäume geben wie bisher ihre Rasterzelle für die Wegfindung frei.
-- Die Darstellung von Kratern, Brandspuren und Zaunbruch hängt von der Sicht beim Treffer ab. Dadurch verraten diese Effekte keine Gefechte im Kriegsnebel. Das Freimachen von Wegen durch umstürzende Bäume erfolgt für alle Teilnehmer gleich.
+- Die Aufnahmen zeigen die erste Version der dauerhaften Spuren. Mit der [Kraterphysik](kraterphysik.md) beeinflussen die Einschläge inzwischen Fahrhöhe, Tempo und Infanteriedeckung. Gefällte Bäume geben ihre Rasterzelle für die Wegfindung frei.
+- Die Simulation berechnet Krater und freie Wege für alle Teilnehmer gleich. Krater im Kriegsnebel werden bei der nächsten Aufklärung sichtbar. Die Darstellung von Brandspuren und Zaunbruch hängt von der Sicht beim Treffer ab.
 - Druckwellen und Rauch klingen ab. Die bleibenden Bodenschäden teilen sich pro Partie eine Textur mit höchstens 1024 × 1024 Bildpunkten. Spätere Treffer verdrängen keine älteren Spuren. Auf einer neuen Karte beginnt die Fläche wieder unbeschädigt.
 - Spielstände enthalten die Bodenkarte, Fallrichtungen, verkohlte Baumzellen und zerstörte Zaunabschnitte. Beim Laden stehen abgebrochene Pfosten und liegende Bäume bereits an ihrer Endposition. Alte Spielstände bekommen für bereits gefällte Bäume eine feste Richtung aus der Rasterzelle.
 

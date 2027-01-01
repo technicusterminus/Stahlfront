@@ -14,6 +14,7 @@ var sea = PackedByteArray()       # 1 = schiffbares Wasser des zusammenhängende
 var _starts: Array = []
 var mat: ShaderMaterial
 var battle
+var craters = preload("res://scripts/crater_field.gd").new()
 var water_mat: ShaderMaterial
 var tree_cells: Array = []
 var flat_list: Array = []
@@ -588,14 +589,17 @@ func _cell_of(p: Vector2) -> Vector2i:
 	return Vector2i(int((p.x + Game.HALF) / 2.0), int((p.y + Game.HALF) / 2.0))
 
 func height_at(x: float, z: float) -> float:
+	return sample_height(heights,x,z)
+
+func sample_height(field: PackedFloat32Array,x: float,z: float) -> float:
 	var fx := clampf(x + Game.HALF, 0.0, SIZE - 0.001)
 	var fz := clampf(z + Game.HALF, 0.0, SIZE - 0.001)
 	var ix := int(fx)
 	var iz := int(fz)
 	var tx := fx - ix
 	var index := iz * N + ix
-	var top := lerpf(heights[index], heights[index+1], tx)
-	var bottom := lerpf(heights[index+N], heights[index+N+1], tx)
+	var top := lerpf(field[index], field[index+1], tx)
+	var bottom := lerpf(field[index+N], field[index+N+1], tx)
 	return lerpf(top, bottom, fz-iz)
 
 func normal_at(x: float, z: float) -> Vector3:
@@ -705,6 +709,7 @@ func _build_mesh() -> void:
 		mat.set_shader_parameter(pair[0]+"_n", load("res://models/ground/boden_%s_normal.png" % pair[1]))
 	mat.set_shader_parameter("disturbance", battle.texture)
 	mat.set_shader_parameter("ground_scars", battle.scars.texture)
+	mat.set_shader_parameter("crater_shape",Vector2(-battle.scars.DEPTH,battle.scars.RIM))
 
 	mat.set_shader_parameter("fog_tex", Game.fog_tex)
 	mat.set_shader_parameter("occ_tex", Game.occ_tex)

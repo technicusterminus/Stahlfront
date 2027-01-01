@@ -136,7 +136,9 @@ func _impact() -> void:
 	# Die kleinen Blitz-Effekte von Panzergranaten und Raketen liegen unter der
 	# Schwelle für große Explosionen. Nur Bodentreffer reißen die Erde auf.
 	if not hit_air and not toxic and wt in ["shell","rocket"] and Game.terrain.battle != null:
-		Game.terrain.battle.blast(tpos,clampf(splash*0.5,0.86,1.15))
+		var size := clampf(splash*0.5,0.86,1.15)
+		Game.terrain.craters.strike(Game.terrain,tpos,size)
+		Game.terrain.battle.blast(tpos,size)
 	if splash > 0.0:
 		Game.damage_area(tpos, splash, dmg, wt, pid, src, hit_air)
 		if not hit_air and wt in ["artillery", "bomb", "shell"]:
@@ -149,15 +151,15 @@ func _impact() -> void:
 		Strongholds.hit_direct(null, tpos, dmg, wt, pid)
 	match wt:
 		"artillery":
-			FX.explosion(tpos, 1.6 if not toxic else 2.2, toxic)
+			FX.explosion(tpos, 1.6 if not toxic else 2.2, toxic,"",not hit_air)
 			if toxic:
 				FX.toxin_cloud(tpos, 5.0, 4.0)
 		"bomb":
-			FX.explosion(tpos, 1.7)
+			FX.explosion(tpos, 1.7,false,"",not hit_air)
 		"rocket":
 			FX.explosion(tpos, 0.6)
 		"torpedo":
-			FX.explosion(tpos, 1.3)
+			FX.explosion(tpos, 1.3,false,"",false)
 			FX.ring(tpos + Vector3(0, 0.1, 0), Color(0.8, 0.95, 1.0, 0.8), 4.0, 0.8)
 		_:
 			FX.explosion(tpos, 0.5)

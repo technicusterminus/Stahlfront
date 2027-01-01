@@ -6,15 +6,18 @@ var texture: ImageTexture
 var dirty := false
 var _scale: float
 var _side: int
+const DEPTH := 0.58
+const RIM := 0.18
 
 static func resolution(size: int) -> int:
 	return mini(size*3,1024)
 
-func setup(size: int) -> void:
+func setup(size: int, render := true) -> void:
 	_side = resolution(size)
 	_scale = float(_side)/size
 	image = Image.create(_side,_side,false,Image.FORMAT_RGBA8)
-	texture = ImageTexture.create_from_image(image)
+	if render:
+		texture = ImageTexture.create_from_image(image)
 
 func upload() -> void:
 	if dirty:
@@ -27,7 +30,20 @@ func sample(at: Vector3) -> Color:
 
 func offset(at: Vector3) -> float:
 	var mask := sample(at)
-	return mask.g*0.14 - mask.r*0.30
+	return mask.g*RIM - mask.r*DEPTH
+
+## Gleiche bilineare Abtastung wie textureLod am Geländepunkt im Vertexshader.
+func vertex_offset(x: int,z: int) -> float:
+	var fx := clampf(x*_scale-0.5,0.0,_side-1.0)
+	var fz := clampf(z*_scale-0.5,0.0,_side-1.0)
+	var ix := int(fx)
+	var iz := int(fz)
+	var nx := mini(ix+1,_side-1)
+	var nz := mini(iz+1,_side-1)
+	var a := image.get_pixel(ix,iz).lerp(image.get_pixel(nx,iz),fx-ix)
+	var b := image.get_pixel(ix,nz).lerp(image.get_pixel(nx,nz),fx-ix)
+	var cut := a.lerp(b,fz-iz)
+	return cut.g*RIM-cut.r*DEPTH
 
 ## Deterministische Ausläufer in Windrichtung bei Feuer, radialer Auswurf bei Treffern.
 ## Nur das Rechteck des Treffers anfassen. Wiederholte Treffer füllen keine Mulden auf.

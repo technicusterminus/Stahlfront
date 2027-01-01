@@ -425,7 +425,11 @@ static func blast_response(pos: Vector3, size: float) -> void:
 			u._brace_at = Game.time+delay
 		u._foot_state = -1
 
-static func explosion(pos: Vector3, size := 1.0, toxic := false, faction := "") -> void:
+static func explosion(pos: Vector3, size := 1.0, toxic := false, faction := "", ground_hit := true) -> void:
+	# Die Fahrfläche vor jeder Sicht- und Kameraprüfung ändern. Rein optische
+	# Folgeexplosionen an Wracks und Gebäuden dürfen den Spielzustand nicht ändern.
+	if ground_hit and not _warming and not toxic and size>=1.2:
+		Game.terrain.craters.strike(Game.terrain,pos,size)
 	if not _warming and not _seen(pos) and size < 3.0:
 		return
 	if not toxic and pos.y < Game.terrain.WATER_Y + 0.8 and Game.terrain.height_at(pos.x, pos.z) < Game.terrain.WATER_Y - 0.15:
@@ -440,7 +444,7 @@ static func explosion(pos: Vector3, size := 1.0, toxic := false, faction := "") 
 	var s = b / 2.0
 	if size >= 1.2 and not toxic and not _warming and _seen(pos):
 		if Game.terrain.battle != null:
-			Game.terrain.battle.blast(pos, size)
+			Game.terrain.battle.blast(pos,size,ground_hit)
 		_arcs(pos, s, faction)
 	# Feuerball: große, sich überlappende Wolken, die kaum auseinanderfliegen, nach oben aufsteigen und dabei dunkler werden
 	var fire_cols = [Color(1.4, 1.3, 1.1, 0.0), Color(1.4, 1.25, 1.05, 1.0), Color(1.1, 0.95, 0.85, 0.95), Color(0.55, 0.42, 0.38, 0.8), Color(0.18, 0.15, 0.14, 0.5), Color(0.1, 0.09, 0.08, 0)]

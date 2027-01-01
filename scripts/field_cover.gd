@@ -32,6 +32,8 @@ func protected_from(at: Vector3, source: Vector3) -> bool:
 	if distance<1.4 or source.y-at.y>distance*0.45:
 		return false
 	dir /= distance
+	if Game.terrain.craters.protects(Game.terrain,at,dir,distance,source.y-at.y):
+		return true
 	var previous := Vector2i(-1,-1)
 	for i in 6:
 		var along := 0.65+0.52*i
@@ -62,9 +64,13 @@ func choose(unit, source: Vector3) -> Vector3:
 	for z in range(-2,3):
 		for x in range(-2,3):
 			var cell := origin+Vector2i(x,z)
-			if cell==origin or not Game.is_free(cell) or (wrecks.has(cell) and wrecks[cell].until>Game.time):
+			if not Game.is_free(cell) or (wrecks.has(cell) and wrecks[cell].until>Game.time):
 				continue
-			var point := Game.cell_center(cell)
+			var point: Vector3 = Game.terrain.craters.candidate(cell)
+			if not point.is_finite():
+				if cell==origin:
+					continue
+				point = Game.cell_center(cell)
 			var cost := point.distance_squared_to(start)
 			if cost>=score or absf(point.y-start.y)>1.2 or point.distance_to(source)<start.distance_to(source)-0.6:
 				continue
@@ -76,7 +82,7 @@ func choose(unit, source: Vector3) -> Vector3:
 			for other in neighbors:
 				if other==unit or not other.alive or other.flying or other.garrison>=0:
 					continue
-				if Game.flat_dist(other.position,point)<other.radius+unit.radius or other.cover_goal==point:
+				if Game.flat_dist(other.position,point)<other.radius+unit.radius or (other.cover_goal.is_finite() and Game.flat_dist(other.cover_goal,point)<other.radius+unit.radius):
 					occupied = true
 					break
 			if not occupied:
@@ -95,3 +101,5 @@ func on_hit(unit, source: Vector3) -> void:
 				report[unit.owner_id].goals += 1
 		if unit.cover_goal.is_finite():
 			unit.cover_until = Game.time+2.2
+			if Game.terrain.craters.depth(Game.terrain,unit.cover_goal)>=0.20:
+				unit.shelter_until = unit.cover_until

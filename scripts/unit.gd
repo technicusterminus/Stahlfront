@@ -1862,6 +1862,8 @@ func _slope() -> void:
 		var dir := Vector3(want.x, 0, want.z).normalized()
 		var ahead := position + dir * 2.0
 		var slope: float = (Game.terrain.ground_y(ahead.x, ahead.z) - Game.terrain.ground_y(position.x, position.z)) / 2.0
+		if is_vehicle and model.has("hull_motion") and Game.terrain.craters.version>0:
+			slope = Game.terrain.craters.track_slope(Game.terrain,position,ahead,heading,model.hull_motion._track,body.scale.x,slope)
 		var k := 1.8 if is_vehicle else 1.1
 		want *= clampf(1.0 - slope * k, 0.4, 1.15)
 
@@ -1919,8 +1921,9 @@ func _integrate_script(delta: float) -> void:
 		_turn_foot(delta)
 		v = want + sep * 3.0
 	# Auch im Stand belegte Zellen prüfen, etwa nach einem Neubau.
-	# Die Höhenkarte ist während der Partie konstant.
-	if not is_vehicle and not flying and not naval and v == Vector3.ZERO and position == _ground_sample:
+	# Ein frischer Einschlag kann den Boden unter einer stehenden Einheit absenken.
+	if not is_vehicle and not flying and not naval and v == Vector3.ZERO and position == _ground_sample \
+			and (Game.terrain.craters.version==0 or is_equal_approx(position.y,Game.terrain.ground_y(position.x,position.z))):
 		if Game.is_free(Game.world_to_cell(position)):
 			speed_now = 0.0
 			var facing := Basis(Vector3.UP,heading)
@@ -2020,6 +2023,12 @@ func _animate(delta: float) -> void:
 		if n == Vector3.ZERO:
 			n = Game.terrain.normal_at(position.x, position.z)
 		_surface_normal = Vector3.ZERO
+		if model.has("hull_motion"):
+			var contact: Vector4 = Game.terrain.craters.support(Game.terrain,position,heading,model.hull_motion._track,body.scale.x)
+			if contact.y>0.0:
+				n = Vector3(contact.x,contact.y,contact.z)
+			if body.position.y!=contact.w:
+				body.position.y = contact.w
 		if def["bike"]:
 			# Einspurer kippt nicht mit dem Seitenhang, er hält sich selbst aufrecht
 			var side := Vector3(fwd.z, 0, -fwd.x)
@@ -2073,6 +2082,8 @@ func _animate(delta: float) -> void:
 # Regel steht auch in native/tick.h (siehe _physics_process).
 func _animate_foot(delta: float) -> void:
 	var ap := _foot_player
+	var low: bool = pinned or (suppress>0.0 and Game.field_cover.enabled and not Game.Tactics.off and def.model in ["inf","inf_at"] and not def.hero and
+			(cover_goal.is_finite() or Game.terrain.craters.depth(Game.terrain,position)>=0.20))
 	if _infantry_detail != null and visible and not _infantry_detail.visible:
 		_infantry_detail.react(delta,clampf(speed_now/maxf(0.1,def.speed),0,1),
 			pinned or Game.time-_last_fire_t<0.65,Game.time-last_hit_t<0.13)
@@ -2081,14 +2092,14 @@ func _animate_foot(delta: float) -> void:
 		var firing := Game.time - _last_fire_t < 0.5 and _has_shoot
 		var hurt: bool = _infantry_detail != null and hp <= max_hp * 0.35
 		var treating: bool = Game.time < treating_until and not firing and speed_now <= 0.4 and not is_instance_valid(target)
-		var diving: bool = Game.time>=_dive_at and Game.time - _dive_at < 1.6
+		var diving: bool = Game.time>=_dive_at and Game.time - _dive_at < 1.6 and ap.has_animation(&"field/Dive")
 		var bracing: bool = Game.time>=_brace_at and Game.time-_brace_at<1.05 and not firing
 		if diving and (speed_now > 0.4 or firing or cover_goal.is_finite()):
 			_dive_at = -99.0
 			diving = false
 		if _infantry_detail != null and _infantry_detail.visible:
 			# Aus der Ferne nur bei einer Änderung an den AnimationPlayer gehen.
-			var state := int(pinned)+(2 if speed_now > 0.4 else 0)+(4 if firing else 0)+8*int(hurt)+16*int(diving)+32*int(treating)
+			var state := int(low)+(2 if speed_now > 0.4 else 0)+(4 if firing else 0)+8*int(hurt)+16*int(diving)+32*int(treating)
 			state += 64*int(bracing)+128*int(rescue!=null)
 			if rescue!=null and rescue.pose(self)==&"LowWalk":
 				state += 512
@@ -2115,7 +2126,7 @@ func _animate_foot(delta: float) -> void:
 			want_anim = &"field/Aid"
 		elif hurt and not firing and not pinned:
 			want_anim = &"field/Limp" if speed_now > 0.4 else &"field/Wounded"
-		elif pinned and ap.has_animation(&"Crouch"):
+		elif low and ap.has_animation(&"Crouch"):
 			want_anim = &"LowWalk" if speed_now > 0.4 else &"Crouch"
 			if firing and speed_now <= 0.4 and ap.has_animation(&"CoverShot"):
 				want_anim = &"CoverShot"
@@ -2507,7 +2518,7 @@ func die(killer_pid: int, killer) -> void:
 	var ap = aim_point()
 	if is_vehicle:
 		var size: float = (1.3 if not flying else 1.5) * float(def["scale"])
-		FX.explosion(ap, size, false, def.faction)
+		FX.explosion(ap, size, false, def.faction, false)
 		var detailed: bool = model.has("hull_motion") and carrier==null and visible and Game.is_visible_cell(ap) \
 			and DisplayServer.get_name()!="headless" and Game.cam!=null \
 			and Game.cam.cam.global_position.distance_squared_to(position)<87.0*87.0 \
@@ -2727,7 +2738,7 @@ static func _crash_fall(tw: Tween, b: Node3D, fwd: Vector3, spd: float, wing: bo
 	var boom := func():
 		if not is_instance_valid(b):
 			return
-		FX.explosion(land + Vector3(0, 0.6, 0), 1.6 * sc)
+		FX.explosion(land + Vector3(0, 0.6, 0), 1.6 * sc,false,"",false)
 		FX.dust(land, 2.2 * sc)
 		FX.scorch(land, 5.5 * sc)
 		if trail != null and is_instance_valid(trail):

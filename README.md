@@ -522,6 +522,8 @@ Der [Vorher-nachher-Vergleich mit 96 Soldaten](docs/grafik-schlachtfeld.md) zeig
 
 Nach dem Gefecht bleiben Krater, Brandflächen, umgestürzte Bäume und gebrochene Holzzäune bis zum Ende der Partie erhalten, auch nach dem Laden. [Drei animierte Vergleiche und die Schauplätze eine Minute später](docs/schlachtfeldspuren.md) zeigen, wie sich das Gelände verändert.
 
+Panzer fahren durch Einschlagkrater. Die Steigung unter beiden Ketten bestimmt ihr Tempo, die Auflage der Laufrollen bestimmt die Neigung der Wanne. Schützen und Panzerjäger suchen unter Feuer erreichbare Mulden. Deckt der Rand die Schussrichtung ab, sinkt der Schaden durch Gewehr- und MG-Feuer vom Boden um 28 %. [Kraterfahrten und Deckung im Vorher-Nachher-Vergleich](docs/kraterphysik.md).
+
 Der [Belastungstest mit 200 und 400 Soldaten](docs/grosse-gefechte.md) trennt die Bildrate der Übersicht vom laufenden Gefecht. Bei vielen sichtbaren Figuren und niedriger Bildrate reduziert das Spiel vorübergehend die Grafikdetails der Übersicht. Beim Heranzoomen kehrt die vorherige Qualität zurück. Die Bedienoberfläche behält ihre volle Auflösung.
 
 - **Rendering:** Forward+ mit SSAO, SSIL, Glow, ACES-Tonemapping, Volumennebel, 4-stufige Sonnenschatten.

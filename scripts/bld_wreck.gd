@@ -226,7 +226,7 @@ static func collapse(b: Node3D,attacker = null) -> void:
 	var start := p0+Vector3.UP*minf(1.5,height*0.3)
 	if detailed:
 		start += wreck.global_basis*wreck.front*half*0.57
-	FX.explosion(start,half*(0.29 if detailed else 0.56),false,faction)
+	FX.explosion(start,half*(0.29 if detailed else 0.56),false,faction,false)
 	var sequence: Tween = wreck.create_tween().set_parallel(true)
 	if b.complete:
 		for i in 2:
@@ -234,7 +234,7 @@ static func collapse(b: Node3D,attacker = null) -> void:
 			var at: Vector3 = wreck.to_global(offset+Vector3.UP*0.8)
 			sequence.tween_callback(func():
 				if Game.is_visible_cell(at):
-					FX.explosion(at,0.83 if detailed else 1.05,false,faction)
+					FX.explosion(at,0.83 if detailed else 1.05,false,faction,false)
 			).set_delay(dur*(0.18+0.29*i))
 	# Podest, kleine Anbauten und Rest des Tragwerks verschwinden im Staub.
 	var tw := body.create_tween().set_parallel(true)

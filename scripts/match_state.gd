@@ -8,6 +8,7 @@ const Strongholds = preload("res://scripts/strongholds.gd")
 const Transport = preload("res://scripts/transport.gd")
 const Vegetation = preload("res://scripts/vegetation.gd")
 const GroundScars = preload("res://scripts/ground_scars.gd")
+const COVER := "cover_goal cover_source cover_retry cover_until shelter_until"
 const GAME := "time rain rain_target reveals _alert_t last_alert_pos last_combat_pos last_combat_t _fog_t _vic_t mission_faction"
 const UNIT := "transform def regen stun_until frenzy_until weapon hp max_hp suppress pinned order dest path waypoints march_speed _formation_slot guard_pos heading speed_now want tilt_n cd scan_t repath_t burst_left burst_t burst_pos xp ability_ready_t ability_state ability_t rank last_hit_t stuck_t slot_tries path_wait _progress_point _best_distance _close_pass_until horde _horde_t _resume cargo h_state h_kind cargo_kind h_timer _home_t _weld_t _anim_t _fly_cur _bank shield max_shield upgrades speed_mult garrison garrison_slot enter_idx shield_link field_aid _shield_link_check _shield_fx_t _still_t _last_fire_t _last_animated_shot salvage aura _aura_t _hangar_t unload_goal drop_t drop_count land_t land_until"
 const LINKS := "target burst_target ability_target h_depot h_home build_target carrier board_target capture_target"
@@ -85,6 +86,7 @@ static func capture(main) -> Dictionary:
 		"trees_down": Vegetation.felled.duplicate(),
 		"fall_dirs": Vegetation.fall_dirs.duplicate(), "charred": Vegetation.charred.keys(),
 		"scars": Game.terrain.battle.scars.image.get_data(), "fences": Game.terrain.battle.fences.broken.duplicate(),
+		"craters": Game.terrain.craters.capture(),
 		"day": _fields(Game.daynight, "start_hour cycle_minutes hour"), "review": _fields(Game.battle_review, REVIEW)}
 	for d in Game.depots:
 		state.depots.append({"id": Game.nid(d), "supply": d.supply})
@@ -99,6 +101,8 @@ static func capture(main) -> Dictionary:
 			item.merge({"state": _fields(o, UNIT), "refs": _refs(o, LINKS), "wings": Game.nids(o._wings),
 				"riders": Game.nids(o.passengers),
 				"stealth": o.stealthed, "body": o.body.transform})
+			if o.cover_goal.is_finite() or maxf(o.cover_until,o.shelter_until)>Game.time or o.cover_retry>Game.time:
+				item.state.merge(_fields(o,COVER))
 			if o.model.has("field_drive"):
 				item["field_drive"] = o.model.field_drive.snapshot()
 			if o.model.has("hull_motion"):
@@ -205,6 +209,18 @@ static func _valid_landscape(s: Dictionary, grid: int) -> bool:
 	var side := GroundScars.resolution(int(s.cfg.map["size"]))
 	if s.has("scars") and (not s.scars is PackedByteArray or s.scars.size()!=side*side*4):
 		return false
+	var field = s.get("craters",{})
+	if not field is Dictionary:
+		return false
+	if not field.is_empty():
+		if not field.get("mask") is PackedByteArray or field.mask.size()!=side*side*4 or not field.get("hidden") is Dictionary:
+			return false
+		for cell in field.hidden:
+			if not cell is Vector2i or cell.x<0 or cell.y<0 or cell.x>=grid or cell.y>=grid:
+				return false
+			var radius = field.hidden[cell]
+			if not radius is float or not is_finite(radius) or radius<=0.0 or radius>14.0:
+				return false
 	for name in ["trees_down","charred"]:
 		if not s.get(name,[]) is Array:
 			return false
@@ -224,6 +240,8 @@ static func restore(main, state: Dictionary) -> void:
 	var battle = Game.terrain.battle
 	if state.has("scars"):
 		battle.scars.restore(state.scars)
+		# Vor der Kraterphysik waren nur die sichtbaren Mulden gespeichert.
+		Game.terrain.craters.restore(Game.terrain,state.get("craters",{"mask":state.scars,"hidden":{}}))
 	battle.fences.restore(state.get("fences",{}))
 	for c in state.get("charred",[]):
 		Vegetation.char_tree(c)
@@ -266,6 +284,7 @@ static func restore(main, state: Dictionary) -> void:
 		else:
 			o = Game.spawn_unit(item.type, item.owner, item.state.transform.origin, story_tags.get(item.id, ""))
 			_apply(o, item.state, UNIT)
+			_apply(o, item.state, COVER)
 			o.ability_option = item.get("ability_option", "")
 			o.target_marks = item.get("target_marks", {}).duplicate()
 			o.body.transform = item.body

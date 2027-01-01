@@ -935,6 +935,7 @@ func _physics_process(delta: float) -> void:
 	if _fog_t <= 0.0:
 		_fog_t = 0.2
 		update_fog()
+		terrain.craters.reveal(terrain)
 	_vic_t -= delta
 	if _vic_t <= 0.0:
 		_vic_t = 2.0
@@ -952,6 +953,8 @@ func sample_battle_review(force := false) -> void:
 
 # Regel steht auch in native/grid.h. Prüfen: tools/tick_compare.gd -- --raster
 func refresh_unit_index(delta := 0.0) -> void:
+	if terrain!=null:
+		terrain.craters.flush(terrain)
 	group_result.clear()
 	tick_ready = false
 	grid_ready = false

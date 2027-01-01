@@ -14,6 +14,7 @@ uniform sampler2D earth_tex : source_color, repeat_enable, filter_linear_mipmap_
 uniform sampler2D earth_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D disturbance : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2D ground_scars : hint_default_transparent, filter_linear, repeat_disable;
+uniform vec2 crater_shape;
 uniform sampler2D fog_tex : filter_linear, repeat_disable;
 uniform float map_size = 240.0;
 uniform sampler2D occ_tex : filter_linear, repeat_disable;
@@ -47,7 +48,9 @@ vec3 cover(sampler2D tex, vec2 xz) {
 
 void vertex() {
 	vec2 cut = textureLod(ground_scars, UV, 0.0).rg;
-	VERTEX.y += cut.g*0.14 - cut.r*0.30;
+	if (VERTEX.y > -0.6) {
+		VERTEX.y = max(-0.6,VERTEX.y+dot(cut,crater_shape));
+	}
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = NORMAL;
 }

@@ -63,7 +63,7 @@ static func collapse(s: Dictionary, instant: bool) -> void:
 	collapse_fx.roof = h*0.68
 	collapse_fx.duration = FALL_TIME
 	collapse_fx.split(body)
-	FX.explosion(p + Vector3(0, minf(2.0, h * 0.3), 0), 1.7)
+	FX.explosion(p + Vector3(0, minf(2.0, h * 0.3), 0), 1.7,false,"",false)
 	ruin.scale = Vector3(1, 0.05, 1)
 	var tw := body.create_tween().set_parallel(true)
 	tw.tween_property(body, "position:y", -h * 0.85, FALL_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)

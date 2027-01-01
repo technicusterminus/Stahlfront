@@ -12,6 +12,7 @@ var _velocity := PackedFloat32Array()
 var _slope := PackedFloat32Array()
 var _previous := Transform3D.IDENTITY
 var _settled := false
+var _ground_version := -1
 var _flat := true
 var _crown := 0.0
 
@@ -31,8 +32,10 @@ func axle_at(z: float) -> int:
 	return found
 
 func step(frame: Transform3D,terrain,dt: float) -> bool:
-	if _settled and frame.is_equal_approx(_previous):
+	var version: int = terrain.craters.version if terrain is Node3D else 0
+	if _settled and _ground_version==version and frame.is_equal_approx(_previous):
 		return false
+	_ground_version = version
 	_previous = frame
 	_settled = true
 	_flat = true

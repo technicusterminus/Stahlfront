@@ -36,10 +36,10 @@ func burn(at: Vector3, radius: float) -> void:
 		scars.stamp(at,radius,false)
 		set_process(true)
 
-func blast(at: Vector3, size: float) -> void:
+func blast(at: Vector3, size: float, crater := true) -> void:
 	if size < 0.85 or not _on_land(at,minf(size+1.0,3.0)):
 		return
-	scars.stamp(at,size*1.52,true)
+	scars.stamp(at,size*1.52,crater)
 	fences.blast(at,size*1.35)
 	if _marks.size() >= MAX_MARKS:
 		_marks.pop_front()

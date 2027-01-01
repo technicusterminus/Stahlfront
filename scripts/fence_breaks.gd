@@ -109,4 +109,6 @@ func _snap(key: Vector2i, push: Vector3, instant: bool) -> void:
 		splinters.create_tween().tween_method(move,0.0,1.15,1.15)
 
 func _height(p: Vector3) -> float:
-	return Game.terrain.height_at(p.x,p.z)+Game.terrain.battle.scars.offset(p)
+	var t = Game.terrain
+	var base: float = t.height_at(p.x,p.z) if t.craters.original.is_empty() else t.sample_height(t.craters.original,p.x,p.z)
+	return base+t.battle.scars.offset(p)
