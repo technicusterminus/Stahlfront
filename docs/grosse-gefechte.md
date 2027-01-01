@@ -213,7 +213,7 @@ Gefecht mit 400 Fußeinheiten, Seed 41, 150 Schritte, ohne Grafik und Ton, Stand
 | Median | 15,2 ms | 12,1 ms | −20 % |
 | langsamste 5 %, Spanne der Läufe | ab 32,7 bis 36,8 ms | ab 25,6 bis 29,7 ms | rund −18 % |
 
-Bei der mittleren Rechenzeit weichen die Läufe desselben Stands höchstens 2 % voneinander ab, alt gegen alt ergab 1 % Unterschied. Ein fünfter neuer Lauf zählt nicht mit, weil der Prozessor dabei höher getaktet war. Er zeigt auch, dass sich Zeiten nicht über die Vergleichslast auf einen anderen Takt umrechnen lassen: Umgerechnet wäre derselbe Stand dort rund 20 % langsamer als in den übrigen Läufen. **Ob 95 % der Schritte jetzt unter 16 ms liegen, ist deshalb offen**, ebenso die Bildrate mit Grafik. Beides braucht eine Messung am Netz.
+Bei der mittleren Rechenzeit weichen die Läufe desselben Stands höchstens 2 % voneinander ab, alt gegen alt ergab 1 % Unterschied. Ein fünfter neuer Lauf zählt nicht mit, weil der Prozessor dabei höher getaktet war. Er zeigt auch, dass sich Zeiten nicht über die Vergleichslast auf einen anderen Takt umrechnen lassen: Umgerechnet wäre derselbe Stand dort im Median 17 % langsamer als in den übrigen Läufen. **Ob 95 % der Schritte jetzt unter 16 ms liegen, ist deshalb offen**, ebenso die Bildrate mit Grafik. Beides braucht eine Messung am Netz.
 
 Physik und Navigation der Engine kosten hier nichts Messbares, ebenso die ausgeblendeten Skelette der Fernfiguren. Dort ist nichts zu holen.
 
