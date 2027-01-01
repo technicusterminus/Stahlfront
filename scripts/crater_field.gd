@@ -87,6 +87,8 @@ func flush(t) -> void:
 						deepest = original[k]-values[k]
 						_deep[cell] = Vector3(ix-Game.HALF,values[k],iz-Game.HALF)
 	t.heights = values
+	for area in _changes:
+		t.furrows.terrain_changed(t,area)
 	_changes.clear()
 	version += 1
 

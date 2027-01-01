@@ -98,7 +98,17 @@ func _wheels() -> void:
 	var state: int = game.rng.state
 	field.cut(t,Vector2(x,at.z-1),Vector2(x,at.z+5),0.7,0.20,false)
 	_wait(28,1.0)
-	check(saved==field.shown.capture(),"Verdeckte Spur bleibt unsichtbar")
+	# Der Pegel in sichtbaren Rillen ändert sich weiterhin. Das Tiefenprofil
+	# darf sich durch eine verdeckte Fahrt auf keiner Kachel verändern.
+	var unchanged := true
+	for index in field.shown._tiles:
+		var data: PackedByteArray = field.shown._tiles[index].get_data()
+		var previous: PackedByteArray = saved.get(index,PackedByteArray())
+		for i in range(0,data.size(),4):
+			if data[i]!=(previous[i] if not previous.is_empty() else 0):
+				unchanged = false
+				break
+	check(unchanged and field.shown.sample(Vector2(x,at.z)).g8==0,"Verdeckte Spur bleibt unsichtbar")
 	_drive(truck,40,4.2)
 	check(truck.speed_now<4.04 and truck.body.position.y<-0.035 and truck.global_basis.y.x>0.02,"Lkw mit zwei Rädern in der Furche")
 	check(state==game.rng.state,"Kein Simulationszufall")

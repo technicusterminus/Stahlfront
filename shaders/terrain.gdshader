@@ -37,7 +37,7 @@ float fog_at(vec2 uv) {
 	return mix(mix(0.0, 0.38, a.g), 1.0, smoothstep(0.15, 0.85, a.r));
 }
 varying vec3 wnrm;
-varying vec2 channel;
+varying vec4 channel;
 
 // Struktur einer Bodentextur als Verhältnis zu ihrem Mittelwert: Der Farbton bleibt beim Biom.
 // Zweite, gedrehte und größere Lage gegen sichtbare Wiederholung und für die Spielhöhe.
@@ -50,7 +50,7 @@ vec3 cover(sampler2D tex, vec2 xz) {
 }
 
 void vertex() {
-	channel = vec2(0.0);
+	channel = vec4(0.0);
 	if (fine_surface) {
 		vec2 p = (MODEL_MATRIX * vec4(VERTEX,1.0)).xz + 0.5*world_size;
 		vec4 base = base_triangle(p);
@@ -253,7 +253,9 @@ void fragment() {
 	float vis = fog_at(wpos.xz / world_size + 0.5);
 	// Nur tiefere Stellen werden überspült. Zwischen den Abdrücken
 	// bricht sich das Himmelslicht auf kleinen vom Regen bewegten Wellen.
-	float pool = smoothstep(0.004,0.048,channel.y+0.026*(grit+n3-0.85)*smoothstep(0.0,0.02,channel.y));
+	float margin = smoothstep(0.001,0.048,channel.x)*(1.0-imprint);
+	col = mix(col,vec3(0.093,0.054,0.031)*(0.62+grit+0.3*n3)*mix(earth,vec3(1.0),0.45),margin);
+	float pool = smoothstep(0.002,0.018,channel.y+0.009*(grit+n3-0.85)*smoothstep(0.0,0.012,channel.y));
 	vec2 ripple = vec2(0.0);
 	float ring = 0.0;
 	if (pool>0.0) {
@@ -266,13 +268,23 @@ void fragment() {
 		float wave = dist-0.37*life;
 		ring = (1.0-smoothstep(0.01,0.05,abs(wave)))*(1.0-life)*wetness*near_mask
 			*smoothstep(0.04,0.19,life)*(0.27+0.73*seed);
-		ripple.x = textureLod(noise_tex,wpos.xz*0.86+vec2(0.05,0.15)*t,0.0).r-0.5;
-		ripple.y = textureLod(noise_tex,wpos.zx*0.61-vec2(0.08,0.04)*t,0.0).r-0.5;
+		// Lokale Strömung verschiebt zwei überblendete Wellenfelder. Die
+		// Phase bleibt kurz, damit Kurven auch nach langer Spielzeit lesbar sind.
+		vec2 current = channel.zw;
+		float phase = fract(t*0.87);
+		vec2 a = wpos.xz-current*phase;
+		vec2 b = wpos.xz-current*fract(phase+0.5);
+		float blend = abs(phase*2.0-1.0);
+		vec2 wind = vec2(0.05,0.15)*t;
+		ripple.x = mix(textureLod(noise_tex,a*0.86+wind,0.0).r,textureLod(noise_tex,b*0.86+wind,0.0).r,blend)-0.5;
+		ripple.y = mix(textureLod(noise_tex,a.yx*0.61-wind,0.0).r,textureLod(noise_tex,b.yx*0.61-wind,0.0).r,blend)-0.5;
+		ripple *= 1.0+min(1.0,length(current))*0.9;
 		ripple += ring*sign(wave)*d/max(dist,0.001);
 		float sky = clamp(pow(1.0-max(0.0,dot(NORMAL,VIEW)),2.0)+0.42*ripple.x+0.19*ripple.y,0.0,1.0);
 		vec3 silt = mix(col*vec3(0.62,0.56,0.37),vec3(0.032,0.023,0.013),smoothstep(0.005,0.12,channel.y));
 		vec3 reflected = mix(vec3(0.09,0.13,0.16),vec3(0.51,0.66,0.78),sky);
-		col = mix(col,mix(silt,reflected,0.14+0.63*sky)+vec3(0.115,0.14,0.16)*ring,pool);
+		float glint = min(1.0,length(current))*smoothstep(0.13,0.60,ripple.x+ripple.y);
+		col = mix(col,mix(silt,reflected,0.21+0.62*sky)+vec3(0.115,0.14,0.16)*(ring+glint),pool);
 		rough = mix(rough,0.16+0.07*wetness,pool);
 	}
 	ALBEDO = col * vis;

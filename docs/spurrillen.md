@@ -1,5 +1,7 @@
 # Wasser in den Spurrillen
 
+Diese Messungen zeigen die Einführung der Spurrillen. Der [aktuelle Vergleich mit Strömung und Spritzwasser](wasserphysik.md) enthält neue Fahrversuche für alle sechs Modelle.
+
 Zwei Falke-Panzer folgen derselben Linie auf Kreuzsee mit Seed 41 und 94 % Regenstärke. Die Aufnahmen stammen aus Godot. Links läuft die [vorherige Version](https://github.com/technicusterminus/Stahlfront/commit/795acb7d08f0cbb03826f61ee4c5e71e7c61aba2), rechts die neue. Die Kamera, die Tageszeit und die anfängliche Bodenfeuchte sind gleich. In beiden Durchläufen sind die Regentropfen vor der Kamera ausgeblendet.
 
 ## Der erste Panzer zieht zwei Furchen
@@ -45,9 +47,9 @@ Beim Logistik-Lkw fährt nur eine Seite in der Furche. Die Karosserie neigte sic
 
 - Der Boden unter Fahrzeugen wird alle 25 cm abgetastet. Auf befahrenen, sichtbaren Abschnitten ersetzt ein feineres Geländenetz mit 12,5 cm Abstand das bisherige Metergitter. Für die Wegfindung und die Infanteriedeckung gelten weiterhin die [Kraterhöhen](kraterphysik.md).
 - Mehrere Fahrten können eine Rille bis auf 30 cm vertiefen. Trockenes Land, befestigte Straßen, Schnee und offene Wasserflächen erhalten keine neuen Schlammfurchen. Eine gerissene Kette gräbt nicht weiter.
-- Wasserstand und Fahrwiderstand folgen der Spielzeit. Das vereinfachte Wassermodell berücksichtigt Regen, örtlichen Rückhalt, Hangneigung, Verdrängung und Versickerung. Es simuliert keine Strömung zwischen benachbarten Pfützen.
+- Wasserstand und Fahrwiderstand folgen der Spielzeit. Die hier getestete erste Fassung berechnete den Pegel an jeder Stelle einzeln. Inzwischen tauschen verbundene Pfützen und Rillen Wasser aus.
 - Die Furchen können das Tempo zusätzlich um höchstens 35 % senken. Der Widerstand hängt davon ab, wie tief beide Fahrzeugseiten in der Rille und im Wasser stehen. Die Fahrphysik arbeitet unabhängig von der Kamera. Nur beobachtete Überfahrten zeichnen sichtbare Spuren.
-- Der Spielstand enthält das Tiefenprofil, den aktuellen Feuchtezustand und die Zeiten der letzten Überfahrten. Ältere Spielstände behalten ihre sichtbaren Spuren und starten ohne physische Furchen.
+- Der Spielstand enthält das Tiefenprofil, den aktuellen Feuchtezustand und die Zeiten der letzten Überfahrten. Seit dem Ausbau der Wasserphysik wird auch die Wassermenge je Stelle gesichert. Spielstände aus der Zeit vor den physischen Furchen behalten ihre sichtbaren Spuren.
 
 ## Tests wiederholen
 

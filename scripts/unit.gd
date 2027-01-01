@@ -2058,6 +2058,8 @@ func _animate(delta: float) -> void:
 		var f = (fwd - tilt_n * fwd.dot(tilt_n)).normalized()
 		transform.basis = Basis(tilt_n.cross(f).normalized(), tilt_n, f)
 		_animate_chassis(delta)
+		if speed_now>0.65 and floori(_anim_t*16.0)!=floori((_anim_t-delta)*16.0):
+			Game.terrain.furrows.cross(self)
 		if visible and model.has("field_drive"):
 			model.field_drive.trails(self,delta)
 		if model.has("field_drive"):

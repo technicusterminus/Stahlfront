@@ -2,6 +2,7 @@ shader_type spatial;
 global uniform float world_size;
 render_mode cull_disabled;
 #include "res://shaders/track_ruts.gdshaderinc"
+#include "res://shaders/furrow_texture.gdshaderinc"
 // Vegetation: Wind, Farbverlauf zur Spitze, Durchscheinen, Nebel des Krieges,
 // Platzhalter-Textur (unter Gebaeuden verschwindet das Gras).
 
@@ -46,6 +47,11 @@ void vertex() {
 	vec2 damage = use_occ ? textureLod(ground_scars,uv,0.0).ba : vec2(0.0);
 	float burn = smoothstep(0.09,0.60,max(damage.x,damage.y));
 	float crushed = use_occ ? smoothstep(0.04,0.53,rut_at(origin.xz).r) : 0.0;
+	if (use_occ && furrow_grid.z>0.0) {
+		vec2 layer = furrow_at(origin.xz+0.5*world_size).xy;
+		crushed = max(crushed,smoothstep(0.012,0.075,layer.x));
+		VERTEX.y -= layer.x/max(0.05,length(MODEL_MATRIX[1].xyz));
+	}
 	force += vec2(0.31, 0.13) * scar.g * hf;
 	VERTEX += vec3(force.x, 0.0, force.y) * mat3(MODEL_MATRIX) / max(0.01, dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz));
 	VERTEX.y *= (1.0 - occ) * (1.0 - min(0.96, scar.r + 0.65 * scar.g));

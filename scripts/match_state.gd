@@ -246,11 +246,11 @@ static func _valid_landscape(s: Dictionary, grid: int) -> bool:
 static func restore(main, state: Dictionary) -> void:
 	var battle = Game.terrain.battle
 	battle.ruts.restore(state.get("ruts",{}))
-	Game.terrain.furrows.restore(Game.terrain,state.get("furrows",{}))
 	if state.has("scars"):
 		battle.scars.restore(state.scars)
 		# Vor der Kraterphysik waren nur die sichtbaren Mulden gespeichert.
 		Game.terrain.craters.restore(Game.terrain,state.get("craters",{"mask":state.scars,"hidden":{}}))
+	Game.terrain.furrows.restore(Game.terrain,state.get("furrows",{}))
 	battle.fences.restore(state.get("fences",{}))
 	for c in state.get("charred",[]):
 		Vegetation.char_tree(c)

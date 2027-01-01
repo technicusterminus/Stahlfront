@@ -516,6 +516,8 @@ Auf weichem Boden sinken die sechs Panzer unterschiedlich tief ein. Liegt nur ei
 
 Im Schlamm graben die Ketten jetzt [bis zu 30 cm tiefe Furchen](docs/spurrillen.md). Bei Regen sammelt sich darin Wasser. Wer in der Spur folgt, verliert Tempo und verdrängt das Wasser. Auch ein Lkw kann sich zur tieferen Seite neigen.
 
+Öffnet eine Kette den Rand einer Pfütze, kann das Wasser durch die Rille in eine tiefere Mulde ablaufen. Ketten und Räder werfen dabei Wasser zur Seite. [Abfluss am Hang und Fahrt durch die Gischt im Bildvergleich](docs/wasserphysik.md).
+
 Beim Anfahren hebt sich der Bug, beim Bremsen taucht er ein. In Kurven neigt sich die Wanne nach außen. Der Rückstoß folgt der Richtung des Geschützes. [Drei Fahrten mit Schuss und sechs Bremsmanöver im Vergleich](docs/panzerwannen.md) zeigen, wie unterschiedlich die Panzer der drei Parteien darauf reagieren.
 
 Treffer hinterlassen Dellen und abgeplatzten Lack. Die Seitenschürzen verbiegen sich an der getroffenen Stelle, ein Treffer auf die Turmfront kann die Zieloptik zertrümmern. [Zwölf Bildpaare aller sechs Panzer](docs/panzerschaeden.md) zeigen dieselbe Trefferfolge vor und nach dem Umbau.

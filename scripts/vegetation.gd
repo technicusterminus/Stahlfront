@@ -56,6 +56,7 @@ static func build(t, seed_val: int) -> void:
 	flower_m.set_shader_parameter("flowers", true)
 	for material in [grass_m,reed_m,flower_m]:
 		t.battle.ruts.bind(material)
+		t.furrows.shown.bind(material)
 
 	var grass := {}
 	var grass_s := {}
