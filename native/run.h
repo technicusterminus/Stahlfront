@@ -12,8 +12,8 @@ struct Runner {
 struct World {
     const void *game;
     std::unique_ptr<Var> cells;
-    Var terrain, heights;
-    bool running = false, native = false;
+    Var terrain, heights, craters, before;
+    bool running = false, native = false, dug = false;
     explicit World(const void *g) : game(g) {}
     void release() { cells.reset(); }
     bool look() {
@@ -27,7 +27,12 @@ struct World {
             r.get(terrain_key, terrain);
             Reader t{&terrain};
             t.get(heights_key, heights);
-            r.ok = r.ok && t.ok;
+            static Key craters_key("craters"), before_key("original");
+            t.get(craters_key, craters);
+            Reader c{&craters};
+            c.get(before_key, before);
+            r.ok = r.ok && t.ok && c.ok;
+            dug = r.ok && before.type() == GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY && length_of(&before) == length_of(&heights);
         }
         running = r.flag(running_key);
         native = r.flag(ready) && r.flag(close);
@@ -39,7 +44,8 @@ struct World {
     }
     MapView map() const {
         return {int(S.rows[6]), PackedFloat32ArrayOperatorIndexConst(raw(&heights), 0),
-                PackedByteArrayOperatorIndexConst(raw(cells.get()), 0), S.rows[8]};
+                PackedByteArrayOperatorIndexConst(raw(cells.get()), 0), S.rows[8],
+                dug ? PackedFloat32ArrayOperatorIndexConst(raw(&before), 0) : nullptr};
     }
 };
 

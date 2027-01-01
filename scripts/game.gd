@@ -250,15 +250,15 @@ func _ready() -> void:
 			native_search = Engine.get_meta("stahlfront_search_v1")
 		if Engine.has_meta("stahlfront_smooth_v1") and not args.has("--script-smooth"):
 			native_smooth = Engine.get_meta("stahlfront_smooth_v1")
-		if Engine.has_meta("stahlfront_tick_v5") and native_group.is_valid() and not args.has("--script-tick") and not verify_motion:
-			native_tick = Engine.get_meta("stahlfront_tick_v5")
-			native_tick_begin = Engine.get_meta("stahlfront_tick_begin_v1")
-			if Engine.has_meta("stahlfront_index_v1") and not args.has("--script-index"):
-				native_index = Engine.get_meta("stahlfront_index_v1")
+		if Engine.has_meta("stahlfront_tick_v6") and native_group.is_valid() and not args.has("--script-tick") and not verify_motion:
+			native_tick = Engine.get_meta("stahlfront_tick_v6")
+			native_tick_begin = Engine.get_meta("stahlfront_tick_begin_v2")
+			if Engine.has_meta("stahlfront_index_v2") and not args.has("--script-index"):
+				native_index = Engine.get_meta("stahlfront_index_v2")
 				native_near = Engine.get_meta("stahlfront_near_v1")
 				native_buckets = Engine.get_meta("stahlfront_buckets_v1")
-				if Engine.has_meta("stahlfront_run_v5") and not args.has("--script-run"):
-					native_run = Engine.get_meta("stahlfront_run_v5")
+				if Engine.has_meta("stahlfront_run_v6") and not args.has("--script-run"):
+					native_run = Engine.get_meta("stahlfront_run_v6")
 		if Engine.has_meta("stahlfront_crowd_v1") and not args.has("--script-crowd"):
 			native_crowd_step = Engine.get_meta("stahlfront_crowd_step_v1")
 			preload("res://scripts/infantry_detail.gd").crowd = Engine.get_meta("stahlfront_crowd_v1")
@@ -1029,7 +1029,7 @@ func refresh_unit_index(delta := 0.0) -> void:
 		group_result = native_group.call(rows,terrain.heights,motion_cells)
 		group_calls += 1
 		if native_tick.is_valid() and group_contacts and players.size() <= 50:
-			var settings := PackedFloat64Array([time,delta,rain,int(faction_openings),int(Tactics.off)])
+			var settings := PackedFloat64Array([time,delta,rain,int(faction_openings),int(Tactics.off),int(field_cover.enabled)])
 			settings.append_array(_hostile_masks())
 			native_tick_begin.call(_indexed_units,group_result,settings)
 			tick_ready = true
@@ -1050,7 +1050,7 @@ func _native_index(delta: float) -> bool:
 			or not native_group.is_valid() or not native_motion.is_valid() or not native_tick.is_valid():
 		return false
 	var keep := close_valid and not _renew_close and (not _grid_foreign or units == _indexed_units)
-	var settings := PackedFloat64Array([time,delta,rain,int(faction_openings),int(Tactics.off),GRID,terrain.WATER_Y,CLOSE_PAD])
+	var settings := PackedFloat64Array([time,delta,rain,int(faction_openings),int(Tactics.off),GRID,terrain.WATER_Y,CLOSE_PAD,int(field_cover.enabled)])
 	settings.append_array(_hostile_masks())
 	var rows = native_index.call(units,int(keep)+2*int(_grid_foreign),settings,terrain.heights,motion_cells)
 	if not rows is PackedFloat64Array:

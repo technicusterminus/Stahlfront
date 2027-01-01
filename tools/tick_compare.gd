@@ -10,6 +10,7 @@ extends SceneTree
 ## --script-crowd statt --script-tick prüft genauso die Fernmodelle (native/crowd.h).
 ## --marsch: dazu kurze Wege aus eng gesetzten Wegpunkten, auch quer durch Hindernisse, und seltene Zustände wie Deckung
 ## oder Betäubung. Ohne das kommt beides kaum vor.
+## --krater: dazu Einschläge unter Soldaten, die leicht unter Beschuss stehen. Sie ducken sich dann, ohne niedergehalten zu sein.
 ## --zeige=312: gibt in diesem Takt alle Werte aus, um die erste Abweichung zu finden.
 
 # Reine Darstellung oder Zwischenspeicher des jeweiligen Rechenwegs.
@@ -81,6 +82,9 @@ func _run() -> void:
 			_shuffle_orders()
 		if args.has("marsch") and tick%15 == 7:
 			_short_paths()
+		if args.has("krater") and tick%12 == 3:
+			game.field_cover.enabled = tick%48 != 39
+			_craters()
 		if args.has("marsch") and tick%5 == 1:
 			_rare_states()
 		if mixed and tick%45 == 5:
@@ -89,7 +93,7 @@ func _run() -> void:
 				game.units_root.reorder(game.units[orders.randi()%game.units.size()])
 	print("ENDE ",total," C++ ",game.unit_ticks," Schüsse ",game.shot_ticks," Suchen ",game.scan_ticks," Salven ",game.fire_ticks," im Durchbruch ",game.rush_ticks," zurück auf den Weg ",game.rejoin_ticks," Wegpunkte ",game.point_ticks,
 		" abgewiesene Aufrufe ",game.failed_calls," danach abgegeben ",game.rest_ticks,
-		" befördert ",promoted," Gebäude gefallen ",fallen," fertig geworden ",finished," Mission ",game.mission != null," Fernmodelle ",distant," gemeinsam ",shared," mitgefahren ",riding)
+		" befördert ",promoted," Gebäude gefallen ",fallen," fertig geworden ",finished," Mission ",game.mission != null," Fernmodelle ",distant," gemeinsam ",shared," mitgefahren ",riding," im Krater geduckt ",ducked)
 	if args.has("raster"):
 		print("RASTER Vergleiche ",grid_checks," Abweichungen ",grid_errors)
 	quit(0 if grid_errors == 0 and game.failed_calls == 0 else 1)
@@ -316,6 +320,19 @@ func _short_paths() -> void:
 			u._resume = true
 			u.scan_t = 0.2
 
+var ducked := 0
+
+func _craters() -> void:
+	for i in 10:
+		var u = game.units[orders.randi()%game.units.size()]
+		if u.is_vehicle or u.flying or u.naval or u.carrier != null or u.garrison >= 0:
+			continue
+		game.terrain.craters.strike(game.terrain,u.position,4.2)
+		for near in game.units_near(u.position,5.0):
+			if not near.is_vehicle and not near.flying:
+				near.pinned = false
+				near.suppress = orders.randf_range(0.05,0.4)
+
 ## Der Schutz nach einer Bergung wirkt nur bei wartenden Einheiten, deren Ziel außer Reichweite steht.
 func _shelter() -> void:
 	for u in game.units:
@@ -395,6 +412,7 @@ func _state(show: bool) -> int:
 			var far: bool = u._infantry_detail != null and u._infantry_detail.visible
 			values.append_array([u._foot_player.current_animation,u._foot_player.speed_scale,far,u._foot_state])
 			distant += int(far)
+			ducked += int(far and not u.pinned and u._foot_player.current_animation in ["Crouch","LowWalk","CoverShot"])
 			shared += int(far and u._infantry_detail._shared)
 			if far and u._infantry_detail.is_visible_in_tree():
 				values.append(u._infantry_detail.get_instance_shader_parameter(&"row"))

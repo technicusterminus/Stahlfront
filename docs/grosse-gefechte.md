@@ -224,14 +224,20 @@ Physik und Navigation der Engine kosten hier nichts Messbares, ebenso die ausgeb
 
 `tools/tick_compare.gd` hat dafür den Schalter `--marsch`: eng gesetzte Wegpunkte und seltene Zustände, die einzeln und ohne Befehl im selben Takt wechseln. Ohne ihn blieben ein Fehler am vorletzten Wegpunkt und eine vergessene Deckung unbemerkt. Zur Gegenprobe wurden sieben Regeln verfälscht und acht der vierzehn Setter abgeschaltet, jeder Fehler fiel auf. Zusätzlich las eine Prüffassung der DLL in sechs Partien die gemerkten Werte jedes Mal nach: rund 85.000 Takte, keine Abweichung.
 
+### Ducken im Krater auch in C++ (1.1.2027)
+
+Soldaten unter Beschuss ducken sich in einem Krater, auch wenn sie nicht niedergehalten sind. Diese Regel stand zunächst nur in `scripts/unit.gd`. In großen Gefechten blieben ferne Soldaten deshalb teils aufrecht, bis sich ihre Haltung aus einem anderen Grund änderte. Auf Treffer, Schaden und Bewegung hatte das keinen Einfluss. C++ bekommt jetzt die Höhen vor den Einschlägen (`craters.original`) und den Schalter der Felddeckung und rechnet die Kratertiefe selbst.
+
+`tools/tick_compare.gd` hat dafür den Schalter `--krater`: Einschläge unter Soldaten, die leicht unter Beschuss stehen. Ohne die Regel in C++ wich so in drei Partien über je 200 Takte fast jeder Takt ab, mit ihr keiner. Zur Gegenprobe wurden fünf Teile der Regel verfälscht (Regel fehlt, Deckung, Beschuss, Mindesttiefe, Standort), jeder Fehler fiel in beiden Probepartien auf.
+
 ### Wenn sich eine Regel ändert
 
 Die Regeln stehen doppelt, in `scripts/unit.gd` und in `native/tick.h`. Betroffene Funktionen tragen den Hinweis „Regel steht auch in native/tick.h“. Bei einer Änderung:
 
 1. `native/tick.h` nachziehen und mit `native/build.cmd` neu bauen.
-2. Den Namen `stahlfront_tick_v5` in `native/search.cpp` und `scripts/game.gd` hochzählen. Ältere DLLs fallen dann auf GDScript zurück, statt nach alten Regeln zu rechnen. Ändern `_do_burst`, `_seek`, `_rejoin`, `_check_horde` oder `_tick_rest` Namen oder Parameter, ebenso `stahlfront_run_v5`.
+2. Den Namen `stahlfront_tick_v6` in `native/search.cpp` und `scripts/game.gd` hochzählen. Ältere DLLs fallen dann auf GDScript zurück, statt nach alten Regeln zu rechnen. Ändern `_do_burst`, `_seek`, `_rejoin`, `_check_horde` oder `_tick_rest` Namen oder Parameter, ebenso `stahlfront_run_v6`. Kommt eine Einstellung für den ganzen Takt dazu, muss sie an zwei Stellen übergeben werden: `stahlfront_tick_begin_v2` und `stahlfront_index_v2` (der übliche Weg ab 80 Einheiten).
 3. Merkt sich C++ einen weiteren Wert je Einheit (`Calm` in `native/tick.h`), braucht die Variable in `scripts/unit.gd` einen Setter, der `tick_odd` setzt.
-4. `tools/tick_compare.gd` zweimal starten, einmal davon mit `--script-tick --script-run`, und beides noch einmal mit `--marsch`. Die Zeilen `TAKT` müssen gleich sein. Ohne `--script-run` nutzen beide Läufe die Reihenfolge aus `scripts/troops.gd`, und ein Fehler darin fällt nicht auf.
+4. `tools/tick_compare.gd` zweimal starten, einmal davon mit `--script-tick --script-run`, und beides noch einmal mit `--marsch` und mit `--krater`. Die Zeilen `TAKT` müssen gleich sein. Ohne `--script-run` nutzen beide Läufe die Reihenfolge aus `scripts/troops.gd`, und ein Fehler darin fällt nicht auf.
 
 ```powershell
 godot --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tools/tick_compare.gd -- --seed=41 --takte=300 --jeder

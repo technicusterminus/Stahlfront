@@ -147,7 +147,7 @@ struct Session {
     double time = 0, delta = 0, rain = 0;
     bool drifted = false;   // zuletzt bewegte Einheit hat die Reserve des Feinrasters fast verbraucht
     int64_t fired = 0, rushed = 0, points = 0, failed = 0;   // in diesem Takt: Salven, davon im Durchbruch, Wegpunkte, misslungene Aufrufe
-    bool openings = false, tactics_off = false;
+    bool openings = false, tactics_off = false, field_cover = false;
     uint64_t hostile[64] = {};
     std::unordered_map<uint64_t, Calm> calm;
     std::vector<Calm *> place;   // dieselben Einträge nach Zeile der Gruppenrechnung
@@ -700,7 +700,10 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
         const bool firing = t-fired < 0.5 && calm.shoots, walking = speed > 0.4;
         const bool diving = !quiet && t >= dive && t-dive < 1.6, bracing = !quiet && t >= brace && t-brace < 1.05 && !firing;
         const bool treating = !quiet && t < treating_until && !firing && !walking && (drop || !aimed);
-        int state = int(pinned)+(walking ? 2 : 0)+(firing ? 4 : 0)+(hp <= max_hp*0.35 ? 8 : 0)+(diving ? 16 : 0)+
+        // Unter Beschuss im Krater duckt sich die Figur, auch ohne niedergehalten zu sein. Mit cover_goal rechnet GDScript,
+        // und die Fernfigur gibt es nur für die Modelle inf und inf_at (scripts/models.gd).
+        const bool low = pinned || (suppress > 0 && S.field_cover && !S.tactics_off && map.depth(now.at.x, now.at.z) >= 0.20);
+        int state = int(low)+(walking ? 2 : 0)+(firing ? 4 : 0)+(hp <= max_hp*0.35 ? 8 : 0)+(diving ? 16 : 0)+
             (treating ? 32 : 0)+(bracing ? 64 : 0)+(!quiet && t < std::max(dive, brace) ? 256 : 0);
         if (diving && (walking || firing)) state = -2;   // -1 setzt fx.gd vor jedem neuen Hinwerfen
         Var upgrades;
@@ -731,7 +734,7 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
 }
 
 // begin(units, rows, settings): einmal je Takt nach der Gruppenrechnung.
-// settings: Zeit, Schrittweite, Regen, Eröffnungen, Taktik aus, dann je Spieler die Maske seiner Gegner.
+// settings: Zeit, Schrittweite, Regen, Eröffnungen, Taktik aus, Deckung an, dann je Spieler die Maske seiner Gegner.
 void tick_begin(void *, const void *const *args, GDExtensionInt count, void *, GDExtensionCallError *err) {
     err->error = GDEXTENSION_CALL_ERROR_INVALID_ARGUMENT;
     int64_t n = 0, size = 0, extra = 0;
@@ -739,7 +742,7 @@ void tick_begin(void *, const void *const *args, GDExtensionInt count, void *, G
         VariantGetType(args[2]) != packed || !call(const_cast<void *>(args[0]), "size", nullptr, 0, &n) ||
         !call(const_cast<void *>(args[1]), "size", nullptr, 0, &size) ||
         !call(const_cast<void *>(args[2]), "size", nullptr, 0, &extra)) return;
-    if (n < 1 || size != header+n*stride || extra < 5 || extra > 69) return;
+    if (n < 1 || size != header+n*stride || extra < 6 || extra > 70) return;
     const void *units = inner[GDEXTENSION_VARIANT_TYPE_ARRAY](const_cast<void *>(args[0]));
     const double *rows = PackedFloat64ArrayOperatorIndexConst(inner[packed](const_cast<void *>(args[1])), 0);
     const double *more = PackedFloat64ArrayOperatorIndexConst(inner[packed](const_cast<void *>(args[2])), 0);
@@ -752,23 +755,31 @@ void tick_begin(void *, const void *const *args, GDExtensionInt count, void *, G
     S.rain = more[2];
     S.openings = more[3] != 0;
     S.tactics_off = more[4] != 0;
+    S.field_cover = more[5] != 0;
     std::fill(std::begin(S.hostile), std::end(S.hostile), 0);
-    for (int64_t i = 5; i < extra; ++i) S.hostile[i-5] = uint64_t(more[i]);
+    for (int64_t i = 6; i < extra; ++i) S.hostile[i-6] = uint64_t(more[i]);
     err->error = GDEXTENSION_CALL_OK;
 }
 
-// tick(unit, frame, heights, cells) -> true, wenn der Takt vollständig gerechnet wurde.
+int64_t length_of(const void *v) {
+    int64_t n = -1;
+    return call(const_cast<void *>(v), "size", nullptr, 0, &n) ? n : -1;
+}
+
+// tick(unit, frame, heights, cells, Höhen vor den Einschlägen) -> true, wenn der Takt vollständig gerechnet wurde.
 void tick_unit(void *, const void *const *args, GDExtensionInt count, void *out, GDExtensionCallError *err) {
     err->error = GDEXTENSION_CALL_ERROR_INVALID_ARGUMENT;
-    if (count != 4 || VariantGetType(args[0]) != GDEXTENSION_VARIANT_TYPE_OBJECT ||
+    if (count != 5 || VariantGetType(args[0]) != GDEXTENSION_VARIANT_TYPE_OBJECT ||
         VariantGetType(args[1]) != GDEXTENSION_VARIANT_TYPE_INT ||
         VariantGetType(args[2]) != GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY ||
+        VariantGetType(args[4]) != GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY ||
         VariantGetType(args[3]) != GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY) return;
     auto raw = [](const void *v) { return inner[VariantGetType(v)](const_cast<void *>(v)); };
     GDExtensionBool done = false;
     if (!S.rows.empty()) {
         const MapView map{int(S.rows[6]), PackedFloat32ArrayOperatorIndexConst(raw(args[2]), 0),
-                          PackedByteArrayOperatorIndexConst(raw(args[3]), 0), S.rows[8]};
+                          PackedByteArrayOperatorIndexConst(raw(args[3]), 0), S.rows[8],
+                          length_of(args[4]) == length_of(args[2]) ? PackedFloat32ArrayOperatorIndexConst(raw(args[4]), 0) : nullptr};
         Reader r{args[0]};
         const int64_t slot = int64_t(r.num(K->group_slot));
         done = r.ok && unit_tick(const_cast<void *>(args[0]), *static_cast<int64_t *>(raw(args[1])), map, slot, WHOLE, false) == DONE;

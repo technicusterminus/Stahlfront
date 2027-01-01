@@ -14,6 +14,7 @@ struct MapView {
     const float *height;
     const uint8_t *mask;
     double water;
+    const float *before = nullptr;   // Höhen vor den Einschlägen, leer ohne Krater (scripts/crater_field.gd)
     int cell(float x) const {
         return int(std::clamp((double(x)+half)*0.5, 0.0, double(half-1)));
     }
@@ -38,11 +39,14 @@ struct MapView {
         }
         return true;
     }
-    double sample(double x, double z) const {
+    double sample(double x, double z) const { return sample(height, x, z); }
+    // Tiefe des Kraters an dieser Stelle, wie crater_field.gd depth().
+    double depth(double x, double z) const { return before ? sample(before, x, z)-sample(height, x, z) : 0; }
+    double sample(const float *field, double x, double z) const {
         const int stride = half*2+1;
         const double fx = std::clamp(double(x)+half, 0.0, half*2-0.001);
         const double fz = std::clamp(double(z)+half, 0.0, half*2-0.001);
-        const float *row = height + int(fz)*stride + int(fx);
+        const float *row = field + int(fz)*stride + int(fx);
         const double t = fx-int(fx);
         const double a = row[0]+(double(row[1])-row[0])*t;
         const double b = row[stride]+(double(row[stride+1])-row[stride])*t;

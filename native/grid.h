@@ -154,17 +154,14 @@ bool build_grid(const void *units, int64_t n, bool keep, bool fresh, const doubl
     S.rain = more[2];
     S.openings = more[3] != 0;
     S.tactics_off = more[4] != 0;
+    S.field_cover = more[8] != 0;
     std::fill(std::begin(S.hostile), std::end(S.hostile), 0);
-    for (int64_t i = 8; i < extra; ++i) S.hostile[i-8] = uint64_t(more[i]);
+    for (int64_t i = 9; i < extra; ++i) S.hostile[i-9] = uint64_t(more[i]);
     G.ready = true;
     return true;
 }
 
 const void *raw(const void *v) { return inner[VariantGetType(v)](const_cast<void *>(v)); }
-int64_t length_of(const void *v) {
-    int64_t n = -1;
-    return call(const_cast<void *>(v), "size", nullptr, 0, &n) ? n : -1;
-}
 
 // index(units, flags, settings, heights, cells) -> Zeilen der Gruppenrechnung oder null.
 // flags: 1 = Feinraster behalten, 2 = zuletzt hat GDScript das Raster gebaut.
@@ -175,7 +172,7 @@ void unit_index(void *, const void *const *args, GDExtensionInt count, void *out
         VariantGetType(args[3]) != GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY ||
         VariantGetType(args[4]) != GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY) return;
     const int64_t n = length_of(args[0]), extra = length_of(args[2]);
-    if (n < 1 || n > 400000 || extra < 8 || extra > 72) return;
+    if (n < 1 || n > 400000 || extra < 9 || extra > 73) return;
     const double *more = PackedFloat64ArrayOperatorIndexConst(raw(args[2]), 0);
     if (more[5] < 8 || more[5] > 16384) return;
     const int half = int(more[5]);
