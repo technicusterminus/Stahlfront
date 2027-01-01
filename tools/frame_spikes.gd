@@ -11,6 +11,9 @@ func _process(_d: float) -> bool:
 	var now := Time.get_ticks_usec()
 	if _last > 0 and root.has_node("Game"):
 		var ms := (now - _last) / 1000.0
+		var g = root.get_node("Game")
+		if ms > 300.0:
+			print("LANGES BILD %.0f ms t=%.1f Einheiten=%d Gebaeude=%d Projektile=%s" % [ms, g.time, g.units.size(), g.buildings.size(), str(g.get("projectiles").size() if g.get("projectiles") != null else -1)])
 		_worst.append([ms, root.get_node("Game").time])
 		_worst.sort_custom(func(a, b): return a[0] > b[0])
 		if _worst.size() > 6:
