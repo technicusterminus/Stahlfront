@@ -204,16 +204,21 @@ Ein gewöhnlicher Schritt des Gefechts mit 400 Fußeinheiten besteht aus vielen 
 - **Ferne Figuren:** Beim Wechsel der Bewegung sprang der ausgeblendete AnimationPlayer an die neue Stelle und rechnete dafür das ganze Skelett einmal durch. Jetzt merkt sich `infantry_detail.gd` nur die Stelle. Haltung und Bildzeile aller 317 Fernfiguren blieben im Vergleich gleich, auch nach dem Umschalten auf die Nahansicht.
 - **Kopfzeile:** Zwei Farben werden nur noch bei einer Änderung gesetzt statt in jedem Bild.
 
-Gefecht mit 400 Fußeinheiten, Seed 41, 150 Schritte, ohne Grafik und Ton, Stand `74fda29` gegen `1312cdc` im Wechsel, fünf alte und vier neue Läufe bei gleichem Prozessortakt. Alle endeten mit Prüfsumme 150923478. Der Rechner lief auf Akku und war deutlich langsamer als am Netz. Es zählt also das Verhältnis, nicht die Millisekunden.
+Gefecht mit 400 Fußeinheiten, Seed 41, 150 Schritte, am Netz, Stand `74fda29` gegen `bea2994`. Beide Stände warteten fertig geladen, bis Grafikkarte und Prozessor fast frei waren, und liefen dann direkt nacheinander, unsichtbar und stumm. Mediane aus fünf Paaren ohne und sechs Paaren mit Grafik, in Klammern die Spanne der Läufe. Alle endeten mit Prüfsumme 150923478.
 
-| je Schritt, auf Akku | vorher | jetzt | |
-| --- | ---: | ---: | ---: |
-| Rechenzeit des Hauptthreads, Mittel (Mio. Zählerschritte) | 47,5 | 38,5 | −19 % |
-| davon Einheiten in C++ (`native/run.h`) | 28,9 | 22,6 | −22 % |
-| Median | 15,2 ms | 12,1 ms | −20 % |
-| langsamste 5 %, Spanne der Läufe | ab 32,7 bis 36,8 ms | ab 25,6 bis 29,7 ms | rund −18 % |
+| | vorher | jetzt |
+| --- | ---: | ---: |
+| **Ohne Grafik:** Schritt im Median | 6,6 ms (6,3 bis 7,5) | 4,7 ms (4,5 bis 5,3) |
+| langsamste 5 % der Schritte | ab 15,8 ms (13,4 bis 17,7) | ab 11,6 ms (10,3 bis 13,8) |
+| **Mit Grafik:** Bilder je Sekunde | 31,6 (29,4 bis 33,0) | 35,6 (33,4 bis 38,5) |
+| ganzes Bild | 31,6 ms | 28,1 ms |
+| davon Rechenschritte | 19,9 ms | 15,8 ms |
+| langsamste 5 % der Bilder | ab 49 ms | ab 41 ms |
+| Spieltempo | 94 % | 98 % |
 
-Bei der mittleren Rechenzeit weichen die Läufe desselben Stands höchstens 2 % voneinander ab, alt gegen alt ergab 1 % Unterschied. Ein fünfter neuer Lauf zählt nicht mit, weil der Prozessor dabei höher getaktet war. Er zeigt auch, dass sich Zeiten nicht über die Vergleichslast auf einen anderen Takt umrechnen lassen: Umgerechnet wäre derselbe Stand dort im Median 17 % langsamer als in den übrigen Läufen. **Ob 95 % der Schritte jetzt unter 16 ms liegen, ist deshalb offen**, ebenso die Bildrate mit Grafik. Beides braucht eine Messung am Netz.
+Der neue Stand war in jedem Paar schneller, im Median um 27 % beim mittleren Schritt und um 13 % beim Bild. **Das Ziel, 95 % der Schritte unter 16 ms, ist auf ruhigem Rechner erreicht:** In jedem neuen Lauf waren es 96 bis 98 %. Über 16 ms bleiben in allen Läufen nur die ersten beiden Schritte, in denen alle Figuren zugleich starten (24 und 19 ms), und Schritt 31 (16,2 ms). Ein sechstes Paar ohne Grafik zählt nicht mit, weil beim alten Stand ein anderes Programm störte.
+
+Neben anderen Programmen ist alles langsamer, der Gewinn aber ähnlich: In acht Paaren mit mehr Nebenlast stieg die Bildrate von 23,5 auf 26,8, die langsamsten 5 % der Schritte begannen ohne Grafik bei 17,8 statt 20,6 ms. Auf Akku sank der Median von 15,2 auf 12,1 ms. Die Vergleichslast taugt nicht zum Umrechnen zwischen solchen Zuständen, nur zum Aussortieren gestörter Läufe.
 
 Physik und Navigation der Engine kosten hier nichts Messbares, ebenso die ausgeblendeten Skelette der Fernfiguren. Dort ist nichts zu holen.
 
