@@ -68,6 +68,11 @@ var _service_state := -1
 var _service_open_until := 0.0
 
 func setup(d: Dictionary, pid: int, center: Vector2i, c: Array) -> void:
+	# Trümmer dürfen beim Wiederaufbau nicht durch das neue Gebäude ragen.
+	if is_instance_valid(Game.fx_root) and Game.fx_root.is_inside_tree():
+		for ruin in Game.fx_root.get_tree().get_nodes_in_group("building_ruin"):
+			if c.any(func(cell): return ruin.cells.has(cell)):
+				ruin.queue_free()
 	def = d
 	owner_id = pid
 	center_cell = center
@@ -206,7 +211,7 @@ func _decon_done() -> void:
 	FX.dust(position + Vector3(0, 0.6, 0), float(def["size"]) * 1.1)
 	queue_free()
 
-func _remove(explode: bool) -> void:
+func _remove(explode: bool, attacker = null) -> void:
 	alive = false
 	set_selected(false)
 	Game.set_cells(cells, false)
@@ -214,7 +219,7 @@ func _remove(explode: bool) -> void:
 	Game.remove_object(self)
 	Game.recalc_power(owner_id)
 	if explode and visible and Game.is_visible_cell(position):
-		Wreck.collapse(self)
+		Wreck.collapse(self,attacker)
 	queue_free()
 
 # ---------------------------------------------------------------- Produktion
@@ -636,4 +641,4 @@ func take_damage(amount: float, attacker_pid: int, attacker) -> void:
 			_chunk_acc = 0.0
 	if hp <= 0.0:
 		Game.on_killed(self, attacker_pid, attacker)
-		_remove(true)
+		_remove(true,attacker)

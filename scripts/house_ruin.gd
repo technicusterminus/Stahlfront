@@ -55,7 +55,14 @@ static func collapse(s: Dictionary, instant: bool) -> void:
 		if c is MeshInstance3D:
 			c.reparent(parts, false)
 	Wreck.damage_look(body, 0.0)
-	Wreck._fracture(body, "red", half, h, FALL_TIME)
+	var collapse_fx = load("res://scripts/building_collapse.gd").new()
+	hn.add_child(collapse_fx)
+	collapse_fx.faction = "red"
+	collapse_fx.half = half
+	collapse_fx.height = h
+	collapse_fx.roof = h*0.68
+	collapse_fx.duration = FALL_TIME
+	collapse_fx.split(body)
 	FX.explosion(p + Vector3(0, minf(2.0, h * 0.3), 0), 1.7)
 	ruin.scale = Vector3(1, 0.05, 1)
 	var tw := body.create_tween().set_parallel(true)

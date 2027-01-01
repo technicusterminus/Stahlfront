@@ -3,7 +3,7 @@ extends RefCounted
 const M = preload("res://scripts/models.gd")
 static var _cache := {}
 
-static func _fabric(root: Node3D, pos: Vector3, size: Vector2, team: Color, awning: bool) -> void:
+static func _fabric(pos: Vector3, size: Vector2, team: Color, awning: bool) -> MeshInstance3D:
 	var key := "cloth/%s/%s/%s" % [team.to_html(), size, awning]
 	if not _cache.has(key):
 		var fabric := PlaneMesh.new()
@@ -22,12 +22,13 @@ static func _fabric(root: Node3D, pos: Vector3, size: Vector2, team: Color, awni
 	cloth.mesh = _cache[key]
 	cloth.position = pos
 	cloth.extra_cull_margin = 0.4
-	root.add_child(cloth)
+	return cloth
 
 static func entrance(root: Node3D, edge: float, faction: String, role: String, team: Color) -> void:
 	var major := role in ["hq", "factory", "tech", "super"]
 	var steel := M.mat(Color("#394049"), 0.6)
 	var trim := M.mat(Color("#c2c9c7"), 0.38)
+	var covers: Array[MeshInstance3D] = []
 	M._bt.clear()
 	match faction:
 		"west":
@@ -50,7 +51,7 @@ static func entrance(root: Node3D, edge: float, faction: String, role: String, t
 				M._bc(0.0, 0.105, 0.32, p + Vector3.UP * 4.74, M.mat(Color("#d6a445")))
 				M._bb(Vector3(w + 0.18, 0.08, 0.08), p + Vector3(0, 4.36, 0.18), steel)
 				M._bb(Vector3(0.1, 0.12, 0.28), p + Vector3(0, 4.36, 0.1), steel)
-				_fabric(root, p + Vector3(0, 3.18, 0.22), Vector2(w, 2.35), team, false)
+				covers.append(_fabric(p + Vector3(0, 3.18, 0.22), Vector2(w, 2.35), team, false))
 		"shadow":
 			var w := minf(edge * 0.8, 2.45 if major else 1.83)
 			var p := Vector3(-edge + w * 0.5, 0, edge - 0.66)
@@ -61,12 +62,15 @@ static func entrance(root: Node3D, edge: float, faction: String, role: String, t
 					M._bc(0.048, 0.067, 2.49, foot + Vector3.UP * 1.245, wood, Vector3.ZERO, 7)
 					M._bc(0.073, 0.071, 0.18, foot + Vector3.UP * 2.2, steel)
 				M._bb(Vector3(w, 0.08, 0.09), p + Vector3(0, 2.31, sx * 0.65), wood)
-			_fabric(root, p + Vector3.UP * 2.39, Vector2(w, 1.54), team, true)
+			covers.append(_fabric(p + Vector3.UP * 2.39, Vector2(w, 1.54), team, true))
 			M._bc(0.11, 0.09, 0.27, p + Vector3(w * 0.5 - 0.31, 2.11, 0.64), M.glow(Color("#ffb95b"), 1.65))
 		_:
 			return
 	M._flush(root)
-	root.get_child(-1).name = "Entrance"
+	var gate := root.get_child(-1)
+	gate.name = "Entrance"
+	for cloth in covers:
+		gate.add_child(cloth)
 
 ## Pro Seitenteil nur ein gemeinsames Netz. Beide Seiten können sich beim Ausbrennen einzeln lösen.
 static func vehicle(out: Dictionary, faction: String, model: String, team: Color) -> void:

@@ -92,15 +92,20 @@ func _run() -> void:
 		Engine.time_scale = 0.4
 		b._remove(true)
 		var pieces := get_first_node_in_group("fracture")
-		check(pieces != null and pieces.get_child_count() == 3, "Bruchstücke fehlen")
+		check(pieces != null and pieces.get_child_count()==3 and pieces.get_children().all(
+			func(pair): return pair.get_child_count()==2), "Sechs Bruchstücke fehlen")
 		check(game.buildings.is_empty() and game.is_free(center), "Bauplatz blockiert")
 		await create_timer(0.37).timeout
 		var arcs := get_first_node_in_group("ember_arcs")
 		check(arcs != null and arcs.material_override.get_shader_parameter("progress") > 0.0, "Glutspuren fehlen")
 		await shot(faction + "_fire")
-		await create_timer(0.64).timeout
+		await create_timer(0.86).timeout
+		check(is_instance_valid(pieces),"Einsturz endet zu früh")
 		if is_instance_valid(pieces):
-			check(pieces.get_child(0).rotation.z > 0.04 and pieces.get_child(1).rotation.z < -0.04, "Seiten kippen nicht auseinander")
+			var flanks := pieces.get_node("Flanks")
+			var roof := pieces.get_node("Roof")
+			check(flanks.get_child(0).rotation.z < -0.04 and flanks.get_child(1).rotation.z > 0.04, "Seiten kippen nicht auseinander")
+			check(roof.get_child(0).rotation.z > 0.04 and roof.get_child(1).rotation.z < -0.04, "Dach knickt nicht ein")
 		await shot(faction + "_fall")
 		Engine.time_scale = 1.5
 		await create_timer(4.7).timeout

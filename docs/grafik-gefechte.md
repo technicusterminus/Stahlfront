@@ -2,12 +2,14 @@
 
 ## Der Einsturz der Hauptquartiere
 
+Der [aktuelle Vorher-Nachher-Vergleich](gebaeudezerstoerung.md) zeigt den Einsturz in sechs Abschnitten, die fliegenden Bauteile und die Ruinen. Hier sind die älteren Aufnahmen mit drei Abschnitten zum Vergleich erhalten.
+
 | Westbund | Rote Allianz | Schattenfront |
 |---|---|---|
 | ![Der Landeplatz der Kommandozentrale kippt](review/einsturz_west.webp) | ![Das Dach sackt zuerst ein](review/einsturz_red.webp) | ![Der Turm des Verstecks kippt zur Seite](review/einsturz_shadow.webp) |
 | Eine Seite gibt nach, der Landeplatz kippt. | Das Dach bricht ein, dann weichen die Außenwände auseinander. | Der Turm neigt sich, das Dach des Verstecks rutscht seitlich weg. |
 
-Die Vorschauen bestehen jeweils aus 48 gerenderten Bildern. Die Kamera bleibt dabei fest. Im Spiel hängt die Detailstufe von der Entfernung ab. Bis zu vier Gebäude gleichzeitig zerfallen in je drei bewegliche Abschnitte. Bei weiteren oder weit entfernten Einstürzen kippt das Modell als Ganzes. Der Bauplatz ist in beiden Fällen sofort frei.
+Die älteren Vorschauen bestehen jeweils aus 48 gerenderten Bildern. Die Kamera bleibt dabei fest. Bei mehr als vier gleichzeitigen oder weit entfernten Einstürzen kippt das Modell als Ganzes. Der Bauplatz ist in beiden Fällen sofort frei.
 
 ## Fahrzeuge im Vergleich
 

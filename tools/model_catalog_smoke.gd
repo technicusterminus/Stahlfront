@@ -171,7 +171,16 @@ func _run() -> void:
 	check(get_node_count_in_group("fracture") == 0 and get_node_count_in_group("ember_arcs") == 0, "Effekte noch aktiv")
 	Engine.time_scale = 6.0
 	await create_timer(83.0).timeout
-	check(game.fx_root.get_child_count() == 0, "Reste nach Aufräumen")
+	# Die gemeinsame Partikelverwaltung der Fernansicht bleibt bis zum
+	# Kartenwechsel erhalten. Weder Ruinen noch aktive Partikel dürfen bleiben.
+	var fx = load("res://scripts/fx.gd")
+	for node in game.fx_root.get_children():
+		if node==fx._pool:
+			check(node.bursts==0 and node._due.is_empty() and node.get_children().all(
+				func(p): return p is GPUParticles3D and not p.visible),"Fernpartikel nach Aufräumen")
+			print("KATALOG Fernpartikel in Ruhe ",node.get_child_count())
+		else:
+			check(false,"Reste nach Aufräumen "+str(node.get_path()))
 	print("KATALOG ", defs.units.size(), " Einheiten, ", panels, " mit Verkleidung, ", belts, " mit Laufrollen, ", defs.buildings.size(), " Gebäude, ", breaks, " segmentiert, Fehler ", errors)
 	quit(1 if errors else 0)
 

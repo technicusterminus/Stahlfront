@@ -204,190 +204,100 @@ static func _mound_mesh() -> ArrayMesh:
 		_c["mound"] = mesh
 	return _c["mound"]
 
-## Ein einziges importiertes Netz enthält meist auch die Fenster, Dächer und
-## Stützen. Die Schnitte teilen sich Geometrie und Texturen, nur die Posen
-## unterscheiden sich. Bei großer Entfernung bleibt es beim einfachen Einsturz.
-static func _fracture(body: Node3D, faction: String, half: float, height: float, duration: float) -> void:
-	if body.get_tree().get_node_count_in_group("fracture") >= 4:
-		return
-	if Game.cam.cam.global_position.distance_squared_to(body.global_position) > 115.0 * 115.0:
-		return
-	var hull := body.find_child("Hull", true, false) as MeshInstance3D
-	var structure := body.get_node_or_null("Structure")
-	if structure == null and (hull == null or hull.mesh == null or not hull.visible):
-		return
-	var sections := Node3D.new()
-	body.add_child(sections)
-	sections.add_to_group("fracture")
-	for i in 3:
-		sections.add_child(Node3D.new())
-	if structure != null:
-		# Feldbauten bestehen aus einzelnen Bauteilen. Ihre eigenen Knoten
-		# lassen sich direkt den beiden Seiten oder dem Dach zuordnen.
-		for piece in structure.get_children():
-			if piece is Node3D:
-				var pos: Vector3 = piece.position
-				if piece is MeshInstance3D:
-					pos = piece.transform * piece.get_aabb().get_center()
-				elif pos.is_zero_approx():
-					pos = piece.basis.z
-				var index := 2 if pos.y > height * 0.68 else (0 if pos.x + pos.z * 0.25 < 0 else 1)
-				piece.reparent(sections.get_child(index), true)
-	else:
-		_split_hull(body, hull, sections, faction, duration)
-	var crown := body.get_node_or_null("Crown")
-	if crown != null:
-		crown.reparent(sections.get_child(2), true)
-	var order: Array = {"west":[0.12,0.32,0.23], "red":[0.31,0.22,0.08], "shadow":[0.24,0.07,0.34]}[faction]
-	for i in 3:
-		var pivot := sections.get_child(i)
-		var side := -1.0 if i == 0 else 1.0
-		var delay: float = order[i] * duration
-		var span := duration * 0.72 - delay
-		var turn := Vector3(0.12, 0.12 * side, -0.58 * side)
-		var drift := Vector3(side * half * 0.23, -0.32, 0.14)
-		if i == 2:
-			turn = {"west":Vector3(0.41,0.24,0.19), "red":Vector3(-0.14,-0.05,0.09), "shadow":Vector3(-0.36,0.34,-0.32)}[faction]
-			drift = Vector3(0.3, -height * 0.37, -0.23)
-		var fall := pivot.create_tween().set_parallel(true)
-		fall.tween_property(pivot, "rotation", turn, span).set_delay(delay).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		fall.tween_property(pivot, "position", drift, span).set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-
-static func _split_hull(body: Node3D, hull: MeshInstance3D, sections: Node3D, faction: String, duration: float) -> void:
-	var bounds := hull.get_aabb()
-	var materials := []
-	for i in hull.mesh.get_surface_count():
-		var source := hull.get_active_material(i)
-		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://shaders/fracture.gdshader")
-		mat.set_shader_parameter("center", bounds.get_center())
-		mat.set_shader_parameter("extent", bounds.size.max(Vector3.ONE) * 0.5)
-		mat.set_shader_parameter("roof", 0.26 if faction == "west" else 0.09)
-		var tint := Color("#756659")
-		if source is BaseMaterial3D:
-			tint = source.albedo_color
-			if source.albedo_texture != null:
-				mat.set_shader_parameter("paint", source.albedo_texture)
-		elif source is ShaderMaterial and source.get_shader_parameter("base_col") is Color:
-			tint = source.get_shader_parameter("base_col")
-		mat.set_shader_parameter("tint", tint)
-		materials.append(mat)
-	var origin := body.global_transform.affine_inverse() * hull.global_transform
-	for i in 3:
-		var part := MeshInstance3D.new()
-		part.mesh = hull.mesh
-		sections.get_child(i).add_child(part)
-		part.transform = origin
-		for j in materials.size():
-			part.set_surface_override_material(j, materials[j])
-		part.set_instance_shader_parameter("section", float(i))
-		part.create_tween().tween_method(func(v: float): part.set_instance_shader_parameter("heat", v), 1.0, 0.0, duration * 0.84)
-	hull.hide()
-
-## Der Effekt hängt an der Ruine und endet beim Verlassen der Karte.
-static func collapse(b: Node3D) -> void:
+## Der Bauplatz ist bereits frei. Alle Teile hängen unter derselben Ruine.
+static func collapse(b: Node3D,attacker = null) -> void:
 	var body: Node3D = b.body
-	if body == null or not is_instance_valid(body) or Game.fx_root == null:
+	if not is_instance_valid(body) or Game.fx_root==null:
 		return
 	var half: float = b.half
-	var h: float = max(b.height, 2.0)
-	var faction: String = b.def["faction"]
-	var wreck := Node3D.new()
+	var height: float = maxf(b.height,2.0)
+	var faction: String = b.def.faction
+	var wreck = load("res://scripts/building_collapse.gd").new()
 	wreck.name = "Ruine"
 	Game.fx_root.add_child(wreck)
 	wreck.global_transform = b.global_transform
-	body.reparent(wreck, true)
-	damage_look(body, 0.0)
-	for light in body.find_children("*", "Light3D", true, false):
+	body.reparent(wreck,true)
+	damage_look(body,0.0)
+	for light in body.find_children("*","Light3D",true,false):
 		light.hide()
-	var dur := 1.45 + half * 0.13
+	var dur := 1.45+half*0.13
+	var detailed: bool = wreck.prepare(b,attacker,dur)
 	var p0: Vector3 = b.global_position
-	var start := p0 + Vector3.UP * minf(1.5, h * 0.3)
-	FX.explosion(start, half * 0.56, false, faction)
-	var sequence := wreck.create_tween().set_parallel(true)
+	var start := p0+Vector3.UP*minf(1.5,height*0.3)
+	if detailed:
+		start += wreck.global_basis*wreck.front*half*0.57
+	FX.explosion(start,half*(0.29 if detailed else 0.56),false,faction)
+	var sequence: Tween = wreck.create_tween().set_parallel(true)
 	if b.complete:
-		_fracture(body, faction, half, h, dur)
 		for i in 2:
-			var side := 1.0 if i == 0 else -1.0
-			var at := p0 + Vector3(side * half * 0.62, 0.8, half * (0.46 if i == 0 else -0.32))
+			var offset: Vector3 = (wreck.right*(0.53 if i==0 else -0.43)-wreck.front*0.28)*half
+			var at: Vector3 = wreck.to_global(offset+Vector3.UP*0.8)
 			sequence.tween_callback(func():
 				if Game.is_visible_cell(at):
-					FX.explosion(at, 1.05, false, faction)
-			).set_delay(dur * (0.18 + 0.29 * i))
-	var tilt := Vector3(randf_range(-0.09, 0.09), randf_range(-0.05, 0.05), randf_range(-0.09, 0.09))
+					FX.explosion(at,0.83 if detailed else 1.05,false,faction)
+			).set_delay(dur*(0.18+0.29*i))
+	# Podest, kleine Anbauten und Rest des Tragwerks verschwinden im Staub.
 	var tw := body.create_tween().set_parallel(true)
-	tw.tween_property(body, "position:y", body.position.y - h * 0.8, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	tw.tween_property(body, "rotation", body.rotation + tilt, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	tw.tween_property(body, "scale:y", body.scale.y * 0.55, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	for i in 4:
-		var corner := p0 + Vector3(0.55 * half, 0.37, 0.55 * half).rotated(Vector3.UP, i * PI / 2)
-		sequence.tween_callback(func(): FX.dust(corner, half * 0.62)).set_delay(dur * (0.42 + 0.16 * i))
+	tw.tween_property(body,"position:y",body.position.y-height, dur*0.8).set_delay(dur*0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	if not detailed:
+		tw.tween_property(body,"rotation:z",body.rotation.z+0.12,dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(body,"scale:y",body.scale.y*0.55,dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var ruin := _rubble(wreck,half,b.def.role,b.complete,detailed)
+	ruin.hide()
+	sequence.tween_callback(ruin.show).set_delay(dur*0.39)
 	sequence.tween_callback(func():
 		if is_instance_valid(body):
 			body.queue_free()
-		_rubble(wreck, half, h, faction)
-		FX.dust(p0 + Vector3(0, 0.5, 0), half * 0.84)
-		FX.scorch(p0 + Vector3(0, 0.5, 0), half * 2.7)
+		FX.dust(p0+Vector3.UP*0.5,half*(0.44 if detailed else 0.84))
+		FX.scorch(p0+Vector3.UP*0.5,half*2.7)
 	).set_delay(dur)
 
-static func _rubble(wreck: Node3D, half: float, h: float, faction: String) -> void:
-	var pal := _palette(faction)
-	var soot := _soot_mat(0.6)
-	var r := half * 1.0
-	var mh: float = clampf(h * 0.26, 0.6, 1.8)
+static func _rubble(wreck,half: float,role: String,complete: bool,detailed: bool) -> Node3D:
+	var ruin := Node3D.new()
+	wreck.add_child(ruin)
+	ruin.rotation.y = atan2(wreck.front.x,wreck.front.z)
 	var mound := MeshInstance3D.new()
 	mound.mesh = _mound_mesh()
 	mound.material_override = _mat(Color("#393633"))
-	mound.material_overlay = soot
-	mound.scale = Vector3(r, mh, r * randf_range(0.8, 1.0))
-	mound.rotation.y = randf() * TAU
-	wreck.add_child(mound)
-	var n := 16 + int(half * 7.0)
-	for i in n:
-		var a := randf() * TAU
-		var d := sqrt(randf()) * r
-		var y := mh * 0.56 * (1.0 - (d / r) * (d / r))
-		var mi := MeshInstance3D.new()
-		mi.mesh = _box_mesh()
-		var s := randf_range(0.25, 0.9) * clampf(half * 0.32, 0.6, 1.4)
-		var long := randf() < 0.22
-		mi.scale = Vector3(s * (3.2 if long else randf_range(0.8, 1.5)), s * randf_range(0.25, 0.6), s * randf_range(0.6, 1.2))
-		mi.position = Vector3(cos(a) * d, y + mi.scale.y * 0.2, sin(a) * d)
-		mi.rotation = Vector3(randf_range(-0.6, 0.6), randf() * TAU, randf_range(-0.6, 0.6))
-		mi.material_override = pal[2] if long else pal[randi() % pal.size()]
-		if randf() < 0.5:
-			mi.material_overlay = soot
-		wreck.add_child(mi)
-	# verbogene Träger, die schräg aus dem Haufen ragen
-	for i in 2 + int(half * 0.6):
-		var a := randf() * TAU
-		var d := randf_range(0.2, 0.6) * r
-		var beam := MeshInstance3D.new()
-		beam.mesh = _box_mesh()
-		var L := randf_range(1.2, 2.4) * clampf(half * 0.35, 0.7, 1.5)
-		beam.scale = Vector3(0.12, L, 0.12)
-		beam.position = Vector3(cos(a) * d, mh * 0.6 + L * 0.3, sin(a) * d)
-		beam.rotation = Vector3(randf_range(0.4, 0.9) * (1 if randf() < 0.5 else -1), randf() * TAU, randf_range(-0.3, 0.3))
-		beam.material_override = _mat(Color(0.2, 0.2, 0.21), 0.6, 0.75)
-		wreck.add_child(beam)
-	# Gestaffelte Reste der Fassade um eine ausgebrannte Mitte.
-	var trim := _mat({"west":Color("#485d78"), "red":Color("#823b32"), "shadow":Color("#97602b")}[faction])
-	for i in 7:
-		var piece := MeshInstance3D.new()
-		piece.mesh = _box_mesh()
-		var angle := i * 0.64 + 0.03
-		var rise := (0.22 + 0.16 * cos(i * 2.6)) * half
-		piece.position = Vector3(cos(angle) * half * 0.61, rise * 0.4, -sin(angle) * half * 0.61)
-		piece.scale = Vector3(half * 0.13, rise, half * 0.38)
-		piece.rotation = Vector3(0.27 * sin(i), angle, 0.18 * cos(i * 1.6))
-		piece.material_override = trim if i % 3 == 0 else pal[0]
-		piece.material_overlay = soot
-		wreck.add_child(piece)
-	var smoke := FX.smoke_column(wreck, Vector3(randf_range(-0.3, 0.3) * r, mh * 0.8, randf_range(-0.3, 0.3) * r), true)
-	var cooling := wreck.create_tween()
-	cooling.tween_interval(22.0)
+	mound.material_overlay = _soot_mat(0.6)
+	mound.scale = Vector3(half*0.83,half*(0.21 if complete else 0.09),half*0.79)
+	ruin.add_child(mound)
+	if complete:
+		var variant: int = wreck.rng.randi_range(0,2)
+		var remnant := preload("res://scripts/ruin_mesh.gd").new().remains(ruin,wreck.faction,role,variant)
+		remnant.scale = Vector3.ONE*half*0.2
+		var finish := ShaderMaterial.new()
+		finish.shader = preload("res://shaders/ruin.gdshader")
+		finish.set_shader_parameter("ash",_soot_tex())
+		preload("res://scripts/art_surfaces.gd").apply_shader(finish,"concrete")
+		remnant.material_override = finish
+		if detailed:
+			_embers(ruin,half,finish)
+	var smoke := FX.smoke_column(ruin,Vector3(-0.25,0.19,-0.06)*half,true)
+	smoke.amount = 16
+	var cooling: Tween = wreck.create_tween()
+	cooling.tween_interval(8.0)
+	cooling.tween_property(smoke,"amount_ratio",0.17,14.0)
 	cooling.tween_callback(func(): smoke.emitting = false)
-	var tw := wreck.create_tween()
-	tw.tween_interval(RUBBLE_LIFE)
-	tw.tween_property(wreck, "position:y", wreck.position.y - mh - 0.6, RUBBLE_SINK).set_trans(Tween.TRANS_SINE)
+	var tw: Tween = wreck.create_tween()
+	tw.tween_interval(RUBBLE_LIFE+wreck.duration)
+	tw.tween_property(wreck,"position:y",wreck.position.y-half-0.8,RUBBLE_SINK).set_trans(Tween.TRANS_SINE)
 	tw.tween_callback(wreck.queue_free)
+	return ruin
+
+static func _embers(ruin: Node3D,half: float,finish: ShaderMaterial) -> void:
+	var cooling := ruin.create_tween().set_parallel(true)
+	cooling.tween_method(func(t: float): finish.set_shader_parameter("heat",t),1.0,0.0,19.0)
+	for spot in [Vector3(-0.25,0.19,-0.06),Vector3(0.42,0.17,0.25)]:
+		var flame := FX.tongues(ruin,spot*half,half*0.28,6)
+		cooling.tween_property(flame,"amount_ratio",0.0,9.0).set_delay(4.0)
+		cooling.tween_callback(flame.queue_free).set_delay(14.0)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color("#ff7829")
+	glow.light_energy = 1.65
+	glow.omni_range = half*0.89
+	glow.light_volumetric_fog_energy = 0.0
+	glow.position = Vector3(-0.13,0.36,0.02)*half
+	ruin.add_child(glow)
+	cooling.tween_property(glow,"light_energy",0.0,10.0).set_delay(3.0)
+	cooling.tween_callback(glow.queue_free).set_delay(13.5)
