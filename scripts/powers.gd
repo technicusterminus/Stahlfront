@@ -2,6 +2,7 @@ extends Node
 ## Generalsfähigkeiten und Superwaffen (als Knoten, damit Timer pausieren).
 
 const FX = preload("res://scripts/fx.gd")
+const Veg = preload("res://scripts/vegetation.gd")
 const Models = preload("res://scripts/models.gd")
 
 func _ready() -> void:
@@ -187,6 +188,8 @@ func _boom(pos: Vector3, size: float, toxic: bool, r: float, dmg: float, wt: Str
 	var gp = Vector3(pos.x, Game.terrain.ground_y(pos.x, pos.z), pos.z)
 	FX.explosion(gp, size, toxic)
 	Game.damage_area(gp, r, dmg, wt, pid, null, wt == "laser")
+	if wt=="artillery" and not toxic:
+		Veg.blast_trees(gp,r)
 
 func _airstrike_drop(at: Vector3, pid: int, pw: Dictionary) -> void:
 	for i in 4:
@@ -276,6 +279,7 @@ func _laser_tick(pos: Vector3, off: Vector3, sw: Dictionary, pid: int) -> void:
 
 func _nuke_hit(pos: Vector3, sw: Dictionary, pid: int) -> void:
 	FX.nuke(pos)
+	Veg.blast_trees(pos,float(sw["radius"]))
 	Game.damage_area(pos, sw["radius"], float(sw["dmg"]) * 0.7, "artillery", pid, null, true)
 	FX.toxin_cloud(pos, float(sw["radius"]) * 0.7, 10.0)
 	for i in 10:
@@ -322,6 +326,7 @@ func _charge_hit(target_id: int, pos: Vector3, pid: int) -> void:
 		pos = target.position
 		target.take_damage(1400.0, pid, null)
 	Game.damage_area(pos, 7.0, 260.0, "demolition", pid)
+	Veg.blast_trees(pos,7.0)
 	FX.explosion(pos + Vector3(0, 1.0, 0), 3.2)
 
 func _missile_step(k: float, m: Node3D, body: MeshInstance3D, from: Vector3, peak: Vector3, to: Vector3) -> void:

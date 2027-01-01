@@ -88,8 +88,9 @@ static func build(t, seed_val: int) -> void:
 			if Veg._in_flat(p.x, p.y, t.flat_list):
 				continue
 			var s: float = rng.randf_range(0.8, 1.35)
-			var yaw: float = line_dir if kind == "fence" else rng.randf() * TAU
-			var b := Basis(Vector3.UP, yaw).scaled(Vector3(s, s, s))
+			# Die lokale X-Achse folgt der Pfostenreihe. Der Abstand bleibt 2,1 m.
+			var yaw: float = -line_dir if kind == "fence" else rng.randf() * TAU
+			var b := Basis(Vector3.UP, yaw).scaled_local(Vector3(1.0 if kind == "fence" else s, s, s))
 			var v: float = rng.randf_range(0.8, 1.15)
 			var col := Color(v, v, v)
 			if kind == "mushroom":
@@ -99,7 +100,7 @@ static func build(t, seed_val: int) -> void:
 				lists[kind][chunk] = []
 			lists[kind][chunk].append([Transform3D(b, Vector3(p.x, h - 0.05, p.y)), col])
 	for k in LOOK:
-		Veg._emit_chunks(t, lists[k], meshes[k], mats[k], 170.0, true)
+		Veg._emit_chunks(t, lists[k], meshes[k], mats[k], 170.0, true, false, k == "fence")
 
 # ---------------------------------------------------------------- Meshe
 

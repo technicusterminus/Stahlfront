@@ -6,6 +6,8 @@ const Projectile = preload("res://scripts/projectile.gd")
 const Maps = preload("res://scripts/maps.gd")
 const Strongholds = preload("res://scripts/strongholds.gd")
 const Transport = preload("res://scripts/transport.gd")
+const Vegetation = preload("res://scripts/vegetation.gd")
+const GroundScars = preload("res://scripts/ground_scars.gd")
 const GAME := "time rain rain_target reveals _alert_t last_alert_pos last_combat_pos last_combat_t _fog_t _vic_t mission_faction"
 const UNIT := "transform def regen stun_until frenzy_until weapon hp max_hp suppress pinned order dest path waypoints march_speed _formation_slot guard_pos heading speed_now want tilt_n cd scan_t repath_t burst_left burst_t burst_pos xp ability_ready_t ability_state ability_t rank last_hit_t stuck_t slot_tries path_wait _progress_point _best_distance _close_pass_until horde _horde_t _resume cargo h_state h_kind cargo_kind h_timer _home_t _weld_t _anim_t _fly_cur _bank shield max_shield upgrades speed_mult garrison garrison_slot enter_idx shield_link field_aid _shield_link_check _shield_fx_t _still_t _last_fire_t _last_animated_shot salvage aura _aura_t _hangar_t unload_goal drop_t drop_count land_t land_until"
 const LINKS := "target burst_target ability_target h_depot h_home build_target carrier board_target capture_target"
@@ -80,7 +82,9 @@ static func capture(main) -> Dictionary:
 		"groups": _id_lists(Game.ctrl.groups), "fog": Game.fog_exp, "visible": Game.fog_vis,
 		"ground": Game.occ_img.get_data(), "opening_complete": Game.hud._opening_complete,
 		"houses": Strongholds.state(),
-		"trees_down": preload("res://scripts/vegetation.gd").felled.duplicate(),
+		"trees_down": Vegetation.felled.duplicate(),
+		"fall_dirs": Vegetation.fall_dirs.duplicate(), "charred": Vegetation.charred.keys(),
+		"scars": Game.terrain.battle.scars.image.get_data(), "fences": Game.terrain.battle.fences.broken.duplicate(),
 		"day": _fields(Game.daynight, "start_hour cycle_minutes hour"), "review": _fields(Game.battle_review, REVIEW)}
 	for d in Game.depots:
 		state.depots.append({"id": Game.nid(d), "supply": d.supply})
@@ -178,6 +182,8 @@ static func valid(s: Dictionary) -> bool:
 		if not depot is Dictionary or not depot.has("supply"):
 			return false
 	var grid := int(cfg.map.get("size", 0)) / int(Game.CELL)
+	if not _valid_landscape(s,grid):
+		return false
 	if grid <= 0 or not s.get("fog") is PackedByteArray or not s.get("visible") is PackedByteArray or not s.get("ground") is PackedByteArray or s.fog.size() != grid * grid or s.visible.size() != grid * grid or s.ground.size() != grid * grid * 4:
 		return false
 	for p in s.people:
@@ -195,9 +201,37 @@ static func valid(s: Dictionary) -> bool:
 			return false
 	return true
 
+static func _valid_landscape(s: Dictionary, grid: int) -> bool:
+	var side := GroundScars.resolution(int(s.cfg.map["size"]))
+	if s.has("scars") and (not s.scars is PackedByteArray or s.scars.size()!=side*side*4):
+		return false
+	for name in ["trees_down","charred"]:
+		if not s.get(name,[]) is Array:
+			return false
+		for cell in s.get(name,[]):
+			if not cell is Vector2i or cell.x<0 or cell.y<0 or cell.x>=grid or cell.y>=grid:
+				return false
+	for name in ["fall_dirs","fences"]:
+		var entries = s.get(name,{})
+		if not entries is Dictionary:
+			return false
+		for key in entries:
+			if not key is Vector2i or not entries[key] is Vector3 or not entries[key].is_finite() or entries[key].length()>4.0:
+				return false
+	return true
+
 static func restore(main, state: Dictionary) -> void:
+	var battle = Game.terrain.battle
+	if state.has("scars"):
+		battle.scars.restore(state.scars)
+	battle.fences.restore(state.get("fences",{}))
+	for c in state.get("charred",[]):
+		Vegetation.char_tree(c)
+	var directions: Dictionary = state.get("fall_dirs",{})
 	for c in state.get("trees_down", []):
-		preload("res://scripts/vegetation.gd").knock(c, Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)), true)
+		# Alte Spielstände haben nur Zellen. Immer dieselbe Richtung daraus ableiten.
+		var fallback := Vector3.RIGHT.rotated(Vector3.UP,float(hash(c)%360)*PI/180.0)
+		Vegetation.knock(c,directions.get(c,fallback),true)
 	Strongholds.restore(state.get("houses", []))
 	# Startgebäude belegen bereits Rasterzellen. Die gespeicherten Gebäude ersetzen sie vollständig.
 	for o in Game.units + Game.buildings:

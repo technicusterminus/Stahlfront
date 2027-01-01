@@ -503,7 +503,7 @@ static func explosion(pos: Vector3, size := 1.0, toxic := false, faction := "") 
 		return
 	_flash(pos + Vector3(0, 1.0 + s * 0.5, 0), Color(0.6, 1.0, 0.3) if toxic else Color(1.0, 0.56, 0.21), 3.5 + 4.5 * s, 5.0 + 2.2 * s, 0.28 + 0.1 * s)
 	if size >= 0.7:
-		scorch(pos, 1.6 * s + 1.0)
+		scorch(pos, 1.6 * s + 1.0, false)
 	if Game.cam != null:
 		Game.cam.shake(clamp(size * 0.12, 0.0, 1.5), pos)
 
@@ -589,7 +589,9 @@ static func _flash(pos: Vector3, col: Color, energy: float, rng: float, dur: flo
 	tw.tween_property(l, "light_energy", 0.0, dur)
 	tw.tween_callback(l.queue_free)
 
-static func scorch(pos: Vector3, size: float) -> void:
+static func scorch(pos: Vector3, size: float, lasting := true) -> void:
+	if lasting and Game.terrain.battle != null:
+		Game.terrain.battle.burn(pos,size*0.68)
 	var d = Decal.new()
 	d.texture_albedo = _scorch_tex()
 	d.size = Vector3(size, 4.0, size)
@@ -981,7 +983,11 @@ static func fire_patch(pos: Vector3, radius: float, dur: float) -> void:
 	n.global_position = pos
 	for i in 5:
 		var off := Vector2.from_angle(TAU * i / 5.0 + randf()) * radius * randf_range(0.25, 0.85)
-		flame(n, Vector3(off.x, 0.2, off.y), randf_range(1.2, 2.0), i == 0)
+		var seat := Vector3(off.x,0.2,off.y)
+		var height := randf_range(1.2,2.0)
+		if Game.terrain.battle != null:
+			Game.terrain.battle.burn(pos+seat,height*1.35)
+		flame(n,seat,height,i==0)
 	var tw := n.create_tween()
 	tw.tween_interval(dur)
 	tw.tween_callback(func():

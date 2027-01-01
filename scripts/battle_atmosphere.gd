@@ -1,9 +1,11 @@
 extends Node3D
-## Lokale Grafik pro Karte. Kein Spielzustand und kein Zugriff auf den Simulationszufall.
+## Lokale Grafik pro Karte. Keine Änderung der Kampfwerte und des Simulationszufalls.
 const MAX_MARKS := 32
 const MAX_FRONTS := 6
 const LIFE := 38.0
 var texture: ImageTexture
+var fences = preload("res://scripts/fence_breaks.gd").new()
+var scars = preload("res://scripts/ground_scars.gd").new()
 var _image: Image
 var _scale: float
 var _marks: Array[Vector4] = []
@@ -13,6 +15,7 @@ var _next := -1.0
 var _volume: BoxMesh
 
 func setup(size: int) -> void:
+	scars.setup(size)
 	var pixels := mini(size * 2, 512)
 	_scale = float(pixels)/size
 	_image = Image.create(pixels, pixels, false, Image.FORMAT_RGBA8)
@@ -22,12 +25,22 @@ func setup(size: int) -> void:
 	_volume.size = Vector3(16, 6, 14)
 	set_process(false)
 
-func blast(at: Vector3, size: float) -> void:
-	if size < 0.85 or not Game.is_visible_cell(at):
-		return
+func _on_land(at: Vector3, height: float) -> bool:
+	if absf(at.x)>=Game.HALF or absf(at.z)>=Game.HALF or not Game.is_visible_cell(at):
+		return false
 	var ground: float = Game.terrain.height_at(at.x,at.z)
-	if ground < Game.terrain.WATER_Y or absf(at.y-ground) > size+1.0:
+	return ground>Game.terrain.WATER_Y and absf(at.y-ground)<=height
+
+func burn(at: Vector3, radius: float) -> void:
+	if _on_land(at,2.0):
+		scars.stamp(at,radius,false)
+		set_process(true)
+
+func blast(at: Vector3, size: float) -> void:
+	if size < 0.85 or not _on_land(at,minf(size+1.0,3.0)):
 		return
+	scars.stamp(at,size*1.52,true)
+	fences.blast(at,size*1.35)
 	if _marks.size() >= MAX_MARKS:
 		_marks.pop_front()
 	_marks.append(Vector4(at.x,at.z,clampi(roundi(size*2.0*_scale),3,16),Game.time))
@@ -82,6 +95,7 @@ func advance(now: float) -> void:
 		return
 	var dt := clampf(now-(_next-0.1),0.0,0.5)
 	_next = now + 0.1
+	scars.upload()
 	for i in range(_fronts.size()-1,-1,-1):
 		var f: Dictionary = _fronts[i]
 		var cloud: MeshInstance3D = f.cloud

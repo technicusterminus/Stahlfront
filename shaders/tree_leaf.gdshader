@@ -10,6 +10,7 @@ uniform sampler2D atlas_n : hint_default_white, filter_linear_mipmap, repeat_dis
 uniform sampler2D fog_tex : filter_linear, repeat_disable;
 uniform sampler2D occ_tex : filter_linear, repeat_disable;
 uniform sampler2D disturbance : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2D ground_scars : hint_default_transparent, filter_linear, repeat_disable;
 uniform bool use_occ = false;
 uniform float wind = 0.12;
 uniform float sway_h = 5.5;
@@ -29,6 +30,8 @@ void vertex() {
 		vec4 oc = textureLod(occ_tex, uv, 0.0);
 		float occ = clamp(max(max(oc.r, oc.g), max(oc.b, oc.a)) * 1.6 - 0.3, 0.0, 1.0);
 		vec2 scar = textureLod(disturbance, uv, 0.0).rg;
+		vec2 damage = textureLod(ground_scars,uv,0.0).ba;
+		VERTEX *= 1.0-smoothstep(0.12,0.56,max(damage.x,damage.y));
 		VERTEX.y *= (1.0 - occ) * (1.0 - min(0.96, scar.r + 0.65 * scar.g));
 	}
 	vec2 f = textureLod(fog_tex, uv, 0.0).rg;

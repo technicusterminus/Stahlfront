@@ -11,10 +11,16 @@ const TreeBuilder = preload("res://scripts/tree_builder.gd")
 static var tree_slots := {}
 ## Umgeknickte Bäume (Rasterzellen), für den Spielstand
 static var felled: Array = []
+static var fall_dirs := {}
+static var charred := {}
+static var _fires := {}
 
 static func build(t, seed_val: int) -> void:
 	tree_slots = {}
 	felled = []
+	fall_dirs = {}
+	charred = {}
+	_fires = {}
 	var rng = RandomNumberGenerator.new()
 	rng.seed = seed_val + 5
 	var dens = FastNoiseLite.new()
@@ -46,6 +52,7 @@ static func build(t, seed_val: int) -> void:
 	var bush_m = TreeBuilder.leaf_material(true)
 	for material in [grass_m, reed_m, flower_m, bush_m]:
 		material.set_shader_parameter("disturbance", t.battle.texture)
+		material.set_shader_parameter("ground_scars", t.battle.scars.texture)
 	flower_m.set_shader_parameter("flowers", true)
 
 	var grass := {}
@@ -142,7 +149,7 @@ static func _add(dict: Dictionary, p: Vector3, s: float, rng, col: Color) -> voi
 	var b = Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.2), s))
 	dict[k].append([Transform3D(b, p), col])
 
-static func _emit_chunks(t, dict: Dictionary, mesh: Mesh, m: Material, vis_end: float, shadows := false, trees := false) -> void:
+static func _emit_chunks(t, dict: Dictionary, mesh: Mesh, m: Material, vis_end: float, shadows := false, trees := false, fences := false) -> void:
 	for k in dict:
 		var arr: Array = dict[k]
 		var mm = MultiMesh.new()
@@ -153,11 +160,13 @@ static func _emit_chunks(t, dict: Dictionary, mesh: Mesh, m: Material, vis_end: 
 		for i in arr.size():
 			mm.set_instance_transform(i, arr[i][0])
 			mm.set_instance_color(i, arr[i][1])
+			if fences:
+				t.battle.fences.register(mm, i, arr[i][0], m)
 			if trees:
 				var cell: Vector2i = Game.world_to_cell(arr[i][0].origin)
 				if not tree_slots.has(cell):
 					tree_slots[cell] = []
-				tree_slots[cell].append([mm, i, arr[i][0]])
+				tree_slots[cell].append([mm, i, arr[i][0], arr[i][1]])
 		var mmi = MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.material_override = m
@@ -392,25 +401,61 @@ static func knock(c: Vector2i, dir: Vector3, instant := false) -> bool:
 	var slots: Array = tree_slots.get(c, [])
 	tree_slots.erase(c)
 	dir.y = 0.0
-	if dir.length() < 0.01:
+	if dir.length_squared() < 0.0001:
 		dir = Vector3(1, 0, 0)
-	var axis := Vector3.UP.cross(dir.normalized()).normalized()
-	var ang := randf_range(1.38, 1.52)
+	dir = dir.normalized()
+	fall_dirs[c] = dir
+	if slots.is_empty():
+		return true
+	var axis := Vector3.UP.cross(dir)
+	var tip: Vector3
+	# Stamm und Krone drehen um dieselbe Wurzel. Der höchste Auflagepunkt
+	# zwischen Wurzel und Krone bestimmt, wie weit der Baum am Hang kippt.
+	var angles := PackedFloat32Array()
+	for sl in slots:
+		var pose: Transform3D = sl[2]
+		var reach := 4.5*pose.basis.y.length()
+		var slope := -0.75
+		for i in range(1,4):
+			var step := reach*i/3.0
+			tip = pose.origin+dir*step
+			tip.y = Game.terrain.height_at(tip.x,tip.z)
+			slope = maxf(slope,(tip.y-pose.origin.y)/step)
+		angles.append(PI*0.5-atan(slope+0.07))
+	var fire = _fires.get(c)
+	var root: Vector3 = slots[0][2].origin
 	var fall := func(t: float):
-		for sl in slots:
+		for i in slots.size():
+			var sl: Array = slots[i]
 			var pose: Transform3D = sl[2]
-			sl[0].set_instance_transform(sl[1], Transform3D(Basis(axis, ang * t) * pose.basis, pose.origin))
+			var rot := Basis(axis,angles[i]*t)
+			var b := rot*pose.basis
+			var contact := smoothstep(0.82,1.0,t)
+			b = b.scaled_local(Vector3(1.0-contact*0.14,1.0,1.0-contact*0.14))
+			sl[0].set_instance_transform(sl[1],Transform3D(b,pose.origin+Vector3.UP*0.095*contact))
+			if i==0 and is_instance_valid(fire):
+				fire.global_position = root+rot*Vector3.UP*4.6*pose.basis.y.length()
 	if instant:
 		fall.call(1.0)   # Spielstand laden: Baum liegt schon
 		return true
 	var tw := Game.fx_root.create_tween()
-	tw.tween_method(fall, 0.0, 1.0, 0.9).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tw.tween_method(fall, 1.0, 0.95, 0.08)
-	tw.tween_method(fall, 0.95, 1.0, 0.12)
-	if not slots.is_empty():
-		var tip: Vector3 = slots[0][2].origin + dir.normalized() * 3.0
-		tw.tween_callback(func(): FX.dust(tip, 0.9))
+	var mass: float = slots[0][2].basis.y.length()
+	tw.tween_method(fall,0.0,0.095,0.16)
+	tw.tween_method(fall,0.095,1.0,0.52+0.26*mass).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(func(): FX.dust(tip,1.2*mass))
+	tw.tween_method(fall,1.0,0.94,0.10).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_method(fall,0.94,1.0,0.14).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	return true
+
+## Nur aus der synchronen Trefferberechnung aufrufen. Der Einschlag verändert das Wegenetz,
+## auch wenn er außerhalb des Blickfelds liegt. Das Feuer am Rand ist lokal.
+static func blast_trees(pos: Vector3, splash: float, ignite := true) -> void:
+	var y: float = Game.terrain.height_at(pos.x,pos.z)
+	if y<=Game.terrain.WATER_Y or absf(pos.y-y)>3.0 or splash<1.5:
+		return
+	knock_area(pos,splash*0.6)
+	if ignite:
+		ignite_area(pos,splash*1.3,splash*0.6)
 
 ## Alle Bäume im Umkreis knicken vom Mittelpunkt weg.
 static func knock_area(pos: Vector3, radius: float) -> void:
@@ -423,6 +468,13 @@ static func knock_area(pos: Vector3, radius: float) -> void:
 			if Game.flat_dist(cp, pos) <= radius:
 				knock(c, cp - pos)
 
+static func char_tree(c: Vector2i) -> void:
+	if not tree_slots.has(c):
+		return
+	charred[c] = true
+	for sl in tree_slots[c]:
+		sl[0].set_instance_color(sl[1],sl[3]*Color(0.38,0.18,0.11))
+
 ## Stehende Bäume am Rand eines Einschlags fangen Feuer: nur Optik (Flammen und Rauch an der Krone,
 ## gut zehn Sekunden), höchstens max_fires Stück je Einschlag.
 static func ignite_area(pos: Vector3, outer: float, inner: float, max_fires := 5) -> void:
@@ -434,7 +486,7 @@ static func ignite_area(pos: Vector3, outer: float, inner: float, max_fires := 5
 	for dz in range(-r, r + 1):
 		for dx in range(-r, r + 1):
 			var c := c0 + Vector2i(dx, dz)
-			if not tree_slots.has(c):
+			if not tree_slots.has(c) or is_instance_valid(_fires.get(c)):
 				continue
 			var d: float = Game.flat_dist(Game.cell_center(c), pos)
 			if d > inner and d <= outer:
@@ -443,8 +495,11 @@ static func ignite_area(pos: Vector3, outer: float, inner: float, max_fires := 5
 	for c in found.slice(0, max_fires):
 		var slot: Array = tree_slots[c][0]
 		var pose: Transform3D = slot[2]
+		char_tree(c)
+		Game.terrain.battle.burn(pose.origin,2.1*pose.basis.y.length())
 		var top: Vector3 = pose.origin + Vector3(0, 4.6 * pose.basis.get_scale().y, 0)
 		var holder := Node3D.new()
+		_fires[c] = holder
 		Game.fx_root.add_child(holder)
 		holder.global_position = top
 		# Glut, Rauch und Licht klein halten, die Optik tragen längliche Flammenzungen

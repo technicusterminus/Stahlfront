@@ -16,9 +16,11 @@ uniform float sway_h = 5.5;
 varying float vis;
 varying float height;
 varying vec3 facing;
+varying vec3 burn_tint;
 
 void vertex() {
 	height = VERTEX.y;
+	burn_tint = COLOR.rgb;
 	VERTEX += tree_sway(VERTEX, MODEL_MATRIX, TIME, wind, sway_h);
 	facing = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	vec2 f = textureLod(fog_tex, MODEL_MATRIX[3].xz / world_size + 0.5, 0.0).rg;
@@ -41,7 +43,7 @@ void fragment() {
 	float green = moss * damp * smoothstep(0.1, 0.9, dot(facing, normalize(vec3(-0.5, 0.45, -0.72))) + grain * 1.5);
 	col = mix(col, vec3(0.085, 0.115, 0.035) * (0.5 + grain * 4.0), green * 0.8);
 	col *= mix(0.45, 1.0, smoothstep(-0.2, 0.7, height));
-	ALBEDO = col * vis;
+	ALBEDO = col * vis * burn_tint;
 	NORMAL_MAP = texture(bark_n, UV).rgb;
 	NORMAL_MAP_DEPTH = relief;
 	ROUGHNESS = 0.94;

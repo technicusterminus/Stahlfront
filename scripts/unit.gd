@@ -1960,6 +1960,8 @@ func _apply_position(np: Vector3) -> void:
 		if transform != pose:
 			transform = pose
 	elif position != np:
+		if is_vehicle and crusher() and Game.terrain.battle != null:
+			Game.terrain.battle.fences.crush(np,np-position)
 		position = np
 
 # Regel steht auch in native/tick.h (siehe _physics_process).

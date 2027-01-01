@@ -13,6 +13,7 @@ uniform sampler2D litter_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D earth_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D earth_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D disturbance : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2D ground_scars : hint_default_transparent, filter_linear, repeat_disable;
 uniform sampler2D fog_tex : filter_linear, repeat_disable;
 uniform float map_size = 240.0;
 uniform sampler2D occ_tex : filter_linear, repeat_disable;
@@ -45,6 +46,8 @@ vec3 cover(sampler2D tex, vec2 xz) {
 }
 
 void vertex() {
+	vec2 cut = textureLod(ground_scars, UV, 0.0).rg;
+	VERTEX.y += cut.g*0.14 - cut.r*0.30;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = NORMAL;
 }
@@ -176,13 +179,29 @@ void fragment() {
 	float bevel = max(mw*smoothstep(0.45,0.475,max(tw.x,tw.y)),mr*smoothstep(0.45,0.47,max(tr.x,tr.y)));
 	col *= 1.0 + near_mask*(bevel-joint)*(0.06+chips*0.17);
 	vec2 impact = texture(disturbance, wpos.xz/world_size+0.5).rg;
+	// Korn bricht den Umriss der Auswurfdecke auf, auch auf Schnee und Platten.
+	vec4 damage = texture(ground_scars, wpos.xz/world_size+0.5);
+	float torn = smoothstep(0.08,0.78,damage.a*(0.62+grit+n3*0.37));
+	float soot = smoothstep(0.07,0.83,damage.b*(0.61+grit*0.7+n3*0.48));
+	float berm = damage.g * (1.0-damage.r);
+	vec3 spoil = mix(vec3(0.068,0.042,0.027),vec3(0.245,0.157,0.085),n3)*mix(earth,vec3(1.0),0.22);
+	col = mix(col,spoil*(0.52+1.35*grit),torn);
+	vec3 charcoal = mix(vec3(0.013,0.009,0.008),vec3(0.088,0.077,0.068),grit*n2*1.6);
+	// Ein Saum aus vertrockneten Halmen und helle Aschenester am Brandherd.
+	float fire = damage.b*(1.0-torn);
+	float straw = smoothstep(0.025,0.29,fire)*(1.0-smoothstep(0.32,0.72,fire));
+	col = mix(col,spoil*vec3(1.19,0.94,0.54),straw);
+	float flakes = smoothstep(0.56,0.78,0.45*n2+0.32*n3+0.23*grit);
+	charcoal += vec3(0.185,0.172,0.153)*flakes*fire;
+	col = mix(col,charcoal*(0.60+n3)*(1.0-0.34*damage.r),soot);
+	col = mix(col,spoil*(0.80+grit*1.47),berm);
 	float scar = impact.r;
 	float rim = smoothstep(0.045,0.20,scar)*(1.0-smoothstep(0.21,0.43,scar));
 	float pit = smoothstep(0.20,0.88,scar);
 	col = mix(col,vec3(0.185,0.112,0.058)*(0.55+grit*1.9),rim*(0.52+0.35*n3));
 	col = mix(col, vec3(0.045, 0.031, 0.022) * (0.3 + grit * 1.8), smoothstep(0.0,0.85,scar*(0.62 + n3)));
 	col *= 1.0+impact.g*0.17;
-	rough = mix(rough,0.94,pit*(1.0-wetness));
+	rough = mix(rough,0.94,max(max(pit,soot),torn)*(1.0-wetness));
 	float vis = fog_at(wpos.xz / world_size + 0.5);
 	ALBEDO = col * vis;
 	EMISSION = glow * vis;
@@ -191,7 +210,8 @@ void fragment() {
 	// Das Geländegitter hat keine Tangenten. Das Relief im Sichtraum ableiten.
 	float relief = mix(grit*0.015, granite*0.036-seam*0.044, cliff) * (1.0-snow*0.8) * (1.0-puddle) * (1.0-max(mw,mr));
 	relief += (pebbles*0.018-joint*0.012*near_mask)*(1.0-puddle);
-	relief += rim*(0.08+grit*0.075)-pit*0.26;
+	relief += (rim*(0.08+grit*0.075)-pit*0.26)*(1.0-torn);
+	relief += berm*(0.16+grit*0.071) - damage.r*0.42 + torn*(grit*0.026+n3*0.029);
 	relief -= fissure*cliff*0.065;
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
@@ -201,7 +221,7 @@ void fragment() {
 	vec3 gradient = r*dFdx(relief) + s*dFdy(relief);
 	NORMAL = normalize(NORMAL - gradient * sign(det) / max(abs(det),0.00001));
 	// Feinrelief der Bodendecke, von oben projiziert (Bildachse v zeigt nach +z).
-	float open = soil * beach * (1.0 - pit) * (1.0 - puddle);
+	float open = soil * beach * (1.0 - max(pit,soot)) * (1.0 - puddle);
 	vec2 bump = mix(texture(turf_n, wpos.xz * 0.4167).rg, texture(earth_n, wpos.xz * 0.4167).rg, exposed) * 2.0 - 1.0;
 	vec2 under = (texture(litter_n, TURN * wpos.xz * 0.33).rg * 2.0 - 1.0) * vec2(1.0, -1.0) * TURN;
 	bump = mix(bump * vec2(1.0, -1.0), under, woods * (1.0 - exposed)) * open * (1.0 - max(max(mw, mr), ms));

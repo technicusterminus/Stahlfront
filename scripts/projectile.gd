@@ -133,11 +133,14 @@ func _impact() -> void:
 	var wt: String = w["type"]
 	var splash: float = w["splash"]
 	var hit_air: bool = aim_air
+	# Die kleinen Blitz-Effekte von Panzergranaten und Raketen liegen unter der
+	# Schwelle für große Explosionen. Nur Bodentreffer reißen die Erde auf.
+	if not hit_air and not toxic and wt in ["shell","rocket"] and Game.terrain.battle != null:
+		Game.terrain.battle.blast(tpos,clampf(splash*0.5,0.86,1.15))
 	if splash > 0.0:
 		Game.damage_area(tpos, splash, dmg, wt, pid, src, hit_air)
-		if not hit_air and wt in ["artillery", "bomb", "shell"] and splash >= 1.5:
-			Veg.knock_area(tpos, splash * 0.6)
-			Veg.ignite_area(tpos, splash * 1.3, splash * 0.6)
+		if not hit_air and wt in ["artillery", "bomb", "shell"]:
+			Veg.blast_trees(tpos,splash,not toxic)
 	elif target != null and is_instance_valid(target) and target.alive:
 		if Game.flat_dist(target.position, tpos) < target.radius + 2.5:
 			Game.apply_damage(target, dmg, wt, pid, src)

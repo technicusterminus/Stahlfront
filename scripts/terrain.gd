@@ -704,6 +704,7 @@ func _build_mesh() -> void:
 		mat.set_shader_parameter(pair[0]+"_tex", load("res://models/ground/boden_%s_albedo.png" % pair[1]))
 		mat.set_shader_parameter(pair[0]+"_n", load("res://models/ground/boden_%s_normal.png" % pair[1]))
 	mat.set_shader_parameter("disturbance", battle.texture)
+	mat.set_shader_parameter("ground_scars", battle.scars.texture)
 
 	mat.set_shader_parameter("fog_tex", Game.fog_tex)
 	mat.set_shader_parameter("occ_tex", Game.occ_tex)
