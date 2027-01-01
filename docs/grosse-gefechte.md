@@ -204,16 +204,16 @@ Ein gewöhnlicher Schritt des Gefechts mit 400 Fußeinheiten besteht aus vielen 
 - **Ferne Figuren:** Beim Wechsel der Bewegung sprang der ausgeblendete AnimationPlayer an die neue Stelle und rechnete dafür das ganze Skelett einmal durch. Jetzt merkt sich `infantry_detail.gd` nur die Stelle. Haltung und Bildzeile aller 317 Fernfiguren blieben im Vergleich gleich, auch nach dem Umschalten auf die Nahansicht.
 - **Kopfzeile:** Zwei Farben werden nur noch bei einer Änderung gesetzt statt in jedem Bild.
 
-Gefecht mit 400 Fußeinheiten, Seed 41, 150 Schritte, ohne Grafik und Ton, Stand `74fda29` gegen `1312cdc` im Wechsel, fünf alte und vier neue Läufe. Alle endeten mit Prüfsumme 150923478. Der Rechner lief auf Akku und war langsamer getaktet. Die Zeiten sind deshalb über die Vergleichslast auf 0,257 ms umgerechnet, verlässlich ist vor allem das Verhältnis.
+Gefecht mit 400 Fußeinheiten, Seed 41, 150 Schritte, ohne Grafik und Ton, Stand `74fda29` gegen `1312cdc` im Wechsel, fünf alte und vier neue Läufe bei gleichem Prozessortakt. Alle endeten mit Prüfsumme 150923478. Der Rechner lief auf Akku und war deutlich langsamer als am Netz. Es zählt also das Verhältnis, nicht die Millisekunden.
 
-| je Schritt | vorher | jetzt | |
+| je Schritt, auf Akku | vorher | jetzt | |
 | --- | ---: | ---: | ---: |
-| Prozessortakte des Hauptthreads, Mittel | 47,5 Mio. | 38,5 Mio. | −19 % |
-| davon Einheiten in C++ (`native/run.h`) | 28,9 Mio. | 22,6 Mio. | −22 % |
-| Median | 5,5 ms | 4,4 ms | −20 % |
-| langsamste 5 % | ab 12,1 ms | ab 9,9 ms | −18 % |
+| Rechenzeit des Hauptthreads, Mittel (Mio. Zählerschritte) | 47,5 | 38,5 | −19 % |
+| davon Einheiten in C++ (`native/run.h`) | 28,9 | 22,6 | −22 % |
+| Median | 15,2 ms | 12,1 ms | −20 % |
+| langsamste 5 %, Spanne der Läufe | ab 32,7 bis 36,8 ms | ab 25,6 bis 29,7 ms | rund −18 % |
 
-Die Läufe desselben Stands weichen höchstens 2 % voneinander ab, alt gegen alt ergab 1 % Unterschied. Ein fünfter neuer Lauf zählt nicht mit, weil der Prozessor dabei deutlich höher getaktet war (umgerechnet 7 % schneller als vorher). Die 8,2 und 16,8 ms vom 31.12. entstanden neben anderen Programmen und sind mit dieser Tabelle nicht vergleichbar. **Auf einem sonst ruhigen Rechner liegen 95 % der Schritte damit unter 16 ms, auch schon vor dieser Änderung.** Mit Grafik wurde der neue Stand noch nicht gemessen.
+Bei der mittleren Rechenzeit weichen die Läufe desselben Stands höchstens 2 % voneinander ab, alt gegen alt ergab 1 % Unterschied. Ein fünfter neuer Lauf zählt nicht mit, weil der Prozessor dabei höher getaktet war. Er zeigt auch, dass sich Zeiten nicht über die Vergleichslast auf einen anderen Takt umrechnen lassen: Umgerechnet wäre derselbe Stand dort rund 20 % langsamer als in den übrigen Läufen. **Ob 95 % der Schritte jetzt unter 16 ms liegen, ist deshalb offen**, ebenso die Bildrate mit Grafik. Beides braucht eine Messung am Netz.
 
 Physik und Navigation der Engine kosten hier nichts Messbares, ebenso die ausgeblendeten Skelette der Fernfiguren. Dort ist nichts zu holen.
 
