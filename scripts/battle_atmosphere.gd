@@ -99,6 +99,7 @@ func advance(now: float) -> void:
 	_next = now + 0.1
 	scars.upload()
 	ruts.upload()
+	get_parent().furrows.upload(get_parent())
 	for i in range(_fronts.size()-1,-1,-1):
 		var f: Dictionary = _fronts[i]
 		var cloud: MeshInstance3D = f.cloud

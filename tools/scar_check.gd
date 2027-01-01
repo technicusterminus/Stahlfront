@@ -104,9 +104,14 @@ func _run() -> void:
 		check(pose.basis.y.normalized().x>0.72,"Baum liegt tatsächlich in Stoßrichtung")
 		var panel: Array = fences.slots[first]
 		check(panel[0].get_instance_transform(panel[1]).basis.x.length()<0.01,"Zaun aus der Kachel entfernt")
-	game.spectator = false
 	# Über einen Kachelrand schreiben und im laufenden Spielstand mitführen.
 	air.ruts.stroke(Vector2(-80.45,90.0),Vector2(-79.55,90.0),0.64,0.18,0.32)
+	t.furrows.cut(t,Vector2(-80.45,90.0),Vector2(-79.55,90.0),0.64,0.18,true)
+	game.time += 23.0
+	t.furrows.advance(game.time,0.94)
+	var puddle: Vector2 = t.furrows.sample(-80,90)
+	check(puddle.x>0.10 and puddle.y>0.01,"Gefüllte Furche vor dem Sichern")
+	game.spectator = false
 	var rut: Color = air.ruts.sample(Vector2(-80,90))
 	check(rut.r>0.6,"Kettenabdruck vor dem Sichern")
 	saves.directory = "res://.godot/spuren-test"
@@ -117,7 +122,7 @@ func _run() -> void:
 		quit(2)
 		return
 	var legacy := saved.duplicate()
-	for k in ["scars","craters","fall_dirs","charred","fences","ruts"]:
+	for k in ["scars","craters","fall_dirs","charred","fences","ruts","furrows"]:
 		legacy.erase(k)
 	check(state.valid(legacy),"Alte Spielstände bleiben gültig")
 	var bad := saved.duplicate()
@@ -126,6 +131,10 @@ func _run() -> void:
 	bad = saved.duplicate()
 	bad.ruts = {0:PackedByteArray([1])}
 	check(not state.valid(bad),"Ungültige Spurkachel abgelehnt")
+	bad = saved.duplicate()
+	bad.furrows = saved.furrows.duplicate()
+	bad.furrows.wet = NAN
+	check(not state.valid(bad),"Ungültiger Wasserstand abgelehnt")
 	var bytes := FileAccess.get_file_as_bytes(path).size()
 	game.pending_save = saved
 	game.reset_match()
@@ -138,6 +147,9 @@ func _run() -> void:
 	var loaded = game.terrain.battle
 	check(game.running and loaded.scars.image.get_data()==saved.scars,"Bodenkarte bytegenau geladen")
 	check(loaded.ruts.sample(Vector2(-80,90))==rut and loaded.ruts.capture()==saved.ruts,"Kettenspuren über Kachelgrenzen bytegenau geladen")
+	var soil = game.terrain.furrows
+	check(soil.field.capture()==saved.furrows.bed and soil.shown.capture()==saved.furrows.seen,"Tiefenprofil und sichtbare Furchen geladen")
+	check(soil.sample(-80,90).distance_to(puddle)<0.002,"Füllstand bleibt beim Laden erhalten")
 	check(game.terrain.craters.mask.image.get_data()==saved.craters.mask and game.terrain.height_at(at.x,at.z)<original-0.4,"Kraterhöhe wiederhergestellt")
 	check(loaded.fences.broken==saved.fences and not loaded.fences.broken.is_empty(),"Zaunbruch wiederhergestellt")
 	check(veg.fall_dirs.get(forest,Vector3.ZERO).is_equal_approx(Vector3.RIGHT) and veg.charred.has(forest),"Fallrichtung und Brandschaden wiederhergestellt")

@@ -89,6 +89,7 @@ static func capture(main) -> Dictionary:
 		"scars": Game.terrain.battle.scars.image.get_data(), "fences": Game.terrain.battle.fences.broken.duplicate(),
 		"craters": Game.terrain.craters.capture(),
 		"ruts": Game.terrain.battle.ruts.capture(),
+		"furrows": Game.terrain.furrows.capture(),
 		"day": _fields(Game.daynight, "start_hour cycle_minutes hour"), "review": _fields(Game.battle_review, REVIEW)}
 	for d in Game.depots:
 		state.depots.append({"id": Game.nid(d), "supply": d.supply})
@@ -208,6 +209,8 @@ static func valid(s: Dictionary) -> bool:
 	return true
 
 static func _valid_landscape(s: Dictionary, grid: int) -> bool:
+	if not preload("res://scripts/furrow_field.gd").valid(s.get("furrows",{}),int(s.cfg.map["size"])):
+		return false
 	if not TrackRuts.valid(s.get("ruts",{}),int(s.cfg.map["size"])):
 		return false
 	var side := GroundScars.resolution(int(s.cfg.map["size"]))
@@ -243,6 +246,7 @@ static func _valid_landscape(s: Dictionary, grid: int) -> bool:
 static func restore(main, state: Dictionary) -> void:
 	var battle = Game.terrain.battle
 	battle.ruts.restore(state.get("ruts",{}))
+	Game.terrain.furrows.restore(Game.terrain,state.get("furrows",{}))
 	if state.has("scars"):
 		battle.scars.restore(state.scars)
 		# Vor der Kraterphysik waren nur die sichtbaren Mulden gespeichert.

@@ -514,6 +514,8 @@ Jede Laufrolle federt einzeln über Bodenwellen. Die Ketten folgen dem Gelände 
 
 Auf weichem Boden sinken die sechs Panzer unterschiedlich tief ein. Liegt nur eine Kette auf der Straße, neigt sich die Wanne zur weichen Seite. Im Gelände bleiben zwei Kettenspuren mit niedergedrückten Halmen zurück, auch nach dem Laden. [Fahrten aller drei Parteien vor und nach dem Umbau](docs/kettenspuren.md) zeigen das Profil und die Spuren eine Minute später.
 
+Im Schlamm graben die Ketten jetzt [bis zu 30 cm tiefe Furchen](docs/spurrillen.md). Bei Regen sammelt sich darin Wasser. Wer in der Spur folgt, verliert Tempo und verdrängt das Wasser. Auch ein Lkw kann sich zur tieferen Seite neigen.
+
 Beim Anfahren hebt sich der Bug, beim Bremsen taucht er ein. In Kurven neigt sich die Wanne nach außen. Der Rückstoß folgt der Richtung des Geschützes. [Drei Fahrten mit Schuss und sechs Bremsmanöver im Vergleich](docs/panzerwannen.md) zeigen, wie unterschiedlich die Panzer der drei Parteien darauf reagieren.
 
 Treffer hinterlassen Dellen und abgeplatzten Lack. Die Seitenschürzen verbiegen sich an der getroffenen Stelle, ein Treffer auf die Turmfront kann die Zieloptik zertrümmern. [Zwölf Bildpaare aller sechs Panzer](docs/panzerschaeden.md) zeigen dieselbe Trefferfolge vor und nach dem Umbau.

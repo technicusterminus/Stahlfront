@@ -12,12 +12,14 @@ var _tiles := {}
 var _dirty := {}
 var _materials: Array[ShaderMaterial] = []
 var _texture: Texture2DArray
+var _channel := "rut"
 
 static func density(size: int) -> int:
 	return 6 if size<=384 else (5 if size<=480 else 4)
 
-func setup(size: int) -> void:
-	_scale = density(size)
+func setup(size: int,channel := "rut") -> void:
+	_channel = channel
+	_scale = density(size) if channel=="rut" else 4
 	_span = TILE*_scale
 	_cols = ceili(float(size)/TILE)
 	_half = size*0.5
@@ -28,8 +30,8 @@ func bind(mat: ShaderMaterial) -> void:
 		_attach(mat)
 
 func _attach(mat: ShaderMaterial) -> void:
-	mat.set_shader_parameter("rut_map",_texture)
-	mat.set_shader_parameter("rut_grid",Vector3(TILE,_span,_cols))
+	mat.set_shader_parameter(_channel+"_map",_texture)
+	mat.set_shader_parameter(_channel+"_grid",Vector3(TILE,_span,_cols))
 
 func upload() -> void:
 	if _dirty.is_empty():
@@ -106,11 +108,11 @@ func capture() -> Dictionary:
 		data[index] = _tiles[index].get_data()
 	return data
 
-static func valid(data: Variant,size: int) -> bool:
+static func valid(data: Variant,size: int,channel := "rut") -> bool:
 	if not data is Dictionary:
 		return false
 	var cols := ceili(float(size)/TILE)
-	var side := TILE*density(size)+2
+	var side := TILE*(density(size) if channel=="rut" else 4)+2
 	for key in data:
 		if not key is int or key<0 or key>=cols*cols or not data[key] is PackedByteArray or data[key].size()!=side*side*4:
 			return false

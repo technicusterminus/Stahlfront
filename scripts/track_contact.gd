@@ -8,6 +8,7 @@ var _target := Vector4.ZERO
 var _sample := 0.0
 var _limit: float
 var _previous := [Vector2.INF,Vector2.INF]
+var _cut := [Vector2.INF,Vector2.INF]
 var _phase := Vector2.ZERO
 var _marks := not OS.get_cmdline_user_args().has("--nomarks")
 
@@ -25,13 +26,14 @@ static func snow_cover(height: float,biome: String) -> float:
 	return smoothstep(line,line+1.6,height)
 
 func snapshot() -> Dictionary:
-	return {"sink":sink,"target":_target,"sample":_sample,"last":_previous.duplicate(),"phase":_phase}
+	return {"sink":sink,"target":_target,"sample":_sample,"last":_previous.duplicate(),"phase":_phase,"cut":_cut.duplicate()}
 
 func restore(data: Dictionary) -> void:
 	sink = data.get("sink",Vector4.ZERO)
 	_target = data.get("target",Vector4.ZERO)
 	_sample = data.get("sample",0.0)
 	_previous = data.get("last",[Vector2.INF,Vector2.INF]).duplicate()
+	_cut = data.get("cut",[Vector2.INF,Vector2.INF]).duplicate()
 	_phase = data.get("phase",Vector2.ZERO)
 
 func depth() -> float:
@@ -42,9 +44,12 @@ func _pressure(p: Vector3,biome: String) -> float:
 	if Game.on_road(p):
 		return 0.0
 	var y: float = t.height_at(p.x,p.z)
-	if y<t.WATER_Y+0.15 or snow_cover(y,biome)>0.28:
+	if y<t.WATER_Y+0.15:
 		return 0.0
-	return _limit*smoothstep(0.28,1.0,wetness(Game.rain,y,biome))
+	var rut: Vector2 = t.furrows.sample(p.x,p.z)
+	var fresh := 0.0 if snow_cover(y,biome)>0.28 else _limit*smoothstep(0.28,1.0,wetness(Game.rain,y,biome))
+	# Verdichteter Schlamm gibt unter einem weiteren Fahrzeug weniger nach.
+	return minf(0.30,maxf(rut.x,fresh+0.38*rut.x+0.15*rut.y))
 
 ## Liefert die zusätzliche Neigung als Steigung nach rechts und nach vorn.
 func step(u,track,dt: float) -> Vector2:
@@ -81,32 +86,47 @@ func step(u,track,dt: float) -> Vector2:
 	return Vector2((sink.z+sink.w-sink.x-sink.y)*0.5/span,(sink.y+sink.w-sink.x-sink.z)*0.5/length)
 
 func print_tracks(u,track) -> void:
-	if not _marks or track==null or track.springs.size()!=2:
-		return
-	if not u.visible:
-		_previous.fill(Vector2.INF)
+	if track==null or track.springs.size()!=2:
 		return
 	var t = Game.terrain
 	var belt = u.model.get("track_belt")
 	var width: float = (belt.belt_w if belt!=null else 0.55)*u.body.scale.x
+	var frame := Basis(Vector3.UP,u.heading)
 	for i in 2:
 		if track.damage_stage==2 and track.damage_side==i:
 			_previous[i] = Vector2.INF
+			_cut[i] = Vector2.INF
 			continue
 		var spring = track.springs[i]
-		var patch: Vector3 = track.to_global(Vector3(spring.x,0.0,spring.stations[0]))
+		# Etwas hinter der letzten Rolle wird die Spur frei. Weder die Kamera
+		# noch die Sichtbarkeit oder der Takt der Modellanimation entscheiden mit.
+		var trail := width*0.55+0.29
+		var patch: Vector3 = u.position+frame*Vector3(spring.x*u.body.scale.x,0.0,spring.stations[0]*u.body.scale.x-trail)
 		var end := Vector2(patch.x,patch.z)
-		var start: Vector2 = _previous[i]
+		var start: Vector2 = _cut[i]
 		var distance := start.distance_to(end)
+		var seen: bool = _marks and u.visible and absf(patch.x)<Game.HALF and absf(patch.z)<Game.HALF and Game.is_visible_cell(patch)
+		if not seen:
+			_previous[i] = Vector2.INF
 		if distance<0.22:
 			continue
-		if absf(patch.x)>=Game.HALF or absf(patch.z)>=Game.HALF or not Game.is_visible_cell(patch) \
+		if absf(patch.x)>=Game.HALF or absf(patch.z)>=Game.HALF \
 				or Game.on_road(patch) or t.height_at(patch.x,patch.z)<t.WATER_Y+0.15:
 			_previous[i] = Vector2.INF
+			_cut[i] = Vector2.INF
 			continue
-		_previous[i] = end
+		_cut[i] = end
+		var draw: bool = seen and _previous[i].is_finite()
+		if seen:
+			_previous[i] = end
 		# Bei Sichtwechseln und Transporten keinen Querstrich über die Karte ziehen.
 		if not start.is_finite() or distance>1.6:
+			continue
+		var ground: float = t.height_at(end.x,end.y)
+		var biome: String = t.spec.get("biome","")
+		if sink[2*i]>=0.018 and wetness(Game.rain,ground,biome)>0.28 and snow_cover(ground,biome)<=0.28:
+			t.furrows.cut(t,start,end,width,sink[2*i],draw)
+		if not draw:
 			continue
 		t.battle.ruts.stroke(start,end,width,sink[2*i],_phase[i])
 		t.battle.set_process(true)

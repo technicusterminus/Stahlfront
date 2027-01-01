@@ -111,8 +111,6 @@ func _ready() -> void:
 	add_child(snd)
 
 func _process(delta: float) -> void:
-	var diff: float = Game.rain_target - Game.rain
-	Game.rain += clampf(diff, -0.12 * delta, 0.12 * delta)
 	var r: float = Game.rain
 	RenderingServer.global_shader_parameter_set("wetness", r)
 	var on: bool = r > 0.02

@@ -923,6 +923,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var last_half_second := floori(time*2.0)
 	time += delta
+	# Bodendruck, Füllstand und Tempo hängen von der Spieluhr ab.
+	rain = move_toward(rain,rain_target,0.12*delta)
 	field_cover.expire(time)
 	if daynight != null and daynight.has_method("sight_at"):
 		sight_mult = daynight.sight_at(time)   # je Takt aus der Spielzeit, nicht je Bild (Lockstep)
@@ -955,6 +957,7 @@ func sample_battle_review(force := false) -> void:
 func refresh_unit_index(delta := 0.0) -> void:
 	if terrain!=null:
 		terrain.craters.flush(terrain)
+		terrain.furrows.advance(time,rain)
 	group_result.clear()
 	tick_ready = false
 	grid_ready = false

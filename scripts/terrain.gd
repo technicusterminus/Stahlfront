@@ -15,6 +15,7 @@ var _starts: Array = []
 var mat: ShaderMaterial
 var battle
 var craters = preload("res://scripts/crater_field.gd").new()
+var furrows = preload("res://scripts/furrow_field.gd").new()
 var water_mat: ShaderMaterial
 var tree_cells: Array = []
 var flat_list: Array = []
@@ -68,6 +69,7 @@ func generate(sp: Dictionary, starts: Array, depots: Array) -> void:
 	battle = preload("res://scripts/battle_atmosphere.gd").new()
 	add_child(battle)
 	battle.setup(SIZE)
+	furrows.setup(SIZE)
 	_build_mesh()
 	_build_water()
 	_build_props()
@@ -710,6 +712,8 @@ func _build_mesh() -> void:
 	mat.set_shader_parameter("disturbance", battle.texture)
 	mat.set_shader_parameter("ground_scars", battle.scars.texture)
 	battle.ruts.bind(mat)
+	furrows.shown.bind(mat)
+	furrows.surface.setup(SIZE,mat,shade,heights,norms)
 	mat.set_shader_parameter("crater_shape",Vector2(-battle.scars.DEPTH,battle.scars.RIM))
 
 	mat.set_shader_parameter("fog_tex", Game.fog_tex)

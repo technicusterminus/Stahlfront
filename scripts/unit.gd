@@ -1866,12 +1866,18 @@ func _slope() -> void:
 			slope = Game.terrain.craters.track_slope(Game.terrain,position,ahead,heading,model.hull_motion._track,body.scale.x,slope)
 		var k := 1.8 if is_vehicle else 1.1
 		want *= clampf(1.0 - slope * k, 0.4, 1.15)
-		if is_vehicle and model.has("field_drive"):
+		if is_vehicle:
 			# Vorhandenen Regenabzug anrechnen. Auch bei Trockenwetter
 			# bieten weiche Ufer und Sümpfe einen Rollwiderstand.
-			var drag: float = model.field_drive.contact.depth()*0.72-Game.rain*0.4
-			if drag>0.0 and not Game.on_road(position):
-				want *= 1.0-drag
+			var traction := 1.0
+			if model.has("field_drive"):
+				var drag: float = model.field_drive.contact.depth()*0.72-Game.rain*0.4
+				if drag>0.0 and not Game.on_road(position):
+					traction -= drag
+			if Game.terrain.furrows.active():
+				var bed: Vector3 = Game.terrain.furrows.support(self)
+				traction *= 1.0-0.52*bed.x-0.92*bed.y
+			want *= maxf(0.65,traction)
 
 func turn_rate() -> float:
 	if float(def["steer"]) > 0.0:
@@ -2040,6 +2046,10 @@ func _animate(delta: float) -> void:
 			var height: float = contact.w-soil.depth()
 			if body.position.y!=height:
 				body.position.y = height
+		elif Game.terrain.furrows.active():
+			var bed: Vector3 = Game.terrain.furrows.support(self)
+			body.position.y = lerpf(body.position.y,-bed.x,1.0-exp(-delta*14.0))
+			n = (n+Vector3(fwd.z,0,-fwd.x)*bed.z).normalized()
 		if def["bike"]:
 			# Einspurer kippt nicht mit dem Seitenhang, er hält sich selbst aufrecht
 			var side := Vector3(fwd.z, 0, -fwd.x)

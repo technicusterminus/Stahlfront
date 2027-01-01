@@ -44,7 +44,7 @@ Die folgende Messreihe verwendet eine ebene Teststrecke und eine Sollgeschwindig
 
 - Unter jeder Kette wird der Boden vorne und hinten geprüft. Regen, Ufernähe und Sumpf beeinflussen die Setzung. Schnee, befestigte Straßen und Wasser zählen nicht als Schlamm. Beim Wechsel auf festen Boden richtet sich die Wanne wieder auf.
 - Die Wanne und die einzelnen Federn reagieren auf die Einsinktiefe. In feuchtem Gelände steigt der Rollwiderstand. Die reguläre Regenbremse wird dabei angerechnet.
-- Das Profil und die seitlichen Erdwülste entstehen als Relief im Geländematerial. Die Abdrücke verändern die Vegetation, lassen das Höhenraster der [Krater](kraterphysik.md) aber unverändert. Spätere Fahrzeuge sinken entsprechend der Bodenfeuchte ein. Wiederholte Überfahrten graben keine immer tieferen Gräben.
+- Diese Aufnahmen zeigen die erste Version mit einem Relief im Geländematerial. Seit dem [Ausbau der Spurrillen](spurrillen.md) verformen Ketten den weichen Boden. Die Rillen sammeln Wasser und beeinflussen nachfolgende Fahrzeuge. Das gröbere Höhenraster der [Krater](kraterphysik.md) bleibt erhalten.
 - Nur sichtbare, intakte Ketten zeichnen Spuren. Dadurch werden verdeckte Gegner nicht verraten. Die Fahrphysik läuft unabhängig von der Kamera weiter. Auf Straßen bleibt nur kurz sichtbarer Abrieb.
 - Der Spielstand enthält die betroffenen Geländeabschnitte und den Bodenkontakt der Panzer. Spielstände aus früheren Versionen starten ohne Kettenspuren.
 

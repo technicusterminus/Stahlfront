@@ -16,6 +16,7 @@ uniform sampler2D earth_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D disturbance : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2D ground_scars : hint_default_transparent, filter_linear, repeat_disable;
 uniform vec2 crater_shape;
+#include "res://shaders/furrow.gdshaderinc"
 uniform sampler2D fog_tex : filter_linear, repeat_disable;
 uniform float map_size = 240.0;
 uniform sampler2D occ_tex : filter_linear, repeat_disable;
@@ -36,6 +37,7 @@ float fog_at(vec2 uv) {
 	return mix(mix(0.0, 0.38, a.g), 1.0, smoothstep(0.15, 0.85, a.r));
 }
 varying vec3 wnrm;
+varying vec2 channel;
 
 // Struktur einer Bodentextur als Verhältnis zu ihrem Mittelwert: Der Farbton bleibt beim Biom.
 // Zweite, gedrehte und größere Lage gegen sichtbare Wiederholung und für die Spielhöhe.
@@ -48,15 +50,28 @@ vec3 cover(sampler2D tex, vec2 xz) {
 }
 
 void vertex() {
-	vec2 cut = textureLod(ground_scars, UV, 0.0).rg;
-	if (VERTEX.y > -0.6) {
-		VERTEX.y = max(-0.6,VERTEX.y+dot(cut,crater_shape));
+	channel = vec2(0.0);
+	if (fine_surface) {
+		vec2 p = (MODEL_MATRIX * vec4(VERTEX,1.0)).xz + 0.5*world_size;
+		vec4 base = base_triangle(p);
+		channel = furrow_at(p);
+		VERTEX.y = max(min(-0.6,base.r), base.r-channel.x+channel.y);
+		NORMAL = vec3(base.g,sqrt(max(0.0,1.0-dot(base.gb,base.gb))),base.b);
+		COLOR.r = base.a;
+	} else {
+		vec2 cut = textureLod(ground_scars, UV, 0.0).rg;
+		if (VERTEX.y > -0.6) {
+			VERTEX.y = max(-0.6,VERTEX.y+dot(cut,crater_shape));
+		}
 	}
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = NORMAL;
 }
 
 void fragment() {
+	if (!fine_surface && furrow_grid.z>0.0 && textureLod(fine_cells,wpos.xz/world_size+0.5,0.0).r>0.5) {
+		discard;
+	}
 	float n1 = texture(noise_tex, wpos.xz * 0.018).r;
 	float n2 = texture(noise_tex, wpos.xz * 0.13 + vec2(0.37, 0.11)).r;
 	float n3 = texture(noise_tex, wpos.xz * 0.6).r;
@@ -236,17 +251,42 @@ void fragment() {
 		furrow = depth*((0.048+0.045*clod)*bank - bed*(0.108-0.027*ribs))*(0.86+0.33*grit);
 	}
 	float vis = fog_at(wpos.xz / world_size + 0.5);
+	// Nur tiefere Stellen werden überspült. Zwischen den Abdrücken
+	// bricht sich das Himmelslicht auf kleinen vom Regen bewegten Wellen.
+	float pool = smoothstep(0.004,0.048,channel.y+0.026*(grit+n3-0.85)*smoothstep(0.0,0.02,channel.y));
+	vec2 ripple = vec2(0.0);
+	float ring = 0.0;
+	if (pool>0.0) {
+		float t = furrow_weather.x;
+		vec2 drops = wpos.xz*3.7;
+		float seed = fract(sin(dot(floor(drops),vec2(23.1,83.5)))*4511.0);
+		vec2 d = fract(drops)-vec2(0.5)+0.26*(vec2(seed,fract(3.21*seed))-0.5);
+		float life = fract(t*1.61+seed);
+		float dist = length(d);
+		float wave = dist-0.37*life;
+		ring = (1.0-smoothstep(0.01,0.05,abs(wave)))*(1.0-life)*wetness*near_mask
+			*smoothstep(0.04,0.19,life)*(0.27+0.73*seed);
+		ripple.x = textureLod(noise_tex,wpos.xz*0.86+vec2(0.05,0.15)*t,0.0).r-0.5;
+		ripple.y = textureLod(noise_tex,wpos.zx*0.61-vec2(0.08,0.04)*t,0.0).r-0.5;
+		ripple += ring*sign(wave)*d/max(dist,0.001);
+		float sky = clamp(pow(1.0-max(0.0,dot(NORMAL,VIEW)),2.0)+0.42*ripple.x+0.19*ripple.y,0.0,1.0);
+		vec3 silt = mix(col*vec3(0.62,0.56,0.37),vec3(0.032,0.023,0.013),smoothstep(0.005,0.12,channel.y));
+		vec3 reflected = mix(vec3(0.09,0.13,0.16),vec3(0.51,0.66,0.78),sky);
+		col = mix(col,mix(silt,reflected,0.14+0.63*sky)+vec3(0.115,0.14,0.16)*ring,pool);
+		rough = mix(rough,0.16+0.07*wetness,pool);
+	}
 	ALBEDO = col * vis;
 	EMISSION = glow * vis;
 	ROUGHNESS = rough;
-	SPECULAR = 0.25 * vis;
+	SPECULAR = (0.25+0.38*pool)*vis;
 	// Das Geländegitter hat keine Tangenten. Das Relief im Sichtraum ableiten.
 	float relief = mix(grit*0.015, granite*0.036-seam*0.044, cliff) * (1.0-snow*0.8) * (1.0-puddle) * (1.0-max(mw,mr));
 	relief += (pebbles*0.018-joint*0.012*near_mask)*(1.0-puddle);
 	relief += (rim*(0.08+grit*0.075)-pit*0.26)*(1.0-torn);
 	relief += berm*(0.16+grit*0.071) - damage.r*0.42 + torn*(grit*0.026+n3*0.029);
 	relief -= fissure*cliff*0.065;
-	relief += furrow;
+	relief += furrow*(1.0-0.66*smoothstep(0.0,0.05,channel.x));
+	relief = relief*(1.0-0.96*pool) - channel.x + channel.y;
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
 	vec3 r = cross(dy,NORMAL);
@@ -260,4 +300,6 @@ void fragment() {
 	vec2 under = (texture(litter_n, TURN * wpos.xz * 0.33).rg * 2.0 - 1.0) * vec2(1.0, -1.0) * TURN;
 	bump = mix(bump * vec2(1.0, -1.0), under, woods * (1.0 - exposed)) * open * (1.0 - max(max(mw, mr), ms));
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(bump.x, 0.0, bump.y) * 0.75);
+	vec3 water_normal = mat3(VIEW_MATRIX)*normalize(vec3(ripple.x*0.20,1.0,ripple.y*0.20));
+	NORMAL = normalize(mix(NORMAL,water_normal,pool));
 }
