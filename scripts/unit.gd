@@ -11,14 +11,23 @@ const Veg = preload("res://scripts/vegetation.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 const Transport = preload("res://scripts/transport.gd")
 
+## Marke für C++ (native/tick.h): Jede Zuweisung an eine Variable mit dem Setter unten setzt sie. Solange sie false
+## ist, gelten dort die gemerkten Werte. Wer Unit um einen Zustand erweitert, der den Takt ändert, hängt ihn hier an.
+var tick_odd := true
 var is_unit = true
 var is_building = false
 var is_depot = false
-var def: Dictionary
+var def: Dictionary:
+	set(v):
+		def = v
+		tick_odd = true
 var character_id := ""
 var owner_id = 0
 var hp = 100.0
-var max_hp = 100.0
+var max_hp = 100.0:
+	set(v):
+		max_hp = v
+		tick_odd = true
 var alive := true
 var selected = false
 const Heroes = preload("res://scripts/heroes.gd")
@@ -33,7 +42,10 @@ var _surface_normal := Vector3.ZERO
 var ring_r := 0.8         # Halbmesser des Auswahlrings quer (umschließt bei Fahrzeugen den Rumpf)
 var ring_rz := -1.0       # längs, nur bei Fahrzeugen (ovaler Ring)
 var flying := false
-var weapon = null
+var weapon = null:
+	set(v):
+		weapon = v
+		tick_odd = true
 var is_vehicle := true
 
 var order = "idle"
@@ -56,7 +68,10 @@ var cd := 0.0
 var scan_t := 0.0
 var repath_t := 0.0
 var slot_tries := -1     # Spielerbefehl: so oft noch auf den Platz zurückkehren (-1 = feste Formation/kein loser Platz)
-var path_wait := 0      # Takte, bis ein Marschbefehl an eine große Gruppe den Weg dieser Einheit rechnet
+var path_wait := 0:   # Takte, bis ein Marschbefehl an eine große Gruppe den Weg dieser Einheit rechnet
+	set(v):
+		path_wait = v
+		tick_odd = true
 var burst_left := 0
 var burst_t = 0.0
 var burst_target = null
@@ -71,7 +86,10 @@ var ability_t := 0.0
 var rank = 0
 var last_hit_t := -99.0
 var suppress := 0.0      # Druck durch Beschuss (scripts/tactics.gd)
-var cover_goal := Vector3.INF
+var cover_goal := Vector3.INF:
+	set(v):
+		cover_goal = v
+		tick_odd = true
 var cover_source := Vector3.ZERO
 var cover_retry := 0.0
 var cover_until := 0.0
@@ -108,11 +126,23 @@ var ring: MeshInstance3D
 var muzzle_local = Vector3.ZERO
 var _anim_t := 0.0
 var _foot_player: AnimationPlayer
-var _dive_at := -99.0
-var _brace_at := -99.0
-var rescue = null
+var _dive_at := -99.0:
+	set(v):
+		_dive_at = v
+		tick_odd = true
+var _brace_at := -99.0:
+	set(v):
+		_brace_at = v
+		tick_odd = true
+var rescue = null:
+	set(v):
+		rescue = v
+		tick_odd = true
 var rescue_retry := -1.0
-var shelter_until := -1.0
+var shelter_until := -1.0:
+	set(v):
+		shelter_until = v
+		tick_odd = true
 var _foot_state := -1       # zuletzt gezeigte Haltung des Fernmodells
 var _foot_speed := 0.0
 var _foot_stride := 1.0     # Tempo, bei dem der gezeigte Gang natürlich abläuft
@@ -135,19 +165,31 @@ var _flash_t = 0.0
 var fixed_wing := false    # Flächenflieger: kann nicht schweben
 var _bank = 0.0
 var shield = 0.0          # Westbund: Energieschild
-var max_shield = 0.0
+var max_shield = 0.0:
+	set(v):
+		max_shield = v
+		tick_odd = true
 var upgrades: Array = []   # angewandte Upgrades (scripts/upgrades.gd)
 var speed_mult := 1.0
 var regen := 0.0          # Selbstheilung aus Upgrades, Anteil je Sekunde
-var stun_until := -1.0   # Impulsschlag: bis dahin steht das Fahrzeug still und schießt nicht
+var stun_until := -1.0:   # Impulsschlag: bis dahin steht das Fahrzeug still und schießt nicht
+	set(v):
+		stun_until = v
+		tick_odd = true
 var frenzy_until := -1.0 # Sturmbefehl: bis dahin mehr Schaden
 var _spark_t := 0.0
 var _shown_upgrades := 0   # wie viele davon schon am Modell zu sehen sind
-var garrison := -1          # Haus, in dem die Einheit steckt (Game.strongholds), -1 = keines
+var garrison := -1:   # Haus, in dem die Einheit steckt (Game.strongholds), -1 = keines
+	set(v):
+		garrison = v
+		tick_odd = true
 var garrison_slot := 0
 var enter_idx := -1
 # Truppentransport (scripts/transport.gd)
-var carrier = null           # Transporter, in dem die Einheit gerade sitzt
+var carrier = null:   # Transporter, in dem die Einheit gerade sitzt
+	set(v):
+		carrier = v
+		tick_odd = true
 var board_target = null      # Transporter, zu dem sie läuft
 var passengers: Array = []   # nur beim Transporter
 var unload_goal := Vector3.ZERO
@@ -158,7 +200,10 @@ var land_until := -99.0
 var shield_link := false
 var field_aid := false
 # Nur Anzeige und Haltung. Die nächste Behandlung prüft die Lage neu.
-var treating_until := -1.0
+var treating_until := -1.0:
+	set(v):
+		treating_until = v
+		tick_odd = true
 var treated_until := -1.0
 var support_until := -1.0
 var screened_until := -1.0
@@ -862,7 +907,7 @@ func _physics_process(delta: float) -> void:
 	if rescue!=null and rescue.step(self,delta):
 		return
 	# Der Normalfall einer Fußeinheit läuft ganz in C++. Bei false hat sich nichts verändert.
-	# Wer eine der markierten Regeln ändert, zieht native/tick.h nach, zählt den Namen stahlfront_tick_v3
+	# Wer eine der markierten Regeln ändert, zieht native/tick.h nach, zählt den Namen stahlfront_tick_v4
 	# hoch (ältere DLLs fallen dann auf GDScript zurück) und prüft mit tools/tick_compare.gd.
 	if Game.tick_ready and Game.close_valid and Game.time>=shelter_until and not is_vehicle and not flying and not naval \
 			and Game.native_tick.call(self,Engine.get_process_frames(),Game.terrain.heights,Game.motion_cells):

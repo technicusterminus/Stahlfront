@@ -15,7 +15,7 @@ const SKIP := ["_anim_frame","_anim_rest","_foot_state","_foot_speed","_foot_str
 	"_infantry_detail","_last_animated_shot","_previous_visual_speed","_previous_visual_heading","_suspension_pitch",
 	"_suspension_velocity","_lean","_steer_heading","_wheel_angle","_idle_turret_t","_fly_cur","_bank","_flash_t",
 	"_dust_t","_wash_t","_exhaust_t","_parked_t","_spark_t","_shield_fx_t","_weld_t","close_candidates","_damage_stage",
-	"_ground_sample","_surface_normal","tilt_n","group_speed","group_goal"]
+	"_ground_sample","_surface_normal","tilt_n","group_speed","group_goal","tick_odd"]
 var game
 var defs
 var names: Array = []

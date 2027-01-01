@@ -50,7 +50,7 @@ void run_all(void *, const void *const *args, GDExtensionInt count, void *out, G
         VariantGetType(args[1]) != GDEXTENSION_VARIANT_TYPE_FLOAT || VariantGetType(args[2]) != GDEXTENSION_VARIANT_TYPE_INT ||
         VariantGetType(args[3]) != GDEXTENSION_VARIANT_TYPE_OBJECT) return;
     err->error = GDEXTENSION_CALL_OK;
-    static Key whole("_physics_process"), rest("_script_tick"), shelter("shelter_until");
+    static Key whole("_physics_process"), rest("_script_tick");
     const void *list = raw(args[0]);
     const int64_t n = length_of(args[0]), frame = *static_cast<const int64_t *>(raw(args[2]));
     std::vector<uint64_t> ids(std::max<int64_t>(n, 0));
@@ -102,10 +102,16 @@ void run_all(void *, const void *const *args, GDExtensionInt count, void *out, G
                 put(&self, K->group_speed, -1.0);
                 continue;
             }
-            if (r.ok && !r.id(K->rescue) && S.time >= r.num(shelter)) {
+            // Neu fragen nach jedem Aufruf in GDScript.
+            bool quiet = false;
+            auto ready = [&] {
+                quiet = S.calm_of(ids[i], slots[i]).valid && !r.flag(K->tick_odd);
+                return (quiet || (!r.id(K->rescue) && S.time >= r.num(K->shelter_until))) && r.ok;
+            };
+            if (r.ok && ready()) {
                 put(&self, K->group_speed, -1.0);
                 S.drifted = false;
-                Outcome result = unit_tick(&self, frame, world.map(), slots[i], IN_PARTS);
+                Outcome result = unit_tick(&self, frame, world.map(), slots[i], IN_PARTS, quiet);
                 method = &rest;
                 // Höchstens einmal Schuss, dann einmal Zielsuche.
                 for (int part = 0; part < 2 && (result == SHOOT || result == SEEK); ++part) {
@@ -114,8 +120,8 @@ void run_all(void *, const void *const *args, GDExtensionInt count, void *out, G
                     // Ein Schuss kann Einheiten und Häuser zerstören, auch die Karte ist danach neu zu lesen.
                     result = GIVE_UP;
                     method = &orders;
-                    if (r.flag(K->alive) && !r.id(K->rescue) && S.time >= r.num(shelter) && r.ok && world.look() && world.native)
-                        result = unit_tick(&self, frame, world.map(), slots[i], STATUS_DONE);
+                    if (r.flag(K->alive) && ready() && world.look() && world.native)
+                        result = unit_tick(&self, frame, world.map(), slots[i], STATUS_DONE, quiet);
                 }
                 if (result != DONE && method == &orders) ++late;
                 if (result == DONE) {

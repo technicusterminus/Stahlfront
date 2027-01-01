@@ -30,7 +30,8 @@ struct Key {
     X(_formation_slot) X(slot_tries) X(guard_pos) X(_resume) X(dest) X(horde) X(_horde_t) X(cover_until) X(speed_mult) X(march_speed) \
     X(_progress_point) X(_best_distance) X(stuck_t) X(group_goal) X(group_speed) X(group_slot) X(_close_pass_until) X(_anim_t) \
     X(_anim_rest) X(_pose_heading) X(_anim_frame) X(_foot_state) X(_foot_speed) X(_foot_stride) X(_last_animated_shot) X(_has_shoot) \
-    X(_infantry_detail) X(_foot_player) X(_shown_upgrades) X(rescue) X(_dive_at) X(_brace_at) X(treating_until) X(upgrades) X(speed_scale)
+    X(_infantry_detail) X(_foot_player) X(_shown_upgrades) X(rescue) X(_dive_at) X(_brace_at) X(treating_until) X(upgrades) X(speed_scale) \
+    X(tick_odd) X(shelter_until)
 struct Keys {
 #define X(n) Key n{#n};
     KEYS(X)
@@ -76,11 +77,11 @@ struct Reader {
         get(K->order, v);
         const auto t = v.type();
         if (t != GDEXTENSION_VARIANT_TYPE_STRING) { ok = false; return OTHER; }
-        char text[12] = {};
-        if (StringToLatin1Chars(inner[t](&v), text, 11) > 10) return OTHER;
-        static const char *names[] = {"", "idle", "move", "attackmove", "attack", "guard"};
+        char32_t text[11];
+        const int64_t n = StringToUtf32Chars(inner[t](&v), text, 11);
+        static const std::u32string_view names[] = {U"", U"idle", U"move", U"attackmove", U"attack", U"guard"};
         for (int i = 1; i < 6; ++i)
-            if (!std::strcmp(text, names[i])) return i;
+            if (names[i].size() == size_t(n) && !std::memcmp(text, names[i].data(), n*sizeof(char32_t))) return i;
         return OTHER;
     }
 };
@@ -128,6 +129,16 @@ struct Traits {
     double v[T_COUNT];
 };
 
+// Selten wechselnde Werte einer Einheit. Sie gelten, solange valid gesetzt und Unit.tick_odd false ist. Dann steckt
+// die Einheit auch in keinem seltenen Zustand: Haus, Transport, Betäubung, Bergung, Schutz, Deckung, Haltung.
+struct Calm {
+    uint64_t id = 0, player = 0, detail = 0;
+    bool valid = false, shoots = false;
+    const double *traits = nullptr;
+    double max_hp = 0, max_shield = 0;
+};
+struct Sort { bool unit, depot, flying; };   // fest für jedes Objekt ab dem Aufstellen
+
 struct Session {
     std::vector<uint64_t> units;
     std::vector<double> rows;
@@ -138,6 +149,30 @@ struct Session {
     int64_t fired = 0, rushed = 0, failed = 0;   // in diesem Takt: Salven, davon im Durchbruch, misslungene Aufrufe
     bool openings = false, tactics_off = false;
     uint64_t hostile[64] = {};
+    std::unordered_map<uint64_t, Calm> calm;
+    std::vector<Calm *> place;   // dieselben Einträge nach Zeile der Gruppenrechnung
+    std::unordered_map<uint64_t, Sort> sorts;
+    // Neue Partie, geladener Stand oder zu viele alte Kennungen.
+    bool outdated(double now) const {
+        return now < time || nids.size() > 20000 || traits.size() > 2000 || calm.size() > 20000 || sorts.size() > 20000;
+    }
+    void forget() {
+        nids.clear();
+        traits.clear();
+        calm.clear();
+        place.clear();
+        sorts.clear();
+    }
+    Calm &calm_of(uint64_t id, int64_t slot) {
+        const size_t i = size_t((slot-header)/stride);
+        if (i >= place.size()) place.resize(i+1);
+        Calm *&c = place[i];
+        if (!c || c->id != id) {
+            c = &calm[id];
+            c->id = id;
+        }
+        return *c;
+    }
 } S;
 
 void *object(uint64_t id) { return id ? ObjectGetInstanceFromId(id) : nullptr; }
@@ -189,19 +224,42 @@ const double *traits_of(void *self, Reader &r) {
 enum Outcome { GIVE_UP, DONE, SHOOT, SEEK };
 enum Stage { WHOLE, IN_PARTS, STATUS_DONE };
 
-Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, Stage stage) {
+// quiet: Die gemerkten Werte gelten, tick_odd ist gerade gelesen.
+Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, Stage stage, bool quiet) {
     Reader r{self};
     const bool after = stage == STATUS_DONE;
     const double t = S.time, dt = S.delta;
-    const bool salvo = r.num(K->burst_left) > 0;
-    if (r.num(K->garrison) >= 0 || (salvo && stage == WHOLE) || t < r.num(K->stun_until) || r.num(K->path_wait) > 0 ||
-        r.id(K->carrier) || finite(r.vec(K->cover_goal)) || !r.ok) return GIVE_UP;
-    const int order = r.order();
-    if (order == OTHER) return GIVE_UP;
-    const double *T = traits_of(self, r);
-    if (!T || T[T_SPECIAL]) return GIVE_UP;
     const uint64_t me = VariantGetObjectInstanceId(self);
     if (slot < header || slot+stride > int64_t(S.rows.size()) || S.units[(slot-header)/stride] != me) return GIVE_UP;
+    const bool salvo = r.num(K->burst_left) > 0;
+    if ((salvo && stage == WHOLE) || !r.ok) return GIVE_UP;
+    Calm &calm = S.calm_of(me, slot);
+    double dive = 0, brace = 0, treating_until = 0;
+    if (!quiet) {
+        calm.valid = false;
+        if (r.num(K->garrison) >= 0 || t < r.num(K->stun_until) || r.num(K->path_wait) > 0 || r.id(K->carrier) ||
+            finite(r.vec(K->cover_goal)) || !r.ok) return GIVE_UP;
+        calm.traits = traits_of(self, r);
+        if (!calm.traits) return GIVE_UP;
+        calm.max_hp = r.num(K->max_hp);
+        calm.max_shield = r.num(K->max_shield);
+        calm.player = r.id(K->_foot_player);
+        calm.detail = r.id(K->_infantry_detail);
+        calm.shoots = r.flag(K->_has_shoot);
+        dive = r.num(K->_dive_at);
+        brace = r.num(K->_brace_at);
+        treating_until = r.num(K->treating_until);
+        const bool over = t >= dive && t-dive >= 1.6 && t >= brace && t-brace >= 1.05 && t >= treating_until;
+        if (over && !r.id(K->rescue) && t >= r.num(K->shelter_until) && r.ok) {
+            put(self, K->tick_odd, false);
+            calm.valid = quiet = true;
+        }
+        if (!r.ok) return GIVE_UP;
+    }
+    const double *T = calm.traits;
+    if (T[T_SPECIAL]) return GIVE_UP;
+    const int order = r.order();
+    if (order == OTHER) return GIVE_UP;
     const double *row = &S.rows[slot];
     void *node = object(me);
     if (!node || row[19] < 0) return GIVE_UP;
@@ -214,8 +272,9 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
     // Nach Schuss oder Zielsuche ist der Status dieses Takts schon gerechnet und geschrieben.
     const double passed = after ? 0 : dt;
     const double cd = r.num(K->cd)-passed, scan = r.num(K->scan_t)-passed, repath = r.num(K->repath_t)-passed;
-    const double last_hit = r.num(K->last_hit_t), speed_before = r.num(K->speed_now);
-    const double suppress0 = r.num(K->suppress);
+    const double speed_before = r.num(K->speed_now), suppress0 = r.num(K->suppress);
+    const double hp0 = r.num(K->hp), max_hp = calm.max_hp, max_shield = calm.max_shield;
+    const double last_hit = suppress0 > 0 || max_shield > 0 || hp0 < max_hp ? r.num(K->last_hit_t) : 0;
     const bool pinned0 = r.flag(K->pinned);
     double suppress = suppress0;
     bool pinned = pinned0;
@@ -224,7 +283,7 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
         if (t-last_hit > 1.5) suppress = std::max(0.0, suppress-0.35*dt);
         if (pinned && suppress < 0.4) pinned = false;
     }
-    const double max_shield = r.num(K->max_shield), shield0 = max_shield > 0 ? r.num(K->shield) : 0;
+    const double shield0 = max_shield > 0 ? r.num(K->shield) : 0;
     double shield = shield0;
     if (!after && max_shield > 0) {
         if (S.openings && t >= r.num(K->_shield_link_check)) return GIVE_UP;
@@ -254,7 +313,6 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
         still = speed_before > 0.3 || t-fired < 3.0 ? 0.0 : still0+dt;
         if ((still > 2.0) != r.flag(K->stealthed)) return GIVE_UP;
     }
-    const double hp0 = r.num(K->hp), max_hp = r.num(K->max_hp);
     double hp = hp0;
     if (!after && hp < max_hp) {
         double rate = r.num(K->regen);
@@ -297,8 +355,15 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
     bool target_flying = false;
     if (target) {
         Reader q{&target_var};
-        bool valid = q.flag(K->alive) && !q.flag(K->is_depot);
-        if (valid && q.flag(K->is_unit)) {
+        const uint64_t it = VariantGetObjectInstanceId(&target_var);
+        auto sort = S.sorts.find(it);
+        if (sort == S.sorts.end()) {
+            const Sort fresh{q.flag(K->is_unit), q.flag(K->is_depot), q.flag(K->flying)};
+            if (!q.ok) return GIVE_UP;
+            sort = S.sorts.emplace(it, fresh).first;
+        }
+        bool valid = q.flag(K->alive) && !sort->second.depot;
+        if (valid && sort->second.unit) {
             Var c;
             q.get(K->carrier, c);
             valid = c.type() != GDEXTENSION_VARIANT_TYPE_OBJECT || !object(VariantGetObjectInstanceId(&c));
@@ -308,7 +373,7 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
             valid = o >= 0 && o < 64 && (S.hostile[owner] >> o & 1);
         }
         if (valid) {
-            target_flying = q.flag(K->flying);
+            target_flying = sort->second.flying;
             valid = T[target_flying ? T_AIR : T_GROUND] != 0;
         }
         if (valid) {
@@ -468,6 +533,8 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
     // ---- Bewegung mit den tatsächlichen Nachbarn
     double q[header+8*contact] = {here.x, here.z, want.x, want.y, want.z, dt, double(map.half), 0, map.water, 0};
     int used = header;
+    double close_pass = 0;
+    bool asked = false;
     const bool advancing = want.x*want.x+want.y*want.y+want.z*want.z > 0.1 &&
         (order == MOVE || order == ATTACKMOVE || order == GUARD);
     for (int j = 0; j < int(row[19]); ++j) {
@@ -486,7 +553,8 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
         if (square > (gap+0.001)*(gap+0.001)) continue;
         Value node_var(GDEXTENSION_VARIANT_TYPE_OBJECT, &o);
         Reader n{&node_var};
-        const bool counts = n.flag(K->alive) && !n.flag(K->flying) && n.num(K->garrison) < 0;
+        // Flieger und Schiffe stehen mit -2 im Raster.
+        const bool counts = n.flag(K->alive) && !(other[7] < -1 && n.flag(K->flying)) && n.num(K->garrison) < 0;
         if (!n.ok) return GIVE_UP;
         if (!counts) continue;
         const bool mine = int64_t(n.num(K->owner_id)) == owner;
@@ -506,7 +574,11 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
         q[used++] = p.z;
         q[used++] = gap;
         q[used++] = weight;
-        q[used++] = mine && t < r.num(K->_close_pass_until);
+        if (mine && !asked) {
+            close_pass = r.num(K->_close_pass_until);
+            asked = true;
+        }
+        q[used++] = mine && t < close_pass;
     }
     advance(q, used, map);
     if (q[7] || !r.ok) return GIVE_UP;
@@ -578,26 +650,24 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
 
     // ---- Figur: nur bei Änderungen nach GDScript
     const double anim_t = r.num(K->_anim_t);
-    Var player;
-    r.get(K->_foot_player, player);
-    const bool animated = player.type() == GDEXTENSION_VARIANT_TYPE_OBJECT && object(VariantGetObjectInstanceId(&player));
+    void *player = object(calm.player);
+    const bool animated = player;
     if (animated && int64_t(r.num(K->_anim_frame)) == frame) {
         put(self, K->_anim_t, anim_t+dt);
         put(self, K->_anim_rest, r.num(K->_anim_rest)+dt);
         return DONE;
     }
     put(self, K->_anim_frame, frame);
-    void *detail = animated ? object(r.id(K->_infantry_detail)) : nullptr;
+    void *detail = animated ? object(calm.detail) : nullptr;
     GDExtensionBool far_view = false;
     if (detail) ObjectMethodBindPtrcall(is_visible, detail, nullptr, &far_view);
     // Bergung und ein abgebrochenes Hinwerfen wählt immer GDScript.
-    if (far_view && !r.id(K->rescue)) {
-        const bool firing = t-fired < 0.5 && r.flag(K->_has_shoot), walking = speed > 0.4;
-        const double dive = r.num(K->_dive_at), brace = r.num(K->_brace_at);
-        const bool diving = t >= dive && t-dive < 1.6, bracing = t >= brace && t-brace < 1.05 && !firing;
-        const bool treating = t < r.num(K->treating_until) && !firing && !walking && (drop || !aimed);
+    if (far_view && (quiet || !r.id(K->rescue))) {
+        const bool firing = t-fired < 0.5 && calm.shoots, walking = speed > 0.4;
+        const bool diving = !quiet && t >= dive && t-dive < 1.6, bracing = !quiet && t >= brace && t-brace < 1.05 && !firing;
+        const bool treating = !quiet && t < treating_until && !firing && !walking && (drop || !aimed);
         int state = int(pinned)+(walking ? 2 : 0)+(firing ? 4 : 0)+(hp <= max_hp*0.35 ? 8 : 0)+(diving ? 16 : 0)+
-            (treating ? 32 : 0)+(bracing ? 64 : 0)+(t < std::max(dive, brace) ? 256 : 0);
+            (treating ? 32 : 0)+(bracing ? 64 : 0)+(!quiet && t < std::max(dive, brace) ? 256 : 0);
         if (diving && (walking || firing)) state = -2;   // -1 setzt fx.gd vor jedem neuen Hinwerfen
         Var upgrades;
         r.get(K->upgrades, upgrades);
@@ -608,7 +678,8 @@ Outcome unit_tick(void *self, int64_t frame, const MapView &map, int64_t slot, S
             count == int64_t(r.num(K->_shown_upgrades))) {
             if ((state & 2) && speed != r.num(K->_foot_speed)) {
                 put(self, K->_foot_speed, speed);
-                put(&player, K->speed_scale, std::clamp(speed/r.num(K->_foot_stride), 0.55, 2.2));
+                Value figure(GDEXTENSION_VARIANT_TYPE_OBJECT, &player);
+                put(&figure, K->speed_scale, std::clamp(speed/r.num(K->_foot_stride), 0.55, 2.2));
             }
             put(self, K->_anim_t, anim_t+dt);
             put(self, K->_anim_rest, 0.0);
@@ -638,11 +709,7 @@ void tick_begin(void *, const void *const *args, GDExtensionInt count, void *, G
     const void *units = inner[GDEXTENSION_VARIANT_TYPE_ARRAY](const_cast<void *>(args[0]));
     const double *rows = PackedFloat64ArrayOperatorIndexConst(inner[packed](const_cast<void *>(args[1])), 0);
     const double *more = PackedFloat64ArrayOperatorIndexConst(inner[packed](const_cast<void *>(args[2])), 0);
-    // Neue Partie oder geladener Stand: alte Kennungen verwerfen.
-    if (more[0] < S.time || S.nids.size() > 20000 || S.traits.size() > 2000) {
-        S.nids.clear();
-        S.traits.clear();
-    }
+    if (S.outdated(more[0])) S.forget();
     S.rows.assign(rows, rows+size);
     S.units.resize(n);
     for (int64_t i = 0; i < n; ++i) S.units[i] = VariantGetObjectInstanceId(ArrayOperatorIndexConst(units, i));
@@ -670,7 +737,7 @@ void tick_unit(void *, const void *const *args, GDExtensionInt count, void *out,
                           PackedByteArrayOperatorIndexConst(raw(args[3]), 0), S.rows[8]};
         Reader r{args[0]};
         const int64_t slot = int64_t(r.num(K->group_slot));
-        done = r.ok && unit_tick(const_cast<void *>(args[0]), *static_cast<int64_t *>(raw(args[1])), map, slot, WHOLE) == DONE;
+        done = r.ok && unit_tick(const_cast<void *>(args[0]), *static_cast<int64_t *>(raw(args[1])), map, slot, WHOLE, false) == DONE;
     }
     VariantDestroy(out);
     GetVariantFromTypeConstructor(GDEXTENSION_VARIANT_TYPE_BOOL)(out, &done);

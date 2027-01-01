@@ -144,9 +144,8 @@ bool build_grid(const void *units, int64_t n, bool keep, bool fresh, const doubl
         if (order[i] != G.order[i]) put(self, index_order, G.order[i] = order[i]);
         if (changed) put(self, K->group_slot, int64_t(header+i*stride));
     }
-    if (more[0] < S.time || S.nids.size() > 20000 || S.traits.size() > 2000 || G.drives.size() > 2000) {
-        S.nids.clear();
-        S.traits.clear();
+    if (S.outdated(more[0]) || G.drives.size() > 2000) {
+        S.forget();
         G.drives.clear();
     }
     S.units = G.ids;

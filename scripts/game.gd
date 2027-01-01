@@ -248,15 +248,15 @@ func _ready() -> void:
 			native_search = Engine.get_meta("stahlfront_search_v1")
 		if Engine.has_meta("stahlfront_smooth_v1") and not args.has("--script-smooth"):
 			native_smooth = Engine.get_meta("stahlfront_smooth_v1")
-		if Engine.has_meta("stahlfront_tick_v3") and native_group.is_valid() and not args.has("--script-tick") and not verify_motion:
-			native_tick = Engine.get_meta("stahlfront_tick_v3")
+		if Engine.has_meta("stahlfront_tick_v4") and native_group.is_valid() and not args.has("--script-tick") and not verify_motion:
+			native_tick = Engine.get_meta("stahlfront_tick_v4")
 			native_tick_begin = Engine.get_meta("stahlfront_tick_begin_v1")
 			if Engine.has_meta("stahlfront_index_v1") and not args.has("--script-index"):
 				native_index = Engine.get_meta("stahlfront_index_v1")
 				native_near = Engine.get_meta("stahlfront_near_v1")
 				native_buckets = Engine.get_meta("stahlfront_buckets_v1")
-				if Engine.has_meta("stahlfront_run_v3") and not args.has("--script-run"):
-					native_run = Engine.get_meta("stahlfront_run_v3")
+				if Engine.has_meta("stahlfront_run_v4") and not args.has("--script-run"):
+					native_run = Engine.get_meta("stahlfront_run_v4")
 		if Engine.has_meta("stahlfront_crowd_v1") and not args.has("--script-crowd"):
 			native_crowd_step = Engine.get_meta("stahlfront_crowd_step_v1")
 			preload("res://scripts/infantry_detail.gd").crowd = Engine.get_meta("stahlfront_crowd_v1")
