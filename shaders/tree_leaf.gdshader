@@ -25,7 +25,7 @@ void vertex() {
 	// UV2.x = Lage in der Krone (0 innen, 1 außen), UV2.y = eigener Zufallswert des Zweigs
 	VERTEX += tree_sway(VERTEX, MODEL_MATRIX, TIME, wind, sway_h);
 	float flutter = sin(TIME * 4.3 + UV2.y * 40.0 + origin.x) * 0.6 + sin(TIME * 2.6 + UV2.y * 91.0) * 0.4;
-	VERTEX += NORMAL * flutter * 0.022 * UV2.x;
+	VERTEX += NORMAL * flutter * (0.017+0.019*wetness) * UV2.x * smoothstep(0.5,0.8,normalize(MODEL_MATRIX[1].xyz).y);
 	if (use_occ) {
 		vec4 oc = textureLod(occ_tex, uv, 0.0);
 		float occ = clamp(max(max(oc.r, oc.g), max(oc.b, oc.a)) * 1.6 - 0.3, 0.0, 1.0);
@@ -57,10 +57,10 @@ void fragment() {
 	NORMAL_MAP = texture(atlas_n, UV).rgb;
 	NORMAL_MAP_DEPTH = 0.55;
 	float depth = mix(0.34, 1.0, smoothstep(0.0, 0.95, UV2.x));
-	vec3 c = t.rgb * tint * brightness * depth;
+	vec3 c = t.rgb * tint * brightness * depth * (1.0-0.18*wetness);
 	ALBEDO = c * vis;
-	ROUGHNESS = 0.78;
-	SPECULAR = 0.22 * vis;
+	ROUGHNESS = mix(0.78,0.41,wetness*UV2.x);
+	SPECULAR = (0.22+0.18*wetness) * vis;
 	BACKLIGHT = c * vec3(0.34, 0.42, 0.14) * UV2.x * vis;
 	AO = mix(0.35, 1.0, UV2.x);
 	AO_LIGHT_AFFECT = 0.35;

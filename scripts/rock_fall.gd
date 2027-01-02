@@ -10,23 +10,7 @@ var splashes := 0
 func launch(field,t,at: Vector3,n: Vector3,power: float,channel: int) -> void:
 	position = Vector3(roundf(at.x),0.0,roundf(at.z))
 	var layer := 1 << (23+channel)
-	var bed := StaticBody3D.new()
-	bed.collision_layer = layer
-	bed.collision_mask = 0
-	add_child(bed)
-	var ground := CollisionShape3D.new()
-	var shape := HeightMapShape3D.new()
-	const SIDE := 33
-	shape.map_width = SIDE
-	shape.map_depth = SIDE
-	var heights := PackedFloat32Array()
-	heights.resize(SIDE*SIDE)
-	for z in SIDE:
-		for x in SIDE:
-			heights[z*SIDE+x] = t.height_at(position.x+x-SIDE/2,position.z+z-SIDE/2)
-	shape.map_data = heights
-	ground.shape = shape
-	bed.add_child(ground)
+	preload("res://scripts/debris_ground.gd").mount(self,t,layer)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(Vector3i(roundi(at.x*10),roundi(Game.time*60),roundi(at.z*10)))
 	var energy := clampf(sqrt(power),0.9,1.58)

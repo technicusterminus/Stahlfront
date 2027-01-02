@@ -148,19 +148,22 @@ func _grow_pine() -> void:
 	_roots(0.22, 4)
 	center = Vector3(trunk[-2].x, h * 0.74, trunk[-2].z)
 	extent = Vector3(1.9, h * 0.34, 1.9)
-	for j in 13:
-		var t := 0.47 + 0.50 * j / 12.0
+	# Ungleichmäßige Astquirle mit breiterem Schirm und schmalen Totästen unten.
+	for j in 16:
+		var t := 0.42 + 0.55 * j / 15.0
 		var yaw := j * 2.39996 + rng.randf_range(-0.3, 0.3)
-		var length := rng.randf_range(1.15, 1.75) * (1.0 - 0.55 * pow((t - 0.47) / 0.5, 2.0)) * (0.55 if j == 0 else 1.0)
+		var length := rng.randf_range(1.18, 1.92) * (1.0 - 0.55 * pow((t - 0.42) / 0.55, 2.0)) * (0.55 if j < 2 else 1.0)
 		var out := Vector3(cos(yaw), rng.randf_range(0.05, 0.35), sin(yaw)).normalized()
 		var limb := _path(_on(trunk, t), out, length, 4, 0.10, 0.30)
 		_tube(limb, 0.065 * (1.25 - t * 0.6), 0.018, 5, true)
-		for q in [0.52, 0.78, 1.0]:
+		if j<2:
+			continue
+		for q in [0.42, 0.72, 1.0]:
 			var at := _on(limb, q)
 			var side := rng.randf_range(-0.9, 0.9)
 			var along := (limb[-1] - limb[0]).normalized()
-			_tuft(at, (along.rotated(Vector3.UP, side) + Vector3.UP * 0.55).normalized(), 0.78, 3, 0.85)
-	_tuft(trunk[-1] - Vector3(0, 0.1, 0), Vector3.UP, 0.85, 5, 0.9)
+			_tuft(at, (along.rotated(Vector3.UP, side) + Vector3.UP * 0.42).normalized(), 0.94, 3, 1.05)
+	_tuft(trunk[-1] - Vector3(0, 0.1, 0), Vector3.UP, 0.96, 7, 1.16)
 
 func _grow_oak() -> void:
 	center = Vector3(0, 3.55, 0)

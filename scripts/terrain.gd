@@ -80,16 +80,23 @@ func generate(sp: Dictionary, starts: Array, depots: Array) -> void:
 		_build_atmosphere()
 
 func _build_atmosphere() -> void:
-	var mist_zones: Array = spec.get("mist", []) if RenderingServer.get_current_rendering_method() == "forward_plus" else []
+	var mist_zones: Array = []
+	var natural := false
+	if RenderingServer.get_current_rendering_method()=="forward_plus":
+		mist_zones = spec.get("mist",[])
+		if mist_zones.is_empty() and spec.get("biome","") not in ["steppe","ashland","volcanic"]:
+			natural = true
+			mist_zones = _bank_mist()
 	for spec_mist in mist_zones:
 		var volume := FogVolume.new()
 		volume.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
-		volume.size = Vector3(spec_mist[2], 7.0, spec_mist[3])
-		volume.position = Vector3(spec_mist[0], 1.2, spec_mist[1])
+		volume.size = Vector3(spec_mist[2], 4.2 if natural else 7.0, spec_mist[3])
+		volume.position = Vector3(spec_mist[0], 0.94 if natural else 1.2, spec_mist[1])
+		volume.set_meta("bank",natural)
 		var fog := FogMaterial.new()
 		fog.albedo = Color(0.76, 0.85, 0.87)
 		fog.edge_fade = 0.52
-		fog.height_falloff = 1.5
+		fog.height_falloff = 0.34 if natural else 1.5
 		fog.density = float(spec_mist[4])
 		volume.set_meta("density", fog.density)
 		volume.material = fog
@@ -102,11 +109,37 @@ func _build_atmosphere() -> void:
 			var p: Vector2 = center + offset
 			fx.smoke_column(self, Vector3(p.x, height_at(p.x, p.y), p.y), true, false)
 
+## Bodennebel nur an bewaldeten Flachwasserrändern. Vorgegebene Nebelbänke
+## der Kampagne bleiben unverändert. Kein zusätzlicher Zufall im Spiel.
+func _bank_mist() -> Array:
+	var zones := []
+	for c in tree_cells:
+		var x: float = c.x*2+1-Game.HALF
+		var z: float = c.y*2+1-Game.HALF
+		if height_at(x,z)>2.35:
+			continue
+		var n := normal_at(x,z)
+		var edge := Vector2(x,z)+Vector2(n.x,n.z).normalized()*6.0
+		if height_at(edge.x,edge.y)>WATER_Y:
+			continue
+		var near := false
+		for zone in zones:
+			if edge.distance_squared_to(Vector2(zone[0],zone[1]))<42.0*42.0:
+				near = true
+				break
+		if not near:
+			zones.append([edge.x,edge.y,32.0,24.0,0.16])
+			if zones.size()==8:
+				break
+	return zones
+
 func update_mist(hour: float, rain: float) -> void:
 	var dawn := smoothstep(4.3, 6.0, hour) * (1.0 - smoothstep(7.2, 10.0, hour))
 	var factor := maxf(0.22 + 0.78 * dawn, rain * 0.72)
 	for volume in _mist_volumes:
-		(volume.material as FogMaterial).density = float(volume.get_meta("density")) * factor
+		var strength := maxf(dawn,rain*0.52) if volume.get_meta("bank") else factor
+		volume.visible = strength>0.001
+		(volume.material as FogMaterial).density = float(volume.get_meta("density")) * strength
 
 ## Vegetationszonen am Ort: r = trockene Steppe, g = Heide/Moor, b = Waldboden, a = Fels und Geröll;
 ## der Rest ist Wiese. Gewichte gehen weich ineinander über.
@@ -701,6 +734,8 @@ func _build_mesh() -> void:
 
 	mat = ShaderMaterial.new()
 	mat.shader = load("res://shaders/terrain.gdshader")
+	if DisplayServer.get_name()!="headless":
+		mat.set_shader_parameter("runoff_tex",preload("res://scripts/erosion.gd").build(N,heights,norms,tree_cells))
 	var nt = NoiseTexture2D.new()
 	nt.width = 512
 	nt.height = 512

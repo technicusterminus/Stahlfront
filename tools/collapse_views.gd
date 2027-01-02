@@ -44,6 +44,8 @@ func _run() -> void:
 			await process_frame
 		check(is_equal_approx(root.get_process_delta_time(),DT),"Aufnahme braucht --fixed-fps 20")
 		var clip: bool = id.ends_with("_hq") and not current_scene.args.has("still")
+		var test_walls: bool = current_scene.args.has("wall-check") and half>=3.0
+		var field
 		var file := _open_clip(prefix+id) if clip else null
 		for i in LENGTH:
 			game.time += DT
@@ -52,6 +54,17 @@ func _run() -> void:
 				b.take_damage(b.max_hp*1.1,src.owner_id,src)
 				check(get_node_count_in_group("fracture")==1 and game.is_free(cell),id+" Bauplatz und Bruch")
 			await RenderingServer.frame_post_draw
+			if test_walls and i==29:
+				field = get_first_node_in_group("wall_fall")
+				check(field!=null and field.panels.size()==2,id+" Wandstücke")
+				if field!=null:
+					for panel in field.panels:
+						check(panel.collision_layer==0 and panel.collision_mask>=1<<29,id+" Trümmer isoliert")
+						check(panel.linear_velocity.length()>0.3,id+" Flug")
+			if test_walls and i==71 and field!=null:
+				print("WÄNDE ",id," Landungen ",field.landings)
+				check(field.landings==2,id+" Wandkontakt")
+				check(game.is_free(cell),id+" Bauplatz frei")
 			if clip or i in [3,20,29,39,55]:
 				var img := root.get_texture().get_image()
 				if i in [3,20,29,39,55]:
@@ -77,6 +90,8 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 		_still(root.get_texture().get_image(),id,"ruin")
 		check(get_node_count_in_group("fracture")==0,id+" Abbau")
+		if test_walls:
+			check(get_node_count_in_group("wall_fall")==0,id+" Wandstücke freigegeben")
 		print("EINSTURZ ",id," Fehler ",errors)
 		game.remove_object(src)
 		src.queue_free()

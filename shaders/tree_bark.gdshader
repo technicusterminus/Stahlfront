@@ -43,9 +43,9 @@ void fragment() {
 	float green = moss * damp * smoothstep(0.1, 0.9, dot(facing, normalize(vec3(-0.5, 0.45, -0.72))) + grain * 1.5);
 	col = mix(col, vec3(0.085, 0.115, 0.035) * (0.5 + grain * 4.0), green * 0.8);
 	col *= mix(0.45, 1.0, smoothstep(-0.2, 0.7, height));
-	ALBEDO = col * vis * burn_tint;
+	ALBEDO = col * vis * burn_tint * (1.0-wetness*(0.15+0.24*damp));
 	NORMAL_MAP = texture(bark_n, UV).rgb;
 	NORMAL_MAP_DEPTH = relief;
-	ROUGHNESS = 0.94;
+	ROUGHNESS = mix(0.94,0.58,wetness);
 	SPECULAR = 0.25 * vis;
 }

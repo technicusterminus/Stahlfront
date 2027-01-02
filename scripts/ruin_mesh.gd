@@ -10,6 +10,37 @@ const RED := Color("#94382b")
 const SAND := Color("#ae7842")
 var rng := RandomNumberGenerator.new()
 
+## Ein herausgerissenes Wandfeld mit abgebrochenen Streben und freiliegenden Kanten.
+func panel(parent: Node3D,f: String) -> MeshInstance3D:
+	var key := "panel/"+f
+	if not meshes.has(key):
+		var color: Color = {"west":BLUE,"red":RED,"shadow":SAND}[f]
+		if f=="red":
+			_solid(Vector3.ZERO,Vector3(2.54,0.28,1.52),CEMENT,0.22,0.89,Vector3(0.13,0,0.06))
+			for j in 3:
+				_solid(Vector3(-0.15+j*0.08,0.15,0.42-j*0.42),Vector3(1.86+0.12*j,0.055,0.38),color.darkened(0.12*j),0.065)
+			for x in [-0.62,0.0,0.48]:
+				_beam(Vector3(x,0,0.63),Vector3(x+0.09,0.11,1.08-0.31*absf(x)),0.052,OXIDE)
+		elif f=="west":
+			_solid(Vector3.ZERO,Vector3(2.6,0.11,1.54),color,0.18)
+			for j in 6:
+				_solid(Vector3(j*0.43-1.08,0.065,0),Vector3(0.092,0.077,1.46),TRIM)
+			_solid(Vector3(0,0.12,0.35),Vector3(2.57,0.05,0.19),Color("#cfd8d9"))
+		else:
+			for j in 7:
+				_solid(Vector3(j*0.36-1.08,0,0.045*sin(j*6.8)),Vector3(0.34,0.14,1.34+0.22*cos(j*4.2)),WOOD if j%3==0 else color,0.027)
+			_beam(Vector3(-1.06,0.10,-0.63),Vector3(1.08,0.10,0.6),0.104,IRON)
+		for side in [-1,1]:
+			_solid(Vector3(0,-0.14,side*0.52),Vector3(2.48,0.13,0.12),IRON)
+		# Ausgesteifte Rückseite, beim Überschlag von unten zu sehen.
+		_beam(Vector3(-1.16,-0.17,-0.47),Vector3(0.25,-0.17,0.49),0.085,OXIDE)
+		_beam(Vector3(0.25,-0.17,0.49),Vector3(1.09,-0.23,-0.29),0.082,IRON)
+		for x in [-0.95,0.28,1.04]:
+			for z in [-0.52,0.52]:
+				_solid(Vector3(x,-0.213,z),Vector3(0.14,0.025,0.09),ALLOY,0.018)
+	_mount(parent,key,"WallPanel")
+	return parent.get_child(-1)
+
 # Die vom Dach fallenden Stücke teilen sich ihre Netze über alle Einstürze.
 func shard(parent: Node3D,f: String,kind: int) -> MeshInstance3D:
 	var key := "shard/%s/%d" % [f,kind]

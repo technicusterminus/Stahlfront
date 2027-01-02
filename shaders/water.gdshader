@@ -3,6 +3,7 @@ global uniform float world_size;
 global uniform float night;
 global uniform float wetness;
 render_mode specular_schlick_ggx;
+#include "res://shaders/gust.gdshaderinc"
 // Wasser: Tiefenabsorption, Lichtbrechung, Fresnel-Spiegelung (Himmel + Bildschirmreflexion), Kaustik am Grund,
 // Uferschaum aus Bildtextur, Wellenkämme, Regenringe, Sonnenglitzern, Nebel des Krieges.
 
@@ -23,6 +24,8 @@ varying vec3 wpos;
 varying float crest;
 varying vec2 drift;
 varying float swell;
+varying float breeze;
+varying float bank_depth;
 
 float surface_height(vec2 uv) {
 	vec2 d = textureLod(disturbance_tex,uv,0.0).gb;
@@ -109,6 +112,8 @@ void vertex() {
 	vec4 flow = textureLod(current_map,uv,0.0);
 	drift = (flow.rg-0.5)*4.0;
 	swell = flow.a;
+	breeze = gust_at(base_wpos.xz,TIME,wetness).x;
+	bank_depth = flow.b*4.0;
 	gerstner(base_wpos.xz,water_clock,disp,gr,jac);
 	disp.xz *= swell*0.24;
 	disp.y = disp.y*swell+surface_height(uv);
@@ -128,7 +133,9 @@ void fragment() {
 	vec3 a = ripple_at(wpos.xz*0.06,drift*0.06+vec2(0.007,0.004),clock);
 	mat2 turn = mat2(vec2(0.55,0.835),vec2(-0.835,0.55));
 	vec3 b = ripple_at(turn*wpos.xz*0.13+0.37,turn*drift*0.13-vec2(0.006,0.008),clock);
-	vec3 nm = normalize(vec3((s.xy-0.5)*swell+(a.xy-0.5)*0.68+(b.xy-0.5)*0.48,1.0));
+	// Windstreifen rauen das Spiegelbild auf, geschützte Buchten bleiben glatt.
+	float chop = mix(0.52,1.23,smoothstep(0.08,1.38,breeze+0.38*swell+0.32*river));
+	vec3 nm = normalize(vec3((s.xy-0.5)*swell+((a.xy-0.5)*0.68+(b.xy-0.5)*0.48)*chop,1.0));
 	vec2 du = vec2(0.27/world_size,0.0);
 	vec2 ridge = vec2(surface_height(uv+du)-surface_height(uv-du),surface_height(uv+du.yx)-surface_height(uv-du.yx));
 	nm.xy -= ridge*1.8;
@@ -190,11 +197,15 @@ void fragment() {
 	float ship_foam = obj_edge * mix(0.35, 1.0, slope) * smoothstep(0.28, 0.65, foam_noise + 0.2);
 
 	// B) Auslaufende Strandbrandung (nur an flachem Ufer, organisch aufgebrochen)
-	float wave_phase = fract(v_depth * 0.85 - clock * 0.12 + (ft - 0.5) * 0.35);
-	float surf_line = smoothstep(0.0, 0.12, wave_phase) * (1.0 - smoothstep(0.12, 0.65, wave_phase));
-	surf_line *= (1.0 - wave_phase); // Sanftes Auslaufen nach hinten
-	surf_line *= (1.0 - slope * 0.8) * exp(-v_depth * 0.9) * smoothstep(0.02, 0.18, v_depth);
-	float surf_foam = surf_line * smoothstep(0.32, 0.72, foam_noise) * 1.25;
+	// Der Grund aus der Strömungskarte bleibt auch unter einem Schiff stabil.
+	// Die Phase läuft zu kleineren Tiefen, der Schaum zieht hinter dem Kamm her.
+	float coast = mix(v_depth,bank_depth,0.65);
+	float wave_phase = fract(coast*0.64+clock*0.21+0.14*(ft-0.5)+0.06*sin(wpos.x*0.7+wpos.z*0.44));
+	float crest_line = smoothstep(0.0,0.067,wave_phase)*(1.0-smoothstep(0.067,0.22,wave_phase));
+	float trail = smoothstep(0.06,0.17,wave_phase)*(1.0-smoothstep(0.17,0.65,wave_phase));
+	float surf_line = (crest_line+trail*0.41)*(1.0-slope*0.78)*smoothstep(0.025,0.2,v_depth);
+	float surf_foam = surf_line*smoothstep(0.36,0.81,foam_noise)*(1.0-smoothstep(0.28,1.85,coast))
+		*(0.62+0.39*breeze+0.19*wetness);
 
 	// C) Gerstner-Wellenkamm-Schaum (nutzt Jacobian-Stauchung aus vertex)
 	float crest_foam = smoothstep(0.55, 0.85, crest) * smoothstep(0.6, 0.9, foam_noise) * 0.18;
@@ -236,8 +247,7 @@ void fragment() {
 	// Saubere PBR-Trennung: Untergrund in ALBEDO (erhaelt korrekte Schatten!), sanfteres Glitzern
 	ALBEDO = final_col * vis;
 	EMISSION = vec3(0.06,0.11,0.13)*turbulent*vis*(1.0-0.85*night);
-	// Etwas hoehere Basis-Roughness (0.09) eliminiert das harte Pixel-Flimmern aus Bild 2
-	ROUGHNESS = mix(0.125 + 0.105*smoothstep(24.0,98.0,length(VERTEX)), 0.65, foam);
+	ROUGHNESS = mix(0.082+0.062*chop+0.105*smoothstep(24.0,98.0,length(VERTEX)),0.65,foam);
 	METALLIC = 0.0;
 	SPECULAR = mix(0.65, 0.15, foam) * edge_fade * vis;
 }

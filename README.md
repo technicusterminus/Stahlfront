@@ -522,6 +522,8 @@ Flussabwärts gewinnen Schiffe Tempo. Auf dem See folgen kleine Boote den Wellen
 
 An steilen Ufern zeichnen sich feuchte Felsplatten und Sedimentschichten ab. Treffer lösen Geröll, das am Hang abprallt oder ins Wasser fällt. [Fünf Bildpaare von Zwei Furten, Wolfsfjord und Rote Mesas](docs/felsufer.md) zeigen die neuen Ufer und einen Steinschlag.
 
+Böen streifen über die Baumkronen, biegen das Unterholz und kräuseln das Wasser. Morgens sammeln sich Nebelbänke an bewaldeten Ufern. Bei schweren Gebäudetreffern brechen ganze Wandfelder aus der Fassade. [Sechs Vorher-Nachher-Vergleiche und zwei Animationen](docs/landschaft.md) zeigen die Änderungen im Spiel.
+
 Beim Anfahren hebt sich der Bug, beim Bremsen taucht er ein. In Kurven neigt sich die Wanne nach außen. Der Rückstoß folgt der Richtung des Geschützes. [Drei Fahrten mit Schuss und sechs Bremsmanöver im Vergleich](docs/panzerwannen.md) zeigen, wie unterschiedlich die Panzer der drei Parteien darauf reagieren.
 
 Treffer hinterlassen Dellen und abgeplatzten Lack. Die Seitenschürzen verbiegen sich an der getroffenen Stelle, ein Treffer auf die Turmfront kann die Zieloptik zertrümmern. [Zwölf Bildpaare aller sechs Panzer](docs/panzerschaeden.md) zeigen dieselbe Trefferfolge vor und nach dem Umbau.

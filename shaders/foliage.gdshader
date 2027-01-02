@@ -1,6 +1,8 @@
 shader_type spatial;
 global uniform float world_size;
+global uniform float wetness;
 render_mode cull_disabled;
+#include "res://shaders/gust.gdshaderinc"
 #include "res://shaders/track_ruts.gdshaderinc"
 #include "res://shaders/furrow_texture.gdshaderinc"
 // Vegetation: Wind, Farbverlauf zur Spitze, Durchscheinen, Nebel des Krieges,
@@ -10,6 +12,7 @@ uniform sampler2D fog_tex : filter_linear, repeat_disable;
 uniform sampler2D occ_tex : filter_linear, repeat_disable;
 uniform bool use_occ = false;
 uniform bool flowers = false;
+uniform bool broadleaf = false;
 uniform sampler2D disturbance : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2D ground_scars : hint_default_transparent, filter_linear, repeat_disable;
 uniform float wind = 0.12;
@@ -32,17 +35,11 @@ void vertex() {
 		vec4 oc = textureLod(occ_tex, uv, 0.0);
 		occ = clamp(max(max(oc.r, oc.g), max(oc.b, oc.a)) * 1.6 - 0.3, 0.0, 1.0);
 	}
-	float ph = TIME * 1.6 + origin.x * 0.13 + origin.z * 0.11;
-	float gust = 0.6 + 0.4 * sin(TIME * 0.35 + origin.x * 0.02);
-	vec2 sw = vec2(sin(ph), cos(ph * 0.8 + 1.3) * 0.6) * wind * gust * hf * hf;
-	// Eine Windfront läuft in Weltkoordinaten durch die ganze Wiese.
-	float wave = smoothstep(0.55, 1.0, sin(dot(origin.xz, vec2(0.21, 0.09)) - TIME * 2.1));
-	vec2 force = sw + vec2(0.82, 0.31) * wind * wave * hf * hf;
-	// Kleine Bewegungen an den Blattspitzen, der Ansatz bleibt am Zweig.
-	if (!use_occ) {
-		float flutter = sin(ph*3.1 + dot(VERTEX,vec3(3.2,1.3,2.4)));
-		force += vec2(0.024,-0.013)*flutter*UV.y*gust*hf;
-	}
+	vec2 gust = gust_at(origin.xz,TIME,wetness);
+	vec2 force = gust*wind*hf*hf;
+	// Bei starker Biegung senkt sich die Spitze. Wurzeln bleiben ortsfest.
+	float amplitude = length(force)/max(0.08,sway_h*length(MODEL_MATRIX[1].xyz));
+	VERTEX.y *= 1.0-min(0.32,0.55*amplitude*amplitude);
 	vec2 scar = use_occ ? textureLod(disturbance, uv, 0.0).rg : vec2(0.0);
 	vec2 damage = use_occ ? textureLod(ground_scars,uv,0.0).ba : vec2(0.0);
 	float burn = smoothstep(0.09,0.60,max(damage.x,damage.y));
@@ -64,14 +61,23 @@ void vertex() {
 		icol = mix(icol, vec3(0.14, 0.31, 0.045), UV.x);
 		icol = mix(icol, vec3(0.98, 0.51, 0.06), UV.y);
 	}
-	icol *= (1.0 - 0.8 * max(crushed,max(scar.r,burn))) * (1.0 + wave * hf * 0.12);
+	icol *= (1.0 - 0.8 * max(crushed,max(scar.r,burn))) * (1.0 + gust.x * hf * 0.16);
 	icol *= mix(vec3(1.0),vec3(1.18,0.58,0.31),smoothstep(0.025,0.26,damage.x));
 }
 
 void fragment() {
 	vec3 c = icol * mix(base_col, tip_col, hf);
-	ALBEDO = c * vis;
-	ROUGHNESS = rough;
+	if (broadleaf) {
+		float x = abs(UV.x-0.5)*2.0;
+		float ribs = (UV.y-0.11*x+0.025*x*x)*17.0;
+		float fade = 1.0-smoothstep(0.23,0.65,fwidth(ribs));
+		float veins = smoothstep(0.55,0.98,cos(6.283*ribs))*fade;
+		float midrib = 1.0-smoothstep(0.014,0.055+fwidth(x),x);
+		c *= 0.79+0.18*veins+0.2*x;
+		c = mix(c,c*vec3(1.75,1.42,0.83),midrib*(1.0-0.75*UV.y));
+	}
+	ALBEDO = c * vis * (1.0-0.17*wetness);
+	ROUGHNESS = mix(rough,0.42,wetness*hf);
 	SPECULAR = 0.25 * vis;
 	BACKLIGHT = c * translucency * vis;
 	AO = mix(0.45, 1.0, hf);

@@ -23,6 +23,7 @@ uniform sampler2D fog_tex : filter_linear, repeat_disable;
 uniform float map_size = 240.0;
 uniform sampler2D occ_tex : filter_linear, repeat_disable;
 uniform sampler2D zone_tex : filter_linear, repeat_disable;
+uniform sampler2D runoff_tex : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform float snow_y = 999.0;
 uniform vec3 bio_a = vec3(-1.0);
 uniform vec3 bio_b = vec3(-1.0);
@@ -113,7 +114,13 @@ void fragment() {
 	grass *= mix(vec3(turf.g), turf, 0.65);
 	// Laub und Nadeln im Waldboden
 	float woods = smoothstep(0.42, 0.95, zn.b * 0.75 + (n2 - 0.5) * 1.1 + (n1 - 0.5) * 0.7) * 0.8;
+	vec2 cell = wpos.xz+0.5*world_size+0.5+vec2(n2-0.5,n3-0.5)*1.3;
+	vec3 catchment = texture(runoff_tex,cell/(world_size+1.0)).rgb;
+	float canopy = smoothstep(0.04,0.87,catchment.g+0.37*(grit-0.5))*(1.0-cliff);
+	woods = max(woods,canopy*0.94);
+	exposed *= 1.0-0.69*canopy;
 	vec3 litter = texture(litter_tex, TURN * wpos.xz * 0.33).rgb;
+	litter *= mix(vec3(1.0),vec3(1.17,0.84,0.61),canopy);
 	grass = mix(grass, litter * mix(vec3(1.0), grass * 8.0, 0.35), woods);
 	vec3 col = mix(grass * (0.84 + 0.22*n3), dirt * mix(vec3(earth.g), earth, 0.6) * 1.07, exposed);
 	// Zusammenhängende trockene Flecken, kühler Schatten in Felsspalten.
@@ -139,6 +146,11 @@ void fragment() {
 		col = mix(col,bedrock,wall*0.93);
 	}
 	float waterline = 1.0-smoothstep(-0.53,0.1,wpos.y+(grit-0.5)*0.29);
+	float drain = smoothstep(0.11,0.83,catchment.r+(n3-0.5)*0.22)*cliff;
+	float talus = smoothstep(0.04,0.65,catchment.b+0.35*(grit-0.5))*(1.0-wall);
+	vec3 gravel = mix(rock,cliff_tint,0.57)*(0.44+grit*1.38);
+	col = mix(col,gravel,talus*0.84);
+	col *= 1.0-drain*(0.29+0.19*wetness);
 	col *= mix(vec3(1.0),vec3(0.37,0.45,0.48),waterline);
 	col *= mix(0.70,1.0,COLOR.r) * (0.88 + meadow*0.23);
 	// Schneegrenze: ab snow_y Schnee, an Steilhaengen blankes Gestein
@@ -313,6 +325,7 @@ void fragment() {
 	relief += berm*(0.16+grit*0.071) - damage.r*0.42 + torn*(grit*0.026+n3*0.029);
 	relief -= fissure*cliff*0.065;
 	relief += wall*(slate-0.5)*0.095;
+	relief += (talus*(grit-0.35)*0.079-drain*0.14)*(1.0-apron)*(1.0-snow);
 	relief += furrow*(1.0-0.66*smoothstep(0.0,0.05,channel.x));
 	relief = relief*(1.0-0.96*pool) - channel.x + channel.y;
 	vec3 dx = dFdx(VERTEX);

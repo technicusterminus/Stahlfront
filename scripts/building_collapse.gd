@@ -212,6 +212,8 @@ func _fold(i: int,t: float) -> void:
 	joints[i].transform = Transform3D(rot,pivot-rot*pivot+drift)
 	if t>=0.69 and (impacts & (1<<i))==0:
 		impacts |= 1<<i
+		if i==0 and is_in_group("building_ruin"):
+			preload("res://scripts/wall_fall.gd").launch(self)
 		var point := to_global(edge*(0.48 if cap else 1.15))
 		point.y = Game.terrain.ground_y(point.x,point.z)+0.13
 		FX.dust(point,clampf(half*(0.38 if cap else 0.26),0.46,2.0))

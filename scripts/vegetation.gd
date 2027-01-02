@@ -6,6 +6,7 @@ const CHUNK := 30.0
 const Maps = preload("res://scripts/maps.gd")
 const FX = preload("res://scripts/fx.gd")
 const TreeBuilder = preload("res://scripts/tree_builder.gd")
+const FLOOR_LIMIT := 3600
 
 ## Bäume je Rasterzelle: [MultiMesh, Index, Grundstellung] für Stamm und Krone (zum Umknicken)
 static var tree_slots := {}
@@ -139,6 +140,58 @@ static func build(t, seed_val: int) -> void:
 	_trees(t, rng, kind)
 	_rocks(t, rng)
 
+## Erst nach dem Straßenbau. Eigener Zufall lässt die Baumstandorte unberührt.
+static func forest_floor(t) -> void:
+	if tree_slots.is_empty():
+		return
+	var m := _foliage(Color(0.45,0.59,0.44),Color(0.88,0.93,0.88),0.105,0.7,true,0.38)
+	m.set_shader_parameter("disturbance",t.battle.texture)
+	m.set_shader_parameter("ground_scars",t.battle.scars.texture)
+	t.battle.ruts.bind(m)
+	t.furrows.shown.bind(m)
+	var bio := preload("res://scripts/biome.gd").of(t)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = t.seed_used+5939
+	var dry: bool = t.spec.get("biome") in ["steppe","ashland","volcanic"]
+	var jungle: bool = bio.get("mangrove",false)
+	m.set_shader_parameter("broadleaf",jungle)
+	var hue := Color(0.31,0.48,0.21) if not jungle else Color(0.19,0.54,0.26)
+	if dry:
+		hue = Color(0.86,0.65,0.34)
+		m.set_shader_parameter("tip_col",Color(1.0,0.94,0.82))
+	var groups := {}
+	var used := {}
+	var cells := tree_slots.keys()
+	# Stichprobe über die ganze Karte, auch wenn ein dichtes Biom ans Limit stößt.
+	for i in range(cells.size()-1,0,-1):
+		var j := rng.randi_range(0,i)
+		var tmp = cells[i]
+		cells[i] = cells[j]
+		cells[j] = tmp
+	for c in cells:
+		var foot: Vector3 = tree_slots[c][0][2].origin
+		var yaw := rng.randf()*TAU
+		var center := foot+Vector3(cos(yaw),0,sin(yaw))*rng.randf_range(1.28,3.55)
+		for i in (4 if dry else 6):
+			if used.size()>=FLOOR_LIMIT:
+				break
+			var p := center+Vector3(rng.randf_range(-1,1),0,rng.randf_range(-1,1))
+			var key := Vector2i(floori(p.x*1.3),floori(p.z*1.3))
+			if used.has(key) or maxf(absf(p.x),absf(p.z))>=Game.HALF-1.0 or Game.on_road(p) or _in_flat(p.x,p.z,t.flat_list):
+				continue
+			p.y = t.height_at(p.x,p.z)
+			if p.y<t.WATER_Y+0.12 or p.y>float(bio.get("snow_y",999.0)) or t.normal_at(p.x,p.z).y<0.86:
+				continue
+			used[key] = true
+			var scale := rng.randf_range(0.5,1.15) * (1.25 if jungle else 1.0)
+			var tint := hue.lerp(Color(0.86,0.73,0.36),rng.randf_range(0.0,0.34))
+			_add(groups,p,scale,rng,tint*rng.randf_range(0.71,1.18))
+		if used.size()>=FLOOR_LIMIT:
+			break
+	var mesh := preload("res://scripts/forest_floor.gd").new().rosette(dry,jungle)
+	mesh.resource_name = "Understory"
+	_emit_chunks(t,groups,mesh,m,86.0,true)
+
 static func _in_flat(x: float, z: float, flats: Array) -> bool:
 	for f in flats:
 		if Vector2(x, z).distance_to(Vector2(f.x, f.y)) < f.z:
@@ -224,6 +277,11 @@ static func _clump(rng, blades: int, h: float, w: float, spread: float) -> Array
 		cursor += 9
 		if h > 0.8 and i % 5 == 0:
 			_leaf_blade(st, tip, (Vector3.UP + lean).normalized(), h*0.17, w*0.82, Color("#bf864e"))
+			cursor += 6
+		if h<1.0 and i%2==0:
+			# Jüngere, feine Seitentriebe nur im Nahbereich.
+			var shoot: Vector3 = lean.rotated(Vector3.UP,1.42)
+			_leaf_blade(st,base-Vector3.UP*0.025,(Vector3.UP*hh+shoot).normalized(),hh*0.81,w*0.39,tint)
 			cursor += 6
 	st.index()
 	var arrays: Array = st.commit_to_arrays()
@@ -327,13 +385,16 @@ static func _trees(t, rng, kind) -> void:
 			var z: float = cell.y * 2.0 - Game.HALF + rng.randf_range(0.2, 1.8)
 			var y: float = t.height_at(x, z)
 			var zone: Color = t.zone_at(x, z)
-			var family := _tree_family(bio, zone, y, kind.get_noise_2d(x, z), rng.randf())
+			var patch: float = kind.get_noise_2d(x,z)
+			var family := _tree_family(bio, zone, y, patch, rng.randf())
 			var width: float = rng.randf_range(0.74, 1.26)
 			var height: float = rng.randf_range(0.74, 1.34) * (0.86 if zone.a > 0.4 else 1.0)
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(width, height, width))
 			var pose := Transform3D(basis, Vector3(x, y, z))
 			var own: Color = TREE_COLORS[family]
 			var hue: Color = own.lerp(bio.get("leaf", own), 0.35)
+			# Kühle Altbestände im Schatten, hellere Triebspitzen in Lichtungen.
+			hue *= Color(0.69,0.85,0.98).lerp(Color(1.11,1.04,0.79),smoothstep(-0.43,0.36,patch))
 			var light: float = rng.randf_range(0.83, 1.18)
 			# Wuchsform aus dem Standort, ohne den gemeinsamen Zufall weiterzudrehen
 			var variant := int(absf(x * 7.3 + z * 3.1)) % VARIANTS
