@@ -41,12 +41,10 @@ static func _volcano_height(p: Vector2, size: float, base: float, wobble: float)
 	var crater := lerpf(13.0, cone, smoothstep(5.5, 11.0, d))
 	return lerpf(crater, base, smoothstep(30.0, 38.0, d))
 
-func generate(sp: Dictionary, starts: Array, depots: Array) -> void:
+func prepare_land(sp: Dictionary, starts: Array, depots: Array) -> bool:
 	spec = sp
 	SIZE = int(sp["size"])
 	N = SIZE + 1
-	var k = float(SIZE) / 240.0
-	var water: float = sp["water"]
 	_layout = int(sp.get("layout", 0))
 	_ctx = Maps.sea_ctx(sp, starts)
 	_zn1 = FastNoiseLite.new()
@@ -58,25 +56,39 @@ func generate(sp: Dictionary, starts: Array, depots: Array) -> void:
 	_zn2.frequency = 0.013
 	_zn2.fractal_octaves = 3
 	var tries = 0
+	var passes: bool = sp.get("passes",false) and not sp.has("hand")
 	while tries < 24:
 		if tries == 12 and _layout != 0:
 			_layout = 0   # Rückfall auf die sichere Form
 			var sp2 = sp.duplicate()
 			sp2["layout"] = 0
 			_ctx = Maps.sea_ctx(sp2, starts)
-		if _try_generate(int(sp["seed"]) + tries * 101, starts, depots):
-			seed_used = int(sp["seed"]) + tries * 101
+		seed_used = int(sp["seed"]) + tries * 101
+		if _try_generate(seed_used, starts, depots, passes):
 			break
 		tries += 1
-	print("KARTE %s: Größe %d, Form %s, Versuche %d%s" % [sp.get("name", "?"), SIZE, Maps.LAYOUT_NAMES[_layout], tries + 1, "  FEHLGESCHLAGEN: " + _why if tries >= 24 else ""])
+	var ok: bool = tries<24
+	if not ok and not passes and not sp.has("hand"):
+		# Nur nach 24 erfolglosen Varianten. Reguläre Karten behalten ihren Seed.
+		ok = _try_generate(seed_used,starts,depots,true)
+	var attempts: int = mini(tries+1,24) if passes or sp.has("hand") else tries+1
+	print("KARTE %s: Größe %d, Form %s, Versuche %d%s" % [sp.get("name", "?"), SIZE, Maps.LAYOUT_NAMES[_layout], attempts, "  FEHLGESCHLAGEN: " + _why if not ok else ""])
+	return ok
+
+func generate(sp: Dictionary, starts: Array, depots: Array) -> void:
+	prepare_land(sp,starts,depots)
+	var placement: PackedFloat32Array = heights
+	var relief := preload("res://scripts/mountain_relief.gd").new(sp,seed_used)
+	heights = relief.sculpt(self)
 	battle = preload("res://scripts/battle_atmosphere.gd").new()
 	add_child(battle)
 	battle.setup(SIZE)
 	furrows.setup(SIZE)
 	_build_mesh()
 	_build_water()
-	_build_props()
+	_build_props(placement)
 	if DisplayServer.get_name() != "headless":
+		relief.backdrop(self)
 		_build_atmosphere()
 
 func _build_atmosphere() -> void:
@@ -191,7 +203,33 @@ func _mesa(p: Vector2, base: float, noise: float) -> float:
 	var edge := maxf(absf(q.x - 31.0), absf(q.y - 31.0)) + noise * 4.0
 	return lerpf(base, 8.5 + 4.0 * float(spec.hills) + noise, smoothstep(21.0, 9.0, edge))
 
-func _try_generate(seed_val: int, starts: Array, depots: Array) -> bool:
+## Einen sanften Übergang vom Lager zum äußeren Ring formen. Erst danach
+## folgen die Gewässer, damit kein Pass einen Schifffahrtsweg zuschüttet.
+func _passes(depots: Array) -> PackedByteArray:
+	var clear := PackedByteArray()
+	clear.resize(N*N)
+	var half := SIZE/2
+	var ring := absf(_starts[0].x)
+	for depot in depots:
+		var a: Vector2 = depot
+		if _bridge_dist(a)<4.0:
+			continue
+		var b := a
+		if absf(a.x)>absf(a.y):
+			b.x = signf(a.x)*ring
+		else:
+			b.y = signf(a.y)*ring
+		for z in range(maxi(-half,floori(minf(a.y,b.y))-9),mini(half,ceili(maxf(a.y,b.y))+9)):
+			for x in range(maxi(-half,floori(minf(a.x,b.x))-9),mini(half,ceili(maxf(a.x,b.x))+9)):
+				var i := (z+half)*N+x+half
+				var dist := _seg_d(Vector2(x,z),a,b)
+				heights[i] = lerpf(heights[i],2.2,1.0-smoothstep(4.0,9.0,dist))
+				if dist<=4.0:
+					clear[i] = 1
+	return clear
+
+func _try_generate(seed_val: int, starts: Array, depots: Array, passes := false) -> bool:
+	_why = ""
 	_starts = starts
 	var rng = RandomNumberGenerator.new()
 	rng.seed = seed_val
@@ -287,6 +325,7 @@ func _try_generate(seed_val: int, starts: Array, depots: Array) -> bool:
 			if bd < 9.0:
 				h = lerp(h, 1.6, smoothstep(9.0, 4.0, bd))
 			heights[iz * N + ix] = h
+	var clear := _passes(depots) if passes else PackedByteArray()
 	# flache Plätze (Basen, Vorkommen) nur im eigenen Umkreis einarbeiten
 	for f in flats:
 		var rr: float = f.z
@@ -420,6 +459,8 @@ func _try_generate(seed_val: int, starts: Array, depots: Array) -> bool:
 			if blocked[cz * G + cx] == 1:
 				continue
 			var wp = Vector2(cx * 2.0 - half + 1.0, cz * 2.0 - half + 1.0)
+			if passes and (_bridge_dist(wp)<=4.0 or clear[(cz*2+1)*N+cx*2+1]):
+				continue
 			if spec.get("biome") == "volcanic" and wp.distance_to(Maps.volcano_center(SIZE)) < 31.0:
 				continue
 			var near_flat = false
@@ -641,10 +682,13 @@ func sample_height(field: PackedFloat32Array,x: float,z: float) -> float:
 	return lerpf(top, bottom, fz-iz)
 
 func normal_at(x: float, z: float) -> Vector3:
-	var hl = height_at(x - 1.0, z)
-	var hr = height_at(x + 1.0, z)
-	var hd = height_at(x, z - 1.0)
-	var hu = height_at(x, z + 1.0)
+	return sample_normal(heights,x,z)
+
+func sample_normal(field: PackedFloat32Array,x: float,z: float) -> Vector3:
+	var hl = sample_height(field,x - 1.0, z)
+	var hr = sample_height(field,x + 1.0, z)
+	var hd = sample_height(field,x, z - 1.0)
+	var hu = sample_height(field,x, z + 1.0)
 	return Vector3(hl - hr, 2.0, hd - hu).normalized()
 
 func ground_y(x: float, z: float) -> float:
@@ -734,6 +778,7 @@ func _build_mesh() -> void:
 
 	mat = ShaderMaterial.new()
 	mat.shader = load("res://shaders/terrain.gdshader")
+	mat.set_shader_parameter("sedimentary",spec.get("biome","") in ["steppe","ashland"])
 	if DisplayServer.get_name()!="headless":
 		mat.set_shader_parameter("runoff_tex",preload("res://scripts/erosion.gd").build(N,heights,norms,tree_cells))
 	var nt = NoiseTexture2D.new()
@@ -809,9 +854,9 @@ func _build_water() -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
-func _build_props() -> void:
+func _build_props(placement: PackedFloat32Array) -> void:
 	if OS.get_cmdline_user_args().has("--fauna"): print("BAEUME ", tree_cells.size(), " Zellen bei Raster ", Game.GRID)
-	load("res://scripts/vegetation.gd").build(self, seed_used)
+	load("res://scripts/vegetation.gd").build(self,seed_used,placement)
 	load("res://scripts/doodads.gd").build(self, seed_used)
 
 ## Farbiges Abbild für die Minikarte.

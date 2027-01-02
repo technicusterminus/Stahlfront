@@ -4,6 +4,7 @@ const ROCKS := [preload("res://models/strata/slab0.res"),preload("res://models/s
 	preload("res://models/strata/slab2.res"),preload("res://models/strata/slab3.res"),
 	preload("res://models/strata/slab4.res"),preload("res://models/strata/slab5.res")]
 const LIMIT := 1700
+const OUTCROP_LIMIT := 390
 var material := ShaderMaterial.new()
 var loose: ShaderMaterial
 var rng := RandomNumberGenerator.new()
@@ -77,6 +78,9 @@ func setup(t) -> void:
 		var prev := cells[i]
 		cells[i] = cells[j]
 		cells[j] = prev
+	var state := rng.state
+	_outcrops(t,cells,routes,float(bio.get("snow_y",999.0)))
+	rng.state = state
 	for index in cells:
 		if count>=LIMIT-6:
 			break
@@ -92,6 +96,55 @@ func setup(t) -> void:
 	_flush()
 	if OS.get_cmdline_user_args().has("--rock-check"):
 		print("RECAST polygons ",polygons," guarded ",guarded," rocks ",count," ms ",Time.get_ticks_msec()-start)
+
+## Embed plates parallel to the cliff face. The rotated bounding box fits
+## inside the 3x3 cells around the anchor, including the offset of its base.
+func _outcrops(t,cells: PackedInt32Array,routes: PackedByteArray,snow_y: float) -> void:
+	var grid := Game.GRID
+	var dry: bool = t.spec.get("biome") in ["steppe","ashland"]
+	var volcanic: bool = t.spec.get("biome")=="volcanic"
+	var crater := preload("res://scripts/maps.gd").volcano_center(t.SIZE)
+	var used := PackedByteArray()
+	used.resize(grid*grid)
+	for c in t.tree_cells:
+		routes[c.y*grid+c.x] = 1
+	var neighbors := [-grid-1,-grid,-grid+1,-1,0,1,grid-1,grid,grid+1]
+	for i in cells:
+		if count>=OUTCROP_LIMIT:
+			break
+		var h: float = t.heights[(2*(i/grid)+1)*t.N+2*(i%grid)+1]
+		if h<4.2 or h>snow_y+0.65 or used[i]:
+			continue
+		var p := Vector3(i%grid*2+1-Game.HALF,h,i/grid*2+1-Game.HALF)
+		# The lava cone has continuous dark clinker, no pale sediment beds.
+		if volcanic and Vector2(p.x,p.z).distance_squared_to(crater)<40.0*40.0:
+			continue
+		var n: Vector3 = t.normal_at(p.x,p.z)
+		if n.y>0.76 or n.y<0.24:
+			continue
+		var clear := true
+		for offset in neighbors:
+			var j: int = i+offset
+			if routes[j] or t.sea[j] or t.road_cells[j] or not t.blocked[j]:
+				clear = false
+				break
+		if not clear:
+			continue
+		for offset in neighbors:
+			used[i+offset] = 1
+		var dir := Vector3(n.x,0,n.z).normalized()
+		var az := atan2(dir.x,dir.z)+rng.randf_range(-0.2,0.2)
+		var tilt := rng.randf_range(-0.18,0.14) if dry else rng.randf_range(-0.67,0.39)
+		var depth := rng.randf_range(1.26,1.79)
+		var width := rng.randf_range(2.7,3.9) if dry else rng.randf_range(1.8,3.3)
+		var rise := rng.randf_range(0.66,1.1) if dry else rng.randf_range(2.2,3.2)
+		# Local +Z points out of the slope. A negative X rotation lifts
+		# that normal and seats the top of the plate inside the hillside.
+		var dip := -asin(n.y)*rng.randf_range(0.51,0.97)
+		var rot := Basis.from_euler(Vector3(dip,az,tilt))
+		_add(p-n*0.44,rot.scaled_local(Vector3(width,rise,depth)))
+	if OS.get_cmdline_user_args().has("--rock-check"):
+		print("Felsvorsprünge ",count)
 
 # Recast also finds ledges traversable across part of an otherwise blocked
 # 2-metre cell. Keep those terraces clear without altering multiplayer paths.

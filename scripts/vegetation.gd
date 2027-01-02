@@ -16,7 +16,7 @@ static var fall_dirs := {}
 static var charred := {}
 static var _fires := {}
 
-static func build(t, seed_val: int) -> void:
+static func build(t, seed_val: int, placement: PackedFloat32Array) -> void:
 	tree_slots = {}
 	felled = []
 	fall_dirs = {}
@@ -67,6 +67,7 @@ static func build(t, seed_val: int) -> void:
 	var bushes := {}
 	var flats: Array = t.flat_list
 	var bio: Dictionary = load("res://scripts/biome.gd").of(t)
+	var snow_y: float = bio.get("snow_y",999.0)
 	var gdens: float = float(bio.get("grass_dens", 1.0))
 	var volcanic: bool = t.spec.get("biome", "") == "volcanic"
 	var crater := Maps.volcano_center(t.SIZE)
@@ -81,8 +82,10 @@ static func build(t, seed_val: int) -> void:
 			z += 0.64
 			if volcanic and Vector2(px, pz).distance_to(crater) < 29.0:
 				continue
-			var h: float = t.height_at(px, pz)
-			var n: Vector3 = t.normal_at(px, pz)
+			var h: float = t.height_at(px,pz)
+			# Die alte Hangprüfung erhält die Würfelfolge bis zu den Bäumen.
+			# Die Wurzeln selbst folgen bereits der neuen Oberfläche.
+			var n: Vector3 = t.sample_normal(placement,px,pz)
 			# Schilf am Ufer und im Flachwasser
 			if h > t.WATER_Y - 0.3 and h < t.WATER_Y + 0.45:
 				if rng.randf() < 0.55:
@@ -97,6 +100,10 @@ static func build(t, seed_val: int) -> void:
 			var dmul = meadow + zr.r * 0.75 + zr.g * 0.9 + zr.b * 0.95 + zr.a * 0.22
 			if rng.randf() > d * 1.15 * dmul * gdens:
 				continue
+			var cover := 1.0
+			if h>2.0:
+				cover = smoothstep(0.65,0.93,t.normal_at(px,pz).y)
+				cover *= 1.0-smoothstep(snow_y-0.7,snow_y+1.65,h+2.0*(d-0.5))
 			var dr = clamp(dry.get_noise_2d(px, pz) * 1.6 + 0.2, 0.0, 1.0)
 			var gc = Color(0.55, 0.8, 0.4).lerp(Color(0.95, 0.85, 0.5), dr * 0.7)
 			gc = gc.lerp(Color(0.4, 0.6, 0.3), rng.randf() * 0.3)
@@ -108,7 +115,7 @@ static func build(t, seed_val: int) -> void:
 			# Niedrige trockene Stellen wechseln mit hohen, satten Büscheln.
 			var lush := smoothstep(0.24,0.73,d - dr*0.19)
 			gc = gc.lerp(Color(0.86,0.68,0.39), (1.0-lush)*0.38)
-			var gs = rng.randf_range(0.7, 1.3) * lerpf(0.66,1.22,lush)
+			var gs = rng.randf_range(0.7, 1.3) * lerpf(0.66,1.22,lush)*cover
 			var pick = rng.randf()
 			if pick < zr.g * 0.9 + zr.a * 0.85:
 				_add(grass_s, Vector3(px, h, pz), gs, rng, gc)
@@ -123,12 +130,12 @@ static func build(t, seed_val: int) -> void:
 					fc = [Color(0.75, 0.3, 0.7), Color(0.85, 0.4, 0.75), Color(0.6, 0.25, 0.6)][rng.randi() % 3]
 				elif zr.r > 0.4:
 					fc = [Color(1, 0.85, 0.25), Color(0.95, 0.6, 0.2)][rng.randi() % 2]
-				_add(flowers, Vector3(px, h, pz), rng.randf_range(0.8, 1.2), rng, fc)
+				_add(flowers, Vector3(px, h, pz), rng.randf_range(0.8, 1.2)*cover, rng, fc)
 			if rng.randf() < 0.012 + zr.g * 0.02 + zr.b * 0.014 + zr.a * 0.004 and not _in_flat(px, pz, flats):
 				# Verhältnis zur Farbe im Zweigatlas: trocken gelblich, Heide rötlich
 				var bc = Color(1.0, 1.0, 1.0).lerp(Color(1.45, 1.05, 0.85), dr * 0.6 + rng.randf() * 0.2)
 				bc = bc.lerp(Color(1.4, 0.8, 1.25), zr.g * 0.7)
-				_add(bushes, Vector3(px, h - 0.1, pz), rng.randf_range(0.7, 1.6), rng, bc)
+				_add(bushes, Vector3(px, h - 0.1, pz), rng.randf_range(0.7, 1.6)*sqrt(cover), rng, bc)
 		x += 0.64
 
 	_emit_chunks(t, grass, grass_mesh, grass_m, 118.0)
@@ -199,10 +206,12 @@ static func _in_flat(x: float, z: float, flats: Array) -> bool:
 	return false
 
 static func _add(dict: Dictionary, p: Vector3, s: float, rng, col: Color) -> void:
+	var b = Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.2), s))
+	if s<0.14:
+		return
 	var k = Vector2i(int(floor(p.x / CHUNK)), int(floor(p.z / CHUNK)))
 	if not dict.has(k):
 		dict[k] = []
-	var b = Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.2), s))
 	dict[k].append([Transform3D(b, p), col])
 
 static func _emit_chunks(t, dict: Dictionary, mesh: Mesh, m: Material, vis_end: float, shadows := false, trees := false, fences := false) -> void:
@@ -622,7 +631,7 @@ static func _rocks(t, rng) -> void:
 		var site: Vector3 = Vector3(x, h, z) - n * (0.19 * s)
 		var variant: int = rng.randi() % 3
 		# Keep the random sequence, but let bedrock replace round boulders on steep cuts.
-		if n.y<0.79:
+		if n.y<0.86 or h>4.5 or (h>3.5 and s>1.2):
 			continue
 		if t.spec.get("biome") in ["ashland","steppe"]:
 			col *= Color(0.94,0.54,0.34)

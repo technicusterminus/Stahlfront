@@ -7,6 +7,7 @@ uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D stone_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D slate_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 cliff_tint = vec3(0.218,0.187,0.148);
+uniform bool sedimentary = false;
 uniform sampler2D soil_tex : repeat_enable, filter_linear_mipmap;
 // Von oben gerenderte Bodendecke, Kacheln zu 2,4 m (tools/blender/make_ground.py)
 uniform sampler2D turf_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -72,9 +73,12 @@ void vertex() {
 }
 
 void fragment() {
-	if (!fine_surface && furrow_grid.z>0.0 && textureLod(fine_cells,wpos.xz/world_size+0.5,0.0).r>0.5) {
+	float outside = max(abs(wpos.x),abs(wpos.z))-0.5*world_size;
+	if (outside<=0.0 && !fine_surface && furrow_grid.z>0.0 && textureLod(fine_cells,wpos.xz/world_size+0.5,0.0).r>0.5) {
 		discard;
 	}
+	float haze = smoothstep(0.0,58.0,outside);
+	float inland = 1.0-smoothstep(0.0,5.0,outside);
 	float n1 = texture(noise_tex, wpos.xz * 0.018).r;
 	float n2 = texture(noise_tex, wpos.xz * 0.13 + vec2(0.37, 0.11)).r;
 	float n3 = texture(noise_tex, wpos.xz * 0.6).r;
@@ -106,7 +110,8 @@ void fragment() {
 	rock *= (0.23 + granite*1.48) * (1.0 - 0.29 * seam) * mix(vec3(0.75,0.81,0.9), vec3(1.09,0.99,0.86), n1);
 	float grit = texture(soil_tex,wpos.xz*0.32 + n2*0.075).g;
 	float exposed = smoothstep(0.43,0.77,n1*0.48+meadow*0.36+n2*0.16+(grit-0.4)*0.10+zn.r*0.08-zn.b*0.09);
-	float cliff = smoothstep(0.055, 0.22, slope + zn.a * 0.12 + (granite-0.5)*0.18);
+	float transition = (granite-0.5)*0.20+(grit-0.5)*0.13+(n2-0.5)*0.19;
+	float cliff = smoothstep(0.024,0.25,slope+zn.a*0.12+transition);
 	vec3 turf = cover(turf_tex, wpos.xz);
 	vec3 earth = cover(earth_tex, wpos.xz);
 	// Halme stehen über der Erde: der Übergang franst entlang der Struktur aus.
@@ -115,7 +120,7 @@ void fragment() {
 	// Laub und Nadeln im Waldboden
 	float woods = smoothstep(0.42, 0.95, zn.b * 0.75 + (n2 - 0.5) * 1.1 + (n1 - 0.5) * 0.7) * 0.8;
 	vec2 cell = wpos.xz+0.5*world_size+0.5+vec2(n2-0.5,n3-0.5)*1.3;
-	vec3 catchment = texture(runoff_tex,cell/(world_size+1.0)).rgb;
+	vec3 catchment = texture(runoff_tex,cell/(world_size+1.0)).rgb*inland;
 	float canopy = smoothstep(0.04,0.87,catchment.g+0.37*(grit-0.5))*(1.0-cliff);
 	woods = max(woods,canopy*0.94);
 	exposed *= 1.0-0.69*canopy;
@@ -134,28 +139,54 @@ void fragment() {
 	col = mix(col, rock * 1.12, zn.a * 0.5);
 	float beach = smoothstep(-0.28,1.62 + (n2-0.5)*1.25,wpos.y);
 	col = mix(mix(sand,rock,smoothstep(0.33,0.62,grit)*0.62),col,beach);
-	float wall = smoothstep(0.14,0.39,slope);
+	float wall = smoothstep(0.075,0.34,slope+transition*0.56);
 	float slate = 0.5;
+	float cleft = 0.0;
+	float ledge = 0.0;
+	float runoff = catchment.r;
 	if (wall>0.0) {
-		vec2 layer = vec2((wpos.x+wpos.z)*0.19,wpos.y*0.38+fault*0.21);
-		slate = texture(slate_tex,layer).r;
-		float ledge = wpos.y*3.2+dot(wpos.xz,vec2(0.18,-0.1))+slate*0.9+fault*4.5;
-		float breakage = smoothstep(0.55,0.96,cos(ledge))*smoothstep(0.16,0.74,n1+granite*0.36);
-		slate = slate*(1.0-0.32*breakage)+0.085*sin(ledge+1.6);
-		vec3 bedrock = mix(rock,cliff_tint*(0.6+granite*0.65),0.64)*(0.47+slate*1.31);
-		col = mix(col,bedrock,wall*0.93);
+		// In der Wand verlaufen zwei Kluftsysteme schräg zueinander.
+		// Auf senkrechten Flächen bleiben die Texturen in echten Metern lesbar.
+		vec3 cut = wpos*vec3(0.137,0.196,0.137);
+		cut.y += dot(cut.xz,sedimentary ? vec2(0.077,-0.053) : vec2(-0.31,0.58))+0.27*fault;
+		float sx = texture(slate_tex,cut.zy).r;
+		float sz = texture(slate_tex,cut.xy).r;
+		slate = mix(sz,sx,w.x/max(0.001,w.x+w.z));
+		vec2 face = wpos.xz+vec2(-0.22,0.17)*wpos.y;
+		float flutes = texture(noise_tex,face*0.051+0.026*vec2(slate,granite)).r;
+		float split = abs(flutes-0.51+0.062*(slate-0.5));
+		cleft = (1.0-smoothstep(0.004,0.043,split))*smoothstep(0.26,0.59,n2+slate*0.24);
+		float bed = cut.y*(sedimentary ? 14.0 : 7.3)+2.24*slate+1.22*granite;
+		ledge = smoothstep(0.55,0.99,cos(bed))*(0.37+0.63*fault);
+		float strata_light = smoothstep(0.25,0.73,slate*0.53+flutes*0.47);
+		vec3 cold = sedimentary ? vec3(0.61,0.47,0.47) : vec3(0.41,0.54,0.74);
+		vec3 warm = sedimentary ? vec3(1.34,1.17,0.92) : vec3(1.16,1.12,1.04);
+		vec3 mineral = cliff_tint*mix(cold,warm,strata_light);
+		vec3 bedrock = mineral*(0.42+granite*0.63+slate*0.54);
+		bedrock *= 1.0-0.52*cleft-(sedimentary ? 0.35 : 0.17)*ledge;
+		bedrock *= 1.0+0.24*smoothstep(0.69,0.94,slate+0.17*granite);
+		// Humus und Flechten bleiben in geschützten Bändern am Hang haften.
+		float moss = smoothstep(0.34,0.86,normal.y)*smoothstep(0.49,0.76,n1*0.38+n2*0.37+slate*0.25);
+		if (!sedimentary && surface_kind!=2) {
+			bedrock = mix(bedrock,vec3(0.078,0.108,0.041)*(0.54+grit),0.64*moss);
+		}
+		col = mix(col,bedrock,wall);
 	}
 	float waterline = 1.0-smoothstep(-0.53,0.1,wpos.y+(grit-0.5)*0.29);
-	float drain = smoothstep(0.11,0.83,catchment.r+(n3-0.5)*0.22)*cliff;
-	float talus = smoothstep(0.04,0.65,catchment.b+0.35*(grit-0.5))*(1.0-wall);
+	float drain = smoothstep(0.11,0.83,runoff+(n3-0.5)*0.22)*cliff;
+	float talus = smoothstep(0.015,0.53,catchment.b+0.42*(grit-0.5)+0.15*(n2-0.5))*(1.0-wall);
 	vec3 gravel = mix(rock,cliff_tint,0.57)*(0.44+grit*1.38);
 	col = mix(col,gravel,talus*0.84);
 	col *= 1.0-drain*(0.29+0.19*wetness);
 	col *= mix(vec3(1.0),vec3(0.37,0.45,0.48),waterline);
 	col *= mix(0.70,1.0,COLOR.r) * (0.88 + meadow*0.23);
 	// Schneegrenze: ab snow_y Schnee, an Steilhaengen blankes Gestein
-	float snow = smoothstep(snow_y, snow_y + 1.6, wpos.y + (n2 - 0.5) * 1.8) * (1.0 - smoothstep(0.16, 0.34, slope));
-	col = mix(col, vec3(0.86, 0.89, 0.93) * (0.92 + 0.08 * n3), snow);
+	float drift = 0.13*ledge*inland+0.19*runoff+0.18*(slate-0.5)+0.23*(n3-0.5)-0.055*normal.x;
+	drift += (n1-0.5)*0.43+(meadow-0.5)*0.26;
+	float snow = smoothstep(snow_y-0.32,snow_y+2.35,wpos.y+(n2-0.5)*2.65+(grit-0.5)*1.3);
+	snow *= 1.0-smoothstep(0.13,0.47,slope-drift+0.095*haze);
+	vec3 crust = mix(vec3(0.40,0.51,0.66),vec3(0.86,0.89,0.92),smoothstep(0.31,0.91,normal.y+drift));
+	col = mix(col,crust*(0.87+0.13*n3),snow);
 	col *= 0.93 + 0.14 * n3;
 	float rough = mix(0.93,0.37,waterline);
 	vec3 glow = vec3(0.0);
@@ -165,16 +196,23 @@ void fragment() {
 	} else if (surface_kind == 2) {
 		float radial = distance(wpos.xz, crater_center) + (n2 - 0.5) * 3.0;
 		float clinker = 1.0 - smoothstep(24.0, 40.0, radial);
-		vec3 basalt = texture(landmark_tex, wpos.xz * 0.18).rgb;
+		vec3 basalt = texture(landmark_tex, wpos.xz * 0.18).rgb*w.y
+			+ texture(landmark_tex, wpos.zy * 0.18).rgb*w.x
+			+ texture(landmark_tex, wpos.xy * 0.18).rgb*w.z;
+		float ash = smoothstep(0.25,0.82,n1*0.46+granite*0.54)*clinker;
+		basalt = mix(basalt,col*vec3(0.64,0.62,0.66),ash*wall*0.67);
+		basalt *= 1.0-0.42*cleft*wall;
 		col = mix(col, basalt, max(0.26, clinker));
 		float pool = (1.0 - smoothstep(3.5, 6.2, radial)) * (1.0 - smoothstep(14.0, 16.5, wpos.y));
 		float veins = smoothstep(0.38, 0.67, n2 * 0.7 + n3 * 0.3 + 0.08 * sin(TIME * 1.25 + n1 * 18.0));
 		col = mix(col, mix(vec3(0.14, 0.018, 0.008), vec3(0.6, 0.08, 0.01), veins), pool);
 		glow = mix(vec3(0.25, 0.025, 0.005), vec3(1.8, 0.36, 0.035), veins) * pool;
+		float bounce = (1.0-smoothstep(4.0,12.0,radial))*(1.0-pool);
+		glow += vec3(0.29,0.044,0.006)*bounce*(0.39+0.61*granite);
 	}
 
 	// Basisboden je Fraktion (aus der Belegungs-Textur, Rand mit Rauschen aufgebrochen)
-	vec4 base = texture(occ_tex, wpos.xz / world_size + 0.5);
+	vec4 base = texture(occ_tex, wpos.xz / world_size + 0.5)*inland;
 	float edge = (n2 - 0.5) * 0.35 + (n3 - 0.5) * 0.15;
 	float mw = smoothstep(0.18, 0.72, base.r + edge);
 	float mr = smoothstep(0.16, 0.78, base.g + edge);
@@ -314,8 +352,10 @@ void fragment() {
 		col = mix(col,mix(silt,reflected,0.21+0.62*sky)+vec3(0.115,0.14,0.16)*(ring+glint),pool);
 		rough = mix(rough,0.16+0.07*wetness,pool);
 	}
+	// Hinter dem Kartenrand sinkt der Kontrast mit der Entfernung.
+	col = mix(col,vec3(0.295,0.359,0.425)*(0.78+0.18*normal.y),0.61*haze);
 	ALBEDO = col * vis;
-	EMISSION = glow * vis;
+	EMISSION = (glow + haze * vec3(0.028,0.035,0.048)) * vis;
 	ROUGHNESS = rough;
 	SPECULAR = (0.25+0.38*pool)*vis;
 	// Das Geländegitter hat keine Tangenten. Das Relief im Sichtraum ableiten.
@@ -324,7 +364,7 @@ void fragment() {
 	relief += (rim*(0.08+grit*0.075)-pit*0.26)*(1.0-torn);
 	relief += berm*(0.16+grit*0.071) - damage.r*0.42 + torn*(grit*0.026+n3*0.029);
 	relief -= fissure*cliff*0.065;
-	relief += wall*(slate-0.5)*0.095;
+	relief += wall*((slate-0.5)*0.174-0.092*cleft-0.083*ledge)*(1.0-0.78*snow);
 	relief += (talus*(grit-0.35)*0.079-drain*0.14)*(1.0-apron)*(1.0-snow);
 	relief += furrow*(1.0-0.66*smoothstep(0.0,0.05,channel.x));
 	relief = relief*(1.0-0.96*pool) - channel.x + channel.y;

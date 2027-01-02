@@ -11,6 +11,7 @@ extends RefCounted
 ##   dry_core   Radius (m) um die Kartenmitte, der trocken bleibt (Pässe, Hochebenen im Zentrum); 0 = aus
 ##   causeway   halbe Breite (m) eines Damms/einer Brücke quer über den Mittelsee; 0 = aus
 ##   causeway_deg  Richtung des Damms in Grad (0 = entlang der x-Achse)
+##   passes     Zugänge zu den Lagern und Schneisen im Wald mitplanen
 ##   biome      Landschaftsprägung (Pflanzen, Farben, Schneegrenze, Tiere), siehe scripts/biome.gd; "" = Standard
 ##   seats      8 = große Karte mit acht Startplätzen (fünf bis acht Parteien); fehlt sonst
 ##   sites      Orte der Karte (Städte, Ruinen, Kuppel, Masten ...), siehe scripts/settlement.gd
@@ -52,15 +53,15 @@ const REGIONS := [
 	["Himmelstreppe", 9, "alpine", 400, 0.18, 0.76, 0.46, 0.59, 5202],
 ]
 const ARCH := [
-	{"n": ["Kreuzsee", "Silberkreuz", "Morgenbucht", "Nordstern"], "l": 0, "w": 0.5, "i": 0.3, "r": 0.5, "h": 0.5, "f": 0.5},
+	{"n": ["Kreuzsee", "Silberkreuz", "Morgenbucht", "Nordstern"], "l": 0, "w": 0.5, "i": 0.3, "r": 0.5, "h": 0.5, "f": 0.5, "passes": [3]},
 	{"n": ["Windungen", "Schlangenbach", "Silberschleife", "Mäandertal"], "l": 1, "w": 0.55, "i": 0.35, "r": 0.5, "h": 0.4, "f": 0.6},
 	{"n": ["Seenplatte", "Tausend Teiche", "Blaue Lagune", "Moorland"], "l": 2, "w": 0.75, "i": 0.5, "r": 0.5, "h": 0.3, "f": 0.5},
 	{"n": ["Uferkanal", "Hafenring", "Küstenpass", "Kanalstadt"], "l": 3, "w": 0.6, "i": 0.2, "r": 0.5, "h": 0.5, "f": 0.4},
-	{"n": ["Hochland", "Adlerhorst", "Felsplateau", "Nebelberge"], "l": 0, "w": 0.2, "i": 0.05, "r": 0.6, "h": 1.0, "f": 0.6},
+	{"n": ["Hochland", "Adlerhorst", "Felsplateau", "Nebelberge"], "l": 0, "w": 0.2, "i": 0.05, "r": 0.6, "h": 1.0, "f": 0.6, "passes": [0,1,2,3]},
 	{"n": ["Inselmeer", "Korallenriff", "Archipel", "Perlenkette"], "l": 1, "w": 1.0, "i": 1.0, "r": 0.7, "h": 0.3, "f": 0.5},
-	{"n": ["Waldwelt", "Schwarzwald", "Grünes Dach", "Jagdrevier"], "l": 2, "w": 0.3, "i": 0.1, "r": 0.5, "h": 0.5, "f": 1.0},
+	{"n": ["Waldwelt", "Schwarzwald", "Grünes Dach", "Jagdrevier"], "l": 2, "w": 0.3, "i": 0.1, "r": 0.5, "h": 0.5, "f": 1.0, "passes": [0,1,2,3]},
 	{"n": ["Steppe", "Weites Land", "Goldene Ebene", "Staubfeld"], "l": 0, "w": 0.1, "i": 0.0, "r": 0.7, "h": 0.1, "f": 0.1},
-	{"n": ["Schären", "Nordfjord", "Stürmische See", "Klippenküste"], "l": 3, "w": 0.85, "i": 0.9, "r": 0.4, "h": 0.6, "f": 0.4},
+	{"n": ["Schären", "Nordfjord", "Stürmische See", "Klippenküste"], "l": 3, "w": 0.85, "i": 0.9, "r": 0.4, "h": 0.6, "f": 0.4, "passes": [3]},
 	{"n": ["Klamm", "Felsenschlucht", "Rotes Tal", "Eisenpass"], "l": 1, "w": 0.35, "i": 0.1, "r": 0.9, "h": 0.9, "f": 0.3},
 ]
 const SIZES := [320, 400, 480, 560]
@@ -81,6 +82,8 @@ static func presets() -> Array:
 				"hills": clamp(float(A["h"]) - jit, 0.0, 1.0), "forest": clamp(float(A["f"]) + [0.0, 0.1, -0.1, 0.2][v], 0.0, 1.0),
 				"seed": 1000 + a * 37 + v * 211,
 			}
+			if v in A.get("passes",[]):
+				sp["passes"] = true
 			_presets.append(clean(sp))
 	_presets.append(clean({
 		"name": "Goldbucht (1 gegen 1)", "size": 256, "water": 0.7, "islands": 0.0,
