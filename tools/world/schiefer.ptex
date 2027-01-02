@@ -1,0 +1,171 @@
+{
+ "type": "graph",
+ "label": "Schiefer",
+ "name": "schiefer",
+ "node_position": {
+  "x": 0,
+  "y": 0
+ },
+ "parameters": {},
+ "nodes": [
+  {
+   "name": "layers",
+   "type": "perlin",
+   "node_position": {
+    "x": 0,
+    "y": -180
+   },
+   "parameters": {
+    "iterations": 7,
+    "persistence": 0.78,
+    "scale_x": 4,
+    "scale_y": 30
+   }
+  },
+  {
+   "name": "grain",
+   "type": "perlin",
+   "node_position": {
+    "x": 0,
+    "y": 100
+   },
+   "parameters": {
+    "iterations": 6,
+    "persistence": 0.83,
+    "scale_x": 22,
+    "scale_y": 22
+   }
+  },
+  {
+   "name": "cracks",
+   "type": "voronoi",
+   "node_position": {
+    "x": 0,
+    "y": 380
+   },
+   "parameters": {
+    "intensity": 0.91,
+    "randomness": 1,
+    "scale_x": 5,
+    "scale_y": 9,
+    "stretch_x": 1,
+    "stretch_y": 1
+   }
+  },
+  {
+   "name": "silt",
+   "type": "blend",
+   "node_position": {
+    "x": 310,
+    "y": -100
+   },
+   "parameters": {
+    "amount": 0.47,
+    "blend_type": 0
+   }
+  },
+  {
+   "name": "bed",
+   "type": "blend",
+   "node_position": {
+    "x": 560,
+    "y": 50
+   },
+   "parameters": {
+    "amount": 0.46,
+    "blend_type": 0
+   }
+  },
+  {
+   "name": "Normal",
+   "type": "normal_map",
+   "node_position": {
+    "x": 820,
+    "y": 260
+   },
+   "parameters": {
+    "amount": 0.53,
+    "size": 2,
+    "param0": 11,
+    "param1": 0.99,
+    "param2": 0,
+    "param3": 0,
+    "param4": 1
+   }
+  },
+  {
+   "name": "Material",
+   "type": "material",
+   "node_position": {
+    "x": 1080,
+    "y": 30
+   },
+   "parameters": {
+    "albedo_color": {
+     "r": 1,
+     "g": 1,
+     "b": 1,
+     "a": 1,
+     "type": "Color"
+    },
+    "normal_scale": 1,
+    "resolution": 1,
+    "metallic": 0,
+    "roughness": 0.88,
+    "size": 9,
+    "depth_scale": 0.1,
+    "ao_light_affect": 1
+   }
+  }
+ ],
+ "connections": [
+  {
+   "from": "layers",
+   "from_port": 0,
+   "to": "silt",
+   "to_port": 1
+  },
+  {
+   "from": "grain",
+   "from_port": 0,
+   "to": "silt",
+   "to_port": 2
+  },
+  {
+   "from": "silt",
+   "from_port": 0,
+   "to": "bed",
+   "to_port": 1
+  },
+  {
+   "from": "cracks",
+   "from_port": 1,
+   "to": "bed",
+   "to_port": 2
+  },
+  {
+   "from": "bed",
+   "from_port": 0,
+   "to": "Material",
+   "to_port": 0
+  },
+  {
+   "from": "bed",
+   "from_port": 0,
+   "to": "Normal",
+   "to_port": 0
+  },
+  {
+   "from": "Normal",
+   "from_port": 0,
+   "to": "Material",
+   "to_port": 4
+  },
+  {
+   "from": "bed",
+   "from_port": 0,
+   "to": "Material",
+   "to_port": 6
+  }
+ ]
+}

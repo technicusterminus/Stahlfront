@@ -19,6 +19,7 @@ var furrows = preload("res://scripts/furrow_field.gd").new()
 var water_mat: ShaderMaterial
 var current := preload("res://scripts/water_current.gd").new()
 var wakes
+var rocks
 var tree_cells: Array = []
 var flat_list: Array = []
 var seed_used = 0
@@ -691,6 +692,10 @@ func _build_mesh() -> void:
 	arr[Mesh.ARRAY_COLOR] = shade
 	arr[Mesh.ARRAY_TEX_UV] = uvs
 	arr[Mesh.ARRAY_INDEX] = idx
+	if DisplayServer.get_name()!="headless":
+		rocks = preload("res://scripts/rock_field.gd").new()
+		add_child(rocks)
+		rocks.source.add_mesh_array(arr,Transform3D.IDENTITY)
 	var am = ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 
@@ -707,6 +712,7 @@ func _build_mesh() -> void:
 	# Die Bodenstruktur liefert die Höhen für das Relief direkt im Shader.
 	mat.set_shader_parameter("noise_tex", nt)
 	mat.set_shader_parameter("stone_tex", preload("res://models/resources/bio_stone_albedo.png"))
+	mat.set_shader_parameter("slate_tex",preload("res://models/strata/schiefer_heightmap.res"))
 	mat.set_shader_parameter("soil_tex", preload("res://models/resources/bio_rubble_albedo.png"))
 	for pair in [["turf","gras"],["litter","wald"],["earth","erde"]]:
 		mat.set_shader_parameter(pair[0]+"_tex", load("res://models/ground/boden_%s_albedo.png" % pair[1]))

@@ -2,7 +2,7 @@
 # Das Fenster kann dort weder aufblitzen noch den Tastaturfokus stehlen. Niedrige Priorität, Ton aus.
 # Aufruf: powershell -File tools/godot_still.ps1 -Skript <probe.gd> [-Argumente "--autostart --seed=7"] [-Log <datei>] [-Sekunden 150]
 # Ausgabe: "fenster-sichtbar=0" heisst, auf dem Arbeitsdesktop ist kein Fenster dieses Laufs erschienen.
-param([Parameter(Mandatory=$true)][string]$Skript, [string]$Argumente = "--autostart --seed=7", [string]$Log = "$env:TEMP\godot_still.log", [int]$Sekunden = 150, [ValidateRange(0,240)][int]$Bildrate = 0)
+param([Parameter(Mandatory=$true)][string]$Skript, [string]$Argumente = "--autostart --seed=7", [string]$Log = "$env:TEMP\godot_still.log", [int]$Sekunden = 150, [ValidateRange(0,240)][int]$Bildrate = 0, [switch]$NurKlasse)
 $ErrorActionPreference = "Stop"
 $gd = (Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_*\Godot_v*_win64.exe" | Sort-Object Name | Select-Object -Last 1).FullName
 $projekt = Split-Path $PSScriptRoot -Parent
@@ -40,6 +40,7 @@ public static class Still {
   }
 }
 '@
+if ($NurKlasse) { return }
 # Auch bei simulierten Klicks bleiben Mausposition und Fokus des Arbeitsdesktops unberührt.
 $takt = if ($Bildrate -gt 0) { "--fixed-fps $Bildrate" } else { "" }
 [Still]::Run("`"$gd`" --path `"$projekt`" --audio-driver Dummy $takt --log-file `"$Log`" -s `"$Skript`" -- --nowarp $Argumente", $projekt, $Sekunden)

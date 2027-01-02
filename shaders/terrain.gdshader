@@ -5,6 +5,8 @@ global uniform float wetness;
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D stone_tex : repeat_enable, filter_linear_mipmap;
+uniform sampler2D slate_tex : repeat_enable, filter_linear_mipmap;
+uniform vec3 cliff_tint = vec3(0.218,0.187,0.148);
 uniform sampler2D soil_tex : repeat_enable, filter_linear_mipmap;
 // Von oben gerenderte Bodendecke, Kacheln zu 2,4 m (tools/blender/make_ground.py)
 uniform sampler2D turf_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -125,12 +127,25 @@ void fragment() {
 	col = mix(col, rock * 1.12, zn.a * 0.5);
 	float beach = smoothstep(-0.28,1.62 + (n2-0.5)*1.25,wpos.y);
 	col = mix(mix(sand,rock,smoothstep(0.33,0.62,grit)*0.62),col,beach);
+	float wall = smoothstep(0.14,0.39,slope);
+	float slate = 0.5;
+	if (wall>0.0) {
+		vec2 layer = vec2((wpos.x+wpos.z)*0.19,wpos.y*0.38+fault*0.21);
+		slate = texture(slate_tex,layer).r;
+		float ledge = wpos.y*3.2+dot(wpos.xz,vec2(0.18,-0.1))+slate*0.9+fault*4.5;
+		float breakage = smoothstep(0.55,0.96,cos(ledge))*smoothstep(0.16,0.74,n1+granite*0.36);
+		slate = slate*(1.0-0.32*breakage)+0.085*sin(ledge+1.6);
+		vec3 bedrock = mix(rock,cliff_tint*(0.6+granite*0.65),0.64)*(0.47+slate*1.31);
+		col = mix(col,bedrock,wall*0.93);
+	}
+	float waterline = 1.0-smoothstep(-0.53,0.1,wpos.y+(grit-0.5)*0.29);
+	col *= mix(vec3(1.0),vec3(0.37,0.45,0.48),waterline);
 	col *= mix(0.70,1.0,COLOR.r) * (0.88 + meadow*0.23);
 	// Schneegrenze: ab snow_y Schnee, an Steilhaengen blankes Gestein
 	float snow = smoothstep(snow_y, snow_y + 1.6, wpos.y + (n2 - 0.5) * 1.8) * (1.0 - smoothstep(0.16, 0.34, slope));
 	col = mix(col, vec3(0.86, 0.89, 0.93) * (0.92 + 0.08 * n3), snow);
 	col *= 0.93 + 0.14 * n3;
-	float rough = 0.93;
+	float rough = mix(0.93,0.37,waterline);
 	vec3 glow = vec3(0.0);
 	if (surface_kind == 1) {
 		float tidal = 1.0 - smoothstep(0.2, 3.0, wpos.y + (n2 - 0.5) * 1.7);
@@ -297,6 +312,7 @@ void fragment() {
 	relief += (rim*(0.08+grit*0.075)-pit*0.26)*(1.0-torn);
 	relief += berm*(0.16+grit*0.071) - damage.r*0.42 + torn*(grit*0.026+n3*0.029);
 	relief -= fissure*cliff*0.065;
+	relief += wall*(slate-0.5)*0.095;
 	relief += furrow*(1.0-0.66*smoothstep(0.0,0.05,channel.x));
 	relief = relief*(1.0-0.96*pool) - channel.x + channel.y;
 	vec3 dx = dFdx(VERTEX);

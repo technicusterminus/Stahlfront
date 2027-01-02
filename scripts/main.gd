@@ -219,6 +219,8 @@ func _build_world(sp: Dictionary) -> void:
 	Game.terrain = terrain
 	terrain.generate(sp, starts_all, pts)
 	Game.sites = load("res://scripts/settlement.gd").build(world, terrain, sp, starts_all)
+	if terrain.rocks!=null:
+		terrain.rocks.setup(terrain)
 	Game.init_grid()
 	Game.units_root = preload("res://scripts/troops.gd").new()
 	Game.units_root.name = "Units"

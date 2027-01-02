@@ -443,6 +443,8 @@ static func explosion(pos: Vector3, size := 1.0, toxic := false, faction := "", 
 	var b = _bucket(size)
 	var s = b / 2.0
 	if size >= 1.2 and not toxic and not _warming and _seen(pos):
+		if ground_hit and Game.terrain.rocks!=null:
+			Game.terrain.rocks.strike(Game.terrain,pos,size)
 		if Game.terrain.battle != null:
 			Game.terrain.battle.blast(pos,size,ground_hit)
 		_arcs(pos, s, faction)

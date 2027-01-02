@@ -520,6 +520,8 @@ Im Schlamm graben die Ketten jetzt [bis zu 30 cm tiefe Furchen](docs/spurrillen.
 
 Flussabwärts gewinnen Schiffe Tempo. Auf dem See folgen kleine Boote den Wellen stärker als große Schiffe. In Kurven bleibt die alte Fahrspur noch im Wasser, während sich am Bug zwei neue Wellenkämme bilden. [Drei animierte Vergleiche](docs/gewaesser.md) zeigen die Strömung, das Kielwasser und einen Einschlag neben einer Fregatte.
 
+An steilen Ufern zeichnen sich feuchte Felsplatten und Sedimentschichten ab. Treffer lösen Geröll, das am Hang abprallt oder ins Wasser fällt. [Fünf Bildpaare von Zwei Furten, Wolfsfjord und Rote Mesas](docs/felsufer.md) zeigen die neuen Ufer und einen Steinschlag.
+
 Beim Anfahren hebt sich der Bug, beim Bremsen taucht er ein. In Kurven neigt sich die Wanne nach außen. Der Rückstoß folgt der Richtung des Geschützes. [Drei Fahrten mit Schuss und sechs Bremsmanöver im Vergleich](docs/panzerwannen.md) zeigen, wie unterschiedlich die Panzer der drei Parteien darauf reagieren.
 
 Treffer hinterlassen Dellen und abgeplatzten Lack. Die Seitenschürzen verbiegen sich an der getroffenen Stelle, ein Treffer auf die Turmfront kann die Zieloptik zertrümmern. [Zwölf Bildpaare aller sechs Panzer](docs/panzerschaeden.md) zeigen dieselbe Trefferfolge vor und nach dem Umbau.

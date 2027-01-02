@@ -559,6 +559,12 @@ static func _rocks(t, rng) -> void:
 		var gv = rng.randf_range(0.3, 0.42)
 		var col = Color(gv, gv * 0.97, gv * 0.9).lerp(Color(0.42, 0.36, 0.28), rng.randf() * 0.4)
 		var site: Vector3 = Vector3(x, h, z) - n * (0.19 * s)
-		lists[rng.randi() % 3].append([Transform3D(b, site), col])
+		var variant: int = rng.randi() % 3
+		# Keep the random sequence, but let bedrock replace round boulders on steep cuts.
+		if n.y<0.79:
+			continue
+		if t.spec.get("biome") in ["ashland","steppe"]:
+			col *= Color(0.94,0.54,0.34)
+		lists[variant].append([Transform3D(b, site), col])
 	for j in 3:
 		_emit_list(t, lists[j], meshes[j], m, true)
