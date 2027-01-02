@@ -25,6 +25,7 @@ uniform float map_size = 240.0;
 uniform sampler2D occ_tex : filter_linear, repeat_disable;
 uniform sampler2D zone_tex : filter_linear, repeat_disable;
 uniform sampler2D runoff_tex : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform sampler2D ground_detail : hint_default_transparent, filter_linear_mipmap, repeat_disable;
 uniform float snow_y = 999.0;
 uniform vec3 bio_a = vec3(-1.0);
 uniform vec3 bio_b = vec3(-1.0);
@@ -51,6 +52,21 @@ vec3 cover(sampler2D tex, vec2 xz) {
 	vec3 near = texture(tex, xz * 0.4167).rgb / mean;
 	vec3 wide = texture(tex, TURN * xz * 0.121).rgb / mean;
 	return near * mix(vec3(1.0), wide, 0.62);
+}
+
+// Kleine Splitter zwischen den 3D-Steinen. Die beiden Maßstäbe und die
+// versetzten Mittelpunkte lassen schmale, lückenhafte Geröllzungen zu.
+vec3 fleck(vec2 p) {
+	vec3 h = fract(floor(p).xyx*vec3(0.1031,0.1030,0.0973));
+	h += dot(h,h.yzx+33.33);
+	h = fract((h.xxy+h.yzz)*h.zyx);
+	vec2 d = fract(p)-0.5+(h.xy-0.5)*0.46;
+	d.y += d.x*(h.y-0.5)*0.81;
+	d.x *= 0.73+0.74*h.x;
+	float r = length(d)/(0.047+0.16*h.z);
+	float body = 1.0-smoothstep(0.62,1.0,r);
+	float contour = 1.0-smoothstep(0.79,1.36,r);
+	return vec3(body,contour,body*(0.62+h.y*0.91));
 }
 
 void vertex() {
@@ -121,11 +137,18 @@ void fragment() {
 	float woods = smoothstep(0.42, 0.95, zn.b * 0.75 + (n2 - 0.5) * 1.1 + (n1 - 0.5) * 0.7) * 0.8;
 	vec2 cell = wpos.xz+0.5*world_size+0.5+vec2(n2-0.5,n3-0.5)*1.3;
 	vec3 catchment = texture(runoff_tex,cell/(world_size+1.0)).rgb*inland;
+	vec4 detail = texture(ground_detail,wpos.xz/world_size+0.5)*inland;
 	float canopy = smoothstep(0.04,0.87,catchment.g+0.37*(grit-0.5))*(1.0-cliff);
 	woods = max(woods,canopy*0.94);
 	exposed *= 1.0-0.69*canopy;
-	vec3 litter = texture(litter_tex, TURN * wpos.xz * 0.33).rgb;
-	litter *= mix(vec3(1.0),vec3(1.17,0.84,0.61),canopy);
+	vec3 litter = texture(litter_tex, TURN*wpos.xz*0.33).rgb;
+	float moss_patch = smoothstep(0.43,0.75,0.38*n1+0.31*n2+0.29*meadow+0.06*n3+catchment.r*0.21);
+	float mulch = smoothstep(0.22,0.73,0.54*grit+0.35*n3+0.21*n1);
+	vec3 humus = mix(vec3(0.047,0.028,0.015),vec3(0.155,0.088,0.037),mulch);
+	vec3 mossy = mix(vec3(0.041,0.066,0.019),vec3(0.13,0.165,0.043),n3)*turf.g;
+	float moss_cover = moss_patch*(sedimentary ? 0.12 : 0.88);
+	vec3 duff = mix(humus*earth.g,mossy,moss_cover);
+	litter = mix(litter,mix(duff,litter*vec3(1.15,0.87,0.66),0.49+0.31*mulch),canopy);
 	grass = mix(grass, litter * mix(vec3(1.0), grass * 8.0, 0.35), woods);
 	vec3 col = mix(grass * (0.84 + 0.22*n3), dirt * mix(vec3(earth.g), earth, 0.6) * 1.07, exposed);
 	// Zusammenhängende trockene Flecken, kühler Schatten in Felsspalten.
@@ -174,12 +197,26 @@ void fragment() {
 	}
 	float waterline = 1.0-smoothstep(-0.53,0.1,wpos.y+(grit-0.5)*0.29);
 	float drain = smoothstep(0.11,0.83,runoff+(n3-0.5)*0.22)*cliff;
-	float talus = smoothstep(0.015,0.53,catchment.b+0.42*(grit-0.5)+0.15*(n2-0.5))*(1.0-wall);
-	vec3 gravel = mix(rock,cliff_tint,0.57)*(0.44+grit*1.38);
+	float talus = smoothstep(0.025,0.59,max(catchment.b,detail.b)+0.44*(grit-0.5)+0.28*(n2-0.5))*(1.0-wall);
+	vec3 gravel = mix(rock,cliff_tint,0.73)*(0.31+grit*1.22+n3*0.42);
 	col = mix(col,gravel,talus*0.84);
 	col *= 1.0-drain*(0.29+0.19*wetness);
 	col *= mix(vec3(1.0),vec3(0.37,0.45,0.48),waterline);
 	col *= mix(0.70,1.0,COLOR.r) * (0.88 + meadow*0.23);
+	// Ein Feldweg hat eine unregelmäßige Grasnarbe zwischen den Radspuren.
+	float profile = detail.r+(n3-0.5)*0.092+(grit-0.5)*0.125+(n2-0.5)*0.069;
+	float way = smoothstep(0.045,0.42,profile)*(1.0-smoothstep(0.09,0.28,slope))*smoothstep(-0.2,0.53,wpos.y);
+	float wheels = 1.0-smoothstep(0.054,0.21,abs(profile-0.56));
+	float island = smoothstep(0.68,0.98,profile)*smoothstep(0.22,0.68,n1*0.58+n2*0.51);
+	vec3 track_soil = mix(vec3(0.18,0.108,0.058),vec3(0.395,0.282,0.153),n2);
+	if (sedimentary) {
+		track_soil *= vec3(1.19,0.88,0.73);
+	}
+	track_soil *= (0.46+0.54*earth.g)*(0.72+grit*0.64);
+	track_soil = mix(track_soil,gravel*1.38,0.38*smoothstep(0.49,0.77,grit+0.19*n3));
+	track_soil *= 1.0-wheels*(0.22+0.24*wetness);
+	col = mix(col,track_soil,way*(0.9-0.77*island));
+	col *= 1.0-0.53*detail.a;
 	// Schneegrenze: ab snow_y Schnee, an Steilhaengen blankes Gestein
 	float drift = 0.13*ledge*inland+0.19*runoff+0.18*(slate-0.5)+0.23*(n3-0.5)-0.055*normal.x;
 	drift += (n1-0.5)*0.43+(meadow-0.5)*0.26;
@@ -250,7 +287,7 @@ void fragment() {
 	rough = mix(rough, 0.3, wet_band * 0.75);
 	col *= 1.0 - 0.18 * wetness;
 	rough = mix(rough, 0.42, wetness);
-	float puddle = wetness * smoothstep(0.64, 0.78, n2 + grit*0.12) * (1.0-smoothstep(0.0,0.04,slope)) * (1.0-snow);
+	float puddle = wetness * smoothstep(0.64, 0.78, n2 + grit*0.12 + 0.11*way*wheels) * (1.0-smoothstep(0.0,0.04,slope)) * (1.0-snow);
 	rough = mix(rough,0.16,puddle);
 	col = mix(col, col*vec3(0.56,0.64,0.72),puddle);
 	// Feiner Schotter im offenen Boden, abgeriebene Kanten an den Platten.
@@ -259,6 +296,16 @@ void fragment() {
 	float chips = smoothstep(0.45,0.65,grit+0.25*(n3-0.5))*near_mask;
 	float pebbles = chips*soil*(0.25+0.75*max(exposed,ms));
 	col = mix(col,rock*1.45,pebbles*0.68);
+	float grit_patch = max(talus,way*0.46*(1.0-wheels))*soil*near_mask*(1.0-puddle);
+	float chip_height = 0.0;
+	if (grit_patch>0.01) {
+		vec2 layer = wpos.xz+vec2(n2,n3)*0.096;
+		vec3 bits = max(fleck(layer*3.94),fleck(TURN*layer*7.7)*0.75)*grit_patch;
+		vec3 mineral = mix(cliff_tint,rock,0.36)*(1.0-wetness*0.32);
+		col *= 1.0-0.53*bits.g;
+		col = mix(col,mineral*(0.78+0.66*bits.b),bits.r);
+		chip_height = 0.024*bits.r-0.004*bits.g;
+	}
 	float joint = max(mw*jw,mr*jr);
 	float bevel = max(mw*smoothstep(0.45,0.475,max(tw.x,tw.y)),mr*smoothstep(0.45,0.47,max(tr.x,tr.y)));
 	col *= 1.0 + near_mask*(bevel-joint)*(0.06+chips*0.17);
@@ -360,12 +407,13 @@ void fragment() {
 	SPECULAR = (0.25+0.38*pool)*vis;
 	// Das Geländegitter hat keine Tangenten. Das Relief im Sichtraum ableiten.
 	float relief = mix(grit*0.015, granite*0.036-seam*0.044, cliff) * (1.0-snow*0.8) * (1.0-puddle) * (1.0-max(mw,mr));
-	relief += (pebbles*0.018-joint*0.012*near_mask)*(1.0-puddle);
+	relief += (pebbles*0.018-joint*0.012*near_mask)*(1.0-puddle)+chip_height*(1.0-torn);
 	relief += (rim*(0.08+grit*0.075)-pit*0.26)*(1.0-torn);
 	relief += berm*(0.16+grit*0.071) - damage.r*0.42 + torn*(grit*0.026+n3*0.029);
 	relief -= fissure*cliff*0.065;
-	relief += wall*((slate-0.5)*0.174-0.092*cleft-0.083*ledge)*(1.0-0.78*snow);
-	relief += (talus*(grit-0.35)*0.079-drain*0.14)*(1.0-apron)*(1.0-snow);
+	relief += wall*((slate-0.5)*0.067-0.046*cleft-0.042*ledge)*(1.0-0.78*snow);
+	relief += (talus*(grit-0.35)*0.046-drain*0.084)*(1.0-apron)*(1.0-snow);
+	relief += (canopy*(0.005*mulch+0.019*moss_cover)-way*(0.038*wheels+0.015*grit))*soil*(1.0-apron)*(1.0-torn);
 	relief += furrow*(1.0-0.66*smoothstep(0.0,0.05,channel.x));
 	relief = relief*(1.0-0.96*pool) - channel.x + channel.y;
 	vec3 dx = dFdx(VERTEX);
@@ -374,12 +422,17 @@ void fragment() {
 	vec3 s = cross(NORMAL,dx);
 	float det = dot(dx,r);
 	vec3 gradient = r*dFdx(relief) + s*dFdy(relief);
-	NORMAL = normalize(NORMAL - gradient * sign(det) / max(abs(det),0.00001));
+	vec3 tilt = gradient * sign(det) / max(abs(det),0.00001);
+	// Kurze, steile Klüfte werfen sonst einzelne schwarze Bildpunkte.
+	tilt *= inversesqrt(1.0+wall*dot(tilt,tilt)*0.71);
+	NORMAL = normalize(NORMAL - tilt);
 	// Feinrelief der Bodendecke, von oben projiziert (Bildachse v zeigt nach +z).
 	float open = soil * beach * (1.0 - max(pit,soot)) * (1.0 - puddle) * (1.0 - imprint);
-	vec2 bump = mix(texture(turf_n, wpos.xz * 0.4167).rg, texture(earth_n, wpos.xz * 0.4167).rg, exposed) * 2.0 - 1.0;
+	vec2 earth_bump = texture(earth_n,wpos.xz*0.4167).rg;
+	vec2 bump = mix(texture(turf_n, wpos.xz * 0.4167).rg, earth_bump, exposed) * 2.0 - 1.0;
 	vec2 under = (texture(litter_n, TURN * wpos.xz * 0.33).rg * 2.0 - 1.0) * vec2(1.0, -1.0) * TURN;
 	bump = mix(bump * vec2(1.0, -1.0), under, woods * (1.0 - exposed)) * open * (1.0 - max(max(mw, mr), ms));
+	bump = mix(bump,(earth_bump*2.0-1.0)*vec2(1.0,-1.0)*open,way*(1.0-island)*(1.0-apron));
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(bump.x, 0.0, bump.y) * 0.75);
 	vec3 water_normal = mat3(VIEW_MATRIX)*normalize(vec3(ripple.x*0.20,1.0,ripple.y*0.20));
 	NORMAL = normalize(mix(NORMAL,water_normal,pool));

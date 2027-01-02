@@ -526,6 +526,8 @@ Böen streifen über die Baumkronen, biegen das Unterholz und kräuseln das Wass
 
 Gebirgskämme laufen über den Kartenrand hinaus. Schnee sammelt sich auf Felsbändern, Geröll geht am Hangfuß in Gras über. In den Roten Mesas treten rötliche Schichten hervor, auf der Basaltinsel leuchtet die Kraterwand im Schein der Lava. [Sechs Bildpaare und die Wegprüfung aller 61 Karten](docs/berge.md) zeigen den Umbau.
 
+Unter Bäumen liegen Zweige und Laub zwischen moosigen Wurzeln. Wo Wasser aus Felsrinnen austritt, sammeln sich kleine Steine. Feldwege mit zwei ausgefahrenen Spuren verbinden Lager und Startplätze. Sie dienen der Orientierung und lassen das Fahrtempo unverändert. [Sechs Vorher/Nachher-Vergleiche](docs/boden.md) zeigen Waldboden, Geröll, Felsrücken und Straßen aus der Nähe und aus der Spielperspektive.
+
 Beim Anfahren hebt sich der Bug, beim Bremsen taucht er ein. In Kurven neigt sich die Wanne nach außen. Der Rückstoß folgt der Richtung des Geschützes. [Drei Fahrten mit Schuss und sechs Bremsmanöver im Vergleich](docs/panzerwannen.md) zeigen, wie unterschiedlich die Panzer der drei Parteien darauf reagieren.
 
 Treffer hinterlassen Dellen und abgeplatzten Lack. Die Seitenschürzen verbiegen sich an der getroffenen Stelle, ein Treffer auf die Turmfront kann die Zieloptik zertrümmern. [Zwölf Bildpaare aller sechs Panzer](docs/panzerschaeden.md) zeigen dieselbe Trefferfolge vor und nach dem Umbau.

@@ -648,8 +648,11 @@ static func _town(node: Node3D, t, c: Vector2, r: float, s: Dictionary) -> void:
 		var len := r * _rng.randf_range(0.35, 0.8)
 		var sp := _street_from(main[k], pa, len, 0.5)
 		streets.append(sp)
+	var junctions := PackedVector2Array()
+	for i in range(1,streets.size()):
+		junctions.append(streets[i][0])
 	for st in streets:
-		_road(node, t, st, 5.0, ruin)
+		_road(node, t, st, 5.0, ruin, junctions)
 		_furniture(node, t, st, ruin)
 	# Gebaeude entlang der Strassen, mit Luecken, Versatz und Ausrichtung zur Strasse
 	var placed: Array = []
@@ -715,7 +718,7 @@ static func _street_from(from: Vector2, ang: float, len: float, amp: float) -> P
 	return pts
 
 ## Strasse als Band entlang einer Punktfolge: folgt dem Gelaende, bricht an Wasser ab, Raender laufen in den Boden aus.
-static func _road(node: Node3D, t, pts: PackedVector2Array, wd: float, ruin: float) -> void:
+static func _road(node: Node3D, t, pts: PackedVector2Array, wd: float, ruin: float, junctions: PackedVector2Array) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/road.gdshader")
 	m.set_shader_parameter("asphalt_tex", load("res://models/resources/%sasphalt_albedo.png" % BIO))
@@ -723,10 +726,13 @@ static func _road(node: Node3D, t, pts: PackedVector2Array, wd: float, ruin: flo
 	m.set_shader_parameter("fog_tex", Game.fog_tex)
 	m.set_shader_parameter("ruin", ruin)
 	m.set_shader_parameter("seed", _rng.randf_range(1.0, 50.0))
+	m.set_shader_parameter("junction_count",junctions.size())
+	var centers := junctions.duplicate()
+	centers.resize(5)
+	m.set_shader_parameter("junctions",centers)
+	t.ground_materials.append(m)
 	var half := wd
-	var st := SurfaceTool.new()
-	var open := false
-	var along := 0.0
+	var line := PackedVector2Array()
 	var G: int = Game.GRID
 	for i in pts.size():
 		var tg2: Vector2 = (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
@@ -741,8 +747,6 @@ static func _road(node: Node3D, t, pts: PackedVector2Array, wd: float, ruin: flo
 		var tg: Vector2 = (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
 		var side := Vector2(-tg.y, tg.x)
 		var q: Vector2 = pts[i]
-		if i > 0:
-			along += q.distance_to(pts[i - 1])
 		var l := q + side * half
 		var r := q - side * half
 		var yl: float = t.height_at(l.x, l.y)
@@ -750,21 +754,40 @@ static func _road(node: Node3D, t, pts: PackedVector2Array, wd: float, ruin: flo
 		var yc: float = t.height_at(q.x, q.y)
 		var wet: bool = minf(minf(yl, yr), yc) < t.WATER_Y + 0.25
 		if wet:
-			if open:
-				_add(node, st.commit(), m, Vector3.ZERO)
-				open = false
+			_paved_strip(node,t,line,m,half,o)
+			line = PackedVector2Array()
 			continue
-		if not open:
-			st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-			open = true
-		st.set_normal(Vector3.UP)
-		st.set_uv(Vector2(0.0, along))
-		st.add_vertex(Vector3(l.x, yl + 0.06, l.y) + o)
-		st.set_normal(Vector3.UP)
-		st.set_uv(Vector2(1.0, along))
-		st.add_vertex(Vector3(r.x, yr + 0.06, r.y) + o)
-	if open:
-		_add(node, st.commit(), m, Vector3.ZERO)
+		line.append(q)
+	_paved_strip(node,t,line,m,half,o)
+
+## Ein quer unterteiltes Band folgt auch in der Fahrbahnmitte der Geländeform.
+static func _paved_strip(node,t,line: PackedVector2Array,m: ShaderMaterial,half: float,o: Vector3) -> void:
+	if line.size()<2:
+		return
+	t.paved_lines.append([line,half])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var along := 0.0
+	var length := 0.0
+	for i in range(1,line.size()):
+		length += line[i-1].distance_to(line[i])
+	for i in line.size():
+		var tangent := (line[mini(i+1,line.size()-1)]-line[maxi(0,i-1)]).normalized()
+		var side := Vector2(-tangent.y,tangent.x)
+		if i>0:
+			along += line[i-1].distance_to(line[i])
+		for col in 11:
+			var p := line[i]+side*half*(1.0-0.2*col)
+			var y: float = t.height_at(p.x,p.y)+0.048
+			st.set_normal(t.normal_at(p.x,p.y))
+			st.set_uv(Vector2(col*0.1,along))
+			st.set_uv2(Vector2(along,length-along))
+			st.add_vertex(Vector3(p.x,y,p.y)+o)
+			if i>0 and col>0:
+				var k := 11*i+col
+				for j in [k-12,k-11,k,k-12,k,k-1]:
+					st.add_index(j)
+	_add(node,st.commit(),m,Vector3.ZERO)
 
 # ---------------------------------------------------------------- Verfall und Bewuchs
 

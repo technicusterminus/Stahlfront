@@ -36,10 +36,19 @@ static func build(t, seed_val: int) -> void:
 	for k in LOOK:
 		meshes[k] = _mesh_for(k, rng)
 	var mats := {}
-	var tex := {"stump": "bio_bark", "log": "bio_bark", "cairn": "bio_stone", "stone": "bio_stone", "fence": "bio_wood", "sign": "bio_wood",
+	var tex := {"cairn": "bio_stone", "stone": "bio_stone", "fence": "bio_wood", "sign": "bio_wood",
 		"crates": "bio_wood", "hay": "bio_hay", "wreck": "bio_rust"}
+	var wood := ShaderMaterial.new()
+	wood.shader = preload("res://shaders/deadwood.gdshader")
+	wood.set_shader_parameter("bark",preload("res://models/resources/bio_bark_albedo.png"))
+	for key in ["fog_tex","occ_tex","ground_scars","crater_shape","coarse_samples"]:
+		wood.set_shader_parameter(key,t.mat.get_shader_parameter(key))
+	t.furrows.shown.bind(wood)
+	t.ground_materials.append(wood)
 	for k in LOOK:
-		if tex.has(k):
+		if k in ["stump","log"]:
+			mats[k] = wood
+		elif tex.has(k):
 			mats[k] = Game.resource_material(tex[k], Color(1, 1, 1), float(LOOK[k][1]), 0.9, 0.0, 0.0, false)
 		else:
 			mats[k] = Game.fog_material(LOOK[k][0], LOOK[k][1])
@@ -123,15 +132,11 @@ static func _box(x: float, y: float, z: float) -> BoxMesh:
 	return b
 
 static func _mesh_for(kind: String, rng: RandomNumberGenerator) -> Mesh:
+	if kind in ["stump","log"]:
+		return preload("res://scripts/deadwood.gd").new().mesh(kind=="stump")
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	match kind:
-		"stump":
-			_part(st, _cyl(0.32, 0.42, 0.55), Vector3(0, 0.27, 0))
-			_part(st, _cyl(0.2, 0.5, 0.18), Vector3(0, 0.05, 0))
-		"log":
-			_part(st, _cyl(0.22, 0.26, 2.6, 8), Vector3(0, 0.24, 0), Vector3(0, 0, PI * 0.5))
-			_part(st, _cyl(0.06, 0.09, 0.7, 5), Vector3(0.5, 0.45, 0.1), Vector3(0.5, 0, 0.9))
 		"mushroom":
 			for i in 5:
 				var a: float = rng.randf() * TAU

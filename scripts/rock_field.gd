@@ -142,7 +142,22 @@ func _outcrops(t,cells: PackedInt32Array,routes: PackedByteArray,snow_y: float) 
 		# that normal and seats the top of the plate inside the hillside.
 		var dip := -asin(n.y)*rng.randf_range(0.51,0.97)
 		var rot := Basis.from_euler(Vector3(dip,az,tilt))
-		_add(p-n*0.44,rot.scaled_local(Vector3(width,rise,depth)))
+		# Two joint families: stacked, broken beds in dry regions and
+		# steeply tilted, interlocking ribs on the colder slopes.
+		var axis := rot.y if dry else rot.x
+		var pieces := mini(rng.randi_range(2,4),OUTCROP_LIMIT-count)
+		for j in pieces:
+			var u := float(j)/(pieces-1)-0.5 if pieces>1 else 0.0
+			var bevel := 1.0-absf(u)*rng.randf_range(0.28,0.83)
+			var thick := 2.05/float(pieces)
+			var dims := Vector3(width*bevel,rise*thick,depth*0.81) if dry else Vector3(width*thick*0.47,rise*bevel*1.36,depth*0.85)
+			var pos := p+axis*(u*1.76)-n*rng.randf_range(0.31,0.58)
+			var face := rot*Basis(Vector3.FORWARD,rng.randf_range(-0.19,0.19))
+			# Keep the entire footprint inside the tested 3x3 area.
+			var shape := face.scaled_local(dims)
+			var extent := (shape.x.abs()+shape.y.abs()+shape.z.abs())*0.5+(pos-p).abs()
+			if maxf(extent.x,extent.z)<2.99 and t.height_at(pos.x,pos.z)>pos.y-0.18:
+				_add(pos,shape)
 	if OS.get_cmdline_user_args().has("--rock-check"):
 		print("Felsvorsprünge ",count)
 

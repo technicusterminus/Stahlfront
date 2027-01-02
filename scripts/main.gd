@@ -222,6 +222,7 @@ func _build_world(sp: Dictionary) -> void:
 	if terrain.rocks!=null:
 		load("res://scripts/vegetation.gd").forest_floor(terrain)
 		terrain.rocks.setup(terrain)
+		preload("res://scripts/ground_cover.gd").new().build(terrain,starts_all,pts)
 	Game.init_grid()
 	Game.units_root = preload("res://scripts/troops.gd").new()
 	Game.units_root.name = "Units"

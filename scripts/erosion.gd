@@ -1,7 +1,7 @@
 extends RefCounted
 ## Eine Karte für das Grundnetz und nachträglich verfeinerte Spurrillen.
 ## R = Abfluss, G = Kronendecke, B = Ablagerungen am Hangfuß.
-static func build(n: int,heights: PackedFloat32Array,normals: PackedVector3Array,trees: Array) -> ImageTexture:
+static func build(n: int,heights: PackedFloat32Array,normals: PackedVector3Array,trees: Array,feet: Array = []) -> ImageTexture:
 	var data := PackedByteArray()
 	data.resize(n*n*4)
 	for cell in trees:
@@ -35,6 +35,18 @@ static func build(n: int,heights: PackedFloat32Array,normals: PackedVector3Array
 			if normals[next].y>0.8:
 				data[next*4+2] = mini(255,data[next*4+2]+24)
 			at = next
+	# Erst nach dem Zusammenlaufen aller Rinnen auswerten. Auch Kanten,
+	# an denen sich vor dem letzten Abflussschritt Schutt sammelt, zählen.
+	for i in heights.size():
+		if data[i*4+2]<85 or heights[i]<0.12 or normals[i].y<0.81:
+			continue
+		var x := i%n
+		var z := i/n
+		if x<12 or z<12 or x>=n-12 or z>=n-12:
+			continue
+		var high := maxf(maxf(heights[i-4],heights[i+4]),maxf(heights[i-4*n],heights[i+4*n]))
+		if high-heights[i]>1.24:
+			feet.append(i)
 	var img := Image.create_from_data(n,n,false,Image.FORMAT_RGBA8,data)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)

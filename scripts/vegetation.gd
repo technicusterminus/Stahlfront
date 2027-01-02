@@ -56,6 +56,7 @@ static func build(t, seed_val: int, placement: PackedFloat32Array) -> void:
 		material.set_shader_parameter("ground_scars", t.battle.scars.texture)
 	flower_m.set_shader_parameter("flowers", true)
 	for material in [grass_m,reed_m,flower_m]:
+		t.ground_materials.append(material)
 		t.battle.ruts.bind(material)
 		t.furrows.shown.bind(material)
 
@@ -152,6 +153,7 @@ static func forest_floor(t) -> void:
 	if tree_slots.is_empty():
 		return
 	var m := _foliage(Color(0.45,0.59,0.44),Color(0.88,0.93,0.88),0.105,0.7,true,0.38)
+	t.ground_materials.append(m)
 	m.set_shader_parameter("disturbance",t.battle.texture)
 	m.set_shader_parameter("ground_scars",t.battle.scars.texture)
 	t.battle.ruts.bind(m)

@@ -10,6 +10,7 @@ render_mode cull_disabled;
 
 uniform sampler2D fog_tex : filter_linear, repeat_disable;
 uniform sampler2D occ_tex : filter_linear, repeat_disable;
+uniform sampler2D ground_detail : hint_default_transparent, filter_linear, repeat_disable;
 uniform bool use_occ = false;
 uniform bool flowers = false;
 uniform bool broadleaf = false;
@@ -34,6 +35,11 @@ void vertex() {
 	if (use_occ) {
 		vec4 oc = textureLod(occ_tex, uv, 0.0);
 		occ = clamp(max(max(oc.r, oc.g), max(oc.b, oc.a)) * 1.6 - 0.3, 0.0, 1.0);
+		vec3 bed = textureLod(ground_detail,uv,0.0).rgb;
+		float shoulder = smoothstep(0.12,0.5,bed.r)*(1.0-0.72*smoothstep(0.72,0.96,bed.r));
+		float clear = max(smoothstep(0.06,0.23,bed.g),max(shoulder,0.86*bed.b));
+		VERTEX *= 1.0-clear;
+		occ = max(occ,clear);
 	}
 	vec2 gust = gust_at(origin.xz,TIME,wetness);
 	vec2 force = gust*wind*hf*hf;

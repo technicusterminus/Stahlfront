@@ -10,6 +10,9 @@ const WATER_Y := -0.6
 var heights = PackedFloat32Array()
 var blocked = PackedByteArray()   # Game.GRID * Game.GRID, 1 = unpassierbar
 var road_cells = PackedByteArray()   # 1 = befestigte Strasse (kein Regen-Malus)
+var paved_lines := []
+var ground_materials: Array[ShaderMaterial] = []
+var talus_sites := []
 var sea = PackedByteArray()       # 1 = schiffbares Wasser des zusammenhängenden Meeres
 var _starts: Array = []
 var mat: ShaderMaterial
@@ -780,7 +783,7 @@ func _build_mesh() -> void:
 	mat.shader = load("res://shaders/terrain.gdshader")
 	mat.set_shader_parameter("sedimentary",spec.get("biome","") in ["steppe","ashland"])
 	if DisplayServer.get_name()!="headless":
-		mat.set_shader_parameter("runoff_tex",preload("res://scripts/erosion.gd").build(N,heights,norms,tree_cells))
+		mat.set_shader_parameter("runoff_tex",preload("res://scripts/erosion.gd").build(N,heights,norms,tree_cells,talus_sites))
 	var nt = NoiseTexture2D.new()
 	nt.width = 512
 	nt.height = 512
